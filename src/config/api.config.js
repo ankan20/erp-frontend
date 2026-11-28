@@ -947,6 +947,9 @@ export const API_ENDPOINTS = {
       THREADS:  "/hr/gang-tracker/threads",  // GET ?search&status(open|<status>)&project&memberId&due  ·  POST start
       THREAD:   "/hr/gang-tracker/threads/", // /:id GET · PUT (topic/project) · DELETE · /:id/entries POST
       THREAD_PROJECTS: "/hr/gang-tracker/threads/projects", // GET project names used before
+      MOBILIZATION:         "/hr/gang-tracker/mobilization",         // GET ?site&trade&status&search  ·  POST
+      MOBILIZATION_ITEM:    "/hr/gang-tracker/mobilization/",        // /:id GET · PUT · DELETE
+      MOBILIZATION_OPTIONS: "/hr/gang-tracker/mobilization/options", // GET sites / trades / contractors / states used
     },
   },
 

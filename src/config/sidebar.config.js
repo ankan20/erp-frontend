@@ -315,6 +315,12 @@ export const sidebarConfig = [
             activePaths: ["/resource-management/contact-dairy/gang-tracker"],
             permissionKey: "hr_gang_tracker",
           },
+          {
+            title: "Gang Mobilization",
+            path: "/resource-management/contact-dairy/gang-mobilization",
+            activePaths: ["/resource-management/contact-dairy/gang-mobilization"],
+            permissionKey: "hr_gang_tracker",
+          },
         ],
       },
     ],
