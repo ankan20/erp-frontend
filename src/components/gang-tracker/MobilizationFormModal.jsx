@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect } from "react";
-import { Loader2, X } from "lucide-react";
+import { History, Loader2, MessageSquare, X } from "lucide-react";
 import GangPicker from "./GangPicker";
 import ProjectPicker from "./ProjectPicker";
 import { MOB_STATUSES, MOB_STATUS_COLOR, autoMobStatus } from "@/lib/gangMobilization";
+import { fmtDate } from "./shared";
+import { createdOnText } from "@/lib/createdOn";
 
 export const EMPTY_MOB = {
   gang: null, gangCode: "", leaderPhone: "", trade: "", contractor: "", site: "", originState: "",
   planned: "", actual: "", plannedReportDate: "", actualReportDate: "", status: "Auto", remarks: "",
+  changeNote: "", threadId: null,
 };
 
 /** Form prefilled from a Gang Tracker member: their gang if they lead one, else a new gang under them. */
@@ -20,6 +23,15 @@ export function memberToMobForm(m) {
       : { leaderName: m.name, memberId: m.id, isNew: true },
     gangCode: g?.gangCode || "", leaderPhone: m.mobile || "", trade: m.skill || "", site: m.site || "",
   };
+}
+
+// a history value for display: dates as dd MMM yyyy, blanks as —
+const show = (k, v) => (v == null || v === "" ? "—" : /reporting/i.test(k) ? fmtDate(v) : String(v));
+
+/** Gang-picker value for a person: their gang if they already lead one, else a new gang under them. */
+export function leaderGang(person, gangs = []) {
+  const g = gangs.find((x) => x.memberId === person.id);
+  return g ? { ...g, memberId: person.id } : { leaderName: person.name, memberId: person.id, isNew: true };
 }
 
 /** API body for a mobilization form. */
@@ -36,6 +48,7 @@ export function mobToForm(r) {
     trade: r.trade || "", contractor: r.contractor || "", site: r.site || "", originState: r.originState || "",
     planned: r.planned ?? "", actual: r.actual ?? "", plannedReportDate: r.plannedReportDate || "",
     actualReportDate: r.actualReportDate || "", status: r.status || "Auto", remarks: r.remarks || "",
+    changeNote: "", threadId: null,
   };
 }
 
@@ -55,7 +68,13 @@ function Field({ label, required, children, className = "" }) {
 }
 
 /** Add / edit one gang's mobilization against a site. */
-export default function MobilizationFormModal({ open, onClose, isEdit, form, setForm, saving, onSave, options = {} }) {
+/**
+ * Add / edit a requirement: one gang wanted at a site. The requirement changes over time,
+ * so an edit asks why and shows every earlier change (`history`).
+ * `leaderChoices` ({id, name}[]) offers quick picks, e.g. the people in a conversation.
+ */
+export default function MobilizationFormModal({ open, onClose, isEdit, form, setForm, saving, onSave, options = {},
+  history = null, leaderChoices = [], source = null }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -83,7 +102,10 @@ export default function MobilizationFormModal({ open, onClose, isEdit, form, set
       onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="bg-white rounded-xl border border-gray-200 shadow-xl w-full max-w-2xl my-8 flex flex-col">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-          <h2 className="text-sm font-bold text-gray-800">{isEdit ? "Edit gang mobilization" : "Add gang mobilization"}</h2>
+          <div>
+            <h2 className="text-sm font-bold text-gray-800">{isEdit ? "Edit requirement" : "New requirement"}</h2>
+            {source && <p className="text-[11px] text-gray-500 mt-0.5 inline-flex items-center gap-1"><MessageSquare className="w-3 h-3" /> From conversation: {source}</p>}
+          </div>
           <button onClick={onClose} title="Close (Esc)" className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600">
             <X className="w-4 h-4" />
           </button>
@@ -94,13 +116,27 @@ export default function MobilizationFormModal({ open, onClose, isEdit, form, set
             <ProjectPicker value={form.site} onChange={set("site")} placeholder="Pick or type a site" buttonClassName="h-9 text-xs" />
           </Field>
           <Field label="Gang leader" required className="sm:col-span-2">
+            {leaderChoices.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mb-1">
+                <span className="text-[11px] text-gray-500 self-center">In this conversation:</span>
+                {leaderChoices.map((p) => {
+                  const on = form.gang?.memberId === p.id;
+                  return (
+                    <button key={p.id} type="button" onClick={() => pickGang(leaderGang(p, options.gangs))}
+                      className={`h-7 px-2.5 rounded-md text-xs font-medium border ${on ? "bg-blue-600 border-blue-600 text-white" : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"}`}>
+                      {p.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <GangPicker gangs={options.gangs || []} value={form.gang} onChange={pickGang} />
             <p className="text-[11px] text-gray-500">
               {isNewGang
-                ? <>A new gang under <b>{form.gang.leaderName}</b> will be added to the Gang List{form.gang.memberId ? "" : ", and to Gang Tracker members"}.</>
+                ? <>A new gang under <b>{form.gang.leaderName}</b> will be created{form.gang.memberId ? "" : ", and they will be added to the Gang List"}.</>
                 : form.gang?.id
-                  ? <>Gang {form.gang.code} from the Gang List. Changes to the details below update that gang.</>
-                  : "Pick a gang from the Gang List, or type a new leader name to add a new gang."}
+                  ? <>Gang {form.gang.code} under {form.gang.leaderName}. Changes to the details below update that gang.</>
+                  : "Pick a gang leader, or type a new name to add a new gang."}
             </p>
           </Field>
           <Field label="Gang code">
@@ -154,13 +190,45 @@ export default function MobilizationFormModal({ open, onClose, isEdit, form, set
           <Field label="Remarks" className="sm:col-span-2">
             <textarea className={`${field} h-16 py-2`} value={form.remarks} onChange={set("remarks")} />
           </Field>
+          {isEdit && (
+            <Field label="Reason for change" className="sm:col-span-2">
+              <input className={field} value={form.changeNote} onChange={set("changeNote")} placeholder="e.g. Client asked for 4 more masons from next week" />
+            </Field>
+          )}
+          {isEdit && (
+            <div className="sm:col-span-2">
+              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide mb-1 inline-flex items-center gap-1"><History className="w-3 h-3" /> Requirement history</p>
+              {history == null ? (
+                <p className="text-xs text-gray-400 inline-flex items-center gap-1.5"><Loader2 className="w-3 h-3 animate-spin" /> Loading…</p>
+              ) : !history.length ? (
+                <p className="text-xs text-gray-400">No changes yet.</p>
+              ) : (
+                <ol className="border border-gray-200 rounded-lg divide-y divide-gray-100 max-h-48 overflow-y-auto">
+                  {history.map((h) => (
+                    <li key={h.id} className="px-3 py-2 text-xs">
+                      <p className="text-[11px] text-gray-500">
+                        <b className="text-gray-700">{h.action === "created" ? "Created" : "Changed"}</b>
+                        {h.by ? ` by ${h.by}` : ""} · {createdOnText({ createdTs: h.ts })}
+                      </p>
+                      {Object.entries(h.changes || {}).filter(([, v]) => h.action !== "created" || v[1] != null).map(([k, [a, b]]) => (
+                        <p key={k} className="text-gray-700">
+                          {k}: {h.action === "created" ? <b>{show(k, b)}</b> : <><span className="text-gray-400 line-through">{show(k, a)}</span> → <b>{show(k, b)}</b></>}
+                        </p>
+                      ))}
+                      {h.note && <p className="text-gray-600 italic">“{h.note}”</p>}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex justify-end gap-2 px-5 py-3 border-t border-gray-100 bg-gray-50 rounded-b-xl">
           <button onClick={onClose} className="h-9 px-4 rounded-lg text-xs font-medium text-gray-600 border border-gray-300 bg-white hover:bg-gray-50">Cancel</button>
           <button onClick={onSave} disabled={saving || !canSave}
             className="h-9 px-4 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 inline-flex items-center gap-2">
-            {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{isEdit ? "Save changes" : "Add gang"}
+            {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{isEdit ? "Save changes" : "Create requirement"}
           </button>
         </div>
       </div>

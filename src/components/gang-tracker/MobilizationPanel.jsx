@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, Loader2, Pencil, Plus, Printer, Trash2, Users } from "lucide-react";
+import { ClipboardList, Download, HardHat, Loader2, Pencil, Plus, Printer, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import DataTable from "@/components/common/DataTable";
@@ -91,14 +91,19 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
 
   // ── add / edit / delete ──
   const openAdd = () => { setEditId(null); setForm({ ...EMPTY_MOB, site: filters.site || "" }); setModal(true); };
-  const openEdit = (row) => { setEditId(row.id); setForm(mobToForm(row)); setModal(true); };
+  const [history, setHistory] = useState(null);
+  const openEdit = (row) => {
+    setEditId(row.id); setForm(mobToForm(row)); setHistory(null); setModal(true);
+    apiRequest({ url: EP.MOBILIZATION_ITEM + row.id }).then((r) => setHistory(r?.data?.history || [])).catch(() => setHistory([]));
+  };
+  const editRow = editId ? rows.find((r) => r.id === editId) : null;
   const save = async () => {
     setSaving(true);
     try {
       const data = mobPayload(form);
       if (editId) await apiRequest({ url: EP.MOBILIZATION_ITEM + editId, method: "PUT", data });
       else await apiRequest({ url: EP.MOBILIZATION, method: "POST", data });
-      toast.success(editId ? "Gang updated" : "Gang added");
+      toast.success(editId ? "Requirement updated" : "Requirement created");
       setModal(false);
       fetchRows(); fetchLookups(); refreshGangProjects(); onChanged?.();
     } catch (e) {
@@ -108,7 +113,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
     }
   };
   const askDelete = (row) => setConfirmDel({
-    title: "Delete gang mobilization?", description: `${row.gangId} at ${row.site} will be removed.`,
+    title: "Delete requirement?", description: `${row.gangId} at ${row.site} will be removed.`,
     confirmLabel: "Delete", variant: "destructive", onConfirm: () => remove(row),
   });
   const remove = async (row) => {
@@ -191,12 +196,12 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
             )}
           </div>
           {onOpenGangs && (
-            <button onClick={onOpenGangs} className={ghostBtn}><Users className="w-3.5 h-3.5" /> Gang List</button>
+            <button onClick={onOpenGangs} className={ghostBtn}><HardHat className="w-3.5 h-3.5" /> Active Gangs</button>
           )}
           <button onClick={exportCSV} disabled={!view.length} className={ghostBtn} title="Export CSV"><Download className="w-3.5 h-3.5" /> Export CSV</button>
           <button onClick={() => window.print()} className={ghostBtn} title="Print"><Printer className="w-3.5 h-3.5" /></button>
           <button onClick={openAdd} className="bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-4 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5">
-            <Plus className="w-3.5 h-3.5" /> Add Gang
+            <Plus className="w-3.5 h-3.5" /> New Requirement
           </button>
         </div>
 
@@ -216,9 +221,9 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
           <div className="flex items-center justify-center py-20 text-gray-400 gap-2"><Loader2 className="animate-spin w-5 h-5" /> Loading…</div>
         ) : !rows.length ? (
           <div className="bg-white rounded-xl border border-gray-200 flex flex-col items-center justify-center py-20 text-gray-400 gap-2">
-            <p className="text-4xl">🚧</p>
-            <p className="text-sm font-medium">No gangs planned yet</p>
-            <p className="text-xs text-gray-400">Add a gang with its site, planned manpower and reporting date.</p>
+            <ClipboardList className="w-10 h-10 text-gray-300" strokeWidth={1.5} />
+            <p className="text-sm font-medium">No requirements yet</p>
+            <p className="text-xs text-gray-400">Create a requirement: the site, how many workers, which gang and when they should report.</p>
           </div>
         ) : (<>
           {/* KPIs */}
@@ -280,6 +285,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
       </div>
 
       <MobilizationFormModal open={modal} onClose={() => setModal(false)} isEdit={!!editId} form={form} setForm={setForm}
+        history={history} source={editRow?.thread?.topic}
         saving={saving} onSave={save} options={options} />
 
       <ConfirmDialog state={confirmDel} onClose={() => setConfirmDel(null)} />

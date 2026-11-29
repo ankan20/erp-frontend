@@ -4,12 +4,11 @@ import { useEffect } from "react";
 import { CalendarDays, HardHat, Loader2, MapPin, MessageCircle, Phone, User, X } from "lucide-react";
 import { addDays, initials, todayStr } from "./shared";
 
+// how the talk with this person stands; mobilising / deployed comes from Gang Mobilization
 const STATUSES = [
-  { v: "Available",   dot: "bg-emerald-500" },
-  { v: "Deployed",    dot: "bg-sky-500" },
-  { v: "Follow-up",   dot: "bg-amber-500" },
-  { v: "Pending",     dot: "bg-orange-500" },
-  { v: "Unavailable", dot: "bg-rose-500" },
+  { v: "Interested", dot: "bg-emerald-500" },
+  { v: "Talking",    dot: "bg-amber-500" },
+  { v: "Inactive",   dot: "bg-zinc-400" },
 ];
 
 // neutral, shadcn-style inputs

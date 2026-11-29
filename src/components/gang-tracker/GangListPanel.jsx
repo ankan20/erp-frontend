@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BarChart3, Download, Loader2, Pencil, Plus, Printer, Trash2 } from "lucide-react";
+import { BarChart3, Download, HardHat, Loader2, Pencil, Printer, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import DataTable from "@/components/common/DataTable";
@@ -16,7 +16,7 @@ const ghostBtn = "border border-gray-300 bg-white hover:bg-gray-50 text-gray-700
 const n = (count, word) => `${fmtNumber(count)} ${word}${count === 1 ? "" : "s"}`;
 const uniq = (rows, key) => [...new Set(rows.map((r) => r[key]).filter(Boolean))].sort();
 
-/** Gang List tab of Gang Tracker: every gang under its leader (a Gang Tracker member). */
+/** Active Gangs tab of Gang Tracker: gangs that are on a requirement (mobilising or deployed). */
 export default function GangListPanel({ reloadKey = 0, onOpenMobilization, onChanged }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -34,7 +34,7 @@ export default function GangListPanel({ reloadKey = 0, onOpenMobilization, onCha
     setLoading(true);
     try {
       const r = await apiRequest({ url: EP.GANGS });
-      setRows(r?.data || []);
+      setRows((r?.data || []).filter((g) => g.mobilizations > 0));
       setError("");
     } catch (e) {
       setError(e?.message || "The gang list could not be loaded.");
@@ -62,7 +62,6 @@ export default function GangListPanel({ reloadKey = 0, onOpenMobilization, onCha
   const anyFilter = filters.trade || filters.contractor || filters.status;
 
   // ── add / edit / delete ──
-  const openAdd = () => { setEditId(null); setForm(EMPTY_GANG); setHistory(null); setModal(true); };
   const openEdit = (g) => {
     setEditId(g.id); setForm(gangToForm(g)); setHistory(null); setModal(true);
     apiRequest({ url: EP.GANG + g.id }).then((r) => setHistory(r?.data?.history || [])).catch(() => setHistory([]));
@@ -104,7 +103,7 @@ export default function GangListPanel({ reloadKey = 0, onOpenMobilization, onCha
     const blob = new Blob([[head.map(esc).join(","), ...lines].join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `gang-list-${todayStr()}.csv`;
+    a.download = `active-gangs-${todayStr()}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
@@ -139,9 +138,9 @@ export default function GangListPanel({ reloadKey = 0, onOpenMobilization, onCha
       <div className="space-y-3">
         <div className="bg-white rounded-xl border border-gray-200 px-4 py-3 flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h1 className="text-base font-bold text-gray-800">Gang List</h1>
+            <h1 className="text-base font-bold text-gray-800">Active Gangs</h1>
             <p className="text-[11px] text-gray-500">
-              Every labour gang under its leader. Leaders are Gang Tracker members; a new leader name adds both the member and the gang.
+              Gangs mobilised against a requirement, under their leader. A gang shows here once it is on a requirement in Gang Mobilization.
             </p>
           </div>
           {onOpenMobilization && (
@@ -149,9 +148,6 @@ export default function GangListPanel({ reloadKey = 0, onOpenMobilization, onCha
           )}
           <button onClick={exportCSV} disabled={!view.length} className={ghostBtn} title="Export CSV"><Download className="w-3.5 h-3.5" /> Export CSV</button>
           <button onClick={() => window.print()} className={ghostBtn} title="Print"><Printer className="w-3.5 h-3.5" /></button>
-          <button onClick={openAdd} className="bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-4 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5">
-            <Plus className="w-3.5 h-3.5" /> Add Gang
-          </button>
         </div>
 
         <div className="bg-white rounded-xl border border-gray-200 px-4 py-3 flex flex-wrap items-end gap-3">
@@ -169,14 +165,14 @@ export default function GangListPanel({ reloadKey = 0, onOpenMobilization, onCha
           <div className="flex items-center justify-center py-20 text-gray-400 gap-2"><Loader2 className="animate-spin w-5 h-5" /> Loading…</div>
         ) : !rows.length ? (
           <div className="bg-white rounded-xl border border-gray-200 flex flex-col items-center justify-center py-20 text-gray-400 gap-2">
-            <p className="text-4xl">👷</p>
-            <p className="text-sm font-medium">No gangs yet</p>
-            <p className="text-xs text-gray-400">Add a gang here, or type a new leader name when adding a gang on Gang Mobilization.</p>
+            <HardHat className="w-10 h-10 text-gray-300" strokeWidth={1.5} />
+            <p className="text-sm font-medium">No active gangs</p>
+            <p className="text-xs text-gray-400">A gang appears here once it is mobilised against a requirement.</p>
           </div>
         ) : (<>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-            <KpiCard label="Gangs" value={fmtNumber(k.gangs)} sub={`${fmtNumber(k.active)} active`} tone="blue" />
-            <KpiCard label="On a site" value={fmtNumber(k.onSite)} sub={`${n(k.gangs - k.onSite, "gang")} not deployed`} tone="emerald" />
+            <KpiCard label="Active gangs" value={fmtNumber(k.gangs)} sub={`${fmtNumber(k.active)} active`} tone="blue" />
+            <KpiCard label="On a site" value={fmtNumber(k.onSite)} sub={`${n(k.gangs - k.onSite, "gang")} still mobilising`} tone="emerald" />
             <KpiCard label="Total strength" value={fmtNumber(k.strength)} unit="workers" sub="usual headcount of these gangs" tone="gray" />
             <KpiCard label="Deployed now" value={fmtNumber(k.deployed)} unit="workers" sub="across all their sites" tone="amber" />
           </div>

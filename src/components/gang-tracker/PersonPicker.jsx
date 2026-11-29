@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { initials, personColor } from "./shared";
 
 /**
@@ -81,7 +82,7 @@ export default function PersonPicker({ people = [], value, onChange, placeholder
         {value?.isNew && <span className="absolute right-7 top-1/2 -translate-y-1/2 text-[9px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">NEW</span>}
         {value && (
           <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(null)}
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-300 hover:text-gray-600 text-xs" title="Clear">✕</button>
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-300 hover:text-gray-600 text-xs" title="Clear"><X className="w-3.5 h-3.5" /></button>
         )}
       </div>
 

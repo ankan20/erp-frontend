@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { AlertTriangle, Building2, Check, CircleAlert, Loader2, MessageSquare, Pencil, Trash2, Truck, X } from "lucide-react";
 import { toast } from "sonner";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
@@ -9,6 +9,7 @@ import ConfirmDialog from "@/components/common/ConfirmDialog";
 import PersonPicker, { personPayload } from "./PersonPicker";
 import ThreadTimeline from "./ThreadTimeline";
 import ProjectPicker, { refreshGangProjects, useGangProjects } from "./ProjectPicker";
+import MobilizationFormModal, { EMPTY_MOB, leaderGang, mobPayload } from "./MobilizationFormModal";
 import {
   addDays, fmtDate, initials, inputCls, isClosed, personColor, todayStr,
   THREAD_STATUSES, THREAD_STATUS_STYLE,
@@ -50,7 +51,8 @@ function NextChip({ thread }) {
   return (
     <div className="space-y-0.5">
       <span className={`text-xs px-2 py-0.5 rounded border whitespace-nowrap ${cls}`}>
-        {!d ? "No date" : d < t ? `🔴 ${fmtDate(d)}` : d === t ? "⚠️ Today" : fmtDate(d)}
+        {!d ? "No date" : d < t ? <span className="inline-flex items-center gap-1"><CircleAlert className="w-3 h-3" />{fmtDate(d)}</span>
+          : d === t ? <span className="inline-flex items-center gap-1"><AlertTriangle className="w-3 h-3" />Today</span> : fmtDate(d)}
       </span>
       {thread.nextMember && <p className="text-[11px] text-gray-500 truncate max-w-[160px]">with <b className="text-gray-700">{thread.nextMember.name}</b></p>}
       {thread.nextAction && <p className="text-[10px] text-gray-400 truncate max-w-[160px]" title={thread.nextAction}>{thread.nextAction}</p>}
@@ -182,7 +184,7 @@ function Shell({ open, onClose, title, subtitle, children, footer, wide = false 
       <div className={`bg-gray-50 h-full w-full ${wide ? "max-w-3xl" : "max-w-xl"} shadow-2xl flex flex-col animate-in slide-in-from-right duration-200`}>
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-gray-200 bg-white">
           <div className="min-w-0">{title}{subtitle}</div>
-          <button onClick={onClose} className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600 flex-shrink-0">✕</button>
+          <button onClick={onClose} className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600 flex-shrink-0"><X className="w-4 h-4" /></button>
         </div>
         <div className="flex-1 overflow-y-auto p-5">{children}</div>
         {footer && <div className="flex justify-end gap-2 px-5 py-3 border-t border-gray-200 bg-white">{footer}</div>}
@@ -191,10 +193,10 @@ function Shell({ open, onClose, title, subtitle, children, footer, wide = false 
   );
 }
 
-const btnGhost = "border border-gray-300 rounded-lg px-4 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 bg-white";
+const btnGhost = "border border-gray-300 rounded-lg px-4 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 bg-white inline-flex items-center gap-1.5";
 const btnPrimary = "bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-lg px-4 py-1.5 text-xs font-semibold flex items-center gap-1";
 
-export default function ConversationsPanel({ people, refreshPeople, memberFilter, clearMemberFilter, onCountsChange, reloadKey = 0, onOpenPerson }) {
+export default function ConversationsPanel({ people, refreshPeople, memberFilter, clearMemberFilter, onCountsChange, reloadKey = 0, onOpenPerson, onMobilized }) {
   const [threads, setThreads] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -242,6 +244,39 @@ export default function ConversationsPanel({ people, refreshPeople, memberFilter
     overdue: threads.filter((x) => !isClosed(x.status) && x.nextFollowup && x.nextFollowup < t).length,
   }), [threads, t]);
   useEffect(() => { onCountsChange?.(counts); }, [counts, onCountsChange]);
+
+  // Mobilize: a requirement for the gang of a person in this conversation (the latest one talked to by default)
+  const [mobForm, setMobForm] = useState(null);
+  const [mobOptions, setMobOptions] = useState({});
+  const [mobSaving, setMobSaving] = useState(false);
+  async function openMobilize() {
+    const last = [...(detail.entries || [])].reverse().find((e) => e.member)?.member || detail.startedWith || detail.people?.[0];
+    let opts = mobOptions;
+    try {
+      const r = await apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.MOBILIZATION_OPTIONS });
+      opts = r?.data || {};
+      setMobOptions(opts);
+    } catch { /* form still works, just without suggestions */ }
+    const g = last ? leaderGang(last, opts.gangs) : null;
+    setMobForm({
+      ...EMPTY_MOB, threadId: detail.id, site: detail.project || "", gang: g,
+      gangCode: g?.id ? g.code || "" : "", leaderPhone: g?.leaderPhone || last?.mobile || "",
+      trade: g?.trade || last?.skill || "", contractor: g?.contractor || "", originState: g?.originState || "",
+    });
+  }
+  async function saveMobilize() {
+    setMobSaving(true);
+    try {
+      await apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.MOBILIZATION, method: "POST", data: mobPayload(mobForm) });
+      toast.success(`Requirement created for ${mobForm.gang?.leaderName || "the gang"}`);
+      setMobForm(null);
+      refreshGangProjects();
+      onMobilized?.();
+    } catch (e) {
+      toast.error(e?.message || "Could not save");
+    }
+    setMobSaving(false);
+  }
 
   async function openDetail(id) {
     setDetailLoading(true);
@@ -334,7 +369,7 @@ export default function ConversationsPanel({ people, refreshPeople, memberFilter
           <span className="inline-flex items-center gap-1.5 text-xs pl-1 pr-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700">
             <span className="w-5 h-5 rounded-full text-white text-[9px] font-bold flex items-center justify-center" style={{ background: personColor(memberFilter.id) }}>{initials(memberFilter.name)}</span>
             {memberFilter.name}
-            <button onClick={clearMemberFilter} className="text-blue-400 hover:text-blue-700">✕</button>
+            <button onClick={clearMemberFilter} className="text-blue-400 hover:text-blue-700" title="Clear"><X className="w-3 h-3" /></button>
           </span>
         )}
         <select value={status} onChange={(e) => setStatus(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-1.5 text-xs cursor-pointer">
@@ -354,7 +389,7 @@ export default function ConversationsPanel({ people, refreshPeople, memberFilter
       {/* list */}
       <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
         <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-100">
-          <span className="text-sm font-semibold text-gray-700">💬 Conversations</span>
+          <span className="text-sm font-semibold text-gray-700 inline-flex items-center gap-1.5"><MessageSquare className="w-4 h-4 text-gray-500" /> Conversations</span>
           <span className="text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full font-medium">{threads.length}</span>
           <span className="ml-auto text-[11px] text-gray-400">Click a row to see its full history</span>
         </div>
@@ -362,7 +397,7 @@ export default function ConversationsPanel({ people, refreshPeople, memberFilter
           <div className="flex items-center justify-center py-20 text-gray-400 gap-2"><Loader2 className="animate-spin w-5 h-5" /> Loading…</div>
         ) : threads.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-gray-400 gap-2">
-            <p className="text-4xl">💬</p>
+            <MessageSquare className="w-10 h-10 text-gray-300" strokeWidth={1.5} />
             <p className="text-sm font-medium">No conversations {status === "open" ? "open" : "found"}</p>
             <p className="text-xs text-gray-300">Log who you talked to, about what, and when to follow up</p>
             <button onClick={openNew} className="mt-2 text-xs text-blue-600 hover:underline">+ Start one</button>
@@ -384,7 +419,7 @@ export default function ConversationsPanel({ people, refreshPeople, memberFilter
                   <tr key={th.id} onClick={() => openDetail(th.id)} className="hover:bg-blue-50/60 cursor-pointer transition-colors group">
                     <td className="px-4 py-3 max-w-[280px]">
                       <p className="font-semibold text-gray-800 text-xs group-hover:text-blue-700 truncate" title={th.topic}>{th.topic}</p>
-                      <p className="text-[11px] text-gray-400 truncate">{th.project ? `🏗 ${th.project}` : "No project"} · {th.entryCount} talk{th.entryCount !== 1 ? "s" : ""}</p>
+                      <p className="text-[11px] text-gray-400 truncate">{th.project || "No project"} · {th.entryCount} talk{th.entryCount !== 1 ? "s" : ""}</p>
                     </td>
                     <td className="px-4 py-3"><PeopleChain thread={th} onOpenPerson={onOpenPerson} /></td>
                     <td className="px-4 py-3"><ThreadStatus status={th.status} /></td>
@@ -442,18 +477,18 @@ export default function ConversationsPanel({ people, refreshPeople, memberFilter
           <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-sm font-bold text-gray-800">{detail.topic}</h2>
             <ThreadStatus status={detail.status} />
-            <button onClick={() => setEditHead({ topic: detail.topic, project: detail.project || "" })} className="text-gray-300 hover:text-amber-500 text-xs" title="Edit topic / project">✏️</button>
+            <button onClick={() => setEditHead({ topic: detail.topic, project: detail.project || "" })} className="text-gray-400 hover:text-blue-600" title="Edit topic / project"><Pencil className="w-3.5 h-3.5" /></button>
           </div>
         ))}
         subtitle={detail && !editHead && (
           <p className="text-[11px] text-gray-400 mt-0.5">
-            {detail.project ? `🏗 ${detail.project} · ` : ""}started {detail.startedWith ? `with ${detail.startedWith.name} ` : ""}
+            {detail.project ? <><Building2 className="w-3 h-3 inline -mt-0.5" /> {detail.project} · </> : ""}started {detail.startedWith ? `with ${detail.startedWith.name} ` : ""}
             on {fmtDate(detail.entries?.[0]?.date)}{detail.createdBy ? ` by ${detail.createdBy}` : ""} · {detail.entryCount} talk{detail.entryCount !== 1 ? "s" : ""}
           </p>
         )}
         footer={detail && (
           <>
-            <button onClick={deleteThread} className="mr-auto text-xs text-red-400 hover:text-red-600">🗑 Delete</button>
+            <button onClick={deleteThread} className="mr-auto text-xs text-red-500 hover:text-red-700 inline-flex items-center gap-1"><Trash2 className="w-3.5 h-3.5" /> Delete</button>
             {showStep ? (
               <>
                 <button onClick={() => setShowStep(false)} className={btnGhost}>Cancel</button>
@@ -461,7 +496,8 @@ export default function ConversationsPanel({ people, refreshPeople, memberFilter
               </>
             ) : (
               <>
-                {!isClosed(detail.status) && <button onClick={() => quickClose("Done")} className={btnGhost}>✓ Mark finished</button>}
+                <button onClick={openMobilize} className={btnGhost} title="Create a requirement with a gang from this conversation"><Truck className="w-3.5 h-3.5" /> Mobilize gang</button>
+                {!isClosed(detail.status) && <button onClick={() => quickClose("Done")} className={btnGhost}><Check className="w-3.5 h-3.5" /> Mark finished</button>}
                 <button onClick={() => setShowStep(true)} className={btnPrimary}>+ Log next talk</button>
               </>
             )}
@@ -485,6 +521,10 @@ export default function ConversationsPanel({ people, refreshPeople, memberFilter
         )}
       </Shell>
 
+      {mobForm && (
+        <MobilizationFormModal open={!!mobForm} onClose={() => setMobForm(null)} isEdit={false} form={mobForm} setForm={setMobForm}
+          saving={mobSaving} onSave={saveMobilize} options={mobOptions} leaderChoices={detail?.people || []} source={detail?.topic} />
+      )}
       <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
     </>
   );

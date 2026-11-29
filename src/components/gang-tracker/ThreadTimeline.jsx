@@ -160,7 +160,7 @@ export default function ThreadTimeline({ thread, onOpenPerson }) {
                     )}
                     {e.nextFollowup && (
                       <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-50 border border-gray-200 text-gray-600">
-                        📅 next {e.nextMember ? `with ${e.nextMember.name} ` : ""}on {fmtDate(e.nextFollowup)}
+                        next {e.nextMember ? `with ${e.nextMember.name} ` : ""}on {fmtDate(e.nextFollowup)}
                       </span>
                     )}
                     {e.nextAction && <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-50 border border-gray-200 text-gray-600">→ {e.nextAction}</span>}
