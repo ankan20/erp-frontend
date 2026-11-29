@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { ChevronDown, ChevronRight, Loader2, Plus, Wallet, X, HandCoins, Trash2 } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { formatAmount } from "@/helper/numberFormatter";
@@ -196,15 +197,19 @@ function HeadNode({ node, depth, direction, amount, selectedId, expanded, toggle
             title="Add sub-head" className="text-[#3b6ea5] hover:text-[#2c5580]"><Plus className="h-3.5 w-3.5" /></button>
           {!hasKids && node.own.balance === 0 && node.own.reserved === 0 && (
             <button type="button" title="Delete head (only if never used)" className="text-red-400 hover:text-red-600"
-              onClick={async () => {
-                if (!window.confirm(`Delete head '${node.path}'?`)) return;
-                try {
-                  await apiRequest({ url: `${EP.DELETE}${node.id}?projectCode=${encodeURIComponent(ctx.projectCode || "")}`, method: "DELETE" });
-                  toast.success("Head deleted");
-                  if (selectedId === node.id) ctx.clear();
-                  ctx.reload();
-                } catch (e) { toast.error(e?.message || "Could not delete head"); }
-              }}><Trash2 className="h-3.5 w-3.5" /></button>
+              onClick={() => ctx.confirm({
+                title: `Delete head '${node.path}'?`,
+                description: "Only heads that were never used can be deleted.",
+                confirmLabel: "Delete", variant: "destructive",
+                onConfirm: async () => {
+                  try {
+                    await apiRequest({ url: `${EP.DELETE}${node.id}?projectCode=${encodeURIComponent(ctx.projectCode || "")}`, method: "DELETE" });
+                    toast.success("Head deleted");
+                    if (selectedId === node.id) ctx.clear();
+                    ctx.reload();
+                  } catch (e) { toast.error(e?.message || "Could not delete head"); }
+                },
+              })}><Trash2 className="h-3.5 w-3.5" /></button>
           )}
         </span>
       </div>
@@ -238,6 +243,7 @@ export default function FundHeadPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [confirm, setConfirm] = useState(null);
   const [tree, setTree] = useState([]);
   const [totals, setTotals] = useState(null);
   const [expanded, setExpanded] = useState(new Set());
@@ -285,7 +291,7 @@ export default function FundHeadPicker({
     setOpen(false);
   };
 
-  const ctx = { flat, projectCode, reload: load, clear: () => { setLabel(""); onChange?.(null, ""); } };
+  const ctx = { flat, projectCode, reload: load, confirm: setConfirm, clear: () => { setLabel(""); onChange?.(null, ""); } };
 
   return (
     <div className="flex-1">
@@ -361,6 +367,7 @@ export default function FundHeadPicker({
           )}
         </DialogContent>
       </Dialog>
+      <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
     </div>
   );
 }

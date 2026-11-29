@@ -18,6 +18,7 @@ import {
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import SearchableSelect from "@/components/common/SearchableSelect";
+import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
@@ -278,6 +279,7 @@ function Transfers({ heads, projectCode, canEdit, onChanged }) {
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
   const [action, setAction] = useState(null);
+  const [confirm, setConfirm] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -303,8 +305,13 @@ function Transfers({ heads, projectCode, canEdit, onChanged }) {
       refresh();
     } catch (e) { toast.error(e?.message || "Submit failed"); }
   };
-  const del = async (r) => {
-    if (!window.confirm(`Delete ${r.transferNo}? Any amount it holds is released.`)) return;
+  const del = (r) => setConfirm({
+    title: `Delete ${r.transferNo}?`,
+    description: "Any amount this transfer holds on the 'from' head is released. This cannot be undone.",
+    confirmLabel: "Delete", variant: "destructive",
+    onConfirm: () => doDelete(r),
+  });
+  const doDelete = async (r) => {
     try {
       await apiRequest({ url: `${EP.TRANSFER.DELETE}${r.id}`, method: "DELETE" });
       toast.success(`${r.transferNo} deleted`);
@@ -362,6 +369,7 @@ function Transfers({ heads, projectCode, canEdit, onChanged }) {
         </table>
       </div>
       {action && <ActionDialog action={action} onClose={() => setAction(null)} onDone={() => { setAction(null); refresh(); }} />}
+      <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
     </div>
   );
 }
@@ -414,6 +422,7 @@ export default function FundHeadsPage({ canEdit = false }) {
   const [loading, setLoading] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [editor, setEditor] = useState(null);   // { mode: "rename", node, name }
+  const [confirm, setConfirm] = useState(null);
   const [newHead, setNewHead] = useState(null);  // { parent } — parent null for a top-level head
   const [adjusting, setAdjusting] = useState(null);
   const [loansOut, setLoansOut] = useState(0);
@@ -497,8 +506,13 @@ export default function FundHeadsPage({ canEdit = false }) {
     } catch (e) { toast.error(e?.message || "Could not change status"); }
   };
 
-  const remove = async (node) => {
-    if (!window.confirm(`Delete head '${node.path}'? Only heads that were never used can be deleted.`)) return;
+  const remove = (node) => setConfirm({
+    title: `Delete head '${node.path}'?`,
+    description: "Only heads that were never used can be deleted. A used head can be deactivated instead.",
+    confirmLabel: "Delete", variant: "destructive",
+    onConfirm: () => doRemove(node),
+  });
+  const doRemove = async (node) => {
     try {
       await apiRequest({ url: `${EP.DELETE}${node.id}?projectCode=${encodeURIComponent(projectCode)}`, method: "DELETE" });
       toast.success("Head deleted");
@@ -598,6 +612,8 @@ export default function FundHeadsPage({ canEdit = false }) {
         <AdjustDialog head={adjusting} projectCode={projectCode} onClose={() => setAdjusting(null)}
           onSaved={() => { setAdjusting(null); changed(); }} />
       )}
+
+      <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
 
       {editor && (
         <Dialog open onOpenChange={(o) => !o && setEditor(null)}>
