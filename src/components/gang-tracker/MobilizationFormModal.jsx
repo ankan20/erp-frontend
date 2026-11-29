@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { History, Loader2, MessageSquare, Plus, Trash2, X } from "lucide-react";
+import { ClipboardList, History, Loader2, MessageSquare, X } from "lucide-react";
 import GangPicker from "./GangPicker";
 import ProjectPicker from "./ProjectPicker";
 import { MOB_STATUSES, MOB_STATUS_COLOR, autoMobStatus } from "@/lib/gangMobilization";
@@ -11,11 +11,18 @@ import { createdOnText } from "@/lib/createdOn";
 export const EMPTY_MOB = {
   gang: null, gangCode: "", leaderPhone: "", trade: "", contractor: "", site: "", originState: "",
   planned: "", actual: "", plannedReportDate: "", actualReportDate: "", status: "Auto", remarks: "",
-  changeNote: "", threadId: null,
-  // a new requirement is skill-wise: one line per skill (saved as one register row each)
-  lines: [{ skill: "", planned: "", actual: "" }],
+  skill: "", changeNote: "", threadId: null, requirementId: null,
 };
-export const emptyLine = (skill = "") => ({ skill, planned: "", actual: "" });
+
+/** Form fields that follow from picking a requirement: its site, skill, what is left to assign, its date. */
+export function fromRequirement(r, f = {}) {
+  if (!r) return { requirementId: null };
+  return {
+    requirementId: r.id, site: r.site, skill: r.skill,
+    planned: f.planned || (r.unassigned > 0 ? r.unassigned : r.required),
+    plannedReportDate: f.plannedReportDate || r.requiredBy || "",
+  };
+}
 
 /** Form prefilled from a Gang Tracker member: their gang if they lead one, else a new gang under them. */
 export function memberToMobForm(m) {
@@ -42,10 +49,6 @@ export function mobPayload(form) {
   const g = form.gang;
   const data = { ...form, gang: !g ? null : g.id ? { id: g.id } : { leaderName: g.leaderName, memberId: g.memberId } };
   if (g?.id) delete data.gangCode;
-  if (form.lines) {          // new skill-wise requirement
-    data.lines = form.lines.filter((l) => l.skill.trim() || l.planned);
-    delete data.planned; delete data.actual; delete data.skill;
-  } else delete data.lines;
   return data;
 }
 
@@ -55,7 +58,7 @@ export function mobToForm(r) {
     trade: r.trade || "", contractor: r.contractor || "", site: r.site || "", originState: r.originState || "",
     skill: r.skill || "", planned: r.planned ?? "", actual: r.actual ?? "", plannedReportDate: r.plannedReportDate || "",
     actualReportDate: r.actualReportDate || "", status: r.status || "Auto", remarks: r.remarks || "",
-    changeNote: "", threadId: null,
+    changeNote: "", threadId: null, requirementId: r.requirementId || null,
   };
 }
 
@@ -74,14 +77,13 @@ function Field({ label, required, children, className = "" }) {
   );
 }
 
-/** Add / edit one gang's mobilization against a site. */
 /**
- * Add / edit a requirement: one gang wanted at a site. The requirement changes over time,
- * so an edit asks why and shows every earlier change (`history`).
- * `leaderChoices` ({id, name}[]) offers quick picks, e.g. the people in a conversation.
+ * Assign a gang (or edit an assignment): which gang, against which requirement, how many
+ * of them, and when they report. Picking a requirement fixes the site and skill.
+ * `requirements`: requirements to choose from; `leaderChoices`: quick picks, e.g. the people in a conversation.
  */
 export default function MobilizationFormModal({ open, onClose, isEdit, form, setForm, saving, onSave, options = {},
-  history = null, leaderChoices = [], source = null }) {
+  history = null, leaderChoices = [], source = null, requirements = [] }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -92,14 +94,12 @@ export default function MobilizationFormModal({ open, onClose, isEdit, form, set
   if (!open) return null;
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? e.target.value : e }));
   const auto = autoMobStatus(form.planned, form.actual, form.plannedReportDate);
-  const multi = !!form.lines;
-  const linesOk = multi && form.lines.some((l) => l.skill.trim() && Number(l.planned) > 0)
-    && form.lines.every((l) => (!l.skill.trim() && !l.planned) || (l.skill.trim() && Number(l.planned) > 0));
-  const canSave = (multi ? linesOk : Number(form.planned) > 0) && form.site.trim() && form.gang?.leaderName;
-  const setLine = (i, k) => (e) => setForm((f) => ({ ...f, lines: f.lines.map((l, j) => (j === i ? { ...l, [k]: e.target.value } : l)) }));
-  const addLine = () => setForm((f) => ({ ...f, lines: [...f.lines, emptyLine()] }));
-  const dropLine = (i) => setForm((f) => ({ ...f, lines: f.lines.length > 1 ? f.lines.filter((_, j) => j !== i) : [emptyLine()] }));
-  const lineTotal = multi ? form.lines.reduce((t, l) => t + (Number(l.planned) || 0), 0) : 0;
+  const canSave = Number(form.planned) > 0 && form.site.trim() && form.gang?.leaderName && (form.skill || "").trim();
+  const req = requirements.find((r) => r.id === form.requirementId);
+  const pickReq = (e) => {
+    const r = requirements.find((x) => String(x.id) === e.target.value);
+    setForm((f) => ({ ...f, ...fromRequirement(r, f) }));
+  };
   const isNewGang = form.gang && !form.gang.id;
   // picking an existing gang fills its details from the Gang List
   const pickGang = (g) => setForm((f) => {
@@ -107,7 +107,7 @@ export default function MobilizationFormModal({ open, onClose, isEdit, form, set
       ...f, gang: g, gangCode: g.code || "", leaderPhone: g.leaderPhone || "", trade: g.trade || "",
       contractor: g.contractor || "", originState: g.originState || "",
     } : { ...f, gang: g, ...(f.gang?.id ? { gangCode: "", leaderPhone: "", trade: "", contractor: "", originState: "" } : {}) };
-    if (next.lines && next.trade && !next.lines[0].skill) next.lines = [{ ...next.lines[0], skill: next.trade }, ...next.lines.slice(1)];
+    if (!next.skill && !next.requirementId && next.trade) next.skill = next.trade;
     return next;
   });
 
@@ -121,7 +121,7 @@ export default function MobilizationFormModal({ open, onClose, isEdit, form, set
       <div className="bg-white rounded-xl border border-gray-200 shadow-xl w-full max-w-2xl my-8 flex flex-col">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <div>
-            <h2 className="text-sm font-bold text-gray-800">{isEdit ? "Edit requirement" : "New requirement"}</h2>
+            <h2 className="text-sm font-bold text-gray-800">{isEdit ? "Edit gang assignment" : "Assign gang"}</h2>
             {source && <p className="text-[11px] text-gray-500 mt-0.5 inline-flex items-center gap-1"><MessageSquare className="w-3 h-3" /> From conversation: {source}</p>}
           </div>
           <button onClick={onClose} title="Close (Esc)" className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600">
@@ -130,9 +130,26 @@ export default function MobilizationFormModal({ open, onClose, isEdit, form, set
         </div>
 
         <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Site / project" required className="sm:col-span-2">
-            <ProjectPicker value={form.site} onChange={set("site")} placeholder="Pick or type a site" buttonClassName="h-9 text-xs" />
+          <Field label="Against requirement" className="sm:col-span-2">
+            <select className={field} value={form.requirementId || ""} onChange={pickReq}>
+              <option value="">No requirement (site and skill typed below)</option>
+              {requirements.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.code} · {r.site} · {r.skill} · {r.required} needed{r.requiredBy ? ` by ${fmtDate(r.requiredBy)}` : ""} · {r.unassigned} not assigned
+                </option>
+              ))}
+            </select>
+            {req && (
+              <p className="text-[11px] text-gray-500 inline-flex items-center gap-1">
+                <ClipboardList className="w-3 h-3" /> {req.code}: {req.assigned} of {req.required} already assigned to gangs, {req.deployed} on site.
+              </p>
+            )}
           </Field>
+          {!req && (
+            <Field label="Site / project" required className="sm:col-span-2">
+              <ProjectPicker value={form.site} onChange={set("site")} placeholder="Pick or type a site" buttonClassName="h-9 text-xs" />
+            </Field>
+          )}
           <Field label="Gang leader" required className="sm:col-span-2">
             {leaderChoices.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mb-1">
@@ -176,50 +193,18 @@ export default function MobilizationFormModal({ open, onClose, isEdit, form, set
             <input className={field} list="mob-states" value={form.originState} onChange={set("originState")} placeholder="Bihar, Jharkhand…" />
             {list("mob-states", options.states)}
           </Field>
-          {multi ? (
-            <Field label="Skill-wise requirement" required className="sm:col-span-2">
-              <div className="border border-gray-200 rounded-lg overflow-hidden">
-                <table className="w-full text-xs">
-                  <thead className="bg-gray-50 text-[11px] text-gray-500 uppercase tracking-wide">
-                    <tr><th className="text-left font-semibold px-2 py-1.5">Skill</th><th className="text-left font-semibold px-2 py-1.5 w-28">Planned</th>
-                      <th className="text-left font-semibold px-2 py-1.5 w-28">Deployed</th><th className="w-9" /></tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {form.lines.map((l, i) => (
-                      <tr key={i}>
-                        <td className="p-1.5"><input className={field} list="mob-skills" value={l.skill} onChange={setLine(i, "skill")} placeholder="Mason, Helper, Carpenter…" /></td>
-                        <td className="p-1.5"><input className={field} type="number" min="0" value={l.planned} onChange={setLine(i, "planned")} /></td>
-                        <td className="p-1.5"><input className={field} type="number" min="0" value={l.actual} onChange={setLine(i, "actual")} placeholder="0" /></td>
-                        <td className="p-1.5 text-center">
-                          <button type="button" onClick={() => dropLine(i)} title="Remove this skill" className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" /></button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <div className="flex items-center justify-between px-2 py-1.5 bg-gray-50 border-t border-gray-100">
-                  <button type="button" onClick={addLine} className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> Add skill</button>
-                  <span className="text-[11px] text-gray-500">Total planned: <b className="text-gray-700 tabular-nums">{lineTotal}</b></span>
-                </div>
-              </div>
-              {list("mob-skills", options.skills)}
+          <Field label="Skill" required>
+            <input className={field} list="mob-skills" value={form.skill} onChange={set("skill")} disabled={!!req} />
+            {list("mob-skills", options.skills)}
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Manpower from this gang" required>
+              <input className={field} type="number" min="0" value={form.planned} onChange={set("planned")} />
             </Field>
-          ) : (
-            <>
-              <Field label="Skill" required>
-                <input className={field} list="mob-skills" value={form.skill} onChange={set("skill")} />
-                {list("mob-skills", options.skills)}
-              </Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Planned" required>
-                  <input className={field} type="number" min="0" value={form.planned} onChange={set("planned")} />
-                </Field>
-                <Field label="Deployed">
-                  <input className={field} type="number" min="0" value={form.actual} onChange={set("actual")} />
-                </Field>
-              </div>
-            </>
-          )}
+            <Field label="Deployed">
+              <input className={field} type="number" min="0" value={form.actual} onChange={set("actual")} />
+            </Field>
+          </div>
           <Field label="Planned reporting date">
             <input className={field} type="date" value={form.plannedReportDate} onChange={set("plannedReportDate")} />
           </Field>
@@ -235,7 +220,7 @@ export default function MobilizationFormModal({ open, onClose, isEdit, form, set
                   <button key={s} type="button" onClick={() => set("status")(s)}
                     className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs font-medium border transition ${on ? "bg-blue-600 border-blue-600 text-white" : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"}`}>
                     {s !== "Auto" && <span className="w-1.5 h-1.5 rounded-full" style={{ background: MOB_STATUS_COLOR[s] }} />}
-                    {s === "Auto" ? (multi ? "Auto (per skill)" : `Auto (${auto})`) : s}
+                    {s === "Auto" ? `Auto (${auto})` : s}
                   </button>
                 );
               })}
@@ -251,7 +236,7 @@ export default function MobilizationFormModal({ open, onClose, isEdit, form, set
           )}
           {isEdit && (
             <div className="sm:col-span-2">
-              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide mb-1 inline-flex items-center gap-1"><History className="w-3 h-3" /> Requirement history</p>
+              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide mb-1 inline-flex items-center gap-1"><History className="w-3 h-3" /> Assignment history</p>
               {history == null ? (
                 <p className="text-xs text-gray-400 inline-flex items-center gap-1.5"><Loader2 className="w-3 h-3 animate-spin" /> Loading…</p>
               ) : !history.length ? (
@@ -282,7 +267,7 @@ export default function MobilizationFormModal({ open, onClose, isEdit, form, set
           <button onClick={onClose} className="h-9 px-4 rounded-lg text-xs font-medium text-gray-600 border border-gray-300 bg-white hover:bg-gray-50">Cancel</button>
           <button onClick={onSave} disabled={saving || !canSave}
             className="h-9 px-4 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 inline-flex items-center gap-2">
-            {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{isEdit ? "Save changes" : "Create requirement"}
+            {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}{isEdit ? "Save changes" : "Assign gang"}
           </button>
         </div>
       </div>

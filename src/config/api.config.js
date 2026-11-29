@@ -950,6 +950,8 @@ export const API_ENDPOINTS = {
       MOBILIZATION:         "/hr/gang-tracker/mobilization",         // GET ?site&trade&status&search  ·  POST
       MOBILIZATION_ITEM:    "/hr/gang-tracker/mobilization/",        // /:id GET · PUT · DELETE
       MOBILIZATION_OPTIONS: "/hr/gang-tracker/mobilization/options", // GET sites / trades / contractors / states used + gangs
+      REQUIREMENTS:         "/hr/gang-tracker/mobilization/requirements",  // GET ?site&skill&open=1  ·  POST {site, lines:[{skill, required, requiredBy}]}
+      REQUIREMENT:          "/hr/gang-tracker/mobilization/requirements/", // /:id GET (with history) · PUT · DELETE
       GANGS:                "/hr/gang-tracker/gangs",                // GET ?trade&status&contractor&search  ·  POST
       GANG:                 "/hr/gang-tracker/gangs/",               // /:id GET (with history) · PUT · DELETE
     },

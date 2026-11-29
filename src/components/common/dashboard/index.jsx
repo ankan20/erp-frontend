@@ -149,6 +149,9 @@ export function TrackBars({ rows = [], selected, onSelect, color = "#2563eb", va
 
 // ─── stacked share bar with legend ──────────────────────────────────────────
 /** items: [{ key, label, value, color, sub }] — bar widths are value shares; legend rows filter. */
+// "1 gangs" → "1 gang": drop a plural "s" from the unit when the count is exactly 1
+const unitFor = (v, unit) => (unit && v === 1 && unit.endsWith("s") ? unit.slice(0, -1) : unit);
+
 export function ShareBar({ items = [], selected, onSelect, unit = "" }) {
   const total = items.reduce((s, i) => s + (i.value || 0), 0);
   if (!total) return <EmptyState />;
@@ -157,7 +160,7 @@ export function ShareBar({ items = [], selected, onSelect, unit = "" }) {
       <div className="flex h-7 rounded-lg overflow-hidden gap-0.5" role="img"
         aria-label={items.filter((i) => i.value).map((i) => `${i.label} ${i.value}`).join(", ")}>
         {items.filter((i) => i.value).map((i) => (
-          <div key={i.key} title={`${i.label}: ${fmtInt(i.value)}${unit ? " " + unit : ""} (${Math.round((i.value / total) * 100)}%)`}
+          <div key={i.key} title={`${i.label}: ${fmtInt(i.value)}${unit ? " " + unitFor(i.value, unit) : ""} (${Math.round((i.value / total) * 100)}%)`}
             className={`h-full transition-opacity ${selected && selected !== i.key ? "opacity-30" : ""}`}
             style={{ width: `${(i.value / total) * 100}%`, background: i.color }} />
         ))}
@@ -172,7 +175,7 @@ export function ShareBar({ items = [], selected, onSelect, unit = "" }) {
                 <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: i.color }} />
                 <span className="text-gray-700 font-medium">{i.label}</span>
                 <span className="ml-auto tabular-nums text-gray-500">
-                  <b className="text-gray-800">{fmtInt(i.value)}</b>{unit ? ` ${unit}` : ""}
+                  <b className="text-gray-800">{fmtInt(i.value)}</b>{unit ? ` ${unitFor(i.value, unit)}` : ""}
                   {i.sub && <span className="ml-2">{i.sub}</span>}
                 </span>
               </button>

@@ -9,7 +9,7 @@ import ConfirmDialog from "@/components/common/ConfirmDialog";
 import PersonPicker, { personPayload } from "./PersonPicker";
 import ThreadTimeline from "./ThreadTimeline";
 import ProjectPicker, { refreshGangProjects, useGangProjects } from "./ProjectPicker";
-import MobilizationFormModal, { EMPTY_MOB, emptyLine, leaderGang, mobPayload } from "./MobilizationFormModal";
+import MobilizationFormModal, { EMPTY_MOB, fromRequirement, leaderGang, mobPayload } from "./MobilizationFormModal";
 import {
   addDays, fmtDate, initials, inputCls, isClosed, personColor, todayStr,
   THREAD_STATUSES, THREAD_STATUS_STYLE,
@@ -249,27 +249,40 @@ export default function ConversationsPanel({ people, refreshPeople, memberFilter
   const [mobForm, setMobForm] = useState(null);
   const [mobOptions, setMobOptions] = useState({});
   const [mobSaving, setMobSaving] = useState(false);
-  async function openMobilize() {
-    const last = [...(detail.entries || [])].reverse().find((e) => e.member)?.member || detail.startedWith || detail.people?.[0];
-    let opts = mobOptions;
+  // Mobilize: assign the gang of a person in a conversation (the latest one talked to by default)
+  // against an open requirement — the one at the conversation's project if there is exactly one.
+  const [mobThread, setMobThread] = useState(null);
+  const [mobReqs, setMobReqs] = useState([]);
+  async function openMobilize(th) {
+    const last = [...(th.entries || [])].reverse().find((e) => e.member)?.member
+      || th.lastEntry?.member || th.startedWith || th.people?.[0];
+    let opts = mobOptions, open = [];
     try {
-      const r = await apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.MOBILIZATION_OPTIONS });
+      const [r, q] = await Promise.all([
+        apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.MOBILIZATION_OPTIONS }),
+        apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.REQUIREMENTS, params: { open: 1 } }),
+      ]);
       opts = r?.data || {};
+      open = q?.data || [];
       setMobOptions(opts);
     } catch { /* form still works, just without suggestions */ }
+    setMobReqs(open);
+    setMobThread(th);
     const g = last ? leaderGang(last, opts.gangs) : null;
+    const atSite = open.filter((r) => th.project && r.site === th.project);
     setMobForm({
-      ...EMPTY_MOB, threadId: detail.id, site: detail.project || "", gang: g,
+      ...EMPTY_MOB, threadId: th.id, site: th.project || "", gang: g,
       gangCode: g?.id ? g.code || "" : "", leaderPhone: g?.leaderPhone || last?.mobile || "",
       trade: g?.trade || last?.skill || "", contractor: g?.contractor || "", originState: g?.originState || "",
-      lines: [emptyLine(g?.trade || last?.skill || "")],
+      skill: g?.trade || last?.skill || "",
+      ...(atSite.length === 1 ? fromRequirement(atSite[0]) : {}),
     });
   }
   async function saveMobilize() {
     setMobSaving(true);
     try {
       await apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.MOBILIZATION, method: "POST", data: mobPayload(mobForm) });
-      toast.success(`Requirement created for ${mobForm.gang?.leaderName || "the gang"}`);
+      toast.success(`${mobForm.gang?.leaderName || "Gang"} assigned in Gang Mobilization`);
       setMobForm(null);
       refreshGangProjects();
       onMobilized?.();
@@ -413,6 +426,7 @@ export default function ConversationsPanel({ people, refreshPeople, memberFilter
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Next Follow-up</th>
                   <th className="px-4 py-3">Last Talk</th>
+                  <th className="px-4 py-3" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
@@ -434,6 +448,12 @@ export default function ConversationsPanel({ people, refreshPeople, memberFilter
                           </p>
                         </>
                       ) : <span className="text-gray-300 text-xs">—</span>}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button onClick={(e) => { e.stopPropagation(); openMobilize(th); }} title="Mobilize: assign this gang to a requirement"
+                        className="h-8 px-3 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-700 shadow-sm hover:bg-blue-50 hover:border-blue-200 hover:text-blue-700 inline-flex items-center gap-1.5">
+                        <Truck className="w-3.5 h-3.5" /> Mobilize
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -497,7 +517,7 @@ export default function ConversationsPanel({ people, refreshPeople, memberFilter
               </>
             ) : (
               <>
-                <button onClick={openMobilize} className={btnGhost} title="Create a requirement with a gang from this conversation"><Truck className="w-3.5 h-3.5" /> Mobilize gang</button>
+                <button onClick={() => openMobilize(detail)} className={btnGhost} title="Assign this conversation's gang to a requirement"><Truck className="w-3.5 h-3.5" /> Mobilize gang</button>
                 {!isClosed(detail.status) && <button onClick={() => quickClose("Done")} className={btnGhost}><Check className="w-3.5 h-3.5" /> Mark finished</button>}
                 <button onClick={() => setShowStep(true)} className={btnPrimary}>+ Log next talk</button>
               </>
@@ -524,7 +544,8 @@ export default function ConversationsPanel({ people, refreshPeople, memberFilter
 
       {mobForm && (
         <MobilizationFormModal open={!!mobForm} onClose={() => setMobForm(null)} isEdit={false} form={mobForm} setForm={setMobForm}
-          saving={mobSaving} onSave={saveMobilize} options={mobOptions} leaderChoices={detail?.people || []} source={detail?.topic} />
+          saving={mobSaving} onSave={saveMobilize} options={mobOptions} leaderChoices={mobThread?.people || []} source={mobThread?.topic}
+          requirements={mobReqs} />
       )}
       <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
     </>

@@ -108,3 +108,59 @@ export function bySkill(rows = []) {
     fillPct: s.planned ? Math.round((s.actual / s.planned) * 100) : 0,
   })).sort((a, b) => b.planned - a.planned);
 }
+
+// ── requirements (site · skill · manpower · by when) and how gangs fill them ──
+export const REQ_STATES = ["Open", "Partly assigned", "Gangs assigned", "Fulfilled"];
+export const REQ_STATE_COLOR = {
+  Open: "#ef4444",              // red-500: nobody assigned yet
+  "Partly assigned": "#f59e0b", // amber-500
+  "Gangs assigned": "#3b82f6",  // blue-500: covered by gangs, not all on site
+  Fulfilled: "#10b981",         // emerald-500
+};
+
+/** Adds daysLeft / overdue (not fulfilled past its date) to each requirement. */
+export function deriveReqs(reqs = [], today = todayStr()) {
+  const t = toDay(today);
+  return reqs.map((r) => {
+    const d = toDay(r.requiredBy);
+    const left = d == null ? null : Math.round((d - t) / 864e5);
+    return { ...r, daysLeft: left, overdue: r.state !== "Fulfilled" && left != null && left < 0 };
+  });
+}
+
+/**
+ * Per skill: requirement vs fulfilment. Manpower required / assigned to gangs / deployed,
+ * what is still unassigned and still short on site, and gangs on it (complete vs pending).
+ * `gangRows` are derived gang lines (deriveRows) so gang counts follow the same filters.
+ */
+export function skillFulfilment(reqs = [], gangRows = []) {
+  const m = new Map();
+  const get = (k) => {
+    if (!m.has(k)) m.set(k, { skill: k, requirements: 0, required: 0, assigned: 0, deployed: 0, unassigned: 0, overdueReqs: 0,
+      sites: new Set(), gangs: new Set(), gangsFull: new Set(), overdueGangs: new Set() });
+    return m.get(k);
+  };
+  reqs.forEach((r) => {
+    const s = get(r.skill || "—");
+    s.requirements += 1; s.required += r.required; s.unassigned += r.unassigned;
+    if (r.overdue) s.overdueReqs += 1;
+    if (r.site) s.sites.add(r.site);
+  });
+  gangRows.forEach((g) => {
+    const s = get(g.skill || g.trade || "—");
+    s.assigned += g.planned; s.deployed += g.actual;
+    s.gangs.add(g.gangId);
+    if (g.shortBy === 0) s.gangsFull.add(g.gangId);
+    if (g.daysLate > 0) s.overdueGangs.add(g.gangId);
+    if (g.site) s.sites.add(g.site);
+  });
+  return [...m.values()].map((s) => {
+    const base = s.required || s.assigned;
+    return {
+      ...s, sites: s.sites.size, gangs: s.gangs.size, gangsFull: s.gangsFull.size,
+      gangsShort: s.gangs.size - s.gangsFull.size, overdueGangs: s.overdueGangs.size,
+      short: Math.max(base - s.deployed, 0),
+      fillPct: base ? Math.round((s.deployed / base) * 100) : 0,
+    };
+  }).sort((a, b) => (b.required || b.assigned) - (a.required || a.assigned));
+}
