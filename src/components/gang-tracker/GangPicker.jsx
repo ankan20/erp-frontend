@@ -114,4 +114,4 @@ export default function GangPicker({ gangs = [], value, onChange, placeholder = 
 }
 
 // API payload for a picked gang: existing → {id}, new → {leaderName}
-export const gangPayload = (g) => (!g ? null : g.id ? { id: g.id } : { leaderName: g.leaderName });
+export const gangPayload = (g) => (!g ? null : g.id ? { id: g.id } : { leaderName: g.leaderName, memberId: g.memberId });

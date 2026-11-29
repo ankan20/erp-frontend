@@ -11,6 +11,25 @@ export const EMPTY_MOB = {
   planned: "", actual: "", plannedReportDate: "", actualReportDate: "", status: "Auto", remarks: "",
 };
 
+/** Form prefilled from a Gang Tracker member: their gang if they lead one, else a new gang under them. */
+export function memberToMobForm(m) {
+  const g = m.mobilization;
+  return {
+    ...EMPTY_MOB,
+    gang: g?.gangId ? { id: g.gangId, code: g.gangCode, leaderName: m.name, memberId: m.id }
+      : { leaderName: m.name, memberId: m.id, isNew: true },
+    gangCode: g?.gangCode || "", leaderPhone: m.mobile || "", trade: m.skill || "", site: m.site || "",
+  };
+}
+
+/** API body for a mobilization form. */
+export function mobPayload(form) {
+  const g = form.gang;
+  const data = { ...form, gang: !g ? null : g.id ? { id: g.id } : { leaderName: g.leaderName, memberId: g.memberId } };
+  if (g?.id) delete data.gangCode;
+  return data;
+}
+
 export function mobToForm(r) {
   return {
     gang: r.gang || null, gangCode: r.gang?.code || r.gangCode || "", leaderPhone: r.leaderPhone || "",
@@ -78,7 +97,7 @@ export default function MobilizationFormModal({ open, onClose, isEdit, form, set
             <GangPicker gangs={options.gangs || []} value={form.gang} onChange={pickGang} />
             <p className="text-[11px] text-gray-500">
               {isNewGang
-                ? <>A new gang under <b>{form.gang.leaderName}</b> will be added to the Gang List.</>
+                ? <>A new gang under <b>{form.gang.leaderName}</b> will be added to the Gang List{form.gang.memberId ? "" : ", and to Gang Tracker members"}.</>
                 : form.gang?.id
                   ? <>Gang {form.gang.code} from the Gang List. Changes to the details below update that gang.</>
                   : "Pick a gang from the Gang List, or type a new leader name to add a new gang."}

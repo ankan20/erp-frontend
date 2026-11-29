@@ -14,6 +14,9 @@ import { createdOnText } from "@/lib/createdOn";
 import MemberFormModal from "@/components/gang-tracker/MemberFormModal";
 import ProjectPicker, { refreshGangProjects } from "@/components/gang-tracker/ProjectPicker";
 import ConversationsPanel, { StepForm, emptyStep, stepPayload } from "@/components/gang-tracker/ConversationsPanel";
+import MobilizationPanel from "@/components/gang-tracker/MobilizationPanel";
+import GangListPanel from "@/components/gang-tracker/GangListPanel";
+import MobilizationFormModal, { memberToMobForm, mobPayload } from "@/components/gang-tracker/MobilizationFormModal";
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 function todayStr() {
@@ -113,6 +116,26 @@ function TalkCell({ talks, onClick }) {
   );
 }
 
+// what this member's gang has on site (they are its gang leader)
+function MobilizedCell({ mob, onClick }) {
+  if (!mob?.mobilizations) return <span className="text-gray-300 text-xs">—</span>;
+  const pct = mob.planned ? Math.round((mob.deployed / mob.planned) * 100) : 0;
+  const full = mob.planned && mob.deployed >= mob.planned;
+  return (
+    <button onClick={onClick} className="text-left min-w-[130px] group/mob" title="Open in Gang Mobilization">
+      <span className="flex items-center gap-2">
+        <span className="h-1.5 w-14 rounded-full bg-gray-200 overflow-hidden shrink-0">
+          <span className={`block h-full rounded-full ${full ? "bg-emerald-500" : mob.deployed ? "bg-amber-500" : "bg-gray-400"}`} style={{ width: `${Math.min(100, pct)}%` }} />
+        </span>
+        <span className="text-xs tabular-nums text-gray-700 group-hover/mob:text-blue-700"><b>{mob.deployed}</b> / {mob.planned}</span>
+      </span>
+      <span className="block text-[10px] text-gray-400 mt-0.5 truncate max-w-[180px]">
+        {mob.gangCode} · {mob.sites.length === 1 ? mob.sites[0] : `${mob.sites.length} sites`}
+      </span>
+    </button>
+  );
+}
+
 function FormRow({ children }) { return <div className="grid grid-cols-2 gap-3">{children}</div>; }
 function Field({ label, children, className = "" }) {
   return (
@@ -168,6 +191,40 @@ export default function GangTrackerPage() {
     } catch { /* picker just shows no suggestions */ }
   }, []);
   useEffect(() => { fetchPeople(); }, [fetchPeople]);
+
+  // open a tab from the URL (?tab=mobilization | gangs), so old Gang Mobilization / Gang List links land here
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    // read after mount (not in useState) so the server render and the first client render match
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (["members", "conv", "mobilization", "gangs"].includes(t)) setTab(t);
+  }, []);
+  const [mobReload, setMobReload] = useState(0);
+
+  // "Mobilize" from a member row: the member is the gang leader
+  const [mobModal, setMobModal]     = useState(false);
+  const [mobForm, setMobForm]       = useState(null);
+  const [mobSaving, setMobSaving]   = useState(false);
+  const [mobOptions, setMobOptions] = useState({});
+  function openMobilize(m) {
+    setMobForm(memberToMobForm(m));
+    setMobModal(true);
+    apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.MOBILIZATION_OPTIONS }).then((r) => setMobOptions(r?.data || {})).catch(() => {});
+  }
+  async function saveMobilize() {
+    setMobSaving(true);
+    try {
+      await apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.MOBILIZATION, method: "POST", data: mobPayload(mobForm) });
+      toast.success(`${mobForm.gang?.leaderName || "Gang"} added to Gang Mobilization`);
+      setMobModal(false);
+      setMobReload((n) => n + 1);
+      refreshGangProjects();
+      fetchMembers();
+    } catch (e) {
+      toast.error(e?.message || "Could not save");
+    }
+    setMobSaving(false);
+  }
 
   function showConversationsOf(m) {
     setMemberFilter({ id: m.id, name: m.name });
@@ -328,10 +385,11 @@ export default function GangTrackerPage() {
 
         {/* tabs */}
         <div className="inline-flex bg-white rounded-xl border border-gray-200 p-1 gap-1">
-          {[["members", "👷 Members", members.length], ["conv", "💬 Conversations", convCounts.open]].map(([k, l, n]) => (
+          {[["members", "👷 Members", members.length], ["conv", "💬 Conversations", convCounts.open],
+            ["mobilization", "🚚 Gang Mobilization"], ["gangs", "👥 Gang List"]].map(([k, l, n]) => (
             <button key={k} onClick={() => { setTab(k); if (k === "members") fetchMembers(); }}
               className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-2 ${tab === k ? "bg-blue-600 text-white" : "text-gray-600 hover:bg-gray-50"}`}>
-              {l}<span className={`text-[10px] px-1.5 rounded-full ${tab === k ? "bg-white/20" : "bg-gray-100 text-gray-500"}`}>{n}</span>
+              {l}{n != null && <span className={`text-[10px] px-1.5 rounded-full ${tab === k ? "bg-white/20" : "bg-gray-100 text-gray-500"}`}>{n}</span>}
             </button>
           ))}
         </div>
@@ -348,6 +406,13 @@ export default function GangTrackerPage() {
             <ConversationsPanel people={people} refreshPeople={() => { fetchPeople(); fetchMembers(); }}
               memberFilter={memberFilter} clearMemberFilter={() => setMemberFilter(null)} onCountsChange={setConvCounts} reloadKey={convReload} onOpenPerson={openProfile} />
         </div>
+
+        {tab === "mobilization" && (
+          <MobilizationPanel reloadKey={mobReload} onOpenGangs={() => setTab("gangs")} onChanged={fetchMembers} />
+        )}
+        {tab === "gangs" && (
+          <GangListPanel reloadKey={mobReload} onOpenMobilization={() => setTab("mobilization")} onChanged={() => { fetchMembers(); fetchPeople(); }} />
+        )}
 
         {tab === "members" && (<>
         {/* KPI row */}
@@ -419,6 +484,7 @@ export default function GangTrackerPage() {
                     <SortTh label="Member"    col="name"/>
                     <SortTh label="Skill"     col="skill"/>
                     <SortTh label="Status"    col="status"/>
+                    <th className="px-4 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wide" title="Workers deployed / planned for the gang this member leads">Mobilized</th>
                     <th className="px-4 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wide">Contact</th>
                     <SortTh label="Follow-up" col="followup"/>
                     <th className="px-4 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wide">Talk Status</th>
@@ -450,6 +516,7 @@ export default function GangTrackerPage() {
                           <StatusBadge status={m.status}/>
                           {m.site && <p className="text-[10px] text-gray-400 mt-1">📍 {m.site}</p>}
                         </td>
+                        <td className="px-4 py-3"><MobilizedCell mob={m.mobilization} onClick={() => setTab("mobilization")}/></td>
                         <td className="px-4 py-3">
                           {m.mobile
                             ? <a href={`tel:${m.mobile}`} className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1">📞 {m.mobile}</a>
@@ -472,6 +539,7 @@ export default function GangTrackerPage() {
                         <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{createdOnText(m)}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-1.5 justify-end">
+                            <button onClick={() => openMobilize(m)} className="w-9 h-9 rounded-lg border border-gray-200 bg-white text-lg flex items-center justify-center shadow-sm transition-colors hover:bg-emerald-100 hover:border-emerald-200" title={`Mobilize ${m.name}'s gang to a site`}>🚚</button>
                             <button onClick={() => showConversationsOf(m)} className="w-9 h-9 rounded-lg border border-gray-200 bg-white text-lg flex items-center justify-center shadow-sm transition-colors hover:bg-violet-100 hover:border-violet-200" title="Conversations with this person">💬</button>
                             <button onClick={() => openDetail(m.id)} className="w-9 h-9 rounded-lg border border-gray-200 bg-white text-lg flex items-center justify-center shadow-sm transition-colors hover:bg-blue-100 hover:border-blue-200" title="View & follow-up">📋</button>
                             <button onClick={() => openEdit(m)} className="w-9 h-9 rounded-lg border border-gray-200 bg-white text-lg flex items-center justify-center shadow-sm transition-colors hover:bg-amber-100 hover:border-amber-200" title="Edit">✏️</button>
@@ -609,6 +677,10 @@ export default function GangTrackerPage() {
             </FormRow>
           </div>
         </Modal>
+      )}
+      {mobForm && (
+        <MobilizationFormModal open={mobModal} onClose={() => setMobModal(false)} isEdit={false} form={mobForm} setForm={setMobForm}
+          saving={mobSaving} onSave={saveMobilize} options={mobOptions} />
       )}
       <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
     </HeaderWrapper>
