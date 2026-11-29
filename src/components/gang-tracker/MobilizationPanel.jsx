@@ -1,21 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, ClipboardList, Download, HardHat, Loader2, Pencil, Plus, Printer, Trash2, Truck } from "lucide-react";
+import { Check, ClipboardList, Download, HardHat, Info, Loader2, Pencil, Plus, Printer, Trash2, Truck } from "lucide-react";
 import { toast } from "sonner";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import DataTable from "@/components/common/DataTable";
 import {
-  ChartLegend, ChartSection, DotTimeline, FilterSelect, KpiCard, ShareBar, StatusPill, TrackBars, fmtNumber,
+  ChartLegend, ChartSection, DotTimeline, FilterSelect, HoverCard, KpiCard, SegmentBars, ShareBar, StatusPill, TrackBars, fmtNumber,
 } from "@/components/common/dashboard";
-import MobilizationFormModal, { EMPTY_MOB, fromRequirement, mobPayload, mobToForm } from "./MobilizationFormModal";
-import RequirementFormModal, { EMPTY_REQ, reqToForm } from "./RequirementFormModal";
+import MobilizationFormModal, { EMPTY_MOB, mobPayload, mobToForm } from "./MobilizationFormModal";
+import RequirementFormModal, { EMPTY_REQ, emptyReqLine, reqPayload, reqToForm } from "./RequirementFormModal";
 import { refreshGangProjects } from "./ProjectPicker";
 import { fmtDate, todayStr } from "./shared";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import {
-  MOB_STATUSES, MOB_STATUS_COLOR, REQ_STATES, REQ_STATE_COLOR, bySite, byStatus, deriveReqs, deriveRows, skillFulfilment, summarize,
+  MOB_STATUSES, MOB_STATUS_COLOR, REQ_STATES, REQ_STATE_COLOR, bySite, byStatus, deriveReqs, deriveRows, reqLines, skillFulfilment, summarize,
 } from "@/lib/gangMobilization";
 
 const EP = API_ENDPOINTS.HR.GANG_TRACKER;
@@ -37,15 +37,91 @@ function FillCell({ row }) {
 
 const cellInput = "h-7 rounded-md border border-gray-300 bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500";
 
-function Segmented({ value, onChange, items }) {
+// colours for "how far a skill is filled": on site / promised but not arrived / no gang yet
+const FILL_LEGEND = [
+  { key: "mobilised", label: "Mobilised", color: "#10b981" },
+  { key: "pending", label: "Pending (promised)", color: "#f59e0b" },
+  { key: "noGang", label: "No gang yet", color: "#fca5a5" },
+];
+const fillSegments = (x) => [
+  { key: "mobilised", value: x.deployed },
+  { key: "pending", value: Math.max((x.assigned || 0) - (x.deployed || 0), 0) },
+  { key: "noGang", value: x.unassigned || 0 },
+];
+
+/** One stacked line: mobilised · pending · no gang, out of what is needed. */
+function FillBar({ x, total }) {
+  const t = Math.max(total || 0, 1);
   return (
-    <div className="inline-flex shrink-0 rounded-lg border border-gray-200 bg-gray-50 p-0.5">
-      {items.map(([k, label]) => (
-        <button key={k} type="button" onClick={() => onChange(k)}
-          className={`px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap ${value === k ? "bg-white text-blue-700 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}>
-          {label}
-        </button>
+    <div className="h-2 rounded-full bg-gray-100 overflow-hidden flex">
+      {fillSegments(x).filter((g) => g.value > 0).map((g) => (
+        <div key={g.key} className="h-full" style={{ width: `${(g.value / t) * 100}%`, background: FILL_LEGEND.find((l) => l.key === g.key).color }} />
       ))}
+    </div>
+  );
+}
+
+/** Floating card for a requirement: each skill, how far it is filled, and which gangs fill it. */
+function RequirementBreakdown({ req }) {
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-semibold text-gray-800">{req.code} · {req.site}</p>
+        <StatusPill label={req.state} color={REQ_STATE_COLOR[req.state]} />
+      </div>
+      <p className="text-[11px] text-gray-500">
+        Needed {req.required}{req.requiredBy ? ` by ${fmtDate(req.requiredBy)}` : ""} · promised {req.assigned} · mobilised <b className="text-gray-700">{req.deployed}</b>
+      </p>
+      <ChartLegend items={FILL_LEGEND} />
+      <ul className="divide-y divide-gray-100 border-t border-gray-100">
+        {req.lines.map((l) => (
+          <li key={l.id} className="py-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="font-medium text-gray-800">{l.skill}</span>
+              <span className="tabular-nums text-gray-500"><b className="text-gray-800">{l.deployed}</b> / {l.required}
+                {l.pending > 0 && <span className="text-amber-700"> · {l.pending} pending</span>}
+                {l.unassigned > 0 && <span className="text-red-600"> · {l.unassigned} no gang</span>}
+              </span>
+            </div>
+            <div className="mt-1"><FillBar x={l} total={Math.max(l.required, l.assigned)} /></div>
+            {l.gangs.length > 0 && (
+              <p className="mt-1 text-[11px] text-gray-500">
+                {l.gangs.map((g) => `${g.gangId} ${g.gangLeader || ""}: ${g.actual}/${g.planned}`).join(" · ")}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Floating card for a skill across requirements. */
+function SkillCard({ s }) {
+  return (
+    <div className="space-y-2">
+      <p className="font-semibold text-gray-800">{s.skill}</p>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        {[["Required", s.required, "text-gray-800"], ["Promised", s.assigned, "text-gray-800"], ["Mobilised", s.deployed, "text-emerald-700"],
+          ["Pending", s.pendingPromised, "text-amber-700"], ["No gang yet", s.unassigned, "text-red-600"], ["Gangs", s.gangs, "text-gray-800"]].map(([l, v, c]) => (
+          <div key={l} className="rounded-lg bg-gray-50 py-1.5">
+            <p className={`text-sm font-bold tabular-nums ${c}`}>{fmtNumber(v)}</p>
+            <p className="text-[10px] text-gray-500 uppercase tracking-wide">{l}</p>
+          </div>
+        ))}
+      </div>
+      {s.gangList.length > 0 && (
+        <div>
+          <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide mb-1">Gangs (mobilised / promised)</p>
+          <ul className="space-y-0.5">
+            {s.gangList.map((g) => (
+              <li key={g.gangId} className="flex justify-between gap-2"><span>{g.gangId} · {g.gangLeader || "—"}</span><span className="tabular-nums"><b>{g.actual}</b> / {g.planned}</span></li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {s.reqCodes.length > 0 && <p className="text-[11px] text-gray-500">In {s.reqCodes.join(", ")}</p>}
+      <p className="text-[10px] text-gray-400">Click the bar to filter the page by this skill.</p>
     </div>
   );
 }
@@ -65,7 +141,6 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filters, setFilters] = useState({ site: "", skill: "", status: "" });
-  const [allocBy, setAllocBy] = useState("site");   // allocation chart: by site or by skill
   const [options, setOptions] = useState({});
 
   const [modal, setModal] = useState(false);
@@ -100,19 +175,23 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
   // ── derived numbers (follow the filters) ──
   const today = todayStr();
   const all = useMemo(() => deriveRows(rows, today), [rows, today]);
+  // requirements: one per site/date with many skill lines; numbers come from the lines in view
   const allReqs = useMemo(() => deriveReqs(reqs, today), [reqs, today]);
+  const allLines = useMemo(() => reqLines(allReqs), [allReqs]);
   const sites = useMemo(() => [...new Set([...all, ...allReqs].map((r) => r.site).filter(Boolean))].sort(), [all, allReqs]);
-  const skills = useMemo(() => [...new Set([...all, ...allReqs].map((r) => r.skill).filter(Boolean))].sort(), [all, allReqs]);
+  const skills = useMemo(() => [...new Set([...all, ...allLines].map((r) => r.skill).filter(Boolean))].sort(), [all, allLines]);
   const reqView = useMemo(() => allReqs.filter((r) =>
-    (!filters.site || r.site === filters.site) && (!filters.skill || r.skill === filters.skill)), [allReqs, filters]);
+    (!filters.site || r.site === filters.site) && (!filters.skill || r.skills.includes(filters.skill))), [allReqs, filters]);
+  const lineView = useMemo(() => allLines.filter((l) =>
+    (!filters.site || l.site === filters.site) && (!filters.skill || l.skill === filters.skill)), [allLines, filters]);
   const kr = useMemo(() => {
-    const sum = (f) => reqView.reduce((t, r) => t + f(r), 0);
+    const sum = (f) => lineView.reduce((t, r) => t + f(r), 0);
     return {
       count: reqView.length, required: sum((r) => r.required), assigned: sum((r) => r.assigned),
       unassigned: sum((r) => r.unassigned), open: reqView.filter((r) => r.unassigned > 0).length,
       overdue: reqView.filter((r) => r.overdue).length, fulfilled: reqView.filter((r) => r.state === "Fulfilled").length,
     };
-  }, [reqView]);
+  }, [reqView, lineView]);
   const view = useMemo(() => all.filter((r) =>
     (!filters.site || r.site === filters.site) &&
     (!filters.skill || r.skill === filters.skill) &&
@@ -120,7 +199,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
   const k = useMemo(() => summarize(view), [view]);
   const siteRows = useMemo(() => bySite(view), [view]);
   const statusRows = useMemo(() => byStatus(view), [view]);
-  const skillRows = useMemo(() => skillFulfilment(reqView, view), [reqView, view]);
+  const skillRows = useMemo(() => skillFulfilment(lineView, view), [lineView, view]);
   const achieved = kr.required ? Math.round((k.actual / kr.required) * 1000) / 10 : k.pct;
   const pending = useMemo(() => view.filter((r) => r.shortBy > 0)
     .sort((a, b) => b.daysLate - a.daysLate || (a.plannedReportDate || "").localeCompare(b.plannedReportDate || "")), [view]);
@@ -129,9 +208,16 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
 
   // ── add / edit / delete ──
   const [history, setHistory] = useState(null);
+  // Mobilize; from a requirement row, its site and date with a skill split of what still has no gang
   const openAssign = (req = null) => {
     setEditId(null); setHistory(null);
-    setForm({ ...EMPTY_MOB, site: filters.site || "", skill: filters.skill || "", ...fromRequirement(req) });
+    let extra = {};
+    if (req) {
+      const open = req.lines.filter((l) => l.unassigned > 0);
+      const lines = (open.length ? open : req.lines).map((l) => ({ skill: l.skill, planned: open.length ? l.unassigned : l.required, actual: "" }));
+      extra = { site: req.site, plannedReportDate: req.requiredBy || "", split: true, lines };
+    }
+    setForm({ ...EMPTY_MOB, site: filters.site || "", skill: filters.skill || "", ...extra });
     setModal(true);
   };
 
@@ -143,7 +229,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
   const [reqSaving, setReqSaving] = useState(false);
   const openNewReq = () => {
     setReqEditId(null);
-    setReqForm({ ...EMPTY_REQ, site: filters.site || "", lines: [{ skill: filters.skill || "", required: "", requiredBy: "" }] });
+    setReqForm({ ...EMPTY_REQ, site: filters.site || "", lines: [emptyReqLine(filters.skill || "")] });
     setReqModal(true);
   };
   const openEditReq = (r) => {
@@ -154,11 +240,10 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
     setReqSaving(true);
     try {
       if (reqEditId) {
-        await apiRequest({ url: EP.REQUIREMENT + reqEditId, method: "PUT", data: reqForm });
+        await apiRequest({ url: EP.REQUIREMENT + reqEditId, method: "PUT", data: reqPayload(reqForm) });
         toast.success("Requirement updated");
       } else {
-        const lines = reqForm.lines.filter((l) => l.skill.trim() || l.required);
-        const r = await apiRequest({ url: EP.REQUIREMENTS, method: "POST", data: { ...reqForm, lines } });
+        const r = await apiRequest({ url: EP.REQUIREMENTS, method: "POST", data: reqPayload(reqForm) });
         toast.success(r?.message || "Requirement created");
       }
       setReqModal(false);
@@ -169,7 +254,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
     setReqSaving(false);
   };
   const askDeleteReq = (r) => setConfirmDel({
-    title: "Delete requirement?", description: `${r.code} (${r.skill}, ${r.required} at ${r.site}) will be removed.`,
+    title: "Delete requirement?", description: `${r.code} at ${r.site} (${r.skills.join(", ")}) will be removed. Gangs already mobilised stay.`,
     confirmLabel: "Delete", variant: "destructive",
     onConfirm: async () => {
       try {
@@ -305,50 +390,53 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
     },
   ];
   const num = (cls) => function NumCell(v) { return <span className={v ? cls : "text-gray-400"}>{fmtNumber(v)}</span>; };
-  const skillCols = [
-    { header: "Skill", accessor: "skill" },
-    { header: "Requirements", accessor: "requirements", align: "right" },
-    { header: "Sites", accessor: "sites", align: "right" },
-    { header: "Required", accessor: "required", align: "right" },
-    { header: "Promised by gangs", accessor: "assigned", align: "right" },
-    { header: "No gang yet", accessor: "unassigned", align: "right", render: (x) => num("text-red-600 font-semibold")(x.unassigned) },
-    { header: "Mobilised", accessor: "deployed", align: "right" },
-    { header: "Pending", accessor: "pendingPromised", align: "right", render: (x) => num("text-amber-700 font-semibold")(x.pendingPromised) },
-    { header: "Short of requirement", accessor: "short", align: "right", render: (x) => num("text-gray-700")(x.short) },
-    { header: "Fill", accessor: "fillPct", render: (x) => <FillCell row={{ fillPct: x.fillPct, status: x.short ? (x.deployed ? "Partially Mobilized" : "Pending") : "Mobilized" }} /> },
-    { header: "Gangs", accessor: "gangs", align: "right" },
-    { header: "Gangs complete", accessor: "gangsFull", align: "right" },
-    { header: "Gangs pending", accessor: "gangsShort", align: "right" },
-  ];
   const reqCols = [
     { header: "Req.", accessor: "code" },
     { header: "Site", accessor: "site" },
-    { header: "Skill", accessor: "skill" },
+    {
+      header: "Skills", accessor: "skillsText", sortable: false,
+      render: (r) => (
+        <HoverCard content={<RequirementBreakdown req={r} />} width={380}>
+          <span className="inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap max-w-[260px]" title="Hover or click for the skill-wise breakdown">
+            <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 font-semibold border border-blue-100 shrink-0">
+              {r.lines.length} skill{r.lines.length === 1 ? "" : "s"} · {r.lines.filter((l) => l.short === 0).length} done
+            </span>
+            <span className="text-xs text-gray-600 truncate">{r.skills.join(", ")}</span>
+            <Info className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+          </span>
+        </HoverCard>
+      ),
+    },
     { header: "Required", accessor: "required", align: "right" },
     { header: "Required by", accessor: "requiredBy", render: (r) => (
       <span className={`tabular-nums ${r.overdue ? "text-red-600 font-semibold" : ""}`}>{fmtDate(r.requiredBy) || "—"}</span>
     ) },
-    { header: "Promised", accessor: "assigned", align: "right" },
-    { header: "Mobilised", accessor: "deployed", align: "right" },
-    { header: "Pending", accessor: "pendingPromised", align: "right", render: (r) => num("text-amber-700 font-semibold")(r.pendingPromised) },
-    { header: "No gang yet", accessor: "unassigned", align: "right", render: (r) => num("text-red-600 font-semibold")(r.unassigned) },
-    { header: "Gangs", accessor: "gangsText", render: (r) => r.gangsText || <span className="text-gray-400">None yet</span> },
+    { header: "Filled", accessor: "fillPct", sortable: false, render: (r) => (
+      <div className="min-w-[120px]">
+        <FillBar x={r} total={Math.max(r.required, r.assigned)} />
+        <p className="text-[10px] text-gray-500 mt-0.5 tabular-nums">
+          {r.deployed} mobilised{r.pending ? ` · ${r.pending} pending` : ""}{r.unassigned ? ` · ${r.unassigned} no gang` : ""}
+        </p>
+      </div>
+    ) },
+    { header: "Gangs", accessor: "gangCount", align: "right" },
     { header: "Status", accessor: "state", render: (r) => <StatusPill label={r.state} color={REQ_STATE_COLOR[r.state]} /> },
     { header: "Remarks", accessor: "remarks" },
     {
       header: "", accessor: "_act", sortable: false, filterable: false,
       render: (r) => (
         <span className="inline-flex gap-1">
-          <button type="button" title="Mobilize a gang for this requirement (site and skill prefilled)" onClick={(e) => { e.stopPropagation(); openAssign(r); }}
+          <button type="button" title="Mobilize a gang for this requirement (site, date and open skills prefilled)" onClick={(e) => { e.stopPropagation(); openAssign(r); }}
             className="h-7 px-2 rounded-md border border-gray-200 bg-white hover:bg-blue-50 text-blue-700 text-[11px] font-semibold inline-flex items-center gap-1"><Truck className="w-3.5 h-3.5" /> Mobilize</button>
-          <button type="button" title="Edit requirement" onClick={(e) => { e.stopPropagation(); openEditReq(r); }} className="p-1 rounded hover:bg-blue-50 text-blue-600"><Pencil className="w-3.5 h-3.5" /></button>
+          <button type="button" title="Edit requirement, add or change skills" onClick={(e) => { e.stopPropagation(); openEditReq(r); }} className="p-1 rounded hover:bg-blue-50 text-blue-600"><Pencil className="w-3.5 h-3.5" /></button>
           <button type="button" title="Delete requirement" onClick={(e) => { e.stopPropagation(); askDeleteReq(r); }} className="p-1 rounded hover:bg-red-50 text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>
         </span>
       ),
     },
   ];
   const reqRows = useMemo(() => reqView.map((r) => ({
-    ...r, gangsText: [...new Set(r.gangs.map((g) => g.gangId))].join(", "), pendingPromised: Math.max(r.assigned - r.deployed, 0),
+    ...r, skillsText: r.skills.join(", "), gangCount: r.gangs.length,
+    fillPct: r.required ? Math.round((r.deployed / r.required) * 100) : 0,
   })), [reqView]);
 
   const registerCols = [
@@ -436,8 +524,19 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
             <KpiCard id="kpi-pct" label="Requirement fulfilled" value={pct1(achieved)} meter={achieved} sub={`mobilised ÷ required · ${n(kr.fulfilled, "requirement")} done`} tone="gray" />
           </div>
 
+          <ChartSection id="skill-fulfilment" title="Skill-wise manpower"
+            hint="For each skill: mobilised, promised but not arrived, and still without a gang, against what is required. Hover a bar for the gangs; click to filter the page.">
+            <SegmentBars legend={FILL_LEGEND} unit="workers" selected={filters.skill} onSelect={setFilter("skill")}
+              renderCard={(row) => <SkillCard s={row.s} />}
+              rows={skillRows.map((x) => ({
+                key: x.skill, label: x.skill, s: x,
+                total: Math.max(x.required, x.assigned), segments: fillSegments(x),
+                right: <><b className="text-gray-800">{fmtNumber(x.deployed)}</b> / {fmtNumber(x.required || x.assigned)}{x.required ? "" : " promised"}</>,
+              }))} />
+          </ChartSection>
+
           <ChartSection id="requirements" title="Requirements"
-            hint={`The central list of what each site needs. Gangs mobilised to the same site and skill count towards it, earliest date first. ${kr.overdue ? `${n(kr.overdue, "requirement")} past the required date and not fulfilled. ` : ""}Click a row to edit it.`}
+            hint={`The central list: what each site needs, skill by skill. Gangs mobilised to the same site and skill fill it, earliest date first. ${kr.overdue ? `${n(kr.overdue, "requirement")} past the required date and not fulfilled. ` : ""}Hover the skills for the breakdown; click a row to edit or add skills.`}
             actions={<div className="hidden md:block"><ChartLegend items={REQ_STATES.map((x) => ({ label: x, color: REQ_STATE_COLOR[x] }))} /></div>}>
             {reqRows.length
               ? <DataTable columns={reqCols} data={reqRows} storageKey="gang-mobilization-requirements" onRowClick={openEditReq} />
@@ -445,22 +544,13 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
           </ChartSection>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            <ChartSection id="site-allocation" title={`${allocBy === "site" ? "Site" : "Skill"} allocation: mobilised vs ${allocBy === "site" ? "promised" : "required"}`}
-              hint={`Grey track is ${allocBy === "skill" ? "required" : "promised"} manpower, filled bar is mobilised. Select a ${allocBy} to filter the page.`}
-              actions={<Segmented value={allocBy} onChange={setAllocBy} items={[["site", "By site"], ["skill", "By skill"]]} />}>
-              {allocBy === "site" ? (
-                <TrackBars selected={filters.site} onSelect={setFilter("site")}
-                  rows={siteRows.map((s) => ({
-                    key: s.site, label: s.site, value: s.actual, total: s.planned,
-                    note: `${n(s.gangs, "gang")}${s.pending ? ` · ${fmtNumber(s.pending)} workers pending` : " · fully mobilized"}`,
-                  }))} />
-              ) : (
-                <TrackBars selected={filters.skill} onSelect={setFilter("skill")}
-                  rows={skillRows.map((s) => ({
-                    key: s.skill, label: s.skill, value: s.deployed, total: s.required || s.assigned,
-                    note: `${n(s.gangs, "gang")} (${s.gangsFull} complete)${s.unassigned ? ` · ${fmtNumber(s.unassigned)} not assigned` : ""}${s.short ? ` · ${fmtNumber(s.short)} short on site` : " · fulfilled"}`,
-                  }))} />
-              )}
+            <ChartSection id="site-allocation" title="Site allocation: mobilised vs promised"
+              hint="Grey track is promised manpower, filled bar is mobilised. Select a site to filter the page.">
+              <TrackBars selected={filters.site} onSelect={setFilter("site")}
+                rows={siteRows.map((x) => ({
+                  key: x.site, label: x.site, value: x.actual, total: x.planned,
+                  note: `${n(x.gangs, "gang")}${x.pending ? ` · ${fmtNumber(x.pending)} workers pending` : " · fully mobilized"}`,
+                }))} />
             </ChartSection>
 
             <ChartSection id="deployment-status" title="Deployment status"
@@ -490,13 +580,6 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
               }))} />
           </ChartSection>
 
-          <ChartSection id="skill-summary" title="Skill-wise fulfilment"
-            hint="Per skill: required, promised by gangs, mobilised and still pending, and the gangs on it. Select a row to filter the page by that skill.">
-            {skillRows.length
-              ? <DataTable columns={skillCols} data={skillRows} paginate={false} showCreatedOn={false} storageKey="gang-mobilization-skills"
-                  onRowClick={(s) => setFilter("skill")(filters.skill === s.skill ? "" : s.skill)} />
-              : <p className="py-6 text-center text-xs text-gray-400">No requirements in view.</p>}
-          </ChartSection>
 
           <ChartSection id="pending-mobilization" title="Pending mobilization"
             hint="Gangs with promised workers still to arrive, most overdue first. Enter how many are still pending and a remark, then Save (or press Enter).">

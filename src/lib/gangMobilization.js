@@ -118,7 +118,7 @@ export const REQ_STATE_COLOR = {
   Fulfilled: "#10b981",         // emerald-500
 };
 
-/** Adds daysLeft / overdue (not fulfilled past its date) to each requirement. */
+/** Adds daysLeft / overdue (not fulfilled past its date) to each requirement (one site, many skill lines). */
 export function deriveReqs(reqs = [], today = todayStr()) {
   const t = toDay(today);
   return reqs.map((r) => {
@@ -133,11 +133,16 @@ export function deriveReqs(reqs = [], today = todayStr()) {
  * what is still unassigned and still short on site, and gangs on it (complete vs pending).
  * `gangRows` are derived gang lines (deriveRows) so gang counts follow the same filters.
  */
+/** Requirement skill lines, each carrying its requirement's site, code and overdue flag. */
+export function reqLines(sets = []) {
+  return sets.flatMap((r) => (r.lines || []).map((l) => ({ ...l, site: r.site, code: r.code, overdue: r.overdue })));
+}
+
 export function skillFulfilment(reqs = [], gangRows = []) {
   const m = new Map();
   const get = (k) => {
     if (!m.has(k)) m.set(k, { skill: k, requirements: 0, required: 0, assigned: 0, deployed: 0, unassigned: 0, overdueReqs: 0,
-      sites: new Set(), gangs: new Set(), gangsFull: new Set(), overdueGangs: new Set() });
+      sites: new Set(), gangs: new Set(), gangsFull: new Set(), overdueGangs: new Set(), gangList: new Map(), reqCodes: new Set() });
     return m.get(k);
   };
   reqs.forEach((r) => {
@@ -145,11 +150,15 @@ export function skillFulfilment(reqs = [], gangRows = []) {
     s.requirements += 1; s.required += r.required; s.unassigned += r.unassigned;
     if (r.overdue) s.overdueReqs += 1;
     if (r.site) s.sites.add(r.site);
+    if (r.code) s.reqCodes.add(`${r.code} · ${r.site}`);
   });
   gangRows.forEach((g) => {
     const s = get(g.skill || g.trade || "—");
     s.assigned += g.planned; s.deployed += g.actual;
     s.gangs.add(g.gangId);
+    const gl = s.gangList.get(g.gangId) || { gangId: g.gangId, gangLeader: g.gangLeader, planned: 0, actual: 0 };
+    gl.planned += g.planned; gl.actual += g.actual;
+    s.gangList.set(g.gangId, gl);
     if (g.shortBy === 0) s.gangsFull.add(g.gangId);
     if (g.daysLate > 0) s.overdueGangs.add(g.gangId);
     if (g.site) s.sites.add(g.site);
@@ -158,6 +167,7 @@ export function skillFulfilment(reqs = [], gangRows = []) {
     const base = s.required || s.assigned;
     return {
       ...s, sites: s.sites.size, gangs: s.gangs.size, gangsFull: s.gangsFull.size,
+      gangList: [...s.gangList.values()].sort((a, b) => b.planned - a.planned), reqCodes: [...s.reqCodes],
       gangsShort: s.gangs.size - s.gangsFull.size, overdueGangs: s.overdueGangs.size,
       short: Math.max(base - s.deployed, 0),
       pendingPromised: Math.max(s.assigned - s.deployed, 0),

@@ -7,6 +7,8 @@
  *   <KpiCard label value unit sub tone meter />           headline number tile
  *   <ChartSection id title hint actions>…</ChartSection>   white card with heading
  *   <TrackBars rows selected onSelect />                    planned-vs-actual bars per row
+ *   <SegmentBars rows legend selected onSelect renderCard /> stacked bars per row (e.g. done / pending / open), hover card
+ *   <HoverCard content>trigger</HoverCard>                  floating panel on hover, pinned on click
  *   <ShareBar items selected onSelect />                    one stacked bar + clickable legend
  *   <DotTimeline lanes points />                            dots on a date axis, one lane per group
  *   <StatusPill label color />                              coloured status chip
@@ -144,6 +146,102 @@ export function TrackBars({ rows = [], selected, onSelect, color = "#2563eb", va
         );
       })}
     </ul>
+  );
+}
+
+// ─── floating card on hover / click ─────────────────────────────────────────
+/**
+ * Wraps a trigger; hovering shows `content` in a floating card next to it, clicking pins it
+ * open until you click elsewhere or press Esc. Position is fixed to the viewport, so it is not
+ * clipped by scrolling tables.
+ */
+export function HoverCard({ content, children, width = 340, className = "" }) {
+  const ref = useRef(null);
+  const cardRef = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const timer = useRef(null);
+
+  // position the card on the DOM node itself (no state, so no extra renders)
+  const place = () => {
+    const r = ref.current?.getBoundingClientRect();
+    const card = cardRef.current;
+    if (!r || !card) return;
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
+    const below = r.bottom + 6;
+    const h = card.offsetHeight;
+    const top = below + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 6) : below;
+    card.style.top = `${top}px`;
+    card.style.left = `${left}px`;
+  };
+  useLayoutEffect(() => { if (open) place(); });
+  useEffect(() => {
+    if (!pinned) return;
+    const close = (e) => !ref.current?.contains(e.target) && !cardRef.current?.contains(e.target) && (setPinned(false), setOpen(false));
+    const esc = (e) => e.key === "Escape" && (setPinned(false), setOpen(false));
+    document.addEventListener("mousedown", close);
+    window.addEventListener("keydown", esc);
+    window.addEventListener("scroll", place, true);
+    return () => { document.removeEventListener("mousedown", close); window.removeEventListener("keydown", esc); window.removeEventListener("scroll", place, true); };
+  });
+  const show = () => { clearTimeout(timer.current); setOpen(true); };
+  const hide = () => { if (!pinned) timer.current = setTimeout(() => setOpen(false), 120); };
+
+  return (
+    <span ref={ref} className={`inline-block ${className}`} onMouseEnter={show} onMouseLeave={hide}
+      onClick={(e) => { e.stopPropagation(); setPinned((p) => !p); setOpen(true); }}>
+      {children}
+      {open && (
+        <div ref={cardRef} onMouseEnter={show} onMouseLeave={hide} onClick={(e) => e.stopPropagation()} role="dialog"
+          className="fixed z-[70] bg-white rounded-xl border border-gray-200 shadow-xl p-3 text-xs text-gray-700 cursor-default"
+          style={{ top: 0, left: 0, width }}>
+          {content}
+        </div>
+      )}
+    </span>
+  );
+}
+
+// ─── stacked bars per row ───────────────────────────────────────────────────
+/**
+ * rows: [{ key, label, total, segments: [{ key, value }], note }]
+ * legend: [{ key, label, color }] — segment keys map to colours, in stacking order.
+ * Each row's bar is scaled to the largest total; segments stack left to right and any
+ * remainder of the row's total shows as an empty (grey) track. Hovering a row shows
+ * renderCard(row) in a floating card; clicking selects it (onSelect).
+ */
+export function SegmentBars({ rows = [], legend = [], selected, onSelect, renderCard, unit = "" }) {
+  const max = Math.max(1, ...rows.map((r) => Math.max(r.total || 0, (r.segments || []).reduce((t, x) => t + (x.value || 0), 0))));
+  const color = Object.fromEntries(legend.map((l) => [l.key, l.color]));
+  if (!rows.length) return <EmptyState />;
+  return (
+    <div className="flex flex-col gap-2">
+      <ChartLegend items={legend} />
+      <ul className="flex flex-col gap-1">
+        {rows.map((r) => {
+          const on = selected === r.key;
+          const bar = (
+            <button type="button" onClick={() => onSelect?.(on ? "" : r.key)} aria-pressed={on}
+              className={`w-full text-left rounded-lg px-2 py-1.5 transition ${on ? "bg-blue-50 ring-1 ring-blue-200" : "hover:bg-gray-50"}`}>
+              <div className="flex items-baseline justify-between gap-2 text-xs">
+                <span className="font-medium text-gray-700 truncate">{r.label}</span>
+                <span className="tabular-nums text-gray-500 shrink-0">{r.right}</span>
+              </div>
+              <div className="mt-1 h-3 rounded-full bg-gray-100 relative overflow-hidden" style={{ width: `${((r.total || 0) / max) * 100}%`, minWidth: "8%" }}>
+                <div className="absolute inset-0 flex">
+                  {(r.segments || []).filter((x) => x.value > 0).map((x) => (
+                    <div key={x.key} className="h-full first:rounded-l-full" style={{ width: `${(x.value / Math.max(r.total || 0, 1)) * 100}%`, background: color[x.key] }}
+                      title={`${legend.find((l) => l.key === x.key)?.label}: ${fmtInt(x.value)}${unit ? ` ${unit}` : ""}`} />
+                  ))}
+                </div>
+              </div>
+              {r.note && <p className="mt-1 text-[11px] text-gray-500">{r.note}</p>}
+            </button>
+          );
+          return <li key={r.key}>{renderCard ? <HoverCard content={renderCard(r)} className="w-full">{bar}</HoverCard> : bar}</li>;
+        })}
+      </ul>
+    </div>
   );
 }
 
