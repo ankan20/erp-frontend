@@ -944,6 +944,7 @@ export const API_ENDPOINTS = {
       FOLLOWUP: "/hr/gang-tracker/",         // /:id/followup POST
       SKILLS:   "/hr/gang-tracker/skills",   // GET
       PEOPLE:   "/hr/gang-tracker/people",   // GET ?search — light list for the person picker
+      BULK:     "/hr/gang-tracker/bulk",     // POST {rows, dryRun} — gang list upload from Excel / CSV
       THREADS:  "/hr/gang-tracker/threads",  // GET ?search&status(open|<status>)&project&memberId&due  ·  POST start
       THREAD:   "/hr/gang-tracker/threads/", // /:id GET · PUT (topic/project) · DELETE · /:id/entries POST
       THREAD_PROJECTS: "/hr/gang-tracker/threads/projects", // GET project names used before

@@ -6,8 +6,9 @@
  *
  *   <KpiCard label value unit sub tone meter />           headline number tile
  *   <ChartSection id title hint actions>…</ChartSection>   white card with heading
+ *   <TabbedSection tabs value onChange />                   one card, several tabbed views (keeps pages short)
  *   <TrackBars rows selected onSelect />                    planned-vs-actual bars per row
- *   <SegmentBars rows legend selected onSelect renderCard /> stacked bars per row (e.g. done / pending / open), hover card
+ *   <SegmentBars rows legend selected onSelect renderCard columns /> stacked bars per row (e.g. done / pending / open), hover card
  *   <HoverCard content>trigger</HoverCard>                  floating panel on hover, pinned on click
  *   <ShareBar items selected onSelect />                    one stacked bar + clickable legend
  *   <DotTimeline lanes points />                            dots on a date axis, one lane per group
@@ -33,12 +34,13 @@ const TONES = {
 };
 
 // ─── KPI tile ────────────────────────────────────────────────────────────────
-export function KpiCard({ id, label, value, unit, sub, tone = "gray", meter, loading = false }) {
+export function KpiCard({ id, label, value, unit, sub, tone = "gray", meter, loading = false, compact = false }) {
   const t = TONES[tone] || TONES.gray;
   return (
-    <div id={id} className={`rounded-xl border px-4 py-3 flex flex-col gap-1 min-w-0 ${t.box}`}>
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 truncate">{label}</p>
-      <p className={`text-2xl leading-8 font-bold tabular-nums ${t.num} ${loading ? "animate-pulse opacity-40" : ""}`}>
+    <div id={id} className={`rounded-xl border flex flex-col min-w-0 ${compact ? "px-3 py-2 gap-0.5" : "px-4 py-3 gap-1"} ${t.box}`}
+      title={compact && typeof sub === "string" ? `${label}: ${sub}` : undefined}>
+      <p className={`${compact ? "text-[10px]" : "text-[11px]"} font-semibold uppercase tracking-wide text-gray-500 truncate`}>{label}</p>
+      <p className={`${compact ? "text-lg leading-6" : "text-2xl leading-8"} font-bold tabular-nums ${t.num} ${loading ? "animate-pulse opacity-40" : ""}`}>
         {loading ? "—" : value}
         {unit && <span className="ml-1 text-xs font-medium text-gray-500">{unit}</span>}
       </p>
@@ -47,12 +49,44 @@ export function KpiCard({ id, label, value, unit, sub, tone = "gray", meter, loa
           <div className={`h-full rounded-full ${t.bar}`} style={{ width: `${Math.max(0, Math.min(100, meter))}%` }} />
         </div>
       )}
-      {sub && <p className="text-[11px] text-gray-500 truncate" title={typeof sub === "string" ? sub : undefined}>{sub}</p>}
+      {sub && <p className={`${compact ? "text-[10px]" : "text-[11px]"} text-gray-500 truncate`} title={typeof sub === "string" ? sub : undefined}>{sub}</p>}
     </div>
   );
 }
 
 // ─── section card ───────────────────────────────────────────────────────────
+/**
+ * A card with tabs instead of one section per thing, so a page stays short.
+ * tabs: [{ key, label, count, hint, actions, content }]; `value` / `onChange` control the open tab.
+ * Only the open tab's content is rendered.
+ */
+export function TabbedSection({ id, tabs = [], value, onChange, className = "" }) {
+  const cur = tabs.find((t) => t.key === value) || tabs[0];
+  if (!cur) return null;
+  return (
+    <section id={id} className={`bg-white rounded-xl border border-gray-200 min-w-0 ${className}`}>
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-2 px-3 pt-2 border-b border-gray-100" role="tablist">
+        {tabs.map((t) => {
+          const on = t.key === cur.key;
+          return (
+            <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => onChange?.(t.key)}
+              className={`relative px-3 py-2 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${on ? "text-blue-700" : "text-gray-500 hover:text-gray-800"}`}>
+              {t.label}
+              {t.count != null && <span className={`text-[10px] px-1.5 rounded-full tabular-nums ${on ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-500"}`}>{fmtInt(t.count)}</span>}
+              {on && <span className="absolute left-2 right-2 -bottom-px h-0.5 rounded-full bg-blue-600" />}
+            </button>
+          );
+        })}
+        {cur.actions && <div className="ml-auto pb-1">{cur.actions}</div>}
+      </div>
+      <div className="p-3">
+        {cur.hint && <p className="text-[11px] text-gray-500 mb-2">{cur.hint}</p>}
+        {cur.content}
+      </div>
+    </section>
+  );
+}
+
 export function ChartSection({ id, title, hint, actions, children, className = "" }) {
   return (
     <section id={id} className={`bg-white rounded-xl border border-gray-200 p-4 min-w-0 ${className}`} aria-label={title}>
@@ -210,14 +244,14 @@ export function HoverCard({ content, children, width = 340, className = "" }) {
  * remainder of the row's total shows as an empty (grey) track. Hovering a row shows
  * renderCard(row) in a floating card; clicking selects it (onSelect).
  */
-export function SegmentBars({ rows = [], legend = [], selected, onSelect, renderCard, unit = "" }) {
+export function SegmentBars({ rows = [], legend = [], selected, onSelect, renderCard, unit = "", columns = 1 }) {
   const max = Math.max(1, ...rows.map((r) => Math.max(r.total || 0, (r.segments || []).reduce((t, x) => t + (x.value || 0), 0))));
   const color = Object.fromEntries(legend.map((l) => [l.key, l.color]));
   if (!rows.length) return <EmptyState />;
   return (
     <div className="flex flex-col gap-2">
       <ChartLegend items={legend} />
-      <ul className="flex flex-col gap-1">
+      <ul className={`grid grid-cols-1 gap-x-6 gap-y-1 ${columns === 2 ? "lg:grid-cols-2" : ""}`}>
         {rows.map((r) => {
           const on = selected === r.key;
           const bar = (

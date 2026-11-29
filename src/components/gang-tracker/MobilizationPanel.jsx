@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import DataTable from "@/components/common/DataTable";
 import {
-  ChartLegend, ChartSection, DotTimeline, FilterSelect, HoverCard, KpiCard, SegmentBars, ShareBar, StatusPill, TrackBars, fmtNumber,
+  ChartLegend, DotTimeline, FilterSelect, HoverCard, KpiCard, SegmentBars, ShareBar, StatusPill, TabbedSection, TrackBars, fmtNumber,
 } from "@/components/common/dashboard";
 import MobilizationFormModal, { EMPTY_MOB, mobPayload, mobToForm } from "./MobilizationFormModal";
 import RequirementFormModal, { EMPTY_REQ, emptyReqLine, reqPayload, reqToForm } from "./RequirementFormModal";
@@ -141,6 +141,17 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filters, setFilters] = useState({ site: "", skill: "", status: "" });
+  // which list / chart tab is open; remembered per browser
+  const remembered = (k, d) => { try { return (typeof window !== "undefined" && localStorage.getItem(k)) || d; } catch { return d; } };
+  const [workTab, setWorkTabState] = useState("pending");
+  const [chartTab, setChartTabState] = useState("skills");
+  useEffect(() => {
+    // read after mount so the server render and the first client render match
+    setWorkTabState(remembered("gm.workTab", "pending")); setChartTabState(remembered("gm.chartTab", "skills"));
+  }, []);
+  const keep = (k, set) => (v) => { set(v); try { localStorage.setItem(k, v); } catch { /* private mode */ } };
+  const setWorkTab = keep("gm.workTab", setWorkTabState);
+  const setChartTab = keep("gm.chartTab", setChartTabState);
   const [options, setOptions] = useState({});
 
   const [modal, setModal] = useState(false);
@@ -469,38 +480,38 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
   return (
     <>
       <div className="space-y-3">
-        {/* heading + takeaway */}
-        <div className="bg-white rounded-xl border border-gray-200 px-4 py-3 flex flex-wrap items-start gap-3" id="header">
-          <div className="min-w-0 flex-1">
-            <h1 className="text-base font-bold text-gray-800">Labour Gang Mobilization</h1>
-            <p className="text-[11px] text-gray-500">Deployment status as of {fmtDate(today)} · {filters.site || "all project sites"}</p>
-            {(kr.count > 0 || k.gangs > 0) && (
-              <p className="text-xs text-gray-700 mt-1.5" id="takeaway">
-                <b>{fmtNumber(k.actual)}</b> of <b>{fmtNumber(kr.required)}</b> required workers are mobilised (<b>{pct1(achieved)}</b>).{" "}
-                <b className={kr.unassigned ? "text-red-600" : ""}>{fmtNumber(kr.unassigned)}</b> still have no gang assigned,{" "}
-                <b>{fmtNumber(k.pending)}</b> promised workers are still pending, and <b className={k.overdue ? "text-red-600" : ""}>{n(k.overdue, "gang")}</b> {k.overdue === 1 ? "is" : "are"} short past the reporting date.
-              </p>
+        {/* heading, takeaway, filters and actions in one compact bar */}
+        <div className="bg-white rounded-xl border border-gray-200 px-4 py-2.5" id="header">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-0 mr-auto">
+              <h1 className="text-sm font-bold text-gray-800 leading-5">Labour Gang Mobilization
+                <span className="ml-2 text-[11px] font-normal text-gray-500">as of {fmtDate(today)} · {filters.site || "all sites"}</span>
+              </h1>
+              {(kr.count > 0 || k.gangs > 0) && (
+                <p className="text-[11px] text-gray-600 truncate" id="takeaway" title="Mobilised against required, with what is still open">
+                  <b>{fmtNumber(k.actual)}</b>/<b>{fmtNumber(kr.required)}</b> mobilised ({pct1(achieved)}) ·{" "}
+                  <b className={kr.unassigned ? "text-red-600" : ""}>{fmtNumber(kr.unassigned)}</b> no gang ·{" "}
+                  <b className="text-amber-700">{fmtNumber(k.pending)}</b> pending ·{" "}
+                  <b className={k.overdue ? "text-red-600" : ""}>{n(k.overdue, "gang")}</b> overdue
+                </p>
+              )}
+            </div>
+            {onOpenGangs && <button onClick={onOpenGangs} className={ghostBtn} title="Active Gangs"><HardHat className="w-3.5 h-3.5" /><span className="hidden xl:inline">Active Gangs</span></button>}
+            <button onClick={exportCSV} disabled={!view.length} className={ghostBtn} title="Export CSV"><Download className="w-3.5 h-3.5" /><span className="hidden xl:inline">Export</span></button>
+            <button onClick={() => window.print()} className={ghostBtn} title="Print"><Printer className="w-3.5 h-3.5" /></button>
+            <button onClick={() => openAssign()} className={ghostBtn}><Truck className="w-3.5 h-3.5" /> Mobilize Gang</button>
+            <button onClick={openNewReq} className="bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5">
+              <Plus className="w-3.5 h-3.5" /> New Requirement
+            </button>
+          </div>
+          <div className="flex flex-wrap items-end gap-2 mt-2 pt-2 border-t border-gray-100" id="filters">
+            <FilterSelect label="Site" value={filters.site} options={sites} onChange={setFilter("site")} allLabel="All sites" />
+            <FilterSelect label="Skill" value={filters.skill} options={skills} onChange={setFilter("skill")} allLabel="All skills" />
+            <FilterSelect label="Status" value={filters.status} options={MOB_STATUSES} onChange={setFilter("status")} allLabel="All statuses" />
+            {anyFilter && (
+              <button onClick={() => setFilters({ site: "", skill: "", status: "" })} className="text-xs text-blue-600 hover:underline pb-2">Clear filters</button>
             )}
           </div>
-          {onOpenGangs && (
-            <button onClick={onOpenGangs} className={ghostBtn}><HardHat className="w-3.5 h-3.5" /> Active Gangs</button>
-          )}
-          <button onClick={exportCSV} disabled={!view.length} className={ghostBtn} title="Export CSV"><Download className="w-3.5 h-3.5" /> Export CSV</button>
-          <button onClick={() => window.print()} className={ghostBtn} title="Print"><Printer className="w-3.5 h-3.5" /></button>
-          <button onClick={() => openAssign()} className={ghostBtn}><Truck className="w-3.5 h-3.5" /> Mobilize Gang</button>
-          <button onClick={openNewReq} className="bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-4 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5">
-            <Plus className="w-3.5 h-3.5" /> New Requirement
-          </button>
-        </div>
-
-        {/* filters */}
-        <div className="bg-white rounded-xl border border-gray-200 px-4 py-3 flex flex-wrap items-end gap-3" id="filters">
-          <FilterSelect label="Project site" value={filters.site} options={sites} onChange={setFilter("site")} allLabel="All sites" />
-          <FilterSelect label="Skill" value={filters.skill} options={skills} onChange={setFilter("skill")} allLabel="All skills" />
-          <FilterSelect label="Deployment status" value={filters.status} options={MOB_STATUSES} onChange={setFilter("status")} allLabel="All statuses" />
-          {anyFilter && (
-            <button onClick={() => setFilters({ site: "", skill: "", status: "" })} className="text-xs text-blue-600 hover:underline pb-2">Clear filters</button>
-          )}
         </div>
 
         {error ? (
@@ -511,86 +522,95 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
           <div className="bg-white rounded-xl border border-gray-200 flex flex-col items-center justify-center py-20 text-gray-400 gap-2">
             <ClipboardList className="w-10 h-10 text-gray-300" strokeWidth={1.5} />
             <p className="text-sm font-medium">No requirements yet</p>
-            <p className="text-xs text-gray-400">Create a requirement: the site, each skill, how many workers and by when. Then assign gangs to it.</p>
+            <p className="text-xs text-gray-400">Create a requirement: the site, each skill, how many workers and by when. Then mobilize gangs to it.</p>
           </div>
         ) : (<>
-          {/* KPIs */}
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2" id="kpis">
-            <KpiCard id="kpi-required" label="Required manpower" value={fmtNumber(kr.required)} sub={`${n(kr.count, "requirement")} · ${n(skillRows.length, "skill")}`} tone="blue" />
-            <KpiCard id="kpi-unassigned" label="Not assigned to a gang" value={fmtNumber(kr.unassigned)} unit="workers" sub={`${n(kr.open, "requirement")} still open`} tone="red" />
-            <KpiCard id="kpi-assigned" label="Promised by gangs" value={fmtNumber(k.planned)} unit="workers" sub={`by ${n(k.gangs, "gang")}`} tone="gray" />
-            <KpiCard id="kpi-actual" label="Mobilised" value={fmtNumber(k.actual)} unit="workers" sub={`${n(k.gangsFull, "gang")} fully mobilised`} tone="emerald" />
-            <KpiCard id="kpi-pending" label="Pending (promised, not arrived)" value={fmtNumber(k.pending)} unit="workers" sub={`${n(k.gangsShort, "gang")} pending · ${k.overdue} overdue`} tone="amber" />
-            <KpiCard id="kpi-pct" label="Requirement fulfilled" value={pct1(achieved)} meter={achieved} sub={`mobilised ÷ required · ${n(kr.fulfilled, "requirement")} done`} tone="gray" />
+          {/* KPIs: one compact strip */}
+          <div className="grid grid-cols-3 md:grid-cols-6 gap-2" id="kpis">
+            <KpiCard compact id="kpi-required" label="Required" value={fmtNumber(kr.required)} sub={`${n(kr.count, "requirement")} · ${n(skillRows.length, "skill")}`} tone="blue" />
+            <KpiCard compact id="kpi-unassigned" label="No gang yet" value={fmtNumber(kr.unassigned)} sub={`${n(kr.open, "requirement")} still open`} tone="red" />
+            <KpiCard compact id="kpi-assigned" label="Promised" value={fmtNumber(k.planned)} sub={`by ${n(k.gangs, "gang")}`} tone="gray" />
+            <KpiCard compact id="kpi-actual" label="Mobilised" value={fmtNumber(k.actual)} sub={`${n(k.gangsFull, "gang")} fully mobilised`} tone="emerald" />
+            <KpiCard compact id="kpi-pending" label="Pending" value={fmtNumber(k.pending)} sub={`${n(k.gangsShort, "gang")} pending · ${k.overdue} overdue`} tone="amber" />
+            <KpiCard compact id="kpi-pct" label="Fulfilled" value={pct1(achieved)} meter={achieved} sub={`mobilised ÷ required · ${n(kr.fulfilled, "requirement")} done`} tone="gray" />
           </div>
 
-          <ChartSection id="skill-fulfilment" title="Skill-wise manpower"
-            hint="For each skill: mobilised, promised but not arrived, and still without a gang, against what is required. Hover a bar for the gangs; click to filter the page.">
-            <SegmentBars legend={FILL_LEGEND} unit="workers" selected={filters.skill} onSelect={setFilter("skill")}
-              renderCard={(row) => <SkillCard s={row.s} />}
-              rows={skillRows.map((x) => ({
-                key: x.skill, label: x.skill, s: x,
-                total: Math.max(x.required, x.assigned), segments: fillSegments(x),
-                right: <><b className="text-gray-800">{fmtNumber(x.deployed)}</b> / {fmtNumber(x.required || x.assigned)}{x.required ? "" : " promised"}</>,
-              }))} />
-          </ChartSection>
+          {/* work: the lists people act on, one tab each */}
+          <TabbedSection id="work" value={workTab} onChange={setWorkTab} tabs={[
+            {
+              key: "pending", label: "Pending mobilization", count: pending.length,
+              hint: "Promised workers still to arrive, most overdue first. Enter how many are still pending and a remark, then Save (or press Enter).",
+              content: pending.length
+                ? <DataTable columns={pendingCols} data={pending} paginate={false} showCreatedOn={false} storageKey="gang-mobilization-pending" onRowClick={openEdit} />
+                : <p className="py-6 text-center text-xs text-gray-400">Every gang in view is at full strength.</p>,
+            },
+            {
+              key: "requirements", label: "Requirements", count: reqRows.length,
+              hint: `What each site needs, skill by skill; gangs at the same site and skill fill it, earliest date first.${kr.overdue ? ` ${n(kr.overdue, "requirement")} past the required date.` : ""} Hover the skills for the breakdown; click a row to edit or add skills.`,
+              actions: <div className="hidden lg:block"><ChartLegend items={REQ_STATES.map((x) => ({ label: x, color: REQ_STATE_COLOR[x] }))} /></div>,
+              content: reqRows.length
+                ? <DataTable columns={reqCols} data={reqRows} storageKey="gang-mobilization-requirements" onRowClick={openEditReq} />
+                : <p className="py-6 text-center text-xs text-gray-400">No requirements in view.</p>,
+            },
+            {
+              key: "gangs", label: "Gang mobilizations", count: view.length,
+              hint: "One line per gang, site and skill. Click a row to edit it.",
+              content: <DataTable columns={registerCols} data={view} storageKey="gang-mobilization-register" onRowClick={openEdit} />,
+            },
+          ]} />
 
-          <ChartSection id="requirements" title="Requirements"
-            hint={`The central list: what each site needs, skill by skill. Gangs mobilised to the same site and skill fill it, earliest date first. ${kr.overdue ? `${n(kr.overdue, "requirement")} past the required date and not fulfilled. ` : ""}Hover the skills for the breakdown; click a row to edit or add skills.`}
-            actions={<div className="hidden md:block"><ChartLegend items={REQ_STATES.map((x) => ({ label: x, color: REQ_STATE_COLOR[x] }))} /></div>}>
-            {reqRows.length
-              ? <DataTable columns={reqCols} data={reqRows} storageKey="gang-mobilization-requirements" onRowClick={openEditReq} />
-              : <p className="py-6 text-center text-xs text-gray-400">No requirements in view.</p>}
-          </ChartSection>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            <ChartSection id="site-allocation" title="Site allocation: mobilised vs promised"
-              hint="Grey track is promised manpower, filled bar is mobilised. Select a site to filter the page.">
-              <TrackBars selected={filters.site} onSelect={setFilter("site")}
-                rows={siteRows.map((x) => ({
-                  key: x.site, label: x.site, value: x.actual, total: x.planned,
-                  note: `${n(x.gangs, "gang")}${x.pending ? ` · ${fmtNumber(x.pending)} workers pending` : " · fully mobilized"}`,
-                }))} />
-            </ChartSection>
-
-            <ChartSection id="deployment-status" title="Deployment status"
-              hint="Share of gang assignments in each status, with their manpower. Select a status to filter.">
-              <ShareBar unit="assignments" selected={filters.status} onSelect={setFilter("status")}
-                items={statusRows.map((s) => ({
-                  key: s.status, label: s.status, value: s.gangs, color: MOB_STATUS_COLOR[s.status],
-                  sub: `· ${fmtNumber(s.planned)} workers`,
-                }))} />
-            </ChartSection>
-          </div>
-
-          <ChartSection id="reporting-timeline" title="Reporting dates by site"
-            hint="Each dot is a gang at its reporting date; dot size is promised manpower. A line runs on to the actual reporting date where the gang arrived late."
-            actions={<div className="hidden md:block"><ChartLegend items={MOB_STATUSES.map((s) => ({ label: s, color: MOB_STATUS_COLOR[s] }))} /></div>}>
-            <div className="md:hidden mb-2"><ChartLegend items={MOB_STATUSES.map((s) => ({ label: s, color: MOB_STATUS_COLOR[s] }))} /></div>
-            <DotTimeline today={today} sizeLabel="workers planned"
-              lanes={siteRows.map((s) => s.site)}
-              points={view.filter((r) => r.plannedReportDate).map((r) => ({
-                key: r.id, lane: r.site || "—", date: r.plannedReportDate, endDate: r.actualReportDate,
-                size: r.planned, color: MOB_STATUS_COLOR[r.status] || "#9ca3af",
-                title: `${r.gangId} · ${r.gangLeader || "—"} · ${r.skill || ""}`,
-                lines: [
-                  `Planned ${fmtDate(r.plannedReportDate)}${r.actualReportDate ? ` · arrived ${fmtDate(r.actualReportDate)}` : ""}`,
-                  `${r.actual} / ${r.planned} deployed · ${r.status} · ${r.dueText}`,
-                ],
-              }))} />
-          </ChartSection>
-
-
-          <ChartSection id="pending-mobilization" title="Pending mobilization"
-            hint="Gangs with promised workers still to arrive, most overdue first. Enter how many are still pending and a remark, then Save (or press Enter).">
-            {pending.length
-              ? <DataTable columns={pendingCols} data={pending} paginate={false} showCreatedOn={false} storageKey="gang-mobilization-pending" onRowClick={openEdit} />
-              : <p className="py-6 text-center text-xs text-gray-400">Every gang in view is at full strength.</p>}
-          </ChartSection>
-
-          <ChartSection id="gang-register" title="Gang mobilizations" hint={`${n(view.length, "line")} shown · one line per gang, site and skill`}>
-            <DataTable columns={registerCols} data={view} storageKey="gang-mobilization-register" onRowClick={openEdit} />
-          </ChartSection>
+          {/* insights: the charts, one tab each */}
+          <TabbedSection id="insights" value={chartTab} onChange={setChartTab} tabs={[
+            {
+              key: "skills", label: "Skill-wise manpower", count: skillRows.length,
+              hint: "Mobilised, promised but not arrived, and still without a gang, against what is required. Hover a bar for the gangs; click to filter.",
+              content: (
+                <SegmentBars columns={2} legend={FILL_LEGEND} unit="workers" selected={filters.skill} onSelect={setFilter("skill")}
+                  renderCard={(row) => <SkillCard s={row.s} />}
+                  rows={skillRows.map((x) => ({
+                    key: x.skill, label: x.skill, s: x,
+                    total: Math.max(x.required, x.assigned), segments: fillSegments(x),
+                    right: <><b className="text-gray-800">{fmtNumber(x.deployed)}</b> / {fmtNumber(x.required || x.assigned)}{x.required ? "" : " promised"}</>,
+                  }))} />
+              ),
+            },
+            {
+              key: "sites", label: "Sites & status", count: siteRows.length,
+              hint: "Left: promised (grey) vs mobilised per site. Right: gang lines by status. Click a site or status to filter.",
+              content: (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <TrackBars selected={filters.site} onSelect={setFilter("site")}
+                    rows={siteRows.map((x) => ({
+                      key: x.site, label: x.site, value: x.actual, total: x.planned,
+                      note: `${n(x.gangs, "gang")}${x.pending ? ` · ${fmtNumber(x.pending)} workers pending` : " · fully mobilized"}`,
+                    }))} />
+                  <ShareBar unit="assignments" selected={filters.status} onSelect={setFilter("status")}
+                    items={statusRows.map((x) => ({
+                      key: x.status, label: x.status, value: x.gangs, color: MOB_STATUS_COLOR[x.status],
+                      sub: `· ${fmtNumber(x.planned)} workers`,
+                    }))} />
+                </div>
+              ),
+            },
+            {
+              key: "timeline", label: "Reporting dates",
+              hint: "Each dot is a gang at its reporting date; size is promised manpower. A line runs to the actual date where it arrived late.",
+              actions: <div className="hidden lg:block"><ChartLegend items={MOB_STATUSES.map((x) => ({ label: x, color: MOB_STATUS_COLOR[x] }))} /></div>,
+              content: (
+                <DotTimeline today={today} sizeLabel="workers promised"
+                  lanes={siteRows.map((x) => x.site)}
+                  points={view.filter((r) => r.plannedReportDate).map((r) => ({
+                    key: r.id, lane: r.site || "—", date: r.plannedReportDate, endDate: r.actualReportDate,
+                    size: r.planned, color: MOB_STATUS_COLOR[r.status] || "#9ca3af",
+                    title: `${r.gangId} · ${r.gangLeader || "—"} · ${r.skill || ""}`,
+                    lines: [
+                      `Reporting ${fmtDate(r.plannedReportDate)}${r.actualReportDate ? ` · arrived ${fmtDate(r.actualReportDate)}` : ""}`,
+                      `${r.actual} / ${r.planned} mobilised · ${r.status} · ${r.dueText}`,
+                    ],
+                  }))} />
+              ),
+            },
+          ]} />
         </>)}
       </div>
 

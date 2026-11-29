@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CircleAlert, ClipboardList, Download, HardHat, Loader2, MapPin, MessageCircle, MessageSquare, Pencil, Phone, Plus, Trash2, Truck, Users, X } from "lucide-react";
+import { AlertTriangle, CircleAlert, ClipboardList, Download, HardHat, Loader2, MapPin, MessageCircle, MessageSquare, Pencil, Phone, Plus, Trash2, Truck, Upload, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import HeaderWrapper from "@/components/layout/HeaderWrapper";
@@ -16,6 +16,8 @@ import ProjectPicker, { refreshGangProjects } from "@/components/gang-tracker/Pr
 import ConversationsPanel, { StepForm, emptyStep, stepPayload } from "@/components/gang-tracker/ConversationsPanel";
 import MobilizationPanel from "@/components/gang-tracker/MobilizationPanel";
 import GangListPanel from "@/components/gang-tracker/GangListPanel";
+import GangBulkUpload from "@/components/gang-tracker/GangBulkUpload";
+import ActionMenu from "@/components/common/ActionMenu";
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 function todayStr() {
@@ -239,6 +241,7 @@ export default function GangTrackerPage() {
     if (["members", "conv", "mobilization", "gangs"].includes(t)) setTab(t);
   }, []);
   const [mobReload, setMobReload] = useState(0);
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   function showConversationsOf(m) {
     setMemberFilter({ id: m.id, name: m.name });
@@ -476,6 +479,10 @@ export default function GangTrackerPage() {
               className="border border-gray-300 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors inline-flex items-center gap-1.5">
               <Download className="w-3.5 h-3.5"/> Export CSV
             </button>
+            <button onClick={() => setBulkOpen(true)}
+              className="border border-gray-300 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors inline-flex items-center gap-1.5">
+              <Upload className="w-3.5 h-3.5"/> Bulk Upload
+            </button>
             <button onClick={openAdd}
               className="bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors inline-flex items-center gap-1.5">
               <Plus className="w-3.5 h-3.5"/> Add Gang Leader
@@ -555,10 +562,12 @@ export default function GangTrackerPage() {
                         <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{createdOnText(m)}</td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-1.5 justify-end">
-                            <button onClick={() => showConversationsOf(m)} className="w-9 h-9 rounded-lg border border-gray-200 bg-white flex items-center justify-center shadow-sm transition-colors text-violet-600 hover:bg-violet-50 hover:border-violet-200" title="Conversations with this person"><MessageSquare className="w-4 h-4"/></button>
-                            <button onClick={() => openDetail(m.id)} className="w-9 h-9 rounded-lg border border-gray-200 bg-white flex items-center justify-center shadow-sm transition-colors text-blue-600 hover:bg-blue-50 hover:border-blue-200" title="View & follow-up"><ClipboardList className="w-4 h-4"/></button>
-                            <button onClick={() => openEdit(m)} className="w-9 h-9 rounded-lg border border-gray-200 bg-white flex items-center justify-center shadow-sm transition-colors text-amber-600 hover:bg-amber-50 hover:border-amber-200" title="Edit"><Pencil className="w-4 h-4"/></button>
-                            <button onClick={() => deleteMember(m.id, m.name)} className="w-9 h-9 rounded-lg border border-gray-200 bg-white flex items-center justify-center shadow-sm transition-colors text-red-500 hover:bg-red-50 hover:border-red-200" title="Delete"><Trash2 className="w-4 h-4"/></button>
+                            <ActionMenu label={`Actions for ${m.name}`} items={[
+                              { label: "Conversations", icon: MessageSquare, onClick: () => showConversationsOf(m) },
+                              { label: "View & follow-up", icon: ClipboardList, onClick: () => openDetail(m.id) },
+                              { label: "Edit", icon: Pencil, onClick: () => openEdit(m) },
+                              { label: "Delete", icon: Trash2, tone: "danger", onClick: () => deleteMember(m.id, m.name) },
+                            ]} />
                           </div>
                         </td>
                       </tr>
@@ -693,6 +702,7 @@ export default function GangTrackerPage() {
           </div>
         </Modal>
       )}
+      <GangBulkUpload open={bulkOpen} onClose={() => setBulkOpen(false)} onDone={() => { fetchMembers(); fetchPeople(); }} />
       <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
     </HeaderWrapper>
   );
