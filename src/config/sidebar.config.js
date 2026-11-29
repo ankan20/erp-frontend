@@ -596,6 +596,12 @@ export const sidebarConfig = [
             permissionKey: "bank_statement",
           },
           {
+            title: "Fund Heads",
+            path: "/finance-management/account/fund-heads",
+            activePaths: ["/finance-management/account/fund-heads"],
+            permissionKey: "fund_head",
+          },
+          {
             title: "Ledger View",
             path: "/finance-management/account/ledger",
             activePaths: ["/finance-management/account/ledger"],
