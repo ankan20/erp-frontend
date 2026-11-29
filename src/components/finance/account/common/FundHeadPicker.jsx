@@ -238,10 +238,34 @@ function HeadNode({ node, depth, direction, amount, selectedId, expanded, toggle
   );
 }
 
+// switch "change head after submit / approval" — read once per page load
+let _changeSettingPromise = null;
+export function fetchFundHeadSettings(force = false) {
+  if (!_changeSettingPromise || force) {
+    _changeSettingPromise = apiRequest({ url: EP.SETTINGS, method: "GET" })
+      .then((r) => r.data || {}).catch(() => ({}));
+  }
+  return _changeSettingPromise;
+}
+
 export default function FundHeadPicker({
   bankCashId, amount, value, valueLabel, onChange, direction = "out", disabled, projectCode, error,
+  lockedDoc,   // { sourceType: "bill_payment" | "sale_receipt", sourceId } — saved document; lets the head change while locked
 }) {
   const [open, setOpen] = useState(false);
+  const [changeAllowed, setChangeAllowed] = useState(false);
+  const [changing, setChanging] = useState(false);
+
+  useEffect(() => {
+    if (!disabled || !lockedDoc?.sourceId) return;
+    let live = true;
+    fetchFundHeadSettings().then((d) => { if (live) setChangeAllowed(!!d.changeHeadAfterSubmit); });
+    return () => { live = false; };
+  }, [disabled, lockedDoc?.sourceId]);
+
+  // locked form, saved document, switch on → only the head can still be changed (saved at once)
+  const lockedChange = !!disabled && !!lockedDoc?.sourceId && changeAllowed;
+  const fieldDisabled = !!disabled && !lockedChange;
   const [loading, setLoading] = useState(false);
   const [confirm, setConfirm] = useState(null);
   const [tree, setTree] = useState([]);
@@ -285,7 +309,21 @@ export default function FundHeadPicker({
   const flat = useMemo(() => flatten(tree), [tree]);
   const toggle = (id) => setExpanded((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
-  const pick = (node) => {
+  const pick = async (node) => {
+    if (lockedChange) {
+      if (node.id === value) { setOpen(false); return; }
+      setChanging(true);
+      try {
+        const res = await apiRequest({ url: EP.CHANGE_HEAD, method: "POST", data: {
+          projectCode, sourceType: lockedDoc.sourceType, sourceId: lockedDoc.sourceId, fundHeadId: node.id } });
+        toast.success(`Fund head changed to '${res.data?.fundHead || node.path}'`);
+      } catch (e) {
+        toast.error(e?.message || "Could not change the fund head");
+        setChanging(false);
+        return;
+      }
+      setChanging(false);
+    }
     setLabel(node.path);
     onChange?.(node.id, node.path);
     setOpen(false);
@@ -296,18 +334,24 @@ export default function FundHeadPicker({
   return (
     <div className="flex-1">
       <div className="flex items-center gap-1">
-        <button type="button" disabled={disabled || !bankCashId} onClick={() => setOpen(true)}
+        <button type="button" disabled={fieldDisabled || !bankCashId || changing} onClick={() => setOpen(true)}
           className={`flex h-[30px] flex-1 items-center gap-2 truncate rounded-sm border px-2 text-left text-[13px] ${
-            error ? "border-red-500 bg-red-50" : disabled ? "border-[#7fa37f] bg-[#edf8ed] text-gray-500" : "border-gray-300 bg-white hover:border-[#3b6ea5]"}`}
-          title={!bankCashId ? "Choose the bank / cash account first" : label || "Choose fund head"}>
+            error ? "border-red-500 bg-red-50"
+              : lockedChange ? "border-amber-400 bg-amber-50 text-gray-800 hover:border-amber-500"
+              : fieldDisabled ? "border-[#7fa37f] bg-[#edf8ed] text-gray-500" : "border-gray-300 bg-white hover:border-[#3b6ea5]"}`}
+          title={!bankCashId ? "Choose the bank / cash account first"
+            : lockedChange ? "Document is locked — only the fund head can still be changed (saved immediately)"
+            : label || "Choose fund head"}>
           <Wallet className="h-3.5 w-3.5 shrink-0 text-[#3b6ea5]" />
           <span className="truncate">{label || (bankCashId ? "Choose fund head…" : "Choose bank / cash first")}</span>
         </button>
+        {changing && <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-600" />}
         {value && !disabled && (
           <button type="button" onClick={() => { setLabel(""); onChange?.(null, ""); }}
             className="text-gray-400 hover:text-gray-600" title="Clear"><X className="h-4 w-4" /></button>
         )}
       </div>
+      {lockedChange && <p className="mt-0.5 text-[10px] text-amber-700">Only the fund head can still be changed — saved immediately.</p>}
       {error && <p className="mt-0.5 text-[11px] text-red-500">{error}</p>}
 
       <Dialog open={open} onOpenChange={setOpen}>

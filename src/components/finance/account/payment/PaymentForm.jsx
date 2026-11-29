@@ -1653,6 +1653,7 @@ export default function PaymentForm({
                   onChange={(id, path) => { field.onChange(id); setFundHeadLabel(path || ""); }}
                   disabled={disabled}
                   projectCode={projectCode}
+                  lockedDoc={mode !== "create" && paymentId ? { sourceType: "bill_payment", sourceId: Number(paymentId) } : undefined}
                   error={errors.fundHeadId?.message}
                 />
               )} />

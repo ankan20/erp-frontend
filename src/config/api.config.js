@@ -704,6 +704,8 @@ export const API_ENDPOINTS = {
       DELETE:    "/finance/fund-head/delete/",       // /:id DELETE ?projectCode (only never-used heads)
       STATEMENT: "/finance/fund-head/",              // /:id/statement GET ?fromDate&toDate
       LOANS:     "/finance/fund-head/loans",         // GET ?headId — outstanding loans between heads
+      SETTINGS:    "/finance/fund-head/settings",      // GET / PUT { projectCode, changeHeadAfterSubmit } (admin)
+      CHANGE_HEAD: "/finance/fund-head/change-head",   // POST { projectCode, sourceType bill_payment|sale_receipt, sourceId, fundHeadId }
       ADJUSTMENT: {
         CREATE:  "/finance/fund-head/adjustment/create",   // POST { projectCode, headId, direction IN|OUT, amount, reason } | { …, setAvailable }
         LIST:    "/finance/fund-head/adjustment/list",     // GET ?headId&bankCashId&status

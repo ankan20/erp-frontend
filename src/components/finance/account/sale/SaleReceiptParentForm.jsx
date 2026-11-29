@@ -259,6 +259,7 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
               onChange={(id, path) => { field.onChange(id); setFundHeadLabel(path || ""); }}
               disabled={disabled}
               projectCode={projectCode}
+              lockedDoc={mode !== "create" && receiptId ? { sourceType: "sale_receipt", sourceId: Number(receiptId) } : undefined}
               error={errors.fundHeadId?.message}
             />
           )} />

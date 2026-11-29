@@ -365,3 +365,37 @@ export function Adjustments({ bankId, projectCode, canEdit, refreshKey, onChange
     </div>
   );
 }
+
+
+// ── admin switch: allow changing the head after submit / approval ──────────
+
+export function ChangeAfterSubmitSwitch({ projectCode, fetchSettings }) {
+  const [state, setState] = useState(null);   // { changeHeadAfterSubmit, canChangeSettings }
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { fetchSettings(true).then(setState); }, [fetchSettings]);
+  if (!state?.canChangeSettings) return null;
+  const on = !!state.changeHeadAfterSubmit;
+  const flip = async () => {
+    setBusy(true);
+    try {
+      const r = await apiRequest({ url: EP.SETTINGS, method: "PUT", data: { projectCode, changeHeadAfterSubmit: !on } });
+      setState((x) => ({ ...x, changeHeadAfterSubmit: r.data?.changeHeadAfterSubmit }));
+      fetchSettings(true);
+      toast.success(r.data?.changeHeadAfterSubmit ? "Head can be changed after submit / approval" : "Head is locked after submit / approval");
+    } catch (e) {
+      toast.error(e?.message || "Could not change the setting");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" onClick={flip} disabled={busy} role="switch" aria-checked={on}
+      title="Admin switch — lets users change only the fund head on a submitted / approved payment or receipt"
+      className="flex items-center gap-2 rounded-lg bg-white/15 px-2 py-1 text-[11px] text-white hover:bg-white/25 disabled:opacity-60">
+      <span className={`relative h-4 w-7 rounded-full transition ${on ? "bg-emerald-400" : "bg-white/40"}`}>
+        <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white shadow transition-all ${on ? "left-3.5" : "left-0.5"}`} />
+      </span>
+      Change head after approval: <b>{on ? "ON" : "OFF"}</b>
+    </button>
+  );
+}
