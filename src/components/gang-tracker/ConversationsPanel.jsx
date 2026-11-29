@@ -9,7 +9,7 @@ import ConfirmDialog from "@/components/common/ConfirmDialog";
 import PersonPicker, { personPayload } from "./PersonPicker";
 import ThreadTimeline from "./ThreadTimeline";
 import ProjectPicker, { refreshGangProjects, useGangProjects } from "./ProjectPicker";
-import MobilizationFormModal, { EMPTY_MOB, leaderGang, mobPayload } from "./MobilizationFormModal";
+import MobilizationFormModal, { EMPTY_MOB, emptyLine, leaderGang, mobPayload } from "./MobilizationFormModal";
 import {
   addDays, fmtDate, initials, inputCls, isClosed, personColor, todayStr,
   THREAD_STATUSES, THREAD_STATUS_STYLE,
@@ -262,6 +262,7 @@ export default function ConversationsPanel({ people, refreshPeople, memberFilter
       ...EMPTY_MOB, threadId: detail.id, site: detail.project || "", gang: g,
       gangCode: g?.id ? g.code || "" : "", leaderPhone: g?.leaderPhone || last?.mobile || "",
       trade: g?.trade || last?.skill || "", contractor: g?.contractor || "", originState: g?.originState || "",
+      lines: [emptyLine(g?.trade || last?.skill || "")],
     });
   }
   async function saveMobilize() {

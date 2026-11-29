@@ -54,16 +54,21 @@ export function summarize(rows = []) {
   const sum = (f) => rows.reduce((s, r) => s + f(r), 0);
   const planned = sum((r) => r.planned);
   const actual = sum((r) => r.actual);
+  // rows are requirement lines (one per gang × site × skill); gang counts are distinct gangs
+  const gangsOf = (list) => new Set(list.map((r) => r.gangId)).size;
+  const gangs = gangsOf(rows);
+  const gangsShort = gangsOf(rows.filter((r) => r.shortBy > 0));
   return {
-    gangs: rows.length,
+    lines: rows.length,
+    gangs,
     planned,
     actual,
     pct: planned ? Math.round((actual / planned) * 1000) / 10 : 0,
     pending: sum((r) => r.shortBy),
-    gangsFull: rows.filter((r) => r.shortBy === 0).length,
-    gangsShort: rows.filter((r) => r.shortBy > 0).length,
-    overdue: rows.filter((r) => r.daysLate > 0).length,
-    noShow: rows.filter((r) => r.daysLate > 0 && r.actual === 0).length,
+    gangsFull: gangs - gangsShort,
+    gangsShort,
+    overdue: gangsOf(rows.filter((r) => r.daysLate > 0)),
+    noShow: gangsOf(rows.filter((r) => r.daysLate > 0 && r.actual === 0)),
   };
 }
 
@@ -71,16 +76,35 @@ export function bySite(rows = []) {
   const m = new Map();
   rows.forEach((r) => {
     const k = r.site || "—";
-    const cur = m.get(k) || { site: k, gangs: 0, planned: 0, actual: 0, pending: 0 };
-    cur.gangs += 1; cur.planned += r.planned; cur.actual += r.actual; cur.pending += r.shortBy;
+    const cur = m.get(k) || { site: k, gangs: new Set(), planned: 0, actual: 0, pending: 0 };
+    cur.gangs.add(r.gangId); cur.planned += r.planned; cur.actual += r.actual; cur.pending += r.shortBy;
     m.set(k, cur);
   });
-  return [...m.values()].sort((a, b) => b.planned - a.planned);
+  return [...m.values()].map((x) => ({ ...x, gangs: x.gangs.size })).sort((a, b) => b.planned - a.planned);
 }
 
 export function byStatus(rows = []) {
   return MOB_STATUSES.map((status) => {
     const rs = rows.filter((r) => r.status === status);
-    return { status, gangs: rs.length, planned: rs.reduce((s, r) => s + r.planned, 0) };
+    return { status, gangs: rs.length, planned: rs.reduce((s, r) => s + r.planned, 0) };  // gangs = requirement lines here
   });
+}
+
+/** Per skill: manpower planned / deployed / pending, and gangs mobilised vs still pending. */
+export function bySkill(rows = []) {
+  const m = new Map();
+  rows.forEach((r) => {
+    const k = r.skill || r.trade || "—";
+    const cur = m.get(k) || { skill: k, lines: 0, gangs: new Set(), gangsFull: new Set(), planned: 0, actual: 0, pending: 0, overdue: 0, sites: new Set() };
+    cur.lines += 1; cur.planned += r.planned; cur.actual += r.actual; cur.pending += r.shortBy;
+    cur.gangs.add(r.gangId);
+    if (r.shortBy === 0) cur.gangsFull.add(r.gangId);
+    if (r.daysLate > 0) cur.overdue += 1;
+    if (r.site) cur.sites.add(r.site);
+    m.set(k, cur);
+  });
+  return [...m.values()].map((s) => ({
+    ...s, gangs: s.gangs.size, gangsFull: s.gangsFull.size, gangsShort: s.gangs.size - s.gangsFull.size, sites: s.sites.size,
+    fillPct: s.planned ? Math.round((s.actual / s.planned) * 100) : 0,
+  })).sort((a, b) => b.planned - a.planned);
 }
