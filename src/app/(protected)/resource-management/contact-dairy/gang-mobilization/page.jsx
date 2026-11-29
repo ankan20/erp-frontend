@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Loader2, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import HeaderWrapper from "@/components/layout/HeaderWrapper";
 import PageHeader from "@/components/layout/PageHeader";
@@ -13,7 +14,7 @@ import {
   ChartLegend, ChartSection, DotTimeline, FilterSelect, KpiCard, ShareBar, StatusPill, TrackBars, fmtNumber,
 } from "@/components/common/dashboard";
 import MobilizationFormModal, { EMPTY_MOB, mobToForm } from "@/components/gang-tracker/MobilizationFormModal";
-import { personPayload } from "@/components/gang-tracker/PersonPicker";
+import { gangPayload } from "@/components/gang-tracker/GangPicker";
 import { refreshGangProjects } from "@/components/gang-tracker/ProjectPicker";
 import { fmtDate, todayStr } from "@/components/gang-tracker/shared";
 import { apiRequest } from "@/lib/apiClient";
@@ -49,7 +50,6 @@ export default function GangMobilizationPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filters, setFilters] = useState({ site: "", trade: "", status: "" });
-  const [people, setPeople] = useState([]);
   const [options, setOptions] = useState({});
 
   const [modal, setModal] = useState(false);
@@ -72,7 +72,6 @@ export default function GangMobilizationPage() {
   }, []);
 
   const fetchLookups = useCallback(() => {
-    apiRequest({ url: EP.PEOPLE }).then((r) => setPeople(r?.data || [])).catch(() => {});
     apiRequest({ url: EP.MOBILIZATION_OPTIONS }).then((r) => setOptions(r?.data || {})).catch(() => {});
   }, []);
 
@@ -101,7 +100,8 @@ export default function GangMobilizationPage() {
   const save = async () => {
     setSaving(true);
     try {
-      const data = { ...form, leader: personPayload(form.leader) };
+      const data = { ...form, gang: gangPayload(form.gang) };
+      if (form.gang?.id) delete data.gangCode;
       if (editId) await apiRequest({ url: EP.MOBILIZATION_ITEM + editId, method: "PUT", data });
       else await apiRequest({ url: EP.MOBILIZATION, method: "POST", data });
       toast.success(editId ? "Gang updated" : "Gang added");
@@ -159,6 +159,7 @@ export default function GangMobilizationPage() {
   const registerCols = [
     { header: "Gang", accessor: "gangId" },
     { header: "Gang leader", accessor: "gangLeader" },
+    { header: "Leader phone", accessor: "leaderPhone" },
     { header: "Trade", accessor: "trade" },
     { header: "Labour contractor", accessor: "contractor" },
     { header: "Site", accessor: "site" },
@@ -198,6 +199,10 @@ export default function GangMobilizationPage() {
               </p>
             )}
           </div>
+          <Link href="/resource-management/contact-dairy/gang-list"
+            className="border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded-lg px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5">
+            <Users className="w-3.5 h-3.5" /> Gang List
+          </Link>
           <button onClick={openAdd} className="bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-4 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5">
             <Plus className="w-3.5 h-3.5" /> Add Gang
           </button>
@@ -283,7 +288,7 @@ export default function GangMobilizationPage() {
       </div>
 
       <MobilizationFormModal open={modal} onClose={() => setModal(false)} isEdit={!!editId} form={form} setForm={setForm}
-        saving={saving} onSave={save} people={people} options={options} />
+        saving={saving} onSave={save} options={options} />
 
       <ConfirmDialog state={confirmDel} onClose={() => setConfirmDel(null)} />
     </HeaderWrapper>

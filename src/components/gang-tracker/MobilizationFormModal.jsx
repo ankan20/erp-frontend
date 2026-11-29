@@ -2,18 +2,18 @@
 
 import { useEffect } from "react";
 import { Loader2, X } from "lucide-react";
-import PersonPicker from "./PersonPicker";
+import GangPicker from "./GangPicker";
 import ProjectPicker from "./ProjectPicker";
 import { MOB_STATUSES, MOB_STATUS_COLOR, autoMobStatus } from "@/lib/gangMobilization";
 
 export const EMPTY_MOB = {
-  gangCode: "", leader: null, trade: "", contractor: "", site: "", originState: "",
+  gang: null, gangCode: "", leaderPhone: "", trade: "", contractor: "", site: "", originState: "",
   planned: "", actual: "", plannedReportDate: "", actualReportDate: "", status: "Auto", remarks: "",
 };
 
 export function mobToForm(r) {
   return {
-    gangCode: r.gangCode || "", leader: r.leader ? { id: r.leader.id, name: r.leader.name } : null,
+    gang: r.gang || null, gangCode: r.gang?.code || r.gangCode || "", leaderPhone: r.leaderPhone || "",
     trade: r.trade || "", contractor: r.contractor || "", site: r.site || "", originState: r.originState || "",
     planned: r.planned ?? "", actual: r.actual ?? "", plannedReportDate: r.plannedReportDate || "",
     actualReportDate: r.actualReportDate || "", status: r.status || "Auto", remarks: r.remarks || "",
@@ -36,7 +36,7 @@ function Field({ label, required, children, className = "" }) {
 }
 
 /** Add / edit one gang's mobilization against a site. */
-export default function MobilizationFormModal({ open, onClose, isEdit, form, setForm, saving, onSave, people = [], options = {} }) {
+export default function MobilizationFormModal({ open, onClose, isEdit, form, setForm, saving, onSave, options = {} }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -47,7 +47,13 @@ export default function MobilizationFormModal({ open, onClose, isEdit, form, set
   if (!open) return null;
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? e.target.value : e }));
   const auto = autoMobStatus(form.planned, form.actual, form.plannedReportDate);
-  const canSave = Number(form.planned) > 0 && form.site.trim();
+  const canSave = Number(form.planned) > 0 && form.site.trim() && form.gang?.leaderName;
+  const isNewGang = form.gang && !form.gang.id;
+  // picking an existing gang fills its details from the Gang List
+  const pickGang = (g) => setForm((f) => (g?.id ? {
+    ...f, gang: g, gangCode: g.code || "", leaderPhone: g.leaderPhone || "", trade: g.trade || "",
+    contractor: g.contractor || "", originState: g.originState || "",
+  } : { ...f, gang: g, ...(f.gang?.id ? { gangCode: "", leaderPhone: "", trade: "", contractor: "", originState: "" } : {}) }));
 
   const list = (id, items = []) => (
     <datalist id={id}>{items.map((v) => <option key={v} value={v} />)}</datalist>
@@ -68,11 +74,22 @@ export default function MobilizationFormModal({ open, onClose, isEdit, form, set
           <Field label="Site / project" required className="sm:col-span-2">
             <ProjectPicker value={form.site} onChange={set("site")} placeholder="Pick or type a site" buttonClassName="h-9 text-xs" />
           </Field>
-          <Field label="Gang code">
-            <input className={field} value={form.gangCode} onChange={set("gangCode")} placeholder="Auto (G-001) if blank" />
+          <Field label="Gang leader" required className="sm:col-span-2">
+            <GangPicker gangs={options.gangs || []} value={form.gang} onChange={pickGang} />
+            <p className="text-[11px] text-gray-500">
+              {isNewGang
+                ? <>A new gang under <b>{form.gang.leaderName}</b> will be added to the Gang List.</>
+                : form.gang?.id
+                  ? <>Gang {form.gang.code} from the Gang List. Changes to the details below update that gang.</>
+                  : "Pick a gang from the Gang List, or type a new leader name to add a new gang."}
+            </p>
           </Field>
-          <Field label="Gang leader">
-            <PersonPicker people={people} value={form.leader} onChange={set("leader")} placeholder="Type a name…" />
+          <Field label="Gang code">
+            <input className={field} value={form.gangCode} onChange={set("gangCode")} disabled={!!form.gang?.id}
+              placeholder={form.gang?.id ? "" : "Auto (G-001) if blank"} />
+          </Field>
+          <Field label="Leader phone">
+            <input className={field} value={form.leaderPhone} onChange={set("leaderPhone")} inputMode="tel" />
           </Field>
           <Field label="Trade">
             <input className={field} list="mob-trades" value={form.trade} onChange={set("trade")} placeholder="Shuttering, Bar Bending…" />

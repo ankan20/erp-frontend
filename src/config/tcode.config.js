@@ -56,6 +56,7 @@ export const PAGE_CODES = [
   { code: "CP", path: "/resource-management/contact-dairy/plant-machinery", create: true },
   { code: "GT", path: "/resource-management/contact-dairy/gang-tracker" },
   { code: "GM", path: "/resource-management/contact-dairy/gang-mobilization" },
+  { code: "GL", path: "/resource-management/contact-dairy/gang-list" },
 
   // Project Management
   { code: "SO", path: "/project-management/contacts/sale-order", create: true },

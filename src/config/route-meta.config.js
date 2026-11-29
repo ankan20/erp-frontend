@@ -523,6 +523,10 @@ export const routeMetaConfig = [
     basePath: "/resource-management/contact-dairy/gang-mobilization",
     breadcrumbs: ["Resource Management", "Contact Dairy", "Gang Mobilization"],
   },
+  {
+    basePath: "/resource-management/contact-dairy/gang-list",
+    breadcrumbs: ["Resource Management", "Contact Dairy", "Gang List"],
+  },
   // Sale Certified Bill
   {
     basePath: "/project-management/customer-billing/sale-bill-certified",
