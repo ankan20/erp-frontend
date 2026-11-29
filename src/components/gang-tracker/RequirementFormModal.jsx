@@ -3,8 +3,9 @@
 import { useEffect } from "react";
 import { History, Loader2, Plus, Trash2, X } from "lucide-react";
 import ProjectPicker from "./ProjectPicker";
+import SkillSelect from "./SkillSelect";
 import { StatusPill } from "@/components/common/dashboard";
-import { MOB_STATUS_COLOR } from "@/lib/gangMobilization";
+import { MOB_STATUS_COLOR, skillChoices } from "@/lib/gangMobilization";
 import { createdOnText } from "@/lib/createdOn";
 import { fmtDate } from "./shared";
 
@@ -56,7 +57,8 @@ export default function RequirementFormModal({ open, onClose, isEdit, form, setF
     ? form.skill.trim() && Number(form.required) > 0
     : form.lines.some(filled) && form.lines.every((l) => !filled(l) || (l.skill.trim() && Number(l.required) > 0)));
   const total = isEdit ? 0 : form.lines.reduce((t, l) => t + (Number(l.required) || 0), 0);
-  const skillList = <datalist id="req-skills">{skills.map((v) => <option key={v} value={v} />)}</datalist>;
+  const choices = skillChoices(skills);
+  const setLineVal = (i, k) => (v) => setForm((f) => ({ ...f, lines: f.lines.map((l, j) => (j === i ? { ...l, [k]: v } : l)) }));
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 backdrop-blur-sm p-4"
@@ -80,8 +82,7 @@ export default function RequirementFormModal({ open, onClose, isEdit, form, setF
           {isEdit ? (
             <>
               <Field label="Skill" required className="sm:col-span-2">
-                <input className={field} list="req-skills" value={form.skill} onChange={set("skill")} />
-                {skillList}
+                <SkillSelect value={form.skill} onChange={set("skill")} choices={choices} />
               </Field>
               <Field label="Manpower" required>
                 <input className={field} type="number" min="1" value={form.required} onChange={set("required")} />
@@ -105,7 +106,7 @@ export default function RequirementFormModal({ open, onClose, isEdit, form, setF
                   <tbody className="divide-y divide-gray-100">
                     {form.lines.map((l, i) => (
                       <tr key={i}>
-                        <td className="p-1.5"><input className={field} list="req-skills" value={l.skill} onChange={setLine(i, "skill")} placeholder="Mason, Helper, Carpenter…" /></td>
+                        <td className="p-1.5"><SkillSelect value={l.skill} onChange={setLineVal(i, "skill")} choices={choices} /></td>
                         <td className="p-1.5"><input className={field} type="number" min="1" value={l.required} onChange={setLine(i, "required")} /></td>
                         <td className="p-1.5"><input className={field} type="date" value={l.requiredBy} onChange={setLine(i, "requiredBy")} /></td>
                         <td className="p-1.5 text-center">
@@ -120,7 +121,6 @@ export default function RequirementFormModal({ open, onClose, isEdit, form, setF
                   <span className="text-[11px] text-gray-500">Total manpower: <b className="text-gray-700 tabular-nums">{total}</b></span>
                 </div>
               </div>
-              {skillList}
             </Field>
           )}
 

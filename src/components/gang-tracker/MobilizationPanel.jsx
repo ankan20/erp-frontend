@@ -128,7 +128,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
   const [history, setHistory] = useState(null);
   const openAssign = (req = null) => {
     setEditId(null); setHistory(null);
-    setForm({ ...EMPTY_MOB, site: filters.site || "", skill: filters.skill || "", ...(req ? fromRequirement(req) : {}) });
+    setForm({ ...EMPTY_MOB, site: filters.site || "", skill: filters.skill || "", ...fromRequirement(req) });
     setModal(true);
   };
 
@@ -222,7 +222,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
       const data = mobPayload(form);
       if (editId) await apiRequest({ url: EP.MOBILIZATION_ITEM + editId, method: "PUT", data });
       else await apiRequest({ url: EP.MOBILIZATION, method: "POST", data });
-      toast.success(editId ? "Gang assignment updated" : "Gang assigned");
+      toast.success(editId ? "Gang mobilization updated" : "Gang mobilized");
       setModal(false);
       fetchRows(); fetchLookups(); refreshGangProjects(); onChanged?.();
     } catch (e) {
@@ -232,7 +232,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
     }
   };
   const askDelete = (row) => setConfirmDel({
-    title: "Remove gang assignment?", description: `${row.gangId}${row.skill ? ` (${row.skill})` : ""} at ${row.site} will be removed.`,
+    title: "Remove gang mobilization?", description: `${row.gangId}${row.skill ? ` (${row.skill})` : ""} at ${row.site} will be removed.`,
     confirmLabel: "Delete", variant: "destructive", onConfirm: () => remove(row),
   });
   const remove = async (row) => {
@@ -330,8 +330,8 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
       header: "", accessor: "_act", sortable: false, filterable: false,
       render: (r) => (
         <span className="inline-flex gap-1">
-          <button type="button" title="Assign a gang to this requirement" onClick={(e) => { e.stopPropagation(); openAssign(r); }}
-            className="h-7 px-2 rounded-md border border-gray-200 bg-white hover:bg-blue-50 text-blue-700 text-[11px] font-semibold inline-flex items-center gap-1"><Truck className="w-3.5 h-3.5" /> Assign gang</button>
+          <button type="button" title="Mobilize a gang for this requirement (site and skill prefilled)" onClick={(e) => { e.stopPropagation(); openAssign(r); }}
+            className="h-7 px-2 rounded-md border border-gray-200 bg-white hover:bg-blue-50 text-blue-700 text-[11px] font-semibold inline-flex items-center gap-1"><Truck className="w-3.5 h-3.5" /> Mobilize</button>
           <button type="button" title="Edit requirement" onClick={(e) => { e.stopPropagation(); openEditReq(r); }} className="p-1 rounded hover:bg-blue-50 text-blue-600"><Pencil className="w-3.5 h-3.5" /></button>
           <button type="button" title="Delete requirement" onClick={(e) => { e.stopPropagation(); askDeleteReq(r); }} className="p-1 rounded hover:bg-red-50 text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>
         </span>
@@ -343,7 +343,6 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
   const registerCols = [
     { header: "Gang", accessor: "gangId" },
     { header: "Gang leader", accessor: "gangLeader" },
-    { header: "Req.", accessor: "requirementCode" },
     { header: "Leader phone", accessor: "leaderPhone" },
     { header: "Skill", accessor: "skill" },
     { header: "Labour contractor", accessor: "contractor" },
@@ -388,7 +387,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
           )}
           <button onClick={exportCSV} disabled={!view.length} className={ghostBtn} title="Export CSV"><Download className="w-3.5 h-3.5" /> Export CSV</button>
           <button onClick={() => window.print()} className={ghostBtn} title="Print"><Printer className="w-3.5 h-3.5" /></button>
-          <button onClick={() => openAssign()} className={ghostBtn}><Truck className="w-3.5 h-3.5" /> Assign Gang</button>
+          <button onClick={() => openAssign()} className={ghostBtn}><Truck className="w-3.5 h-3.5" /> Mobilize Gang</button>
           <button onClick={openNewReq} className="bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-4 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5">
             <Plus className="w-3.5 h-3.5" /> New Requirement
           </button>
@@ -426,7 +425,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
           </div>
 
           <ChartSection id="requirements" title="Requirements"
-            hint={`What each site needs, and how far the assigned gangs fill it. ${kr.overdue ? `${n(kr.overdue, "requirement")} past the required date and not fulfilled. ` : ""}Click a row to edit it; use Assign gang to put a gang on it.`}
+            hint={`The central list of what each site needs. Gangs mobilised to the same site and skill count towards it, earliest date first. ${kr.overdue ? `${n(kr.overdue, "requirement")} past the required date and not fulfilled. ` : ""}Click a row to edit it.`}
             actions={<div className="hidden md:block"><ChartLegend items={REQ_STATES.map((x) => ({ label: x, color: REQ_STATE_COLOR[x] }))} /></div>}>
             {reqRows.length
               ? <DataTable columns={reqCols} data={reqRows} storageKey="gang-mobilization-requirements" onRowClick={openEditReq} />
@@ -494,7 +493,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
               : <p className="py-6 text-center text-xs text-gray-400">Every gang in view is at full strength.</p>}
           </ChartSection>
 
-          <ChartSection id="gang-register" title="Gang assignments" hint={`${n(view.length, "assignment")} shown · gangs put on requirements`}>
+          <ChartSection id="gang-register" title="Gang mobilizations" hint={`${n(view.length, "line")} shown · one line per gang, site and skill`}>
             <DataTable columns={registerCols} data={view} storageKey="gang-mobilization-register" onRowClick={openEdit} />
           </ChartSection>
         </>)}
@@ -502,7 +501,6 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
 
       <MobilizationFormModal open={modal} onClose={() => setModal(false)} isEdit={!!editId} form={form} setForm={setForm}
         history={history} source={editRow?.thread?.topic}
-        requirements={allReqs.filter((r) => r.unassigned > 0 || r.id === form.requirementId)}
         saving={saving} onSave={save} options={options} />
 
       <RequirementFormModal open={reqModal} onClose={() => setReqModal(false)} isEdit={!!reqEditId} form={reqForm} setForm={setReqForm}

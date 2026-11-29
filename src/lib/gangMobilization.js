@@ -164,3 +164,21 @@ export function skillFulfilment(reqs = [], gangRows = []) {
     };
   }).sort((a, b) => (b.required || b.assigned) - (a.required || a.assigned));
 }
+
+// ── skills: picked from a list; only "Others" is typed ──
+export const STANDARD_SKILLS = [
+  "Mason", "Helper", "Carpenter", "Shuttering", "Bar Bending", "Concrete", "Electrician", "Plumber", "Welder",
+  "Fitter", "Fabrication & Erection", "Painter", "Scaffolding", "Waterproofing", "Finishing", "Rigger",
+  "Operator", "Driver", "Supervisor",
+];
+export const OTHER_SKILL = "Others";
+
+/** The skill list for pickers: the standard skills plus any already used, sorted, without "Others". */
+export function skillChoices(used = []) {
+  const seen = new Map();
+  [...STANDARD_SKILLS, ...used].forEach((s) => {
+    const v = String(s || "").trim();
+    if (v && v.toLowerCase() !== OTHER_SKILL.toLowerCase() && !seen.has(v.toLowerCase())) seen.set(v.toLowerCase(), v);
+  });
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
