@@ -26,6 +26,7 @@ import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
 import {
   AdjustDialog, Adjustments, AllocationDonut, HeadBars, NewHeadDialog, SummaryCards, colourOf,
 } from "./FundHeadParts";
+import { canPutFundMoney } from "@/components/finance/account/common/FundHeadPicker";
 
 const EP = API_ENDPOINTS.FINANCE.FUND_HEAD;
 const rs = (n) => `₹${formatAmount(Number(n || 0))}`;
@@ -584,7 +585,7 @@ export default function FundHeadsPage({ canEdit = false }) {
 
       {newHead && (
         <NewHeadDialog open onClose={() => setNewHead(null)} accounts={accounts} defaultBankId={bankId} parent={newHead.parent}
-          projectCode={projectCode} canPutMoney={canEdit}
+          projectCode={projectCode} canPutMoney={canEdit || canPutFundMoney()}
           onSaved={(h) => {
             if (newHead.parent) setExpanded((x) => new Set(x).add(newHead.parent.id));
             setNewHead(null);

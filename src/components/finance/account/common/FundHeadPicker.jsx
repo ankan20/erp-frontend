@@ -23,6 +23,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { formatAmount } from "@/helper/numberFormatter";
+import { getLocalStorage } from "@/lib/localStorage";
+import { getCookie } from "@/lib/cookies";
 
 const EP = API_ENDPOINTS.FINANCE.FUND_HEAD;
 const rs = (n) => `₹${formatAmount ? formatAmount(Number(n || 0)) : Number(n || 0).toFixed(2)}`;
@@ -32,10 +34,19 @@ function flatten(nodes, out = []) {
   return out;
 }
 
+// who may put money into a head (opening amount): Fund Heads editors and admins — same rule as the server
+export function canPutFundMoney() {
+  const perms = getLocalStorage("permissions") || {};
+  const role = getCookie("role");
+  return !!perms["fund_head.EDIT"] || role === "admin" || role === "super_admin";
+}
+
 function NewHeadRow({ parent, bankCashId, projectCode, onCreated, onCancel }) {
   const [name, setName] = useState("");
   const [shared, setShared] = useState(false);
+  const [opening, setOpening] = useState("");
   const [saving, setSaving] = useState(false);
+  const allowMoney = canPutFundMoney();
 
   const save = async () => {
     if (!name.trim()) return toast.error("Enter a head name");
@@ -44,7 +55,8 @@ function NewHeadRow({ parent, bankCashId, projectCode, onCreated, onCancel }) {
       const res = await apiRequest({
         url: EP.CREATE, method: "POST",
         data: { projectCode, headName: name.trim(), parentId: parent?.id || null,
-                bankCashId: parent ? null : bankCashId, isShared: parent ? undefined : shared },
+                bankCashId: parent ? null : bankCashId, isShared: parent ? undefined : shared,
+                openingBalance: allowMoney && Number(opening) > 0 ? Number(opening) : undefined },
       });
       toast.success(`Head '${res.data?.path || name}' created`);
       onCreated(res.data);
@@ -66,6 +78,12 @@ function NewHeadRow({ parent, bankCashId, projectCode, onCreated, onCancel }) {
           <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} className="accent-[#3b6ea5]" />
           Shared (all banks)
         </label>
+      )}
+      {allowMoney && (
+        <input value={opening} onChange={(e) => setOpening(e.target.value)} inputMode="decimal"
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } }}
+          placeholder="Opening ₹ (optional)" title="Initial amount — saved as a manual adjustment"
+          className="h-[28px] w-[130px] rounded-sm border border-gray-300 px-2 text-right text-[12px] outline-none focus:border-[#3b6ea5]" />
       )}
       <button type="button" onClick={save} disabled={saving}
         className="h-[28px] rounded-sm bg-[#3b6ea5] px-3 text-[12px] text-white disabled:opacity-60">
