@@ -14,9 +14,9 @@ export const EMPTY_MOB = {
   planned: "", actual: "", plannedReportDate: "", actualReportDate: "", status: "Auto", remarks: "",
   skill: "", changeNote: "", threadId: null,
   // optional skill-wise split of the gang's manpower (one register line per skill)
-  split: false, lines: [{ skill: "", planned: "" }],
+  split: false, lines: [{ skill: "", planned: "", actual: "" }],
 };
-export const emptySkillLine = (skill = "") => ({ skill, planned: "" });
+export const emptySkillLine = (skill = "") => ({ skill, planned: "", actual: "" });
 
 /** Mobilize fields prefilled from a requirement (the site, its skill, what is still unassigned, its date). */
 export function fromRequirement(r) {
@@ -51,7 +51,8 @@ export function mobPayload(form) {
   const data = { ...rest, gang: !g ? null : g.id ? { id: g.id } : { leaderName: g.leaderName, memberId: g.memberId } };
   if (g?.id) delete data.gangCode;
   if (split) {
-    data.lines = lines.filter((l) => l.skill.trim() && Number(l.planned) > 0).map((l) => ({ skill: l.skill.trim(), planned: Number(l.planned) }));
+    data.lines = lines.filter((l) => l.skill.trim() && Number(l.planned) > 0)
+      .map((l) => ({ skill: l.skill.trim(), planned: Number(l.planned), actual: Number(l.actual) || 0 }));
     delete data.planned; delete data.skill; delete data.actual;
   }
   return data;
@@ -106,13 +107,18 @@ export default function MobilizationFormModal({ open, onClose, isEdit, form, set
   const splitOk = lines.some((l) => l.skill.trim() && Number(l.planned) > 0)
     && lines.every((l) => !filled(l) || (l.skill.trim() && Number(l.planned) > 0));
   const splitTotal = lines.reduce((t, l) => t + (Number(l.planned) || 0), 0);
-  const canSave = form.site.trim() && form.gang?.leaderName && (form.split ? splitOk : Number(form.planned) > 0);
+  const splitArrived = lines.reduce((t, l) => t + (Number(l.actual) || 0), 0);
+  // mobilised (arrived on site) can't be more than what the gang promised
+  const over = (p, a) => (Number(a) || 0) > (Number(p) || 0);
+  const overLine = form.split ? lines.some((l) => over(l.planned, l.actual)) : over(form.planned, form.actual);
+  const pendingOf = (p, a) => Math.max((Number(p) || 0) - (Number(a) || 0), 0);
+  const canSave = form.site.trim() && form.gang?.leaderName && !overLine && (form.split ? splitOk : Number(form.planned) > 0);
   const setLine = (i, k) => (v) => setForm((f) => ({ ...f, lines: f.lines.map((l, j) => (j === i ? { ...l, [k]: v?.target ? v.target.value : v } : l)) }));
   const addLine = () => setForm((f) => ({ ...f, lines: [...f.lines, emptySkillLine()] }));
   const dropLine = (i) => setForm((f) => ({ ...f, lines: f.lines.length > 1 ? f.lines.filter((_, j) => j !== i) : [emptySkillLine()] }));
   const toggleSplit = () => setForm((f) => ({
     ...f, split: !f.split,
-    lines: !f.split && !f.lines?.some(filled) ? [{ skill: f.skill || "", planned: f.planned || "" }] : (f.lines || [emptySkillLine()]),
+    lines: !f.split && !f.lines?.some(filled) ? [{ skill: f.skill || "", planned: f.planned || "", actual: f.actual || "" }] : (f.lines || [emptySkillLine()]),
   }));
   const isNewGang = form.gang && !form.gang.id;
   // picking an existing gang fills its details from the Gang List
@@ -174,25 +180,44 @@ export default function MobilizationFormModal({ open, onClose, isEdit, form, set
 
           {!form.split ? (
             <>
-              <Field label="Manpower" required>
-                <input className={field} type="number" min="1" value={form.planned} onChange={set("planned")} placeholder="How many workers" />
-              </Field>
-              <Field label={isEdit ? "Skill" : "Skill (optional)"}>
+              <Field label={isEdit ? "Skill" : "Skill (optional)"} className="sm:col-span-2">
                 <SkillSelect value={form.skill} onChange={set("skill")} choices={choices} placeholder="Gang's own trade" />
               </Field>
+              <div className="sm:col-span-2 grid grid-cols-3 gap-3">
+                <Field label="Promised" required>
+                  <input className={field} type="number" min="1" value={form.planned} onChange={set("planned")} placeholder="Workers promised" />
+                </Field>
+                <Field label="Mobilised">
+                  <input className={`${field} ${over(form.planned, form.actual) ? "border-red-400" : ""}`} type="number" min="0"
+                    value={form.actual} onChange={set("actual")} placeholder="Arrived so far" />
+                </Field>
+                <Field label="Pending">
+                  <div className="h-9 rounded-lg border border-gray-200 bg-gray-50 px-3 text-xs flex items-center tabular-nums font-semibold text-amber-700">
+                    {pendingOf(form.planned, form.actual)}
+                  </div>
+                </Field>
+              </div>
             </>
           ) : (
             <Field label="Skill-wise manpower" required className="sm:col-span-2">
               <div className="border border-gray-200 rounded-lg overflow-hidden">
                 <table className="w-full text-xs">
                   <thead className="bg-gray-50 text-[11px] text-gray-500 uppercase tracking-wide">
-                    <tr><th className="text-left font-semibold px-2 py-1.5">Skill</th><th className="text-left font-semibold px-2 py-1.5 w-32">Manpower</th><th className="w-9" /></tr>
+                    <tr>
+                      <th className="text-left font-semibold px-2 py-1.5">Skill</th>
+                      <th className="text-left font-semibold px-2 py-1.5 w-24">Promised</th>
+                      <th className="text-left font-semibold px-2 py-1.5 w-24">Mobilised</th>
+                      <th className="text-right font-semibold px-2 py-1.5 w-16">Pending</th>
+                      <th className="w-9" />
+                    </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {lines.map((l, i) => (
                       <tr key={i}>
                         <td className="p-1.5"><SkillSelect value={l.skill} onChange={setLine(i, "skill")} choices={choices} /></td>
                         <td className="p-1.5"><input className={field} type="number" min="1" value={l.planned} onChange={setLine(i, "planned")} /></td>
+                        <td className="p-1.5"><input className={`${field} ${over(l.planned, l.actual) ? "border-red-400" : ""}`} type="number" min="0" value={l.actual ?? ""} onChange={setLine(i, "actual")} placeholder="0" /></td>
+                        <td className="p-1.5 text-right tabular-nums font-semibold text-amber-700">{pendingOf(l.planned, l.actual)}</td>
                         <td className="p-1.5 text-center">
                           <button type="button" onClick={() => dropLine(i)} title="Remove this skill" className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" /></button>
                         </td>
@@ -202,15 +227,18 @@ export default function MobilizationFormModal({ open, onClose, isEdit, form, set
                 </table>
                 <div className="flex items-center justify-between px-2 py-1.5 bg-gray-50 border-t border-gray-100">
                   <button type="button" onClick={addLine} className="text-xs text-blue-600 hover:underline inline-flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> Add skill</button>
-                  <span className="text-[11px] text-gray-500">Total manpower: <b className="text-gray-700 tabular-nums">{splitTotal}</b></span>
+                  <span className="text-[11px] text-gray-500">
+                    Promised <b className="text-gray-700 tabular-nums">{splitTotal}</b> · Mobilised <b className="text-gray-700 tabular-nums">{splitArrived}</b> · Pending <b className="text-amber-700 tabular-nums">{Math.max(splitTotal - splitArrived, 0)}</b>
+                  </span>
                 </div>
               </div>
             </Field>
           )}
+          {overLine && <p className="sm:col-span-2 -mt-1 text-[11px] text-red-600">Mobilised can&apos;t be more than promised.</p>}
           {!isEdit && (
             <div className="sm:col-span-2 -mt-1">
               <button type="button" onClick={toggleSplit} className="text-xs text-blue-600 hover:underline">
-                {form.split ? "Don't split by skill" : "Split manpower by skill (optional)"}
+                {form.split ? "Don't split by skill" : "Split by skill (optional)"}
               </button>
             </div>
           )}
@@ -220,9 +248,6 @@ export default function MobilizationFormModal({ open, onClose, isEdit, form, set
           </Field>
           {isEdit && (
             <>
-              <Field label="Deployed">
-                <input className={field} type="number" min="0" value={form.actual} onChange={set("actual")} />
-              </Field>
               <Field label="Actual reporting date">
                 <input className={field} type="date" value={form.actualReportDate} onChange={set("actualReportDate")} />
               </Field>

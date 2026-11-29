@@ -160,6 +160,7 @@ export function skillFulfilment(reqs = [], gangRows = []) {
       ...s, sites: s.sites.size, gangs: s.gangs.size, gangsFull: s.gangsFull.size,
       gangsShort: s.gangs.size - s.gangsFull.size, overdueGangs: s.overdueGangs.size,
       short: Math.max(base - s.deployed, 0),
+      pendingPromised: Math.max(s.assigned - s.deployed, 0),
       fillPct: base ? Math.round((s.deployed / base) * 100) : 0,
     };
   }).sort((a, b) => (b.required || b.assigned) - (a.required || a.assigned));

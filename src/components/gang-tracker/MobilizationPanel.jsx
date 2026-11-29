@@ -77,9 +77,12 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
   const fetchRows = useCallback(async () => {
     setLoading(true);
     try {
-      const [r, q] = await Promise.all([apiRequest({ url: EP.MOBILIZATION }), apiRequest({ url: EP.REQUIREMENTS })]);
-      setRows(r?.data || []);
-      setReqs(q?.data || []);
+      // gangs and requirements load separately, so one failing doesn't blank the whole page
+      const [r, q] = await Promise.allSettled([apiRequest({ url: EP.MOBILIZATION }), apiRequest({ url: EP.REQUIREMENTS })]);
+      if (r.status === "rejected" && q.status === "rejected") throw r.reason;
+      setRows(r.status === "fulfilled" ? r.value?.data || [] : []);
+      setReqs(q.status === "fulfilled" ? q.value?.data || [] : []);
+      if (r.status === "rejected" || q.status === "rejected") toast.error(`${r.status === "rejected" ? "Gang mobilizations" : "Requirements"} could not be loaded.`);
       setError("");
     } catch (e) {
       setError(e?.message || "The gang register could not be loaded.");
@@ -247,7 +250,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
 
   // ── export ──
   const exportCSV = () => {
-    const head = ["Gang", "Gang leader", "Skill", "Labour contractor", "Site", "Origin", "Planned", "Deployed", "Short by", "Fill %",
+    const head = ["Gang", "Gang leader", "Skill", "Labour contractor", "Site", "Origin", "Promised", "Mobilised", "Pending", "Fill %",
       "Planned reporting", "Actual reporting", "Due", "Status", "Remarks"];
     const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const lines = view.map((r) => [r.gangId, r.gangLeader, r.skill, r.contractor, r.site, r.originState, r.planned, r.actual, r.shortBy,
@@ -269,16 +272,20 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
     { header: "Gang leader", accessor: "gangLeader" },
     { header: "Site", accessor: "site" },
     { header: "Skill", accessor: "skill" },
-    { header: "Planned", accessor: "planned", align: "right" },
+    { header: "Promised", accessor: "planned", align: "right" },
+    { header: "Mobilised", accessor: "actual", align: "right", render: (r) => {
+      const sh = Number(draftOf(r).short);
+      return <span className="tabular-nums">{Number.isFinite(sh) ? Math.max(r.planned - sh, 0) : r.actual}</span>;
+    } },
     {
-      header: "Short", accessor: "shortBy", align: "right",
+      header: "Pending", accessor: "shortBy", align: "right",
       render: (r) => (
         <input type="number" min="0" max={r.planned} value={draftOf(r).short} onClick={stop}
           onChange={(e) => setDraft(r, "short", e.target.value)} onKeyDown={(e) => e.key === "Enter" && saveDraft(r)}
-          className={`${cellInput} w-16 text-right tabular-nums`} title="Workers still to arrive" />
+          className={`${cellInput} w-16 text-right tabular-nums`} title="Promised workers still to arrive" />
       ),
     },
-    { header: "Planned reporting", accessor: "plannedReportDate", render: date("plannedReportDate") },
+    { header: "Reporting date", accessor: "plannedReportDate", render: date("plannedReportDate") },
     { header: "Due", accessor: "dueText", render: (r) => <DueCell row={r} /> },
     {
       header: "Remarks", accessor: "remarks", sortable: false,
@@ -290,7 +297,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
     {
       header: "", accessor: "_save", sortable: false, filterable: false,
       render: (r) => isDirty(r) ? (
-        <button type="button" onClick={(e) => { stop(e); saveDraft(r); }} disabled={savingRow === r.id} title="Save short and remark"
+        <button type="button" onClick={(e) => { stop(e); saveDraft(r); }} disabled={savingRow === r.id} title="Save pending and remark"
           className="h-7 px-2.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-50">
           {savingRow === r.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />} Save
         </button>
@@ -303,10 +310,11 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
     { header: "Requirements", accessor: "requirements", align: "right" },
     { header: "Sites", accessor: "sites", align: "right" },
     { header: "Required", accessor: "required", align: "right" },
-    { header: "Assigned to gangs", accessor: "assigned", align: "right" },
-    { header: "Not assigned", accessor: "unassigned", align: "right", render: (x) => num("text-red-600 font-semibold")(x.unassigned) },
-    { header: "Deployed", accessor: "deployed", align: "right" },
-    { header: "Short on site", accessor: "short", align: "right", render: (x) => num("text-amber-700 font-semibold")(x.short) },
+    { header: "Promised by gangs", accessor: "assigned", align: "right" },
+    { header: "No gang yet", accessor: "unassigned", align: "right", render: (x) => num("text-red-600 font-semibold")(x.unassigned) },
+    { header: "Mobilised", accessor: "deployed", align: "right" },
+    { header: "Pending", accessor: "pendingPromised", align: "right", render: (x) => num("text-amber-700 font-semibold")(x.pendingPromised) },
+    { header: "Short of requirement", accessor: "short", align: "right", render: (x) => num("text-gray-700")(x.short) },
     { header: "Fill", accessor: "fillPct", render: (x) => <FillCell row={{ fillPct: x.fillPct, status: x.short ? (x.deployed ? "Partially Mobilized" : "Pending") : "Mobilized" }} /> },
     { header: "Gangs", accessor: "gangs", align: "right" },
     { header: "Gangs complete", accessor: "gangsFull", align: "right" },
@@ -320,9 +328,10 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
     { header: "Required by", accessor: "requiredBy", render: (r) => (
       <span className={`tabular-nums ${r.overdue ? "text-red-600 font-semibold" : ""}`}>{fmtDate(r.requiredBy) || "—"}</span>
     ) },
-    { header: "Assigned", accessor: "assigned", align: "right" },
-    { header: "Deployed", accessor: "deployed", align: "right" },
-    { header: "Not assigned", accessor: "unassigned", align: "right", render: (r) => num("text-red-600 font-semibold")(r.unassigned) },
+    { header: "Promised", accessor: "assigned", align: "right" },
+    { header: "Mobilised", accessor: "deployed", align: "right" },
+    { header: "Pending", accessor: "pendingPromised", align: "right", render: (r) => num("text-amber-700 font-semibold")(r.pendingPromised) },
+    { header: "No gang yet", accessor: "unassigned", align: "right", render: (r) => num("text-red-600 font-semibold")(r.unassigned) },
     { header: "Gangs", accessor: "gangsText", render: (r) => r.gangsText || <span className="text-gray-400">None yet</span> },
     { header: "Status", accessor: "state", render: (r) => <StatusPill label={r.state} color={REQ_STATE_COLOR[r.state]} /> },
     { header: "Remarks", accessor: "remarks" },
@@ -338,7 +347,9 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
       ),
     },
   ];
-  const reqRows = useMemo(() => reqView.map((r) => ({ ...r, gangsText: r.gangs.map((g) => g.gangId).join(", ") })), [reqView]);
+  const reqRows = useMemo(() => reqView.map((r) => ({
+    ...r, gangsText: [...new Set(r.gangs.map((g) => g.gangId))].join(", "), pendingPromised: Math.max(r.assigned - r.deployed, 0),
+  })), [reqView]);
 
   const registerCols = [
     { header: "Gang", accessor: "gangId" },
@@ -348,10 +359,11 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
     { header: "Labour contractor", accessor: "contractor" },
     { header: "Site", accessor: "site" },
     { header: "Origin", accessor: "originState" },
-    { header: "Planned", accessor: "planned", align: "right" },
-    { header: "Deployed", accessor: "actual", align: "right" },
+    { header: "Promised", accessor: "planned", align: "right" },
+    { header: "Mobilised", accessor: "actual", align: "right" },
+    { header: "Pending", accessor: "shortBy", align: "right", render: (r) => num("text-amber-700 font-semibold")(r.shortBy) },
     { header: "Fill", accessor: "fillPct", render: (r) => <FillCell row={r} /> },
-    { header: "Planned reporting", accessor: "plannedReportDate", render: date("plannedReportDate") },
+    { header: "Reporting date", accessor: "plannedReportDate", render: date("plannedReportDate") },
     { header: "Actual reporting", accessor: "actualReportDate", render: date("actualReportDate") },
     { header: "Status", accessor: "status", render: pill },
     { header: "Remarks", accessor: "remarks" },
@@ -376,9 +388,9 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
             <p className="text-[11px] text-gray-500">Deployment status as of {fmtDate(today)} · {filters.site || "all project sites"}</p>
             {(kr.count > 0 || k.gangs > 0) && (
               <p className="text-xs text-gray-700 mt-1.5" id="takeaway">
-                <b>{fmtNumber(k.actual)}</b> of <b>{fmtNumber(kr.required)}</b> required workers are on site (<b>{pct1(achieved)}</b>).{" "}
+                <b>{fmtNumber(k.actual)}</b> of <b>{fmtNumber(kr.required)}</b> required workers are mobilised (<b>{pct1(achieved)}</b>).{" "}
                 <b className={kr.unassigned ? "text-red-600" : ""}>{fmtNumber(kr.unassigned)}</b> still have no gang assigned,{" "}
-                <b>{fmtNumber(k.pending)}</b> assigned workers have not reached site, and <b className={k.overdue ? "text-red-600" : ""}>{n(k.overdue, "gang")}</b> {k.overdue === 1 ? "is" : "are"} short past the reporting date.
+                <b>{fmtNumber(k.pending)}</b> promised workers are still pending, and <b className={k.overdue ? "text-red-600" : ""}>{n(k.overdue, "gang")}</b> {k.overdue === 1 ? "is" : "are"} short past the reporting date.
               </p>
             )}
           </div>
@@ -418,10 +430,10 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2" id="kpis">
             <KpiCard id="kpi-required" label="Required manpower" value={fmtNumber(kr.required)} sub={`${n(kr.count, "requirement")} · ${n(skillRows.length, "skill")}`} tone="blue" />
             <KpiCard id="kpi-unassigned" label="Not assigned to a gang" value={fmtNumber(kr.unassigned)} unit="workers" sub={`${n(kr.open, "requirement")} still open`} tone="red" />
-            <KpiCard id="kpi-assigned" label="Assigned to gangs" value={fmtNumber(kr.assigned)} unit="workers" sub={`${n(k.gangs, "gang")} on requirements`} tone="gray" />
-            <KpiCard id="kpi-actual" label="Deployed on site" value={fmtNumber(k.actual)} sub={`${n(k.gangsFull, "gang")} at full strength`} tone="emerald" />
-            <KpiCard id="kpi-pct" label="Requirement fulfilled" value={pct1(achieved)} meter={achieved} sub={`deployed ÷ required · ${n(kr.fulfilled, "requirement")} done`} tone="gray" />
-            <KpiCard id="kpi-pending" label="Assigned, not on site" value={fmtNumber(k.pending)} unit="workers" sub={`${n(k.gangsShort, "gang")} short · ${k.overdue} overdue`} tone="amber" />
+            <KpiCard id="kpi-assigned" label="Promised by gangs" value={fmtNumber(k.planned)} unit="workers" sub={`by ${n(k.gangs, "gang")}`} tone="gray" />
+            <KpiCard id="kpi-actual" label="Mobilised" value={fmtNumber(k.actual)} unit="workers" sub={`${n(k.gangsFull, "gang")} fully mobilised`} tone="emerald" />
+            <KpiCard id="kpi-pending" label="Pending (promised, not arrived)" value={fmtNumber(k.pending)} unit="workers" sub={`${n(k.gangsShort, "gang")} pending · ${k.overdue} overdue`} tone="amber" />
+            <KpiCard id="kpi-pct" label="Requirement fulfilled" value={pct1(achieved)} meter={achieved} sub={`mobilised ÷ required · ${n(kr.fulfilled, "requirement")} done`} tone="gray" />
           </div>
 
           <ChartSection id="requirements" title="Requirements"
@@ -433,8 +445,8 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
           </ChartSection>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            <ChartSection id="site-allocation" title={`${allocBy === "site" ? "Site" : "Skill"} allocation: deployed vs planned`}
-              hint={`Grey track is ${allocBy === "skill" ? "required" : "planned"} manpower, filled bar is deployed. Select a ${allocBy} to filter the page.`}
+            <ChartSection id="site-allocation" title={`${allocBy === "site" ? "Site" : "Skill"} allocation: mobilised vs ${allocBy === "site" ? "promised" : "required"}`}
+              hint={`Grey track is ${allocBy === "skill" ? "required" : "promised"} manpower, filled bar is mobilised. Select a ${allocBy} to filter the page.`}
               actions={<Segmented value={allocBy} onChange={setAllocBy} items={[["site", "By site"], ["skill", "By skill"]]} />}>
               {allocBy === "site" ? (
                 <TrackBars selected={filters.site} onSelect={setFilter("site")}
@@ -462,7 +474,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
           </div>
 
           <ChartSection id="reporting-timeline" title="Reporting dates by site"
-            hint="Each dot is a gang at its planned reporting date; dot size is planned manpower. A line runs on to the actual reporting date where the gang arrived late."
+            hint="Each dot is a gang at its reporting date; dot size is promised manpower. A line runs on to the actual reporting date where the gang arrived late."
             actions={<div className="hidden md:block"><ChartLegend items={MOB_STATUSES.map((s) => ({ label: s, color: MOB_STATUS_COLOR[s] }))} /></div>}>
             <div className="md:hidden mb-2"><ChartLegend items={MOB_STATUSES.map((s) => ({ label: s, color: MOB_STATUS_COLOR[s] }))} /></div>
             <DotTimeline today={today} sizeLabel="workers planned"
@@ -479,7 +491,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
           </ChartSection>
 
           <ChartSection id="skill-summary" title="Skill-wise fulfilment"
-            hint="Per skill: manpower required, assigned to gangs, deployed and still short, and the gangs on it. Select a row to filter the page by that skill.">
+            hint="Per skill: required, promised by gangs, mobilised and still pending, and the gangs on it. Select a row to filter the page by that skill.">
             {skillRows.length
               ? <DataTable columns={skillCols} data={skillRows} paginate={false} showCreatedOn={false} storageKey="gang-mobilization-skills"
                   onRowClick={(s) => setFilter("skill")(filters.skill === s.skill ? "" : s.skill)} />
@@ -487,7 +499,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
           </ChartSection>
 
           <ChartSection id="pending-mobilization" title="Pending mobilization"
-            hint="Still short of planned strength, most overdue first. Enter how many are still short and a remark, then Save (or press Enter).">
+            hint="Gangs with promised workers still to arrive, most overdue first. Enter how many are still pending and a remark, then Save (or press Enter).">
             {pending.length
               ? <DataTable columns={pendingCols} data={pending} paginate={false} showCreatedOn={false} storageKey="gang-mobilization-pending" onRowClick={openEdit} />
               : <p className="py-6 text-center text-xs text-gray-400">Every gang in view is at full strength.</p>}
