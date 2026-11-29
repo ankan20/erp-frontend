@@ -896,6 +896,11 @@ export const routeMetaConfig = [
     basePath: "/issue-tracker",
     breadcrumbs: ["Issues & Requests", "Issues & Feature Requests"],
   },
+  // Finance Management — Fund Heads
+  {
+    basePath: "/finance-management/account/fund-heads",
+    breadcrumbs: ["Finance Management", "Accounts", "Fund Heads"],
+  },
   // Finance Management — Bank Statements
   {
     basePath: "/finance-management/account/bank-statement",

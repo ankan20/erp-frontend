@@ -1,0 +1,336 @@
+"use client";
+
+/**
+ * Fund Head picker — the field + pop-up used on Receipt (money IN) and
+ * Payment (money OUT) forms.
+ *
+ * The pop-up shows the head tree of the chosen Bank / Cash account plus shared
+ * heads, each with its own available money and the total of its sub-heads.
+ *   • Receipt: any active head can be chosen.
+ *   • Payment: a head can only be chosen when its OWN available money covers
+ *     the amount; otherwise "Take loan" raises a Fund Head Transfer (LOAN) from
+ *     another head, which goes through L1/L2 approval.
+ * New heads / sub-heads / grand-children can be created right in the pop-up.
+ *
+ * Props: bankCashId, amount, value (head id), valueLabel, onChange(id, path),
+ *        direction "in" | "out", disabled, projectCode, error
+ */
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { ChevronDown, ChevronRight, Loader2, Plus, Wallet, X, HandCoins } from "lucide-react";
+
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { apiRequest } from "@/lib/apiClient";
+import { API_ENDPOINTS } from "@/config/api.config";
+import { formatAmount } from "@/helper/numberFormatter";
+
+const EP = API_ENDPOINTS.FINANCE.FUND_HEAD;
+const rs = (n) => `₹${formatAmount ? formatAmount(Number(n || 0)) : Number(n || 0).toFixed(2)}`;
+
+function flatten(nodes, out = []) {
+  nodes.forEach((n) => { out.push(n); flatten(n.children || [], out); });
+  return out;
+}
+
+function NewHeadRow({ parent, bankCashId, projectCode, onCreated, onCancel }) {
+  const [name, setName] = useState("");
+  const [shared, setShared] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    if (!name.trim()) return toast.error("Enter a head name");
+    setSaving(true);
+    try {
+      const res = await apiRequest({
+        url: EP.CREATE, method: "POST",
+        data: { projectCode, headName: name.trim(), parentId: parent?.id || null,
+                bankCashId: parent ? null : bankCashId, isShared: parent ? undefined : shared },
+      });
+      toast.success(`Head '${res.data?.path || name}' created`);
+      onCreated(res.data);
+    } catch (e) {
+      toast.error(e?.message || "Could not create head");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="flex items-center gap-2 py-1 pl-6">
+      <input autoFocus value={name} onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } if (e.key === "Escape") onCancel(); }}
+        placeholder={parent ? `Sub-head under ${parent.headName}` : "New head name"}
+        className="h-[28px] flex-1 rounded-sm border border-gray-300 px-2 text-[13px] outline-none focus:border-[#3b6ea5]" />
+      {!parent && (
+        <label className="flex items-center gap-1 text-[12px] text-gray-600 whitespace-nowrap">
+          <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} className="accent-[#3b6ea5]" />
+          Shared (all banks)
+        </label>
+      )}
+      <button type="button" onClick={save} disabled={saving}
+        className="h-[28px] rounded-sm bg-[#3b6ea5] px-3 text-[12px] text-white disabled:opacity-60">
+        {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : "Add"}
+      </button>
+      <button type="button" onClick={onCancel} className="text-gray-400 hover:text-gray-600"><X className="h-4 w-4" /></button>
+    </div>
+  );
+}
+
+function LoanForm({ borrower, need, heads, projectCode, onDone, onCancel }) {
+  const lenders = heads.filter((h) => h.id !== borrower.id && h.status === "Active" && h.own.available > 0);
+  const [fromId, setFromId] = useState(lenders[0]?.id || "");
+  const short = Math.max(0, Number(need || 0) - Number(borrower.own.available || 0));
+  const [amount, setAmount] = useState(short ? short.toFixed(2) : "");
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const send = async () => {
+    if (!fromId) return toast.error("Choose the head to borrow from");
+    if (!(Number(amount) > 0)) return toast.error("Enter the loan amount");
+    if (!reason.trim()) return toast.error("Enter a reason");
+    setSaving(true);
+    try {
+      const res = await apiRequest({
+        url: EP.TRANSFER.CREATE, method: "POST",
+        data: { projectCode, transferType: "LOAN", fromHeadId: Number(fromId), toHeadId: borrower.id,
+                amount: Number(amount), reason: reason.trim() },
+      });
+      const sub = await apiRequest({ url: `${EP.TRANSFER.SUBMIT}${res.data.id}`, method: "POST" });
+      toast.success(sub.data?.workflowStatus === "Approved"
+        ? `Loan ${res.data.transferNo} approved — money moved`
+        : `Loan ${res.data.transferNo} sent for approval`);
+      onDone();
+    } catch (e) {
+      toast.error(e?.message || "Could not raise the loan");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="ml-6 my-1 rounded-sm border border-amber-300 bg-amber-50 p-2 text-[12px] space-y-1.5">
+      <div className="font-medium text-amber-800">
+        Take loan into “{borrower.headName}” {short > 0 && <>— short by {rs(short)}</>}
+      </div>
+      {lenders.length === 0 ? (
+        <div className="text-amber-700">No other head of this account has money available.</div>
+      ) : (
+        <>
+          <div className="flex gap-2">
+            <select value={fromId} onChange={(e) => setFromId(e.target.value)}
+              className="h-[28px] flex-1 rounded-sm border border-gray-300 bg-white px-1 text-[12px]">
+              {lenders.map((h) => (
+                <option key={h.id} value={h.id}>{h.path} — {rs(h.own.available)} available</option>
+              ))}
+            </select>
+            <input value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount" inputMode="decimal"
+              className="h-[28px] w-[110px] rounded-sm border border-gray-300 px-2 text-right" />
+          </div>
+          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for the loan"
+            className="h-[28px] w-full rounded-sm border border-gray-300 px-2" />
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={onCancel} className="px-2 text-gray-600">Cancel</button>
+            <button type="button" onClick={send} disabled={saving}
+              className="h-[26px] rounded-sm bg-amber-600 px-3 text-white disabled:opacity-60">
+              {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : "Raise loan for approval"}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function HeadNode({ node, depth, direction, amount, selectedId, expanded, toggle, onPick,
+                    addingUnder, setAddingUnder, loanFor, setLoanFor, ctx }) {
+  const open = expanded.has(node.id);
+  const hasKids = node.children?.length > 0;
+  const isOut = direction === "out";
+  const usable = node.status === "Active" && (!isOut || node.canUse !== false);
+  const isSel = selectedId === node.id;
+
+  return (
+    <div>
+      <div className={`group flex items-center gap-1 rounded-sm py-1 pr-2 text-[13px] ${isSel ? "bg-[#e3eef9]" : "hover:bg-gray-50"}`}
+           style={{ paddingLeft: depth * 18 + 4 }}>
+        <button type="button" onClick={() => toggle(node.id)} className="w-4 text-gray-400">
+          {hasKids ? (open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />) : null}
+        </button>
+        <button type="button" disabled={!usable} onClick={() => onPick(node)}
+          className={`flex-1 text-left truncate ${usable ? "text-gray-800" : "text-gray-400 cursor-not-allowed"}`}
+          title={usable ? "Choose this head" : "Not enough money in this head"}>
+          {node.headName}
+          {node.isShared && depth === 0 && <span className="ml-1 rounded bg-purple-100 px-1 text-[10px] text-purple-700">shared</span>}
+        </button>
+        <span className={`w-[110px] text-right tabular-nums ${node.own.available < 0 ? "text-red-600" : "text-gray-800"}`}
+              title={`Balance ${rs(node.own.balance)} · Reserved ${rs(node.own.reserved)}`}>
+          {rs(node.own.available)}
+        </span>
+        <span className="w-[110px] text-right tabular-nums text-gray-500" title="Including sub-heads">
+          {hasKids ? rs(node.total.available) : ""}
+        </span>
+        <span className="flex w-[70px] justify-end gap-1 opacity-70 group-hover:opacity-100">
+          {isOut && !usable && node.status === "Active" && (
+            <button type="button" onClick={() => setLoanFor(node.id)} title="Take loan from another head"
+              className="text-amber-600 hover:text-amber-700"><HandCoins className="h-3.5 w-3.5" /></button>
+          )}
+          <button type="button" onClick={() => { setAddingUnder(node.id); if (!open) toggle(node.id); }}
+            title="Add sub-head" className="text-[#3b6ea5] hover:text-[#2c5580]"><Plus className="h-3.5 w-3.5" /></button>
+        </span>
+      </div>
+      {loanFor === node.id && (
+        <div style={{ paddingLeft: depth * 18 }}>
+          <LoanForm borrower={node} need={amount} heads={ctx.flat} projectCode={ctx.projectCode}
+            onDone={() => { setLoanFor(null); ctx.reload(); }} onCancel={() => setLoanFor(null)} />
+        </div>
+      )}
+      {open && (
+        <>
+          {node.children.map((c) => (
+            <HeadNode key={c.id} node={c} depth={depth + 1} direction={direction} amount={amount}
+              selectedId={selectedId} expanded={expanded} toggle={toggle} onPick={onPick}
+              addingUnder={addingUnder} setAddingUnder={setAddingUnder} loanFor={loanFor} setLoanFor={setLoanFor} ctx={ctx} />
+          ))}
+          {addingUnder === node.id && (
+            <div style={{ paddingLeft: depth * 18 }}>
+              <NewHeadRow parent={node} projectCode={ctx.projectCode}
+                onCreated={(h) => { setAddingUnder(null); ctx.reload(h?.id); }} onCancel={() => setAddingUnder(null)} />
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function FundHeadPicker({
+  bankCashId, amount, value, valueLabel, onChange, direction = "out", disabled, projectCode, error,
+}) {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [tree, setTree] = useState([]);
+  const [totals, setTotals] = useState(null);
+  const [expanded, setExpanded] = useState(new Set());
+  const [addingUnder, setAddingUnder] = useState(null);   // node id, or "root"
+  const [loanFor, setLoanFor] = useState(null);
+  const [label, setLabel] = useState(valueLabel || "");
+
+  useEffect(() => { setLabel(valueLabel || ""); }, [valueLabel]);
+
+  const load = useCallback(async (focusId) => {
+    if (!bankCashId) return;
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams({ bankCashId: String(bankCashId), includeShared: "true" });
+      if (direction === "out" && Number(amount) > 0) qs.set("amount", String(amount));
+      const res = await apiRequest({ url: `${EP.TREE}?${qs.toString()}`, method: "GET" });
+      const t = res.data?.tree || [];
+      setTree(t);
+      setTotals(res.data?.totals || null);
+      // open the path to the selected / new head, and roots by default
+      const all = flatten(t);
+      const want = new Set(expanded.size ? expanded : t.map((n) => n.id));
+      const target = all.find((n) => n.id === (focusId || value));
+      if (target) {
+        let p = all.find((n) => n.id === target.parentId);
+        while (p) { want.add(p.id); p = all.find((n) => n.id === p.parentId); }
+      }
+      setExpanded(want);
+      if (value && !label) setLabel(all.find((n) => n.id === value)?.path || "");
+    } catch (e) {
+      toast.error(e?.message || "Could not load fund heads");
+    } finally {
+      setLoading(false);
+    }
+  }, [bankCashId, amount, direction, value]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { if (open) load(); }, [open, load]);
+
+  const flat = useMemo(() => flatten(tree), [tree]);
+  const toggle = (id) => setExpanded((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+
+  const pick = (node) => {
+    setLabel(node.path);
+    onChange?.(node.id, node.path);
+    setOpen(false);
+  };
+
+  const ctx = { flat, projectCode, reload: load };
+
+  return (
+    <div className="flex-1">
+      <div className="flex items-center gap-1">
+        <button type="button" disabled={disabled || !bankCashId} onClick={() => setOpen(true)}
+          className={`flex h-[30px] flex-1 items-center gap-2 truncate rounded-sm border px-2 text-left text-[13px] ${
+            error ? "border-red-500 bg-red-50" : disabled ? "border-[#7fa37f] bg-[#edf8ed] text-gray-500" : "border-gray-300 bg-white hover:border-[#3b6ea5]"}`}
+          title={!bankCashId ? "Choose the bank / cash account first" : label || "Choose fund head"}>
+          <Wallet className="h-3.5 w-3.5 shrink-0 text-[#3b6ea5]" />
+          <span className="truncate">{label || (bankCashId ? "Choose fund head…" : "Choose bank / cash first")}</span>
+        </button>
+        {value && !disabled && (
+          <button type="button" onClick={() => { setLabel(""); onChange?.(null, ""); }}
+            className="text-gray-400 hover:text-gray-600" title="Clear"><X className="h-4 w-4" /></button>
+        )}
+      </div>
+      {error && <p className="mt-0.5 text-[11px] text-red-500">{error}</p>}
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="w-[95vw] max-w-[720px] sm:max-w-[720px]">
+          <DialogHeader>
+            <DialogTitle className="text-[15px]">
+              {direction === "in" ? "Put this receipt into a fund head" : "Pay from a fund head"}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="flex items-center justify-between rounded-sm bg-gray-50 px-2 py-1.5 text-[12px]">
+            <span>
+              Total available in this account&apos;s heads: <b>{rs(totals?.available)}</b>
+              {totals?.reserved > 0 && <span className="text-gray-500"> · reserved {rs(totals.reserved)}</span>}
+            </span>
+            {direction === "out" && Number(amount) > 0 && <span>This payment: <b>{rs(amount)}</b></span>}
+          </div>
+
+          <div className="flex items-center gap-1 border-b pb-1 pr-2 text-[11px] font-medium uppercase text-gray-500">
+            <span className="flex-1 pl-5">Head</span>
+            <span className="w-[110px] text-right">Available</span>
+            <span className="w-[110px] text-right">With sub-heads</span>
+            <span className="w-[70px]" />
+          </div>
+
+          <div className="max-h-[420px] overflow-y-auto">
+            {loading ? (
+              <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin" /></div>
+            ) : (
+              <>
+                {tree.length === 0 && addingUnder !== "root" && (
+                  <div className="py-6 text-center text-[13px] text-gray-500">No heads yet for this account — add one below.</div>
+                )}
+                {tree.map((n) => (
+                  <HeadNode key={n.id} node={n} depth={0} direction={direction} amount={amount}
+                    selectedId={value} expanded={expanded} toggle={toggle} onPick={pick}
+                    addingUnder={addingUnder} setAddingUnder={setAddingUnder} loanFor={loanFor} setLoanFor={setLoanFor} ctx={ctx} />
+                ))}
+                {addingUnder === "root" ? (
+                  <NewHeadRow parent={null} bankCashId={bankCashId} projectCode={projectCode}
+                    onCreated={(h) => { setAddingUnder(null); load(h?.id); }} onCancel={() => setAddingUnder(null)} />
+                ) : (
+                  <button type="button" onClick={() => setAddingUnder("root")}
+                    className="mt-1 flex items-center gap-1 pl-5 text-[12px] text-[#3b6ea5] hover:underline">
+                    <Plus className="h-3.5 w-3.5" /> New head
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+
+          {direction === "out" && (
+            <p className="text-[11px] text-gray-500">
+              Greyed heads don&apos;t have enough money for this payment. Use <HandCoins className="inline h-3 w-3 text-amber-600" /> to
+              take a loan from another head — it moves after approval.
+            </p>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

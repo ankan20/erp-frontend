@@ -697,6 +697,26 @@ export const API_ENDPOINTS = {
       HISTORY:            "/finance/payment-voucher/history/",              // /<pvm_id> GET
       MY_APPROVAL_STATUS: "/finance/payment-voucher/my-approval-status/",   // /<pvm_id> GET
     },
+    FUND_HEAD: {
+      TREE:      "/finance/fund-head/tree",          // GET ?bankCashId&includeShared&amount — heads + own / total available, canUse
+      CREATE:    "/finance/fund-head/create",        // POST { projectCode, headName, parentId | bankCashId, isShared }
+      EDIT:      "/finance/fund-head/edit/",         // /:id PUT { projectCode, headName, status, remarks }
+      DELETE:    "/finance/fund-head/delete/",       // /:id DELETE ?projectCode (only never-used heads)
+      STATEMENT: "/finance/fund-head/",              // /:id/statement GET ?fromDate&toDate
+      LOANS:     "/finance/fund-head/loans",         // GET ?headId — outstanding loans between heads
+      TRANSFER: {
+        CREATE:  "/finance/fund-head/transfer/create",   // POST { projectCode, transferType LOAN|REPAYMENT|TRANSFER, fromHeadId, toHeadId, amount, reason }
+        LIST:    "/finance/fund-head/transfer/list",     // GET ?projectCode&workflowStatus&headId
+        GET_BY_ID: "/finance/fund-head/transfer/",       // /:id GET
+        EDIT:    "/finance/fund-head/transfer/edit/",    // /:id PUT
+        SUBMIT:  "/finance/fund-head/transfer/submit/",  // /:id POST
+        APPROVE: "/finance/fund-head/transfer/approve/", // /:id POST { comments }
+        REBACK:  "/finance/fund-head/transfer/reback/",  // /:id POST { comments }
+        REJECT:  "/finance/fund-head/transfer/reject/",  // /:id POST { comments }
+        DELETE:  "/finance/fund-head/transfer/delete/",  // /:id DELETE
+        MY_APPROVAL_STATUS: "/finance/fund-head/transfer/my-approval-status/", // /:id GET
+      },
+    },
     BILL_PAYMENT: {
       APPROVED_PURCHASE_BILLS:       "/finance/bill-payment/approved-purchase-bills",       // GET ?projectCode&vendorId
       PURCHASE_BILL_ITEMS:           "/finance/bill-payment/purchase-bill-items/",          // /<bill_id> GET

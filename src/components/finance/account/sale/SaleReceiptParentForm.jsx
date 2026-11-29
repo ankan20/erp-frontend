@@ -19,6 +19,7 @@ import PMDateInput       from "@/components/project-management/common/PMDateInpu
 import PMTextarea        from "@/components/project-management/common/PMTextarea";
 import AmountInput       from "@/components/common/AmountInput";
 import { formatAmount }  from "@/helper/numberFormatter";
+import FundHeadPicker    from "@/components/finance/account/common/FundHeadPicker";
 
 import { apiRequest }      from "@/lib/apiClient";
 import { API_ENDPOINTS }   from "@/config/api.config";
@@ -35,6 +36,7 @@ const schema = z.object({
   utrVoucherNo:   z.string().optional().default(""),
   paymentRemarks: z.string().optional().default(""),
   totalAmount:    z.coerce.number().min(0.01, "Total Amount is required"),
+  fundHeadId:     z.coerce.number().nullable().optional().default(null),
 });
 
 const DEFAULT_VALUES = {
@@ -44,6 +46,7 @@ const DEFAULT_VALUES = {
   utrVoucherNo:   "",
   paymentRemarks: "",
   totalAmount:    "",
+  fundHeadId:     null,
 };
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -62,6 +65,7 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
   const [receiptNo,    setReceiptNo]    = useState("");
   const [entryDate,    setEntryDate]    = useState("");
   const [bankCashOpts, setBankCashOpts] = useState([]);
+  const [fundHeadLabel, setFundHeadLabel] = useState("");
 
   const {
     register, control, handleSubmit, reset, watch,
@@ -70,6 +74,9 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
 
   const paymentMode  = watch("paymentMode");
   const watchTotal   = watch("totalAmount");
+  const watchBankAc  = watch("bankAcId");
+  const watchCashAc  = watch("cashAcId");
+  const receiptAcId  = paymentMode === "Cash" ? watchCashAc : watchBankAc;
   const disabled     = !isEditing || isSubmitting;
 
   const bankFiltered = bankCashOpts
@@ -102,7 +109,9 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
           utrVoucherNo:   d.utrVoucherNo   || "",
           paymentRemarks: d.paymentRemarks || "",
           totalAmount:    Number(d.totalAmount || 0),
+          fundHeadId:     isCopy ? null : (d.fundHeadId || null),
         };
+        if (!isCopy) setFundHeadLabel(d.fundHead || "");
         reset(values);
         setInitialData(values);
         if (isCopy) {
@@ -126,6 +135,7 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
       utrVoucherNo:   v.utrVoucherNo   || "",
       paymentRemarks: v.paymentRemarks || "",
       totalAmount:    Number(v.totalAmount),
+      fundHeadId:     v.fundHeadId || null,
     };
     try {
       if (mode === "create") {
@@ -237,6 +247,22 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
             )} />
           </PMFormRow>
         )}
+
+        <PMFormRow label="Fund Head" labelWidth="sm:w-[150px] sm:min-w-[150px]">
+          <Controller name="fundHeadId" control={control} render={({ field }) => (
+            <FundHeadPicker
+              direction="in"
+              bankCashId={receiptAcId}
+              amount={watchTotal}
+              value={field.value}
+              valueLabel={fundHeadLabel}
+              onChange={(id, path) => { field.onChange(id); setFundHeadLabel(path || ""); }}
+              disabled={disabled}
+              projectCode={projectCode}
+              error={errors.fundHeadId?.message}
+            />
+          )} />
+        </PMFormRow>
 
         <PMFormRow label="UTR / Voucher No" labelWidth="sm:w-[150px] sm:min-w-[150px]">
           <PMInput {...register("utrVoucherNo")} disabled={disabled} placeholder="UTR / Voucher reference" hasError={errors.utrVoucherNo} />

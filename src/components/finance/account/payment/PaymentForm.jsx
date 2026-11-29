@@ -31,6 +31,7 @@ import AdvanceAdjustmentsTable  from "@/components/finance/account/payment/Advan
 
 import { apiRequest }      from "@/lib/apiClient";
 import { API_ENDPOINTS }   from "@/config/api.config";
+import FundHeadPicker from "@/components/finance/account/common/FundHeadPicker";
 import { getLocalStorage } from "@/lib/localStorage";
 import { zodDate }         from "@/lib/dateUtils";
 import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
@@ -93,6 +94,7 @@ const schema = z.object({
   paymentMode:       z.enum(["Cash", "Bank"]).default("Bank"),
   cashAcId:          z.coerce.number().nullable().optional().default(null),
   bankAcId:          z.coerce.number().nullable().optional().default(null),
+  fundHeadId:        z.coerce.number().nullable().optional().default(null),
   utrVoucherNo:      z.string().optional().default(""),
   paymentRemarks:    z.string().optional().default(""),
   discount:          z.coerce.number().min(0).default(0),
@@ -556,6 +558,7 @@ export default function PaymentForm({
   const router      = useRouter();
   const isViewMode  = mode === "view" || mode === "approver";
   const projectCode = getLocalStorage("projectInfo")?.projectCode || "";
+  const [fundHeadLabel, setFundHeadLabel] = useState("");
 
   const [isEditing,          setIsEditing]          = useState(mode === "create");
   const [isSubmitted,        setIsSubmitted]        = useState(false);
@@ -609,6 +612,7 @@ export default function PaymentForm({
     paymentMode:       "Bank",
     cashAcId:          null,
     bankAcId:          null,
+    fundHeadId:        null,
     utrVoucherNo:      "",
     paymentRemarks:    "",
     discount:          0,
@@ -970,6 +974,7 @@ export default function PaymentForm({
         const isLoadedVoucher = loadedPaymentType === "voucher";
 
         if (loadedPaymentType === "advance") {
+          setFundHeadLabel(d.fundHead || "");
           reset({
             paymentDate:      d.paymentDate    || "",
             paymentType:      "advance",
@@ -980,6 +985,7 @@ export default function PaymentForm({
             paymentMode:      d.paymentMode    || "Bank",
             cashAcId:         d.cashAcId       || null,
             bankAcId:         d.bankAcId       || null,
+            fundHeadId:         d.fundHeadId || null,
             utrVoucherNo:     d.utrVoucherNo   || "",
             paymentRemarks:   d.paymentRemarks || "",
             discount: 0, roundOff: 0,
@@ -1031,6 +1037,7 @@ export default function PaymentForm({
           const jeIdsFromItems = [...new Set((d.items || []).map((it) => it.journalEntryId).filter(Boolean))];
           const resolvedJeIds = jeIdsFromItems.length ? jeIdsFromItems : (d.journalEntryId ? [d.journalEntryId] : []);
 
+          setFundHeadLabel(d.fundHead || "");
           reset({
             paymentDate:     d.paymentDate    || "",
             paymentType:     "voucher",
@@ -1042,6 +1049,7 @@ export default function PaymentForm({
             paymentMode:     d.paymentMode    || "Bank",
             cashAcId:        d.cashAcId       || null,
             bankAcId:        d.bankAcId       || null,
+            fundHeadId:        d.fundHeadId || null,
             utrVoucherNo:    d.utrVoucherNo   || "",
             paymentRemarks:  d.paymentRemarks || "",
             discount:        Number(d.discount  || 0),
@@ -1082,6 +1090,7 @@ export default function PaymentForm({
         const billIdsFromItems = [...new Set((d.items || []).map((it) => it.purchaseBillId).filter(Boolean))];
         const resolvedBillIds = billIdsFromItems.length ? billIdsFromItems : (d.purchaseBillId ? [d.purchaseBillId] : []);
 
+        setFundHeadLabel(d.fundHead || "");
         reset({
           paymentDate:       d.paymentDate    || "",
           paymentType:       "bill",
@@ -1093,6 +1102,7 @@ export default function PaymentForm({
           paymentMode:       d.paymentMode    || "Bank",
           cashAcId:          d.cashAcId       || null,
           bankAcId:          d.bankAcId       || null,
+          fundHeadId:          d.fundHeadId || null,
           utrVoucherNo:      d.utrVoucherNo   || "",
           paymentRemarks:    d.paymentRemarks || "",
           discount:          Number(d.discount  || 0),
@@ -1231,6 +1241,7 @@ export default function PaymentForm({
             paymentMode:      v.paymentMode,
             cashAcId:         v.paymentMode === "Cash" ? (v.cashAcId || null) : null,
             bankAcId:         v.paymentMode === "Bank" ? (v.bankAcId || null) : null,
+            fundHeadId:         v.fundHeadId || null,
             utrVoucherNo:     v.utrVoucherNo   || "",
             paymentRemarks:   v.paymentRemarks || "",
           },
@@ -1283,6 +1294,7 @@ export default function PaymentForm({
         paymentMode:       v.paymentMode,
         cashAcId:          v.paymentMode === "Cash" ? (v.cashAcId || null) : null,
         bankAcId:          v.paymentMode === "Bank" ? (v.bankAcId || null) : null,
+        fundHeadId:          v.fundHeadId || null,
         utrVoucherNo:      v.utrVoucherNo   || "",
         paymentRemarks:    v.paymentRemarks || "",
         discount:          Number(v.discount  || 0),
@@ -1306,6 +1318,7 @@ export default function PaymentForm({
         paymentMode:     v.paymentMode,
         cashAcId:        v.paymentMode === "Cash" ? (v.cashAcId || null) : null,
         bankAcId:        v.paymentMode === "Bank" ? (v.bankAcId || null) : null,
+        fundHeadId:        v.fundHeadId || null,
         utrVoucherNo:    v.utrVoucherNo   || "",
         paymentRemarks:  v.paymentRemarks || "",
         discount:        Number(v.discount  || 0),
@@ -1628,6 +1641,22 @@ export default function PaymentForm({
                 </div>
               </PMFormRow>
             )}
+
+            <PMFormRow label="Fund Head" labelWidth="sm:w-[160px] sm:min-w-[160px]">
+              <Controller name="fundHeadId" control={control} render={({ field }) => (
+                <FundHeadPicker
+                  direction="out"
+                  bankCashId={paymentMode === "Cash" ? watch("cashAcId") : watch("bankAcId")}
+                  amount={totalInvoice}
+                  value={field.value}
+                  valueLabel={fundHeadLabel}
+                  onChange={(id, path) => { field.onChange(id); setFundHeadLabel(path || ""); }}
+                  disabled={disabled}
+                  projectCode={projectCode}
+                  error={errors.fundHeadId?.message}
+                />
+              )} />
+            </PMFormRow>
 
             <PMFormRow label="UTR / Voucher No." labelWidth="sm:w-[160px] sm:min-w-[160px]">
               <PMInput {...register("utrVoucherNo")} disabled={disabled} placeholder="Enter UTR / Voucher No." />
