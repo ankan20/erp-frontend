@@ -17,7 +17,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ChevronDown, ChevronRight, Loader2, Plus, Wallet, X, HandCoins } from "lucide-react";
+import { ChevronDown, ChevronRight, Loader2, Plus, Wallet, X, HandCoins, Trash2 } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiRequest } from "@/lib/apiClient";
@@ -169,13 +169,25 @@ function HeadNode({ node, depth, direction, amount, selectedId, expanded, toggle
         <span className="w-[110px] text-right tabular-nums text-gray-500" title="Including sub-heads">
           {hasKids ? rs(node.total.available) : ""}
         </span>
-        <span className="flex w-[70px] justify-end gap-1 opacity-70 group-hover:opacity-100">
+        <span className="flex w-[84px] justify-end gap-1 opacity-70 group-hover:opacity-100">
           {isOut && !usable && node.status === "Active" && (
             <button type="button" onClick={() => setLoanFor(node.id)} title="Take loan from another head"
               className="text-amber-600 hover:text-amber-700"><HandCoins className="h-3.5 w-3.5" /></button>
           )}
           <button type="button" onClick={() => { setAddingUnder(node.id); if (!open) toggle(node.id); }}
             title="Add sub-head" className="text-[#3b6ea5] hover:text-[#2c5580]"><Plus className="h-3.5 w-3.5" /></button>
+          {!hasKids && node.own.balance === 0 && node.own.reserved === 0 && (
+            <button type="button" title="Delete head (only if never used)" className="text-red-400 hover:text-red-600"
+              onClick={async () => {
+                if (!window.confirm(`Delete head '${node.path}'?`)) return;
+                try {
+                  await apiRequest({ url: `${EP.DELETE}${node.id}?projectCode=${encodeURIComponent(ctx.projectCode || "")}`, method: "DELETE" });
+                  toast.success("Head deleted");
+                  if (selectedId === node.id) ctx.clear();
+                  ctx.reload();
+                } catch (e) { toast.error(e?.message || "Could not delete head"); }
+              }}><Trash2 className="h-3.5 w-3.5" /></button>
+          )}
         </span>
       </div>
       {loanFor === node.id && (
@@ -255,7 +267,7 @@ export default function FundHeadPicker({
     setOpen(false);
   };
 
-  const ctx = { flat, projectCode, reload: load };
+  const ctx = { flat, projectCode, reload: load, clear: () => { setLabel(""); onChange?.(null, ""); } };
 
   return (
     <div className="flex-1">
@@ -294,7 +306,7 @@ export default function FundHeadPicker({
             <span className="flex-1 pl-5">Head</span>
             <span className="w-[110px] text-right">Available</span>
             <span className="w-[110px] text-right">With sub-heads</span>
-            <span className="w-[70px]" />
+            <span className="w-[84px]" />
           </div>
 
           <div className="max-h-[420px] overflow-y-auto">

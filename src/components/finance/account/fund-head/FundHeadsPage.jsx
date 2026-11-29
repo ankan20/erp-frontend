@@ -1,0 +1,625 @@
+"use client";
+
+/**
+ * Fund Heads — Finance › Accounts › Fund Heads
+ *
+ *   Heads      the head tree of one Bank / Cash account (+ shared heads) with
+ *              balance / reserved / available, add · rename · deactivate ·
+ *              delete, and the statement of the selected head.
+ *   Transfers  Loan / Repayment / Transfer between heads — create, submit,
+ *              approve · reback · reject (level-wise approval, module fund_head).
+ *   Loans      what each head still owes another.
+ */
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import {
+  ChevronDown, ChevronRight, Loader2, Pencil, Plus, Power, RefreshCw, Scale, Trash2, Wallet,
+} from "lucide-react";
+
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import SearchableSelect from "@/components/common/SearchableSelect";
+import { apiRequest } from "@/lib/apiClient";
+import { API_ENDPOINTS } from "@/config/api.config";
+import { getLocalStorage } from "@/lib/localStorage";
+import { formatAmount } from "@/helper/numberFormatter";
+import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
+import {
+  AdjustDialog, Adjustments, AllocationDonut, HeadBars, NewHeadDialog, SummaryCards, colourOf,
+} from "./FundHeadParts";
+
+const EP = API_ENDPOINTS.FINANCE.FUND_HEAD;
+const rs = (n) => `₹${formatAmount(Number(n || 0))}`;
+const flatten = (nodes, out = []) => { nodes.forEach((n) => { out.push(n); flatten(n.children || [], out); }); return out; };
+
+const STATUS_CLS = {
+  Approved: "bg-green-100 text-green-700", Rejected: "bg-red-100 text-red-700",
+  Reback: "bg-amber-100 text-amber-700", Draft: "bg-gray-100 text-gray-700",
+};
+const statusCls = (s) => STATUS_CLS[s] || (String(s).startsWith("Pending") ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600");
+
+function Btn({ children, className = "", ...p }) {
+  return (
+    <button type="button" {...p}
+      className={`inline-flex h-[28px] items-center gap-1 rounded-sm px-2.5 text-[12px] disabled:opacity-50 ${className}`}>
+      {children}
+    </button>
+  );
+}
+
+// ── Heads tab ────────────────────────────────────────────────────────────────
+
+function TreeRow({ node, depth, expanded, toggle, selectedId, onSelect, onAddChild, onRename, onStatus, onDelete, onAdjust, canEdit, colour }) {
+  const open = expanded.has(node.id);
+  const kids = node.children || [];
+  const inactive = node.status !== "Active";
+  return (
+    <>
+      <tr className={`group border-b border-gray-100 text-[13px] ${selectedId === node.id ? "bg-[#e3eef9]" : "hover:bg-gray-50"} ${inactive ? "text-gray-400" : ""}`}>
+        <td className="py-1.5 pr-2" style={{ paddingLeft: depth * 18 + 6 }}>
+          <span className="inline-flex items-center gap-1">
+            <button type="button" onClick={() => toggle(node.id)} className="w-4 text-gray-400">
+              {kids.length ? (open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />) : null}
+            </button>
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colour, opacity: depth ? 0.55 : 1 }} />
+            <button type="button" onClick={() => onSelect(node)} className={`text-left hover:underline ${depth ? "" : "font-semibold"}`}>{node.headName}</button>
+            {node.isShared && depth === 0 && <span className="rounded bg-purple-100 px-1 text-[10px] text-purple-700">shared</span>}
+            {inactive && <span className="rounded bg-gray-200 px-1 text-[10px]">inactive</span>}
+          </span>
+        </td>
+        <td className="px-2 text-right tabular-nums">{rs(node.own.balance)}</td>
+        <td className="px-2 text-right tabular-nums text-amber-700">{node.own.reserved ? rs(node.own.reserved) : ""}</td>
+        <td className={`px-2 text-right tabular-nums font-semibold ${node.own.available < 0 ? "text-red-600" : node.own.available > 0 ? "text-emerald-700" : "text-gray-400"}`}>
+          {rs(node.own.available)}
+          {node.own.balance > 0 && (
+            <div className="ml-auto mt-0.5 flex h-1 w-[70px] overflow-hidden rounded-full bg-gray-100" title="green = available, amber = reserved">
+              <div className="h-full bg-emerald-500" style={{ width: `${Math.max(0, node.own.available) / node.own.balance * 100}%` }} />
+              <div className="h-full bg-amber-400" style={{ width: `${node.own.reserved / node.own.balance * 100}%` }} />
+            </div>
+          )}
+        </td>
+        <td className="px-2 text-right tabular-nums text-gray-500">{kids.length ? rs(node.total.available) : ""}</td>
+        <td className="w-[130px] px-1 text-right">
+          {canEdit && (
+            <span className="inline-flex gap-1.5 opacity-60 group-hover:opacity-100">
+              {!inactive && <button type="button" title="Add sub-head" onClick={() => onAddChild(node)} className="text-[#3b6ea5]"><Plus className="h-3.5 w-3.5" /></button>}
+              {!inactive && <button type="button" title="Adjust balance (add / reduce / set)" onClick={() => onAdjust(node)} className="text-violet-600"><Scale className="h-3.5 w-3.5" /></button>}
+              <button type="button" title="Rename" onClick={() => onRename(node)} className="text-gray-600"><Pencil className="h-3.5 w-3.5" /></button>
+              <button type="button" title={inactive ? "Activate" : "Deactivate"} onClick={() => onStatus(node)} className="text-gray-600"><Power className="h-3.5 w-3.5" /></button>
+              <button type="button" title="Delete (only if never used)" onClick={() => onDelete(node)} className="text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
+            </span>
+          )}
+        </td>
+      </tr>
+      {open && kids.map((c) => (
+        <TreeRow key={c.id} node={c} depth={depth + 1} expanded={expanded} toggle={toggle} selectedId={selectedId}
+          onSelect={onSelect} onAddChild={onAddChild} onRename={onRename} onStatus={onStatus} onDelete={onDelete}
+          onAdjust={onAdjust} canEdit={canEdit} colour={colour} />
+      ))}
+    </>
+  );
+}
+
+function Statement({ head }) {
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!head) return;
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams();
+      if (from) qs.set("fromDate", from);
+      if (to) qs.set("toDate", to);
+      const res = await apiRequest({ url: `${EP.STATEMENT}${head.id}/statement?${qs}`, method: "GET" });
+      setData(res.data);
+    } catch (e) {
+      toast.error(e?.message || "Could not load statement");
+    } finally {
+      setLoading(false);
+    }
+  }, [head, from, to]);
+
+  useEffect(() => { load(); }, [load]);
+
+  if (!head) return <div className="p-6 text-center text-[13px] text-gray-500">Click a head to see its statement.</div>;
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2 text-[12px]">
+        <b className="text-[13px]">{head.path}</b>
+        <span className="ml-auto">From</span>
+        <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-[26px] rounded-sm border px-1" />
+        <span>To</span>
+        <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-[26px] rounded-sm border px-1" />
+      </div>
+      {data && (
+        <div className="grid grid-cols-4 gap-2 text-[12px]">
+          {[["Opening", data.openingBalance], ["Balance", data.current.balance], ["Reserved", data.current.reserved], ["Available", data.current.available]]
+            .map(([k, v]) => <div key={k} className="rounded-sm bg-gray-50 px-2 py-1"><div className="text-gray-500">{k}</div><b>{rs(v)}</b></div>)}
+        </div>
+      )}
+      <div className="max-h-[420px] overflow-auto rounded-sm border">
+        <table className="w-full text-[12px]">
+          <thead className="sticky top-0 bg-[#eef3f9] text-gray-600">
+            <tr><th className="px-2 py-1 text-left">Date</th><th className="px-2 text-left">Document</th><th className="px-2 text-left">State</th>
+              <th className="px-2 text-right">In</th><th className="px-2 text-right">Out</th><th className="px-2 text-right">Balance</th></tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={6} className="py-6 text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin" /></td></tr>
+            ) : !data?.entries?.length ? (
+              <tr><td colSpan={6} className="py-6 text-center text-gray-500">No entries</td></tr>
+            ) : data.entries.map((e) => (
+              <tr key={e.id} className={`border-t ${e.isReversal || e.isReversed ? "text-gray-400 line-through decoration-gray-300" : ""}`}>
+                <td className="px-2 py-1">{getfmtDisplaydate(e.date)}</td>
+                <td className="px-2">{e.sourceLabel} {e.sourceNo}{e.projectCode ? <span className="text-gray-400"> · {e.projectCode}</span> : null}</td>
+                <td className="px-2">{e.state === "RESERVED" ? <span className="text-amber-700">Reserved</span> : e.isReversal ? "Reversal" : "Posted"}</td>
+                <td className="px-2 text-right tabular-nums">{e.in ? rs(e.in) : ""}</td>
+                <td className="px-2 text-right tabular-nums">{e.out ? rs(e.out) : ""}</td>
+                <td className="px-2 text-right tabular-nums">{e.state === "POSTED" ? rs(e.balance) : ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ── Transfers tab ────────────────────────────────────────────────────────────
+
+function TransferForm({ heads, projectCode, onDone }) {
+  const [type, setType] = useState("LOAN");
+  const [fromId, setFromId] = useState("");
+  const [toId, setToId] = useState("");
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  const opts = heads.filter((h) => h.status === "Active")
+    .map((h) => ({ id: h.id, label: `${h.path} — ${rs(h.own.available)} available` }));
+  const fromLabel = type === "REPAYMENT" ? "Paid back by (borrower)" : "From head (lender)";
+  const toLabel = type === "REPAYMENT" ? "Paid back to (lender)" : "To head";
+
+  const save = async (submit) => {
+    if (!fromId || !toId) return toast.error("Choose both heads");
+    if (!(Number(amount) > 0)) return toast.error("Enter the amount");
+    if (!reason.trim()) return toast.error("Enter a reason");
+    setSaving(true);
+    try {
+      const res = await apiRequest({ url: EP.TRANSFER.CREATE, method: "POST", data: {
+        projectCode, transferType: type, fromHeadId: Number(fromId), toHeadId: Number(toId),
+        amount: Number(amount), reason: reason.trim() } });
+      if (submit) {
+        const s = await apiRequest({ url: `${EP.TRANSFER.SUBMIT}${res.data.id}`, method: "POST" });
+        toast.success(s.data?.workflowStatus === "Approved" ? `${res.data.transferNo} approved` : `${res.data.transferNo} sent for approval`);
+      } else {
+        toast.success(`${res.data.transferNo} saved as draft — the amount is held on the 'from' head`);
+      }
+      setAmount(""); setReason("");
+      onDone();
+    } catch (e) {
+      toast.error(e?.message || "Could not save transfer");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="rounded-sm border border-[#c4d1df] bg-[#f6f9fc] p-2 text-[12px] space-y-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <b className="text-[13px]">New transfer</b>
+        {[["LOAN", "Loan"], ["REPAYMENT", "Repayment"], ["TRANSFER", "Transfer (nothing owed)"]].map(([v, l]) => (
+          <label key={v} className="flex items-center gap-1"><input type="radio" checked={type === v} onChange={() => setType(v)} className="accent-[#3b6ea5]" />{l}</label>
+        ))}
+      </div>
+      <div className="grid gap-2 md:grid-cols-2">
+        <div><div className="mb-0.5 text-gray-600">{fromLabel}</div>
+          <SearchableSelect options={opts} value={fromId ? String(fromId) : ""} onChange={(v) => setFromId(v)} labelKey="label" valueKey="id" placeholder="Choose head" /></div>
+        <div><div className="mb-0.5 text-gray-600">{toLabel}</div>
+          <SearchableSelect options={opts} value={toId ? String(toId) : ""} onChange={(v) => setToId(v)} labelKey="label" valueKey="id" placeholder="Choose head" /></div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <input value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount" inputMode="decimal"
+          className="h-[30px] w-[140px] rounded-sm border bg-white px-2 text-right" />
+        <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason"
+          className="h-[30px] min-w-[200px] flex-1 rounded-sm border bg-white px-2" />
+        <Btn onClick={() => save(false)} disabled={saving} className="border border-[#3b6ea5] text-[#3b6ea5] bg-white">Save draft</Btn>
+        <Btn onClick={() => save(true)} disabled={saving} className="bg-[#3b6ea5] text-white">
+          {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : "Save & submit"}
+        </Btn>
+      </div>
+    </div>
+  );
+}
+
+function ActionDialog({ action, onClose, onDone }) {
+  const [comments, setComments] = useState(action?.kind === "approve" ? "OK" : "");
+  const [busy, setBusy] = useState(false);
+  if (!action) return null;
+  const { kind, row } = action;
+  const go = async () => {
+    if (kind !== "approve" && !comments.trim()) return toast.error("Comments are required");
+    setBusy(true);
+    try {
+      const url = { approve: EP.TRANSFER.APPROVE, reback: EP.TRANSFER.REBACK, reject: EP.TRANSFER.REJECT }[kind];
+      const res = await apiRequest({ url: `${url}${row.id}`, method: "POST", data: { comments } });
+      toast.success(`${row.transferNo}: ${res.data?.workflowStatus}`);
+      onDone();
+    } catch (e) {
+      toast.error(e?.message || "Action failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="w-[95vw] max-w-[460px] sm:max-w-[460px]">
+        <DialogHeader><DialogTitle className="text-[15px] capitalize">{kind} {row.transferNo}</DialogTitle></DialogHeader>
+        <div className="text-[13px] text-gray-700">
+          {row.transferType} of <b>{rs(row.amount)}</b> from <b>{row.fromHead}</b> to <b>{row.toHead}</b>
+        </div>
+        <textarea value={comments} onChange={(e) => setComments(e.target.value)} rows={3} placeholder="Comments"
+          className="w-full rounded-sm border p-2 text-[13px]" />
+        <div className="flex justify-end gap-2">
+          <Btn onClick={onClose} className="border">Cancel</Btn>
+          <Btn onClick={go} disabled={busy} className={kind === "reject" ? "bg-red-600 text-white" : kind === "reback" ? "bg-amber-600 text-white" : "bg-green-600 text-white"}>
+            {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <span className="capitalize">{kind}</span>}
+          </Btn>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Transfers({ heads, projectCode, canEdit, onChanged }) {
+  const [rows, setRows] = useState([]);
+  const [status, setStatus] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [action, setAction] = useState(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams({ projectCode });
+      if (status) qs.set("workflowStatus", status);
+      const res = await apiRequest({ url: `${EP.TRANSFER.LIST}?${qs}`, method: "GET" });
+      setRows(res.data || []);
+    } catch (e) {
+      toast.error(e?.message || "Could not load transfers");
+    } finally {
+      setLoading(false);
+    }
+  }, [projectCode, status]);
+
+  useEffect(() => { load(); }, [load]);
+  const refresh = () => { load(); onChanged(); };
+
+  const submit = async (r) => {
+    try {
+      const res = await apiRequest({ url: `${EP.TRANSFER.SUBMIT}${r.id}`, method: "POST" });
+      toast.success(`${r.transferNo}: ${res.data?.workflowStatus}`);
+      refresh();
+    } catch (e) { toast.error(e?.message || "Submit failed"); }
+  };
+  const del = async (r) => {
+    if (!window.confirm(`Delete ${r.transferNo}? Any amount it holds is released.`)) return;
+    try {
+      await apiRequest({ url: `${EP.TRANSFER.DELETE}${r.id}`, method: "DELETE" });
+      toast.success(`${r.transferNo} deleted`);
+      refresh();
+    } catch (e) { toast.error(e?.message || "Delete failed"); }
+  };
+
+  return (
+    <div className="space-y-2">
+      {canEdit && <TransferForm heads={heads} projectCode={projectCode} onDone={refresh} />}
+      <div className="flex items-center gap-2 text-[12px]">
+        <span>Status</span>
+        <select value={status} onChange={(e) => setStatus(e.target.value)} className="h-[26px] rounded-sm border px-1">
+          <option value="">All</option>
+          {["Draft", "Pending_L1", "Pending_L2", "Pending_L3", "Reback", "Approved", "Rejected"].map((s) => <option key={s}>{s}</option>)}
+        </select>
+        <Btn onClick={load} className="border"><RefreshCw className="h-3 w-3" /> Refresh</Btn>
+      </div>
+      <div className="overflow-auto rounded-sm border">
+        <table className="w-full text-[12px]">
+          <thead className="bg-[#eef3f9] text-gray-600">
+            <tr><th className="px-2 py-1 text-left">No</th><th className="px-2 text-left">Date</th><th className="px-2 text-left">Type</th>
+              <th className="px-2 text-left">From</th><th className="px-2 text-left">To</th><th className="px-2 text-right">Amount</th>
+              <th className="px-2 text-left">Reason</th><th className="px-2 text-left">Status</th><th className="px-2" /></tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={9} className="py-6 text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin" /></td></tr>
+            ) : !rows.length ? (
+              <tr><td colSpan={9} className="py-6 text-center text-gray-500">No transfers</td></tr>
+            ) : rows.map((r) => (
+              <tr key={r.id} className="border-t">
+                <td className="px-2 py-1 font-medium">{r.transferNo}</td>
+                <td className="px-2">{getfmtDisplaydate(r.transferDate)}</td>
+                <td className="px-2">{r.transferType}</td>
+                <td className="px-2">{r.fromHead}</td>
+                <td className="px-2">{r.toHead}</td>
+                <td className="px-2 text-right tabular-nums">{rs(r.amount)}</td>
+                <td className="max-w-[200px] truncate px-2" title={r.reason}>{r.reason}</td>
+                <td className="px-2"><span className={`rounded px-1.5 py-0.5 text-[11px] ${statusCls(r.workflowStatus)}`}>{r.workflowStatus}</span></td>
+                <td className="whitespace-nowrap px-2 text-right">
+                  <span className="inline-flex gap-1">
+                    {r.canEdit && <Btn onClick={() => submit(r)} className="bg-[#3b6ea5] text-white">Submit</Btn>}
+                    {r.canAct && <>
+                      <Btn onClick={() => setAction({ kind: "approve", row: r })} className="bg-green-600 text-white">Approve</Btn>
+                      <Btn onClick={() => setAction({ kind: "reback", row: r })} className="bg-amber-500 text-white">Reback</Btn>
+                      <Btn onClick={() => setAction({ kind: "reject", row: r })} className="bg-red-600 text-white">Reject</Btn>
+                    </>}
+                    {r.canDelete && <Btn onClick={() => del(r)} className="border text-red-600"><Trash2 className="h-3 w-3" /></Btn>}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {action && <ActionDialog action={action} onClose={() => setAction(null)} onDone={() => { setAction(null); refresh(); }} />}
+    </div>
+  );
+}
+
+// ── Loans tab ────────────────────────────────────────────────────────────────
+
+function Loans({ refreshKey }) {
+  const [rows, setRows] = useState([]);
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    apiRequest({ url: `${EP.LOANS}${settled ? "?includeSettled=true" : ""}`, method: "GET" })
+      .then((r) => setRows(r.data || [])).catch((e) => toast.error(e?.message || "Could not load loans"));
+  }, [settled, refreshKey]);
+  return (
+    <div className="space-y-2">
+      <label className="flex items-center gap-1 text-[12px]"><input type="checkbox" checked={settled} onChange={(e) => setSettled(e.target.checked)} /> Show settled</label>
+      <table className="w-full rounded-sm border text-[12px]">
+        <thead className="bg-[#eef3f9] text-gray-600">
+          <tr><th className="px-2 py-1 text-left">Borrower head (owes)</th><th className="px-2 text-left">Lender head</th>
+            <th className="px-2 text-right">Lent</th><th className="px-2 text-right">Repaid</th><th className="px-2 text-right">Outstanding</th></tr>
+        </thead>
+        <tbody>
+          {!rows.length ? <tr><td colSpan={5} className="py-6 text-center text-gray-500">No loans between heads</td></tr>
+            : rows.map((r) => (
+              <tr key={`${r.lenderHeadId}-${r.borrowerHeadId}`} className="border-t">
+                <td className="px-2 py-1">{r.borrowerHead}</td><td className="px-2">{r.lenderHead}</td>
+                <td className="px-2 text-right tabular-nums">{rs(r.lent)}</td>
+                <td className="px-2 text-right tabular-nums">{rs(r.repaid)}</td>
+                <td className="px-2 text-right font-medium tabular-nums">{rs(r.outstanding)}</td>
+              </tr>
+            ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ── Page ─────────────────────────────────────────────────────────────────────
+
+export default function FundHeadsPage({ canEdit = false }) {
+  const projectCode = getLocalStorage("projectInfo")?.projectCode || "";
+  const [tab, setTab] = useState("heads");
+  const [accounts, setAccounts] = useState([]);
+  const [bankId, setBankId] = useState("");
+  const [tree, setTree] = useState([]);
+  const [totals, setTotals] = useState(null);
+  const [showInactive, setShowInactive] = useState(false);
+  const [expanded, setExpanded] = useState(new Set());
+  const [selected, setSelected] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [editor, setEditor] = useState(null);   // { mode: "rename", node, name }
+  const [newHead, setNewHead] = useState(null);  // { parent } — parent null for a top-level head
+  const [adjusting, setAdjusting] = useState(null);
+  const [loansOut, setLoansOut] = useState(0);
+
+  useEffect(() => {
+    if (!projectCode) return;
+    apiRequest({ url: `${API_ENDPOINTS.MASTER.BANK_CASH.LIST}?projectCode=${projectCode}`, method: "GET" })
+      .then((r) => {
+        const list = (r.data || []).map((a) => ({
+          ...a, label: `${a.type === "CASH" ? "Cash" : "Bank"} · ${[a.bankName || a.bankHolderName, a.bankAcNumber || a.bankCode].filter(Boolean).join(" — ")}` }))
+          .sort((x, y) => (x.type === "CASH") - (y.type === "CASH") || x.label.localeCompare(y.label));   // banks first
+        setAccounts(list);
+        if (list.length) setBankId((cur) => cur || String(list[0].id));
+      })
+      .catch(() => toast.error("Could not load bank / cash accounts"));
+  }, [projectCode]);
+
+  const loadTree = useCallback(async () => {
+    if (!bankId) return;
+    setLoading(true);
+    try {
+      const res = await apiRequest({
+        url: `${EP.TREE}?bankCashId=${bankId}&includeShared=true&includeInactive=${showInactive}`, method: "GET" });
+      const t = res.data?.tree || [];
+      setTree(t);
+      setTotals(res.data?.totals || null);
+      setExpanded((s) => (s.size ? s : new Set(t.map((n) => n.id))));
+      setSelected((cur) => (cur ? flatten(t).find((n) => n.id === cur.id) || null : null));
+    } catch (e) {
+      toast.error(e?.message || "Could not load heads");
+    } finally {
+      setLoading(false);
+    }
+  }, [bankId, showInactive]);
+
+  useEffect(() => { loadTree(); }, [loadTree, refreshKey]);
+
+  const flat = useMemo(() => flatten(tree), [tree]);
+  const rootOf = useMemo(() => {
+    const m = {};
+    tree.forEach((root, i) => flatten([root]).forEach((n) => { m[n.id] = colourOf(i); }));
+    return m;
+  }, [tree]);
+
+  useEffect(() => {
+    apiRequest({ url: EP.LOANS, method: "GET" })
+      .then((r) => setLoansOut((r.data || []).reduce((t, l) => t + Number(l.outstanding || 0), 0)))
+      .catch(() => {});
+  }, [refreshKey]);
+  const toggle = (id) => setExpanded((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const changed = () => setRefreshKey((k) => k + 1);
+
+  const saveEditor = async () => {
+    const name = (editor?.name || "").trim();
+    if (!name) return toast.error("Enter a head name");
+    try {
+      if (editor.mode === "rename") {
+        await apiRequest({ url: `${EP.EDIT}${editor.node.id}`, method: "PUT", data: { projectCode, headName: name } });
+        toast.success("Head renamed");
+      } else {
+        const child = editor.mode === "child";
+        await apiRequest({ url: EP.CREATE, method: "POST", data: {
+          projectCode, headName: name, parentId: child ? editor.node.id : null,
+          bankCashId: child ? null : Number(bankId), isShared: child ? undefined : !!editor.shared } });
+        if (child) setExpanded((s) => new Set(s).add(editor.node.id));
+        toast.success("Head created");
+      }
+      setEditor(null);
+      changed();
+    } catch (e) {
+      toast.error(e?.message || "Could not save head");
+    }
+  };
+
+  const setStatus = async (node) => {
+    const next = node.status === "Active" ? "Inactive" : "Active";
+    try {
+      await apiRequest({ url: `${EP.EDIT}${node.id}`, method: "PUT", data: { projectCode, status: next } });
+      toast.success(`${node.headName} is now ${next.toLowerCase()}`);
+      changed();
+    } catch (e) { toast.error(e?.message || "Could not change status"); }
+  };
+
+  const remove = async (node) => {
+    if (!window.confirm(`Delete head '${node.path}'? Only heads that were never used can be deleted.`)) return;
+    try {
+      await apiRequest({ url: `${EP.DELETE}${node.id}?projectCode=${encodeURIComponent(projectCode)}`, method: "DELETE" });
+      toast.success("Head deleted");
+      if (selected?.id === node.id) setSelected(null);
+      changed();
+    } catch (e) { toast.error(e?.message || "Could not delete head"); }
+  };
+
+  return (
+    <div className="space-y-2 p-2">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 px-3 py-2 text-white shadow">
+        <Wallet className="h-5 w-5" />
+        <b className="text-[15px]">Fund Heads</b>
+        <div className="ml-2 w-[320px] rounded-md bg-white text-gray-800">
+          <SearchableSelect options={accounts} value={bankId} onChange={(v) => { setBankId(v ? String(v) : ""); setSelected(null); setExpanded(new Set()); }}
+            labelKey="label" valueKey="id" placeholder="Select bank / cash account" searchKeys={["label", "bankCode"]} />
+        </div>
+        <div className="ml-auto flex flex-wrap gap-1 rounded-lg bg-white/15 p-0.5">
+          {[["heads", "Heads"], ["transfers", "Transfers & Loans"], ["adjustments", "Adjustments"], ["loans", "Outstanding Loans"]].map(([k, l]) => (
+            <Btn key={k} onClick={() => setTab(k)} className={tab === k ? "bg-white font-semibold text-indigo-700 shadow-sm" : "text-white hover:bg-white/20"}>{l}</Btn>
+          ))}
+        </div>
+      </div>
+
+      <SummaryCards totals={totals} headCount={flat.length} loansOutstanding={loansOut} />
+
+      {tab === "heads" && (
+        <div className="grid gap-2 lg:grid-cols-2">
+          <div className="rounded-xl border border-indigo-100 bg-white p-3 shadow-sm">
+            <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-indigo-700">Where the money sits</p>
+            <AllocationDonut tree={tree} />
+          </div>
+          <div className="rounded-xl border border-emerald-100 bg-white p-3 shadow-sm">
+            <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-emerald-700">Available vs reserved — top heads</p>
+            <HeadBars flat={flat} rootColour={(h) => rootOf[h.id]} onSelect={setSelected} />
+          </div>
+        </div>
+      )}
+
+      {tab === "heads" && (
+        <div className="grid gap-2 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+          <div className="rounded-xl border border-[#c4d1df] bg-white p-2 shadow-sm">
+            <div className="mb-1 flex items-center gap-2 text-[12px]">
+              {canEdit && <Btn onClick={() => setNewHead({ parent: null })} className="bg-gradient-to-r from-indigo-500 to-blue-500 text-white shadow-sm"><Plus className="h-3 w-3" /> New head</Btn>}
+              <label className="flex items-center gap-1"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Show inactive</label>
+              <Btn onClick={changed} className="ml-auto border"><RefreshCw className="h-3 w-3" /></Btn>
+            </div>
+            <table className="w-full">
+              <thead className="border-b text-[11px] uppercase text-gray-500">
+                <tr><th className="py-1 pl-6 text-left">Head</th><th className="px-2 text-right">Balance</th><th className="px-2 text-right">Reserved</th>
+                  <th className="px-2 text-right">Available</th><th className="px-2 text-right">With sub-heads</th><th /></tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr><td colSpan={6} className="py-6 text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin" /></td></tr>
+                ) : !tree.length ? (
+                  <tr><td colSpan={6} className="py-6 text-center text-[13px] text-gray-500">{bankId ? "No heads yet for this account." : "Select a bank / cash account."}</td></tr>
+                ) : tree.map((n) => (
+                  <TreeRow key={n.id} node={n} depth={0} expanded={expanded} toggle={toggle} selectedId={selected?.id} onSelect={setSelected}
+                    onAddChild={(node) => setNewHead({ parent: node })} onAdjust={setAdjusting} colour={rootOf[n.id]}
+                    onRename={(node) => setEditor({ mode: "rename", node, name: node.headName })}
+                    onStatus={setStatus} onDelete={remove} canEdit={canEdit} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="rounded-xl border border-[#c4d1df] bg-white p-2 shadow-sm"><Statement head={selected} key={`${selected?.id}-${refreshKey}`} /></div>
+        </div>
+      )}
+
+      {tab === "transfers" && (
+        <div className="rounded-sm border border-[#c4d1df] bg-white p-2">
+          <Transfers heads={flat} projectCode={projectCode} canEdit={canEdit} onChanged={changed} />
+        </div>
+      )}
+
+      {tab === "adjustments" && (
+        <div className="rounded-xl border border-[#c4d1df] bg-white p-2 shadow-sm">
+          <Adjustments bankId={bankId} projectCode={projectCode} canEdit={canEdit} refreshKey={refreshKey} onChanged={changed} />
+        </div>
+      )}
+
+      {tab === "loans" && <div className="rounded-sm border border-[#c4d1df] bg-white p-2"><Loans refreshKey={refreshKey} /></div>}
+
+      {newHead && (
+        <NewHeadDialog open onClose={() => setNewHead(null)} accounts={accounts} defaultBankId={bankId} parent={newHead.parent}
+          projectCode={projectCode} canPutMoney={canEdit}
+          onSaved={(h) => {
+            if (newHead.parent) setExpanded((x) => new Set(x).add(newHead.parent.id));
+            setNewHead(null);
+            if (!newHead.parent && h && !h.isShared && h.bankCashId && String(h.bankCashId) !== String(bankId)) setBankId(String(h.bankCashId));
+            changed();
+          }} />
+      )}
+
+      {adjusting && (
+        <AdjustDialog head={adjusting} projectCode={projectCode} onClose={() => setAdjusting(null)}
+          onSaved={() => { setAdjusting(null); changed(); }} />
+      )}
+
+      {editor && (
+        <Dialog open onOpenChange={(o) => !o && setEditor(null)}>
+          <DialogContent className="w-[95vw] max-w-[440px] sm:max-w-[440px]">
+            <DialogHeader><DialogTitle className="text-[15px]">
+              {editor.mode === "rename" ? `Rename '${editor.node.headName}'` : editor.mode === "child" ? `New sub-head under '${editor.node.path}'` : "New head"}
+            </DialogTitle></DialogHeader>
+            <input autoFocus value={editor.name} onChange={(e) => setEditor({ ...editor, name: e.target.value })}
+              onKeyDown={(e) => e.key === "Enter" && saveEditor()} placeholder="Head name"
+              className="h-[32px] w-full rounded-sm border px-2 text-[13px]" />
+            {editor.mode === "new" && (
+              <label className="flex items-center gap-1 text-[12px]">
+                <input type="checkbox" checked={!!editor.shared} onChange={(e) => setEditor({ ...editor, shared: e.target.checked })} />
+                Shared — usable from every bank / cash account
+              </label>
+            )}
+            <div className="flex justify-end gap-2">
+              <Btn onClick={() => setEditor(null)} className="border">Cancel</Btn>
+              <Btn onClick={saveEditor} className="bg-[#3b6ea5] text-white">Save</Btn>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}

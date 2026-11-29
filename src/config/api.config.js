@@ -704,6 +704,11 @@ export const API_ENDPOINTS = {
       DELETE:    "/finance/fund-head/delete/",       // /:id DELETE ?projectCode (only never-used heads)
       STATEMENT: "/finance/fund-head/",              // /:id/statement GET ?fromDate&toDate
       LOANS:     "/finance/fund-head/loans",         // GET ?headId — outstanding loans between heads
+      ADJUSTMENT: {
+        CREATE:  "/finance/fund-head/adjustment/create",   // POST { projectCode, headId, direction IN|OUT, amount, reason } | { …, setAvailable }
+        LIST:    "/finance/fund-head/adjustment/list",     // GET ?headId&bankCashId&status
+        DELETE:  "/finance/fund-head/adjustment/delete/",  // /:id DELETE ?projectCode { reason } — reverses, kept for audit
+      },
       TRANSFER: {
         CREATE:  "/finance/fund-head/transfer/create",   // POST { projectCode, transferType LOAN|REPAYMENT|TRANSFER, fromHeadId, toHeadId, amount, reason }
         LIST:    "/finance/fund-head/transfer/list",     // GET ?projectCode&workflowStatus&headId
