@@ -860,6 +860,7 @@ export const API_ENDPOINTS = {
       TRANSACTIONS:  "/finance/bank-statement/transactions",         // GET ?bankAccountId&site&type&status&fromDate&toDate&search&page&pageSize
       TXN_HISTORY:   "/finance/bank-statement/transactions/",        // /:id/history GET
       AVAILABLE:     "/finance/bank-statement/available-for-docket", // GET ?projectCode&bankCashId&kind=bank|upi|all&docketId
+      AVAILABLE_FOR: "/finance/bank-statement/available/",           // + receipt|payment — GET ?projectCode&bankCashId&kind&docId
     },
     PETTY_CASH: {
       LEDGER: {

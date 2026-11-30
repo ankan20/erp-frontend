@@ -20,6 +20,7 @@ import PMTextarea        from "@/components/project-management/common/PMTextarea
 import AmountInput       from "@/components/common/AmountInput";
 import { formatAmount }  from "@/helper/numberFormatter";
 import FundHeadPicker    from "@/components/finance/account/common/FundHeadPicker";
+import BankTxnPicker, { BankTxnChip } from "@/components/finance/account/petty-cash/BankTxnPicker";
 
 import { apiRequest }      from "@/lib/apiClient";
 import { API_ENDPOINTS }   from "@/config/api.config";
@@ -66,9 +67,12 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
   const [entryDate,    setEntryDate]    = useState("");
   const [bankCashOpts, setBankCashOpts] = useState([]);
   const [fundHeadLabel, setFundHeadLabel] = useState("");
+  const [linkedTxn,    setLinkedTxn]    = useState(null);   // bank statement CR line
+  const [initialTxn,   setInitialTxn]   = useState(null);
+  const [pickerOpen,   setPickerOpen]   = useState(false);
 
   const {
-    register, control, handleSubmit, reset, watch,
+    register, control, handleSubmit, reset, watch, setValue, getValues,
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema), defaultValues: DEFAULT_VALUES });
 
@@ -78,6 +82,9 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
   const watchCashAc  = watch("cashAcId");
   const receiptAcId  = paymentMode === "Cash" ? watchCashAc : watchBankAc;
   const disabled     = !isEditing || isSubmitting;
+  // the picked line only counts while the receipt is Bank mode on that same account
+  const activeTxn    = linkedTxn && paymentMode === "Bank" &&
+    (!watchBankAc || Number(watchBankAc) === Number(linkedTxn.bankAccountId)) ? linkedTxn : null;
 
   const bankFiltered = bankCashOpts
     .filter((a) => a.type === "BANK")
@@ -111,7 +118,11 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
           totalAmount:    Number(d.totalAmount || 0),
           fundHeadId:     isCopy ? null : (d.fundHeadId || null),
         };
-        if (!isCopy) setFundHeadLabel(d.fundHead || "");
+        if (!isCopy) {
+          setFundHeadLabel(d.fundHead || "");
+          setLinkedTxn(d.bankTransaction || null);
+          setInitialTxn(d.bankTransaction || null);
+        }
         reset(values);
         setInitialData(values);
         if (isCopy) {
@@ -136,7 +147,12 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
       paymentRemarks: v.paymentRemarks || "",
       totalAmount:    Number(v.totalAmount),
       fundHeadId:     v.fundHeadId || null,
+      bankTxnId:      activeTxn ? activeTxn.id : "",
     };
+    if (activeTxn && Math.round(payload.totalAmount * 100) !== Math.round(Number(activeTxn.amount) * 100)) {
+      toast.error(`Total amount ${formatAmount(payload.totalAmount)} must equal the linked bank CR amount ${formatAmount(activeTxn.amount)}`);
+      return;
+    }
     try {
       if (mode === "create") {
         const res = await apiRequest({
@@ -152,6 +168,9 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
         toast.success("Receipt updated");
         setIsEditing(false);
         setInitialData(v);
+        const saved = activeTxn ? { ...activeTxn, status: "Reconciled" } : null;
+        setInitialTxn(saved);
+        setLinkedTxn(saved);
         onSaved?.();
       }
     } catch (err) {
@@ -162,10 +181,20 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
   const handleEdit = () => {
     if (isEditing) {
       if (initialData) reset(initialData);
+      setLinkedTxn(initialTxn);
       setIsEditing(false);
     } else {
       setIsEditing(true);
     }
+  };
+
+  // selected bank CR line → fill amount + UTR
+  const applyTxn = (t) => {
+    setLinkedTxn(t);
+    setPickerOpen(false);
+    setValue("totalAmount", t.amount, { shouldValidate: true });
+    if (!getValues("utrVoucherNo")) setValue("utrVoucherNo", (t.refNo || t.desc || "").slice(0, 200));
+    toast.success(`Filled from bank line: ${formatAmount(t.amount)} on ${String(t.date).split("-").reverse().join("-")}`);
   };
 
   const inputCls = (err) =>
@@ -248,6 +277,34 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
           </PMFormRow>
         )}
 
+        {paymentMode === "Bank" && (
+          <PMFormRow label="Bank Statement" labelWidth="sm:w-[150px] sm:min-w-[150px]">
+            <div className="w-full space-y-1.5">
+              {activeTxn ? (
+                <BankTxnChip
+                  txn={activeTxn}
+                  total={watchTotal}
+                  docType="receipt"
+                  onRemove={!disabled ? () => { setLinkedTxn(null); toast.info("Bank transaction unlinked"); } : undefined}
+                />
+              ) : (
+                <div className="text-[11.5px] text-gray-500">
+                  Optional: pick the imported CR (incoming) line of site {projectCode}. It fills the amount and UTR, and is reconciled when you save.
+                </div>
+              )}
+              {!disabled && (
+                <button type="button" onClick={() => {
+                    if (!watchBankAc) { toast.error("Select the Bank A/c first"); return; }
+                    setPickerOpen(true);
+                  }}
+                  className="h-7 px-3 rounded-sm border border-[#6d9dc5] bg-[#9fc5e8] text-[12px] font-medium hover:brightness-95">
+                  {activeTxn ? "Change Transaction" : "Fetch Bank Transactions"}
+                </button>
+              )}
+            </div>
+          </PMFormRow>
+        )}
+
         <PMFormRow label="Fund Head" labelWidth="sm:w-[150px] sm:min-w-[150px]">
           <Controller name="fundHeadId" control={control} render={({ field }) => (
             <FundHeadPicker
@@ -311,6 +368,20 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
           </EditButton>
         )}
       </div>
+
+      {pickerOpen && (
+        <BankTxnPicker
+          docType="receipt"
+          projectCode={projectCode}
+          bankCashId={watchBankAc}
+          bankLabel={bankFiltered.find((a) => String(a.id) === String(watchBankAc))?.bankCode || ""}
+          kind="all"
+          docId={mode === "create" ? null : receiptId}
+          selectedId={activeTxn?.id}
+          onClose={() => setPickerOpen(false)}
+          onSelect={applyTxn}
+        />
+      )}
     </form>
   );
 }

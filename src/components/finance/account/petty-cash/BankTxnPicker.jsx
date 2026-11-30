@@ -10,22 +10,31 @@ import { formatAmount }  from "@/helper/numberFormatter";
 const EP  = API_ENDPOINTS.FINANCE.BANK_STATEMENT;
 const dmy = (s) => (s ? String(s).slice(0, 10).split("-").reverse().join("-") : "");
 
-/** Compact view of the linked bank line inside the docket form. */
-export function BankTxnChip({ txn, total, onRemove }) {
+// docket / payment use DR (outgoing) lines, receipt uses CR (incoming) lines
+const DOC = {
+  docket:  { side: "DR", noun: "docket",  total: "Docket total",   dir: "outgoing" },
+  payment: { side: "DR", noun: "payment", total: "Payment amount", dir: "outgoing" },
+  receipt: { side: "CR", noun: "receipt", total: "Receipt amount", dir: "incoming" },
+};
+
+/** Compact view of the linked bank line inside the docket / receipt / payment form. */
+export function BankTxnChip({ txn, total, onRemove, docType = "docket" }) {
+  const d = DOC[docType] || DOC.docket;
+  const side = txn.type || d.side;
   const mismatch = Math.round(Number(total || 0) * 100) !== Math.round(Number(txn.amount || 0) * 100);
   return (
     <div className={`rounded border px-2 py-1.5 text-[11.5px] ${mismatch ? "border-red-300 bg-red-50" : "border-[#c8dff0] bg-[#f0f7fd]"}`}>
       <div className="flex items-center gap-1.5">
         <Landmark className="w-3.5 h-3.5 text-[#144664]" />
         <span className="font-semibold text-gray-800">{dmy(txn.date)}</span>
-        <span className="text-red-700 font-semibold tabular-nums">DR {formatAmount(txn.amount)}</span>
+        <span className={`${side === "CR" ? "text-green-700" : "text-red-700"} font-semibold tabular-nums`}>{side} {formatAmount(txn.amount)}</span>
         {txn.isUpi && <span className="text-[10px] px-1 rounded bg-purple-100 text-purple-700">UPI</span>}
         {txn.status === "Reconciled" ? (
           <span className="text-[10px] px-1 rounded bg-green-100 text-green-800">Reconciled</span>
-        ) : txn.linkedDocketId ? (
-          <span className="text-[10px] px-1 rounded bg-amber-100 text-amber-800" title="Held for this docket">Reserved</span>
+        ) : txn.reserved || txn.linkedDocketId ? (
+          <span className="text-[10px] px-1 rounded bg-amber-100 text-amber-800" title={`Held for this ${d.noun}`}>Reserved</span>
         ) : (
-          <span className="text-[10px] px-1 rounded bg-gray-100 text-gray-600" title="Reserved when you save the docket">Not saved yet</span>
+          <span className="text-[10px] px-1 rounded bg-gray-100 text-gray-600" title={`Reserved when you save the ${d.noun}`}>Not saved yet</span>
         )}
         {onRemove && (
           <button type="button" onClick={onRemove} className="ml-auto text-gray-400 hover:text-red-600" title="Unlink">
@@ -39,16 +48,22 @@ export function BankTxnChip({ txn, total, onRemove }) {
       <div className="text-gray-500">
         Site {txn.site} · {txn.bankCode}{txn.refNo ? ` · Ref ${txn.refNo}` : ""}{txn.balance != null ? ` · Bal ${formatAmount(txn.balance)}` : ""}
       </div>
-      {mismatch && <div className="text-red-600 font-medium">Docket total must equal {formatAmount(txn.amount)}</div>}
+      {mismatch && <div className="text-red-600 font-medium">{d.total} must equal {formatAmount(txn.amount)}</div>}
     </div>
   );
 }
 
 /**
- * Modal: unreconciled DR lines of this site + bank account that no other docket holds.
+ * Modal: unreconciled lines of this site + bank account that no other document holds —
+ * DR lines for a docket / payment, CR lines for a receipt.
  * kind = "bank" | "upi" | "all" (from the payment mode); the user can widen to all.
+ * docId (or legacy docketId) = record being edited, so its own line stays visible.
  */
-export default function BankTxnPicker({ projectCode, bankCashId, bankLabel, kind, docketId, selectedId, onClose, onSelect }) {
+export default function BankTxnPicker({ projectCode, bankCashId, bankLabel, kind = "all", docType = "docket",
+  docId, docketId, selectedId, onClose, onSelect }) {
+  const d = DOC[docType] || DOC.docket;
+  const isCr = d.side === "CR";
+  const editingId = docId ?? docketId;
   const [list,    setList]    = useState([]);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState("");
@@ -60,11 +75,12 @@ export default function BankTxnPicker({ projectCode, bankCashId, bankLabel, kind
     setLoading(true);
     setError("");
     const q = new URLSearchParams({ projectCode, bankCashId, kind: showAll ? "all" : kind });
-    if (docketId) q.set("docketId", docketId);
+    if (editingId) q.set(docType === "docket" ? "docketId" : "docId", editingId);
     if (search) q.set("search", search);
     if (range.fromDate) q.set("fromDate", range.fromDate);
     if (range.toDate) q.set("toDate", range.toDate);
-    apiRequest({ url: `${EP.AVAILABLE}?${q}`, method: "GET" })
+    const url = docType === "docket" ? EP.AVAILABLE : `${EP.AVAILABLE_FOR}${docType}`;
+    apiRequest({ url: `${url}?${q}`, method: "GET" })
       .then((r) => setList(r?.data?.list || []))
       .catch((e) => { setList([]); setError(e?.message || "Could not fetch bank transactions"); })
       .finally(() => setLoading(false));
@@ -89,8 +105,8 @@ export default function BankTxnPicker({ projectCode, bankCashId, bankLabel, kind
           <div>
             <div className="text-[14px] font-semibold text-gray-800">Select bank transaction</div>
             <div className="text-[11.5px] text-gray-500">
-              Unreconciled DR (outgoing) lines of site <b>{projectCode}</b>{bankLabel ? <> on <b>{bankLabel}</b></> : null}, {showAll ? "bank + UPI" : kindLabel}.
-              Lines already linked to another docket are hidden.
+              Unreconciled {d.side} ({d.dir}) lines of site <b>{projectCode}</b>{bankLabel ? <> on <b>{bankLabel}</b></> : null}, {showAll ? "bank + UPI" : kindLabel}.
+              Lines already linked to another docket, receipt or payment are hidden.
             </div>
           </div>
           <button type="button" onClick={onClose} className="ml-auto text-gray-400 hover:text-gray-700"><X className="w-5 h-5" /></button>
@@ -119,7 +135,7 @@ export default function BankTxnPicker({ projectCode, bankCashId, bankLabel, kind
             <div className="py-10 text-center text-[12.5px] text-red-600">{error}</div>
           ) : !list.length ? (
             <div className="py-10 text-center text-[12.5px] text-gray-500">
-              No unreconciled DR lines for this site and account.
+              No unreconciled {d.side} lines for this site and account.
               <div className="text-[11.5px] mt-1">Import the statement in Finance &gt; Accounts &gt; Bank Statements, with SITE = {projectCode}.</div>
             </div>
           ) : (
@@ -137,8 +153,8 @@ export default function BankTxnPicker({ projectCode, bankCashId, bankLabel, kind
                     <td className="px-2 py-1 whitespace-nowrap">{dmy(t.date)}</td>
                     <td className="px-2 py-1 max-w-[140px] truncate" title={t.byDr || ""}>{t.byDr}</td>
                     <td className="px-2 py-1 max-w-[140px] truncate" title={t.toCr || ""}>{t.toCr}</td>
-                    <td className="px-2 py-1 text-right tabular-nums text-red-700 font-medium">{formatAmount(t.dr)}</td>
-                    <td className="px-2 py-1 text-right tabular-nums text-gray-400">{t.cr ? formatAmount(t.cr) : ""}</td>
+                    <td className={`px-2 py-1 text-right tabular-nums ${isCr ? "text-gray-400" : "text-red-700 font-medium"}`}>{t.dr ? formatAmount(t.dr) : ""}</td>
+                    <td className={`px-2 py-1 text-right tabular-nums ${isCr ? "text-green-700 font-medium" : "text-gray-400"}`}>{t.cr ? formatAmount(t.cr) : ""}</td>
                     <td className="px-2 py-1 text-right tabular-nums">{t.balance != null ? formatAmount(t.balance) : ""}</td>
                     <td className="px-2 py-1 max-w-[220px] truncate" title={t.desc || ""}>
                       {t.isUpi && <span className="mr-1 text-[10px] px-1 rounded bg-purple-100 text-purple-700">UPI</span>}{t.desc}
@@ -156,7 +172,9 @@ export default function BankTxnPicker({ projectCode, bankCashId, bankLabel, kind
           )}
         </div>
         <div className="px-4 py-2 border-t text-[11.5px] text-gray-500">
-          {list.length ? `${list.length} line(s)` : ""} · The line is reserved for this docket when you save it, and reconciled when the docket is finally approved.
+          {list.length ? `${list.length} line(s)` : ""} · {docType === "receipt"
+            ? "The line is linked and reconciled when you save the receipt."
+            : `The line is reserved for this ${d.noun} when you save it, and reconciled when the ${d.noun} is finally approved.`}
         </div>
       </div>
     </div>

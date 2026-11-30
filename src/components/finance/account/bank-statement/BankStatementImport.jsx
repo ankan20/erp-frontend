@@ -15,7 +15,12 @@ import { createdOnText } from "@/lib/createdOn";
 import { COLUMNS, downloadStatementTemplate, downloadStatementErrors, parseStatementFile } from "./bankStatementFile";
 
 const EP = API_ENDPOINTS.FINANCE.BANK_STATEMENT;
-const DOCKET_PATH = "/finance-management/account/petty-cash/expenses-docket";
+const DOC_PATH = {
+  docket:  "/finance-management/account/petty-cash/expenses-docket",
+  receipt: "/finance-management/account/receipt",
+  payment: "/finance-management/account/payment",
+};
+const DOC_LABEL = { docket: "Docket", receipt: "Receipt", payment: "Payment", DOCKET: "Docket", RECEIPT: "Receipt", PAYMENT: "Payment" };
 
 const dmy = (s) => (s ? String(s).slice(0, 10).split("-").reverse().join("-") : "");
 const amt = (v) => (v ? formatAmount(v) : "");
@@ -61,7 +66,7 @@ export default function BankStatementImport({ canImport = false }) {
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <h1 className="text-[17px] font-semibold text-gray-800">Bank Statements</h1>
-          <p className="text-[12.5px] text-gray-500">Import bank statements per account, then link DR lines to petty cash expense dockets of the same site.</p>
+          <p className="text-[12.5px] text-gray-500">Import bank statements per account, then link DR lines to petty cash dockets or payments, and CR lines to receipts, of the same site.</p>
         </div>
         <label className="ml-auto text-[11.5px] text-gray-500">
           Bank account
@@ -412,7 +417,7 @@ function TransactionsTab({ account, canEdit }) {
         <table className="w-full text-[12px] min-w-[1100px]">
           <thead className="bg-gray-50 text-gray-600">
             <tr>
-              {["Date", "BY-DR", "TO-CR", "DR", "CR", "Balance", "Desc", "Site", "Status", "Docket", "Created On", ""].map((h, i) => (
+              {["Date", "BY-DR", "TO-CR", "DR", "CR", "Balance", "Desc", "Site", "Status", "Linked To", "Created On", ""].map((h, i) => (
                 <th key={i} className={`px-2 py-1.5 font-medium whitespace-nowrap ${["DR", "CR", "Balance"].includes(h) ? "text-right" : "text-left"}`}>{h}</th>
               ))}
             </tr>
@@ -436,7 +441,7 @@ function TransactionsTab({ account, canEdit }) {
                   </td>
                   <td className="px-2 py-1 whitespace-nowrap">
                     {t.site || <span className="text-amber-600" title="No site: this line is not offered to petty cash dockets">—</span>}
-                    {canEdit && !t.linkedDocketId && t.status !== "Reconciled" && (
+                    {canEdit && !t.reserved && t.status !== "Reconciled" && (
                       <button type="button" onClick={() => setEdit({ txn: t, site: t.site || "", saving: false })}
                         className="ml-1.5 align-middle text-gray-400 hover:text-blue-600" title="Edit site">
                         <Pencil className="w-3.5 h-3.5" />
@@ -445,9 +450,10 @@ function TransactionsTab({ account, canEdit }) {
                   </td>
                   <td className="px-2 py-1"><Badge s={st} /></td>
                   <td className="px-2 py-1 whitespace-nowrap">
-                    {t.linkedDocketId ? (
-                      <a href={`${DOCKET_PATH}/${t.linkedDocketId}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline">
-                        {t.linkedDocketNo || `#${t.linkedDocketId}`} <ExternalLink className="w-3 h-3" />
+                    {t.linkedDocId ? (
+                      <a href={`${DOC_PATH[t.linkedDocType]}/${t.linkedDocId}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline">
+                        <span className="text-gray-500">{DOC_LABEL[t.linkedDocType]}</span>
+                        {t.linkedDocNo || `#${t.linkedDocId}`} <ExternalLink className="w-3 h-3" />
                       </a>
                     ) : <span className="text-gray-300">—</span>}
                   </td>
@@ -514,7 +520,7 @@ function TransactionsTab({ account, canEdit }) {
               {hist.history.length === 0 && <li className="text-gray-400">No link activity yet.</li>}
               {hist.history.map((h, i) => (
                 <li key={i} className="border-t pt-1">
-                  <b>{h.action}</b> {h.docketNo ? `· ${h.docketNo}` : h.docketId ? `· docket #${h.docketId}` : ""} {h.note ? `· ${h.note}` : ""}
+                  <b>{h.action}</b> {h.docketId ? `· ${DOC_LABEL[h.docType] || "Docket"} ${h.docketNo || `#${h.docketId}`}` : ""} {h.note ? `· ${h.note}` : ""}
                   <div className="text-gray-500">{h.by || "system"} · {h.at}</div>
                 </li>
               ))}

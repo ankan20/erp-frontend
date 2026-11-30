@@ -32,6 +32,7 @@ import AdvanceAdjustmentsTable  from "@/components/finance/account/payment/Advan
 import { apiRequest }      from "@/lib/apiClient";
 import { API_ENDPOINTS }   from "@/config/api.config";
 import FundHeadPicker from "@/components/finance/account/common/FundHeadPicker";
+import BankTxnPicker, { BankTxnChip } from "@/components/finance/account/petty-cash/BankTxnPicker";
 import { getLocalStorage } from "@/lib/localStorage";
 import { zodDate }         from "@/lib/dateUtils";
 import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
@@ -562,6 +563,9 @@ export default function PaymentForm({
 
   const [isEditing,          setIsEditing]          = useState(mode === "create");
   const [isSubmitted,        setIsSubmitted]        = useState(false);
+  const [linkedTxn,          setLinkedTxn]          = useState(null);   // bank statement DR line
+  const [initialTxn,         setInitialTxn]         = useState(null);
+  const [bankPickerOpen,     setBankPickerOpen]     = useState(false);
   const [allowSubmit,        setAllowSubmit]        = useState(mode === "edit");
   const [sidebarOpen,        setSidebarOpen]        = useState(true);
   const [erpPaymentNo,       setErpPaymentNo]       = useState("");
@@ -646,6 +650,11 @@ export default function PaymentForm({
     ? advanceAmount
     : basicTotal + gstTotal - Number(watch("discount") || 0) + Number(watch("roundOff") || 0);
   const advanceExceeds = isAdvance && advanceInfo && totalInvoice > Number(advanceInfo.balance || 0);
+  // the picked bank line only counts while the payment is Bank mode on that same account
+  const watchBankAcId  = watch("bankAcId");
+  const activeTxn      = linkedTxn && paymentMode === "Bank" &&
+    (!watchBankAcId || Number(watchBankAcId) === Number(linkedTxn.bankAccountId)) ? linkedTxn : null;
+  const txnMismatch    = !!activeTxn && Math.round(totalInvoice * 100) !== Math.round(Number(activeTxn.amount) * 100);
   // Bills that carry an adjusted advance: what is left after the advance
   const billAdvance = selectedBills.reduce((s, b) => s + Number(b.advanceAdjusted || 0), 0);
   const billAfterAdvance = selectedBills.reduce((s, b) => s + Number(b.balanceAfterAdvance || 0), 0);
@@ -952,6 +961,7 @@ export default function PaymentForm({
     apiRequest({ url: `${API_ENDPOINTS.FINANCE.BILL_PAYMENT.GET_BY_ID}${loadId}`, method: "GET" })
       .then((res) => {
         const d = res.data || {};
+        if (!isCopy) { setLinkedTxn(d.bankTransaction || null); setInitialTxn(d.bankTransaction || null); }
         // Populate bill display state
         const primaryBill = { purchaseBillNo: d.purchaseBillNo, brrNo: d.brrNo, brrDate: d.brrDate };
         setSelectedBills(d.bills?.length ? d.bills : [primaryBill]);
@@ -1220,6 +1230,11 @@ export default function PaymentForm({
 
   // ── Save Draft ────────────────────────────────────────────────────
   const onSave = async (v) => {
+    if (txnMismatch) {
+      toast.error(`Payment amount ${formatAmount(totalInvoice)} must equal the linked bank DR amount ${formatAmount(activeTxn.amount)}`);
+      return;
+    }
+    const bankTxnId = activeTxn ? activeTxn.id : "";
     if ((v.paymentType || "bill") === "advance") {
       if (!v.paymentRequestId) { toast.error("Select the Advance Payment Request"); return; }
       const amt = Number(v.advanceAmount || 0);
@@ -1244,9 +1259,11 @@ export default function PaymentForm({
             fundHeadId:         v.fundHeadId || null,
             utrVoucherNo:     v.utrVoucherNo   || "",
             paymentRemarks:   v.paymentRemarks || "",
+            bankTxnId,
           },
         });
         toast.success(mode === "create" ? "Advance payment saved as draft" : "Advance payment updated");
+        setInitialTxn(activeTxn); setLinkedTxn(activeTxn);
         setAllowSubmit(true);
         setIsEditing(false);
         onAfterSubmit?.();
@@ -1297,6 +1314,7 @@ export default function PaymentForm({
         fundHeadId:          v.fundHeadId || null,
         utrVoucherNo:      v.utrVoucherNo   || "",
         paymentRemarks:    v.paymentRemarks || "",
+        bankTxnId,
         discount:          Number(v.discount  || 0),
         roundOff:          Number(v.roundOff  || 0),
         items: v.items.map((it) => ({
@@ -1321,6 +1339,7 @@ export default function PaymentForm({
         fundHeadId:        v.fundHeadId || null,
         utrVoucherNo:    v.utrVoucherNo   || "",
         paymentRemarks:  v.paymentRemarks || "",
+        bankTxnId,
         discount:        Number(v.discount  || 0),
         roundOff:        Number(v.roundOff  || 0),
         items: v.items.map((it) => ({
@@ -1340,6 +1359,7 @@ export default function PaymentForm({
     try {
       const res = await apiRequest({ url, method, data: payload });
       toast.success(mode === "create" ? "Payment saved as draft" : "Payment updated");
+      setInitialTxn(activeTxn); setLinkedTxn(activeTxn);
       setAllowSubmit(true);
       setIsEditing(false);
       onAfterSubmit?.();
@@ -1367,8 +1387,20 @@ export default function PaymentForm({
     }
   };
 
+  // selected bank DR line → fill UTR + date (and the amount of an advance)
+  const applyBankTxn = (t) => {
+    setLinkedTxn(t);
+    setBankPickerOpen(false);
+    if (!watch("utrVoucherNo")) setValue("utrVoucherNo", (t.refNo || t.desc || "").slice(0, 200), { shouldDirty: true });
+    if (t.date) setValue("paymentDate", t.date, { shouldDirty: true });
+    if (isAdvance) setValue("advanceAmount", Number(t.amount), { shouldDirty: true });
+    const same = Math.round((isAdvance ? Number(t.amount) : totalInvoice) * 100) === Math.round(Number(t.amount) * 100);
+    if (same) toast.success(`Linked bank line ${formatAmount(t.amount)} on ${String(t.date).split("-").reverse().join("-")}`);
+    else toast.warning(`Bank line is ${formatAmount(t.amount)} but the payment total is ${formatAmount(totalInvoice)} — they must match to save`);
+  };
+
   const handleEdit = () => {
-    if (isEditing) { reset(); setIsEditing(false); }
+    if (isEditing) { reset(); setLinkedTxn(initialTxn); setIsEditing(false); }
     else setIsEditing(true);
   };
 
@@ -1642,6 +1674,34 @@ export default function PaymentForm({
               </PMFormRow>
             )}
 
+            {paymentMode === "Bank" && (
+              <PMFormRow label="Bank Statement" labelWidth="sm:w-[160px] sm:min-w-[160px]">
+                <div className="flex-1 space-y-1.5">
+                  {activeTxn ? (
+                    <BankTxnChip
+                      txn={activeTxn}
+                      total={totalInvoice}
+                      docType="payment"
+                      onRemove={!disabled ? () => { setLinkedTxn(null); toast.info("Bank transaction unlinked"); } : undefined}
+                    />
+                  ) : (
+                    <div className="text-[11.5px] text-gray-500">
+                      Optional: pick the imported DR (outgoing) line of site {projectCode}. It fills the UTR and date, is held for this payment on save, and is reconciled on final approval.
+                    </div>
+                  )}
+                  {!disabled && (
+                    <button type="button" onClick={() => {
+                        if (!watchBankAcId) { toast.error("Select the Bank A/c first"); return; }
+                        setBankPickerOpen(true);
+                      }}
+                      className="h-7 px-3 rounded-sm border border-[#6d9dc5] bg-[#9fc5e8] text-[12px] font-medium hover:brightness-95">
+                      {activeTxn ? "Change Transaction" : "Fetch Bank Transactions"}
+                    </button>
+                  )}
+                </div>
+              </PMFormRow>
+            )}
+
             <PMFormRow label="Fund Head" labelWidth="sm:w-[160px] sm:min-w-[160px]">
               <Controller name="fundHeadId" control={control} render={({ field }) => (
                 <FundHeadPicker
@@ -1827,6 +1887,20 @@ export default function PaymentForm({
         vendorId={vendorId}
         currentBillIds={purchaseBillIds}
       />
+
+      {bankPickerOpen && (
+        <BankTxnPicker
+          docType="payment"
+          projectCode={projectCode}
+          bankCashId={watchBankAcId}
+          bankLabel={bankOpts.find((a) => String(a.id) === String(watchBankAcId))?.bankCode || ""}
+          kind="all"
+          docId={mode === "create" ? null : paymentId}
+          selectedId={activeTxn?.id}
+          onClose={() => setBankPickerOpen(false)}
+          onSelect={applyBankTxn}
+        />
+      )}
 
       {/* Journal Voucher Picker Modal */}
       <JournalVoucherPickerModal
