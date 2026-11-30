@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { X, Package, ArrowDownCircle, ArrowUpCircle, FileDown } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { apiRequest } from "@/lib/apiClient";
@@ -39,6 +40,7 @@ function downloadExcel(rows, item) {
 const ENTRIES_LIMIT = 500;
 
 export default function StockItemDetailModal({ item, projectCode, onClose }) {
+  const router = useRouter();
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
   const [ledgerLoading, setLedgerLoading] = useState(false);
@@ -140,12 +142,12 @@ export default function StockItemDetailModal({ item, projectCode, onClose }) {
             {(() => {
               // Merge GRN and GIN into a single chronological ledger
               const grns = (detail.grnEntries?.entries || []).map((g) => ({
-                date: g.grnDate, no: g.grnNo, type: "GRN",
+                date: g.grnDate, no: g.grnNo, docId: g.grnId, type: "GRN",
                 qtyIn: g.receivedQty, qtyOut: 0, rate: g.rate, amount: g.amount,
                 storeLocation: g.storeLocation ?? null, useLocation: null,
               }));
               const gins = (detail.ginEntries?.entries || []).map((g) => ({
-                date: g.ginDate, no: g.ginNo, type: "GIN",
+                date: g.ginDate, no: g.ginNo, docId: g.ginId, type: "GIN",
                 qtyIn: 0, qtyOut: g.issuedQty, rate: g.rate, amount: g.amount,
                 storeLocation: null, useLocation: g.useLocation ?? null,
               }));
@@ -269,7 +271,18 @@ export default function StockItemDetailModal({ item, projectCode, onClose }) {
                                 {r.type}
                               </span>
                             </td>
-                            <td className={`border border-[#e6e4e4] px-2 py-1.5 font-medium ${isGRN ? "text-green-800" : "text-red-700"}`}>{r.no}</td>
+                            <td className={`border border-[#e6e4e4] px-2 py-1.5 font-medium ${isGRN ? "text-green-800" : "text-red-700"}`}>
+                              {r.docId ? (
+                                <button
+                                  onClick={() => router.push(isGRN
+                                    ? `/resource-management/material/grn/${r.docId}`
+                                    : `/resource-management/material/gin/${r.docId}`)}
+                                  className="underline hover:opacity-70 cursor-pointer"
+                                >
+                                  {r.no}
+                                </button>
+                              ) : r.no}
+                            </td>
                             <td className="border border-[#e6e4e4] px-2 py-1.5 text-right">{fmtNum(r.rate)}</td>
                             <td className="border border-[#e6e4e4] px-2 py-1.5 text-right font-medium text-green-700">
                               {r.qtyIn > 0 ? fmtNum(r.qtyIn) : "-"}

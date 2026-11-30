@@ -359,8 +359,15 @@ export const API_ENDPOINTS = {
         },
       },
       STOCK: {
-        LIST:        "/resource/stock/list",        // GET ?project_code&item_category
-        ITEM_DETAIL: "/resource/stock/item-detail", // GET ?project_code&item_code
+        LIST:              "/resource/stock/list",              // GET ?project_code&item_category
+        ITEM_DETAIL:       "/resource/stock/item-detail",      // GET ?project_code&item_code
+        LEDGER_SUMMARY:    "/resource/stock/ledger-summary",   // GET ?project_code&as_of_date
+        LEDGER_MOVEMENTS:  "/resource/stock/ledger-movements", // GET ?project_code&item_code&location_id&from_date&to_date&page&limit
+        CLOSING_STOCK_LIST:   "/resource/stock/closing-stock/list",   // GET ?project_code
+        CLOSING_STOCK_DETAIL: "/resource/stock/closing-stock",        // GET /:id
+        CLOSING_STOCK_CREATE: "/resource/stock/closing-stock/create", // POST
+        CLOSING_STOCK_FINALIZE: "/resource/stock/closing-stock",      // POST /:id/finalize
+        CLOSING_STOCK_DELETE: "/resource/stock/closing-stock",        // DELETE /:id
       },
     },
     BATCHING_PLANT: {
@@ -848,8 +855,6 @@ export const API_ENDPOINTS = {
       OPENING_BALANCE:         "/finance/accounting/opening-balance",
       CANCEL:                  "/finance/accounting/cancel",
       CANCELLATION_STATUS:     "/finance/accounting/cancellation-status",
-      STOCK_BALANCE:           "/finance/accounting/stock-balance",
-      STOCK_SUMMARY:           "/finance/accounting/stock-summary",
     },
     BANK_STATEMENT: {
       ACCOUNTS:      "/finance/bank-statement/accounts",             // GET — BANK accounts the user may use (+ linked sites)

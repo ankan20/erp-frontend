@@ -25,13 +25,16 @@ const getStatusRank = (val) => {
 };
 
 const CHILD_COLS = [
-  { key: "itemCode",    label: "Item Code",    cls: "text-left",   cellCls: "text-blue-600 font-medium", numeric: false },
-  { key: "itemName",    label: "Item Name",    cls: "text-left",   cellCls: "truncate",                  numeric: false },
-  { key: "unit",        label: "Unit",         cls: "text-center", cellCls: "text-center text-gray-600", numeric: false },
-  { key: "receivedQty", label: "Received Qty", cls: "text-right",  cellCls: "text-right",                numeric: true  },
-  { key: "issuedQty",   label: "Issued Qty",   cls: "text-right",  cellCls: "text-right",                numeric: true  },
-  { key: "stockQty",    label: "Stock Qty",    cls: "text-right",  cellCls: "text-right font-medium",    numeric: true  },
-  { key: "stockAmount", label: "Stock Amount", cls: "text-right",  cellCls: "text-right font-medium",    numeric: true  },
+  { key: "itemCode",       label: "Item Code",       cls: "text-left",   cellCls: "text-blue-600 font-medium", numeric: false },
+  { key: "itemName",       label: "Item Name",       cls: "text-left",   cellCls: "truncate",                  numeric: false },
+  { key: "unit",           label: "Unit",            cls: "text-center", cellCls: "text-center text-gray-600", numeric: false },
+  { key: "rate",           label: "Rate (₹)",        cls: "text-right",  cellCls: "text-right",                numeric: true  },
+  { key: "receivedQty",    label: "Received Qty",    cls: "text-right",  cellCls: "text-right",                numeric: true  },
+  { key: "receivedAmount", label: "Received Amt",    cls: "text-right",  cellCls: "text-right",                numeric: true  },
+  { key: "issuedQty",      label: "Issued Qty",      cls: "text-right",  cellCls: "text-right",                numeric: true  },
+  { key: "issuedAmount",   label: "Issued Amt",      cls: "text-right",  cellCls: "text-right",                numeric: true  },
+  { key: "stockQty",       label: "Stock Qty",       cls: "text-right",  cellCls: "text-right font-medium",    numeric: true  },
+  { key: "stockAmount",    label: "Stock Amount",    cls: "text-right",  cellCls: "text-right font-medium",    numeric: true  },
 ];
 
 const NON_NUMERIC_CHILD_KEYS = CHILD_COLS.filter((c) => !c.numeric).map((c) => c.key);
