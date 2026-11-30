@@ -21,7 +21,7 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
-import { X, ChevronRight, ChevronDown, Loader2, Search, CheckSquare, Square, AlertCircle } from "lucide-react";
+import { X, ChevronRight, ChevronDown, Loader2, Search, CheckSquare, Square, AlertCircle, Lock } from "lucide-react";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { formatAmount } from "@/helper/numberFormatter";
@@ -109,8 +109,9 @@ export default function CertifiedBillPickerModal({
     });
 
     setSelectedBillIds((prev) => {
-      const allIds = new Set(bills.map((b) => b.id));
-      const allSelected = bills.length > 0 && bills.every((b) => prev.has(b.id));
+      const pickable = bills.filter((b) => b.lockStatus !== "Pending");
+      const allIds = new Set(pickable.map((b) => b.id));
+      const allSelected = pickable.length > 0 && pickable.every((b) => prev.has(b.id));
       if (allSelected) {
         setSelectedOrderMeta(null);
         return new Set();
@@ -121,7 +122,8 @@ export default function CertifiedBillPickerModal({
 
   // ── Toggle a certified bill checkbox ──────────────────────────────────────────
   const handleToggleBill = useCallback((order, bill) => {
-    // Block selecting fully-billed bills, but allow deselecting them
+    // Block selecting locked bills (in-progress Draft/Pending) or fully-billed bills
+    if (bill.lockStatus === "Pending" && !selectedBillIds.has(bill.id)) return;
     if (Number(bill.remaining) <= 0 && !selectedBillIds.has(bill.id)) return;
 
     // If selecting from a different sale order than currently selected
@@ -356,6 +358,7 @@ export default function CertifiedBillPickerModal({
                               <th className="pl-6 pr-2 py-1.5 text-left font-semibold text-gray-600 w-8"></th>
                               <th className="px-2 py-1.5 text-left font-semibold text-gray-600">Bill No</th>
                               <th className="px-2 py-1.5 text-left font-semibold text-gray-600">Date</th>
+                              <th className="px-2 py-1.5 text-center font-semibold text-gray-600">Status</th>
                               <th className="px-2 py-1.5 text-right font-semibold text-gray-600">Bill Amount</th>
                               <th className="px-2 py-1.5 text-right font-semibold text-gray-600">Already Billed</th>
                               <th className="px-2 py-1.5 text-right font-semibold text-gray-600">Remaining</th>
@@ -366,14 +369,22 @@ export default function CertifiedBillPickerModal({
                               .sort((a, b) => (b.billingDate || "").localeCompare(a.billingDate || ""))
                               .map((bill) => {
                               const isChecked = selectedBillIds.has(bill.id);
+                              const isLocked  = bill.lockStatus === "Pending";
                               return (
                                 <tr
                                   key={bill.id}
-                                  className={`border-b border-gray-100 transition cursor-pointer hover:bg-blue-50 ${isChecked ? "bg-blue-50" : ""}`}
+                                  className={`border-b border-gray-100 transition ${
+                                    isLocked
+                                      ? "opacity-60 cursor-not-allowed bg-gray-50"
+                                      : `cursor-pointer hover:bg-blue-50 ${isChecked ? "bg-blue-50" : ""}`
+                                  }`}
                                   onClick={() => handleToggleBill(order, bill)}
+                                  title={isLocked ? "Locked — used in a Draft/Pending sale invoice" : ""}
                                 >
                                   <td className="pl-6 pr-2 py-1.5 w-8">
-                                    {isChecked ? (
+                                    {isLocked ? (
+                                      <Lock className="h-3.5 w-3.5 text-amber-500" />
+                                    ) : isChecked ? (
                                       <CheckSquare className="h-3.5 w-3.5 text-blue-500" />
                                     ) : (
                                       <Square className="h-3.5 w-3.5 text-gray-400" />
@@ -384,6 +395,21 @@ export default function CertifiedBillPickerModal({
                                   </td>
                                   <td className="px-2 py-1.5 text-gray-500">
                                     {getfmtDisplaydate(bill.billingDate) || "—"}
+                                  </td>
+                                  <td className="px-2 py-1.5 text-center">
+                                    {isLocked ? (
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-medium bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded">
+                                        <Lock className="h-2.5 w-2.5" /> Locked
+                                      </span>
+                                    ) : bill.billingStatus === "PARTIALLY_BILLED" ? (
+                                      <span className="text-[10px] font-medium bg-orange-100 text-orange-700 px-1.5 py-0.5 rounded">
+                                        Partial
+                                      </span>
+                                    ) : (
+                                      <span className="text-[10px] font-medium bg-green-100 text-green-700 px-1.5 py-0.5 rounded">
+                                        Free
+                                      </span>
+                                    )}
                                   </td>
                                   <td className="px-2 py-1.5 text-right font-semibold text-gray-700">
                                     {formatAmount(bill.thisBillClaim)}

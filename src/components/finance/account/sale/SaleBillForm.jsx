@@ -224,12 +224,13 @@ export default function SaleBillForm({
         const cn = revSel.ccName || "Sale against Civil Construction Work";
         if (!revByCc[cc]) revByCc[cc] = { ccCode: cc, ccName: cn, amount: 0, anyChecked: false };
         if (revSel.checked) {
-          revByCc[cc].amount += Number(s.basicAmount) || 0;
+          revByCc[cc].amount += revSel.amount != null ? Number(revSel.amount || 0) : Number(s.basicAmount) || 0;
           revByCc[cc].anyChecked = true;
         }
       }
     });
     Object.values(revByCc).forEach((rev) => {
+      if (rev.amount <= 0 && !rev.anyChecked) return;
       entries.push({ ccCode: rev.ccCode, ccName: rev.ccName, amount: rev.amount, isSelected: rev.anyChecked });
     });
     watchedGstLines.forEach((g) => {
@@ -294,13 +295,15 @@ export default function SaleBillForm({
       if (multiCcKeys.length > 0) {
         multiCcKeys.forEach((k) => {
           const sel = breakdownSelections[k];
+          const amt = Number(sel.amount || 0);
+          if (amt <= 0) return;
           newItems.push({
             slNo:          newItems.length + 1,
             ccCode:        sel.ccCode || "SRCW",
             ccName:        sel.ccName || "",
             description:   sel.description || "",
             hsnSac:        sel.hsnSac || "",
-            basicAmount:   Number(sel.amount || 0),
+            basicAmount:   amt,
             gstPercent:    0,
             billingItemId: null,
             certBillId:    s.certifiedBillId,
@@ -312,13 +315,15 @@ export default function SaleBillForm({
         if (revSel?.checked) {
           const cc = revSel.ccCode || "SRCW";
           const cn = revSel.ccName || "Sale against Civil Construction Work";
+          const amt = revSel.amount != null ? Number(revSel.amount || 0) : Number(s.basicAmount) || 0;
+          if (amt <= 0) return;
           newItems.push({
             slNo:          newItems.length + 1,
             ccCode:        cc,
             ccName:        cn,
             description:   revSel.description || "",
             hsnSac:        revSel.hsnSac || "",
-            basicAmount:   Number(s.basicAmount) || 0,
+            basicAmount:   amt,
             gstPercent:    0,
             billingItemId: null,
             certBillId:    s.certifiedBillId,
@@ -408,30 +413,46 @@ export default function SaleBillForm({
             const totalAmt = ccGroups[cc].amount;
             const billed = Number(billedByCc[cc] || 0);
             const remaining = Math.max(totalAmt - billed, 0);
-            const hasRemaining = remaining > 0.01;
+            const effectiveAmt = isPartial ? remaining : totalAmt;
+            if (effectiveAmt <= 0) return;
             initialSel[`${s.certifiedBillId}_REVENUE_${cc}`] = {
-              checked: isPartial ? hasRemaining : true,
+              checked: true,
               description: "", hsnSac: "",
               ccCode: cc, ccName: ccGroups[cc].ccName,
-              amount: isPartial ? remaining : totalAmt,
+              amount: effectiveAmt,
               gstAmount: isPartial && totalAmt > 0
                 ? ccGroups[cc].gstAmount * (remaining / totalAmt)
                 : ccGroups[cc].gstAmount,
             };
           });
         } else {
-          initialSel[`${s.certifiedBillId}_REVENUE`] = {
-            checked: true, description: "", hsnSac: "",
-            ccCode: ccKeys[0] || s.ccCode || "SRCW",
-            ccName: ccGroups[ccKeys[0]]?.ccName || s.ccName || "Sale against Civil Construction Work",
-          };
+          const singleCc = ccKeys[0] || s.ccCode || "SRCW";
+          const singleTotal = ccGroups[ccKeys[0]]?.amount || 0;
+          const singleBilled = Number(billedByCc[singleCc] || 0);
+          const singleEffective = isPartial ? Math.max(singleTotal - singleBilled, 0) : singleTotal;
+          if (singleEffective > 0) {
+            initialSel[`${s.certifiedBillId}_REVENUE`] = {
+              checked: true, description: "", hsnSac: "",
+              ccCode: singleCc,
+              ccName: ccGroups[ccKeys[0]]?.ccName || s.ccName || "Sale against Civil Construction Work",
+              amount: singleEffective,
+            };
+          }
         }
       } else {
-        initialSel[`${s.certifiedBillId}_REVENUE`] = {
-          checked: true, description: "", hsnSac: "",
-          ccCode: s.ccCode || "SRCW",
-          ccName: s.ccName || "Sale against Civil Construction Work",
-        };
+        const singleItem = items[0];
+        const singleAmt = singleItem ? Number(singleItem.amount || 0) : 0;
+        const singleCc = singleItem?.ccCode || s.ccCode || "SRCW";
+        const singleBilled = Number(billedByCc[singleCc] || 0);
+        const singleEffective = isPartial ? Math.max(singleAmt - singleBilled, 0) : singleAmt;
+        if (singleEffective > 0) {
+          initialSel[`${s.certifiedBillId}_REVENUE`] = {
+            checked: true, description: "", hsnSac: "",
+            ccCode: singleCc,
+            ccName: singleItem?.ccName || s.ccName || "Sale against Civil Construction Work",
+            amount: singleEffective,
+          };
+        }
       }
       initialSel[`${s.certifiedBillId}_IGST`] = { checked: true,  description: "" };
       initialSel[`${s.certifiedBillId}_CGST`] = { checked: false, description: "" };
@@ -703,7 +724,7 @@ export default function SaleBillForm({
           }
           let changed = false;
           certCcKeys.forEach((cc) => {
-            if (!existingCcs.has(cc)) {
+            if (!existingCcs.has(cc) && certCcGroups[cc].amount > 0) {
               selObj[`${certBillId}_REVENUE_${cc}`] = {
                 checked: false, ccCode: cc, ccName: certCcGroups[cc].ccName,
                 amount: certCcGroups[cc].amount, gstAmount: certCcGroups[cc].gstAmount,
@@ -809,17 +830,19 @@ export default function SaleBillForm({
           basicAmount:     srcBasic > 0 ? srcBasic : Number(s.basicAmount || 0),
         };
       }),
-      items: items.map((it, i) => ({
-        slNo:          it.slNo || i + 1,
-        ccCode:        it.ccCode      || "SRCW",
-        ccName:        it.ccName      || "",
-        description:   it.description || "",
-        hsnSac:        it.hsnSac      || "",
-        basicAmount:   Number(it.basicAmount  || 0),
-        gstPercent:    Number(it.gstPercent   || 0),
-        billingItemId: it.billingItemId || null,
-        sourceIndex:   it.sourceIndex  ?? null,
-      })),
+      items: items
+        .filter((it) => Number(it.basicAmount || 0) > 0)
+        .map((it, i) => ({
+          slNo:          i + 1,
+          ccCode:        it.ccCode      || "SRCW",
+          ccName:        it.ccName      || "",
+          description:   it.description || "",
+          hsnSac:        it.hsnSac      || "",
+          basicAmount:   Number(it.basicAmount  || 0),
+          gstPercent:    Number(it.gstPercent   || 0),
+          billingItemId: it.billingItemId || null,
+          sourceIndex:   it.sourceIndex  ?? null,
+        })),
       gstLines: computedGst.map((l) => ({
         gstType:     l.gstType,
         ccCode:      l.ccCode,

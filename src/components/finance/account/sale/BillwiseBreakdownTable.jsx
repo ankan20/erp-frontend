@@ -146,27 +146,32 @@ export default function BillwiseBreakdownTable({
               if (multiCcKeys.length > 0) {
                 multiCcKeys.forEach((k) => {
                   const sel = selections[k] || {};
+                  const amt = Number(sel.amount || 0);
+                  if (amt <= 0 && !sel.checked) return;
                   revenueRows.push({
                     key:    k,
                     ccCode: sel.ccCode || "SRCW",
                     ccName: sel.ccName || "",
-                    amount: Number(sel.amount || 0),
+                    amount: amt,
                     gstRelated: false,
                     disabled:   false,
                     isRevenue:  true,
                   });
                 });
-              } else {
-                const revSel = selections[prefix] || {};
-                revenueRows.push({
-                  key:    prefix,
-                  ccCode: revSel.ccCode || "SRCW",
-                  ccName: revSel.ccName || "Sale against Civil Construction Work",
-                  amount: billBasic,
-                  gstRelated: false,
-                  disabled:   false,
-                  isRevenue:  true,
-                });
+              } else if (selections[prefix]) {
+                const revSel = selections[prefix];
+                const revAmt = revSel.amount != null ? Number(revSel.amount || 0) : billBasic;
+                if (revAmt > 0 || revSel.checked) {
+                  revenueRows.push({
+                    key:    prefix,
+                    ccCode: revSel.ccCode || "SRCW",
+                    ccName: revSel.ccName || "Sale against Civil Construction Work",
+                    amount: revAmt,
+                    gstRelated: false,
+                    disabled:   false,
+                    isRevenue:  true,
+                  });
+                }
               }
 
               const rows = [
