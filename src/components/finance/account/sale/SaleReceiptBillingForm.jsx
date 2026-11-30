@@ -466,13 +466,17 @@ export default function SaleReceiptBillingForm({
         const d = res.data || {};
         const mode = (d.paymentMode || "").toUpperCase();
         if (mode === "BANK") {
-          const name = d.bankAcNo ? `${d.bankAcName} (Acc: ${d.bankAcNo})` : (d.bankAcName || "BANK");
+          const code = d.bankCode || "BANK";
+          const label = d.bankAcName || "";
+          const name = d.bankAcNo ? `${label} (${d.bankAcNo})` : label;
           setPaymentAcName(name);
-          setPaymentAcCode("BANK");
+          setPaymentAcCode(code);
         } else if (mode === "CASH") {
-          const name = d.cashAcNo ? `${d.cashAcName} (Acc: ${d.cashAcNo})` : (d.cashAcName || "CASH");
+          const code = d.cashAcCode || "CASH";
+          const label = d.cashAcName || "";
+          const name = d.cashAcNo ? `${label} (${d.cashAcNo})` : label;
           setPaymentAcName(name);
-          setPaymentAcCode("CASH");
+          setPaymentAcCode(code);
         } else if (mode) {
           // unknown mode — show raw value so journal isn't blank
           setPaymentAcName(mode);
