@@ -33,7 +33,7 @@ import { formatAmount }    from "@/helper/numberFormatter";
 import { useColumnResize } from "@/hooks/useColumnResize";
 import { zodDate } from "@/lib/dateUtils";
 import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
-import BankTxnPicker, { BankTxnChip } from "./BankTxnPicker";
+import BankTxnPicker, { BankTxnChip, txnAvailable, txnOver } from "./BankTxnPicker";
 
 const PAYMENT_MODE_OPTIONS = [
   { value: "Cash", label: "Cash" },
@@ -308,8 +308,8 @@ export default function DocketVoucherForm({
 
   const handleSaveDraft = async () => {
     if (!projectCode) { toast.error("No project selected"); return; }
-    if (linkedTxn && Math.round(totalAmount * 100) !== Math.round(Number(linkedTxn.amount) * 100)) {
-      toast.error(`Docket total ${formatAmount(totalAmount)} must equal the linked bank DR amount ${formatAmount(linkedTxn.amount)}`);
+    if (txnOver(totalAmount, linkedTxn)) {
+      toast.error(`Docket total ${formatAmount(totalAmount)} is more than the ${formatAmount(txnAvailable(linkedTxn))} available on the bank line`);
       return;
     }
     let tid;
@@ -395,10 +395,10 @@ export default function DocketVoucherForm({
     const items = getValues("items") || [];
     if (items.length <= 1) {
       const it = items[0] || defaultItem;
-      setValue("items", [{ ...it, amount: t.amount, description: it.description || t.desc || "" }], { shouldValidate: true });
-      toast.success(`Filled from bank line: ${formatAmount(t.amount)} on ${String(t.date).split("-").reverse().join("-")}`);
+      setValue("items", [{ ...it, amount: txnAvailable(t), description: it.description || t.desc || "" }], { shouldValidate: true });
+      toast.success(`Filled from bank line: ${formatAmount(txnAvailable(t))} available on ${String(t.date).split("-").reverse().join("-")}`);
     } else {
-      toast.info(`Linked. Split ${formatAmount(t.amount)} across the CC rows — the total must match.`);
+      toast.info(`Linked. ${formatAmount(txnAvailable(t))} is available on this line — the docket total can't go over it.`);
     }
   };
 
@@ -532,6 +532,7 @@ export default function DocketVoucherForm({
                     <BankTxnChip
                       txn={linkedTxn}
                       total={totalAmount}
+                      docId={mode === "create" ? null : voucherId}
                       onRemove={!disabled ? () => { clearLink(); toast.info("Bank transaction unlinked"); } : undefined}
                     />
                   ) : (
@@ -699,8 +700,8 @@ export default function DocketVoucherForm({
                       <td colSpan={3} className="border border-[#b5b5b5] px-2 py-1 text-right text-sm">TOTAL=</td>
                       <td className="border border-[#b5b5b5] px-2 py-1 text-right text-sm font-bold">
                         {totalAmount > 0 ? formatAmount(totalAmount) : "—"}
-                        {linkedTxn && Math.round(totalAmount * 100) !== Math.round(Number(linkedTxn.amount) * 100) && (
-                          <div className="text-[10.5px] font-normal text-red-600">must be {formatAmount(linkedTxn.amount)}</div>
+                        {txnOver(totalAmount, linkedTxn) && (
+                          <div className="text-[10.5px] font-normal text-red-600">max {formatAmount(txnAvailable(linkedTxn))}</div>
                         )}
                       </td>
                       {isEditing && <td className="border border-[#b5b5b5]" />}

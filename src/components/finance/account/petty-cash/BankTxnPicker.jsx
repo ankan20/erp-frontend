@@ -17,11 +17,20 @@ const DOC = {
   receipt: { side: "CR", noun: "receipt", total: "Receipt amount", dir: "incoming" },
 };
 
-/** Compact view of the linked bank line inside the docket / receipt / payment form. */
-export function BankTxnChip({ txn, total, onRemove, docType = "docket" }) {
+const DOC_LABEL = { docket: "Docket", receipt: "Receipt", payment: "Payment" };
+
+/** What this document may still take from the line (its own share counted back in). */
+export const txnAvailable = (t) => Number(t?.available ?? t?.remaining ?? t?.amount ?? 0);
+/** true when the document total is more than the line has left for it. */
+export const txnOver = (total, t) => !!t && Math.round(Number(total || 0) * 100) > Math.round(txnAvailable(t) * 100);
+
+/** Compact view of the mapped bank line inside the docket / receipt / payment form. */
+export function BankTxnChip({ txn, total, onRemove, docType = "docket", docId }) {
   const d = DOC[docType] || DOC.docket;
   const side = txn.type || d.side;
-  const mismatch = Math.round(Number(total || 0) * 100) !== Math.round(Number(txn.amount || 0) * 100);
+  const avail = txnAvailable(txn);
+  const mismatch = txnOver(total, txn);
+  const others = (txn.links || []).filter((l) => !(l.docType === docType && docId && String(l.docId) === String(docId)));
   return (
     <div className={`rounded border px-2 py-1.5 text-[11.5px] ${mismatch ? "border-red-300 bg-red-50" : "border-[#c8dff0] bg-[#f0f7fd]"}`}>
       <div className="flex items-center gap-1.5">
@@ -29,12 +38,10 @@ export function BankTxnChip({ txn, total, onRemove, docType = "docket" }) {
         <span className="font-semibold text-gray-800">{dmy(txn.date)}</span>
         <span className={`${side === "CR" ? "text-green-700" : "text-red-700"} font-semibold tabular-nums`}>{side} {formatAmount(txn.amount)}</span>
         {txn.isUpi && <span className="text-[10px] px-1 rounded bg-purple-100 text-purple-700">UPI</span>}
-        {txn.status === "Reconciled" ? (
-          <span className="text-[10px] px-1 rounded bg-green-100 text-green-800">Reconciled</span>
-        ) : txn.reserved || txn.linkedDocketId ? (
-          <span className="text-[10px] px-1 rounded bg-amber-100 text-amber-800" title={`Held for this ${d.noun}`}>Reserved</span>
+        {txn.mine ? (
+          <span className="text-[10px] px-1 rounded bg-green-100 text-green-800" title={`Mapped to this ${d.noun}`}>Reconciled</span>
         ) : (
-          <span className="text-[10px] px-1 rounded bg-gray-100 text-gray-600" title={`Reserved when you save the ${d.noun}`}>Not saved yet</span>
+          <span className="text-[10px] px-1 rounded bg-gray-100 text-gray-600" title={`Mapped and reconciled when you save the ${d.noun}`}>Not saved yet</span>
         )}
         {onRemove && (
           <button type="button" onClick={onRemove} className="ml-auto text-gray-400 hover:text-red-600" title="Unlink">
@@ -48,14 +55,23 @@ export function BankTxnChip({ txn, total, onRemove, docType = "docket" }) {
       <div className="text-gray-500">
         Site {txn.site} · {txn.bankCode}{txn.refNo ? ` · Ref ${txn.refNo}` : ""}{txn.balance != null ? ` · Bal ${formatAmount(txn.balance)}` : ""}
       </div>
-      {mismatch && <div className="text-red-600 font-medium">{d.total} must equal {formatAmount(txn.amount)}</div>}
+      <div className="text-gray-700">
+        This {d.noun} maps <b className="tabular-nums">{formatAmount(total || 0)}</b> of <span className="tabular-nums">{formatAmount(avail)}</span> available
+        {Number(txn.amount) !== avail ? <> (line {formatAmount(txn.amount)})</> : null}
+      </div>
+      {others.length > 0 && (
+        <div className="text-gray-500 truncate" title={others.map((l) => `${DOC_LABEL[l.docType]} ${l.docNo} ${formatAmount(l.amount)}`).join("\n")}>
+          Also mapped: {others.map((l) => `${DOC_LABEL[l.docType]} ${l.docNo || "#" + l.docId} (${formatAmount(l.amount)})`).join(", ")}
+        </div>
+      )}
+      {mismatch && <div className="text-red-600 font-medium">{d.total} can be at most {formatAmount(avail)}</div>}
     </div>
   );
 }
 
 /**
- * Modal: unreconciled lines of this site + bank account that no other document holds —
- * DR lines for a docket / payment, CR lines for a receipt.
+ * Modal: lines of this site + bank account with money left to map — DR lines for a
+ * docket / payment, CR lines for a receipt. One line can be split across many documents.
  * kind = "bank" | "upi" | "all" (from the payment mode); the user can widen to all.
  * docId (or legacy docketId) = record being edited, so its own line stays visible.
  */
@@ -106,7 +122,7 @@ export default function BankTxnPicker({ projectCode, bankCashId, bankLabel, kind
             <div className="text-[14px] font-semibold text-gray-800">Select bank transaction</div>
             <div className="text-[11.5px] text-gray-500">
               Unreconciled {d.side} ({d.dir}) lines of site <b>{projectCode}</b>{bankLabel ? <> on <b>{bankLabel}</b></> : null}, {showAll ? "bank + UPI" : kindLabel}.
-              Lines already linked to another docket, receipt or payment are hidden.
+              A line can be split across several dockets, receipts and payments; fully used lines are hidden.
             </div>
           </div>
           <button type="button" onClick={onClose} className="ml-auto text-gray-400 hover:text-gray-700"><X className="w-5 h-5" /></button>
@@ -135,15 +151,15 @@ export default function BankTxnPicker({ projectCode, bankCashId, bankLabel, kind
             <div className="py-10 text-center text-[12.5px] text-red-600">{error}</div>
           ) : !list.length ? (
             <div className="py-10 text-center text-[12.5px] text-gray-500">
-              No unreconciled {d.side} lines for this site and account.
+              No {d.side} lines with an unmapped amount for this site and account.
               <div className="text-[11.5px] mt-1">Import the statement in Finance &gt; Accounts &gt; Bank Statements, with SITE = {projectCode}.</div>
             </div>
           ) : (
             <table className="w-full text-[12px] min-w-[900px]">
               <thead className="bg-[#144664] text-white sticky top-0">
                 <tr>
-                  {["Date", "BY-DR", "TO-CR", "DR", "CR", "Balance", "Desc", "Ref", ""].map((h, i) => (
-                    <th key={i} className={`px-2 py-1.5 font-semibold whitespace-nowrap ${["DR", "CR", "Balance"].includes(h) ? "text-right" : "text-left"}`}>{h}</th>
+                  {["Date", "BY-DR", "TO-CR", "DR", "CR", "Available", "Balance", "Desc", "Ref", ""].map((h, i) => (
+                    <th key={i} className={`px-2 py-1.5 font-semibold whitespace-nowrap ${["DR", "CR", "Available", "Balance"].includes(h) ? "text-right" : "text-left"}`}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -155,6 +171,11 @@ export default function BankTxnPicker({ projectCode, bankCashId, bankLabel, kind
                     <td className="px-2 py-1 max-w-[140px] truncate" title={t.toCr || ""}>{t.toCr}</td>
                     <td className={`px-2 py-1 text-right tabular-nums ${isCr ? "text-gray-400" : "text-red-700 font-medium"}`}>{t.dr ? formatAmount(t.dr) : ""}</td>
                     <td className={`px-2 py-1 text-right tabular-nums ${isCr ? "text-green-700 font-medium" : "text-gray-400"}`}>{t.cr ? formatAmount(t.cr) : ""}</td>
+                    <td className="px-2 py-1 text-right tabular-nums font-semibold text-[#144664]"
+                      title={(t.links || []).length ? (t.links || []).map((l) => `${DOC_LABEL[l.docType]} ${l.docNo || "#" + l.docId}: ${formatAmount(l.amount)}`).join("\n") : "Nothing mapped yet"}>
+                      {formatAmount(txnAvailable(t))}
+                      {(t.links || []).length > 0 && <div className="text-[10px] font-normal text-gray-500">{t.links.length} mapped</div>}
+                    </td>
                     <td className="px-2 py-1 text-right tabular-nums">{t.balance != null ? formatAmount(t.balance) : ""}</td>
                     <td className="px-2 py-1 max-w-[220px] truncate" title={t.desc || ""}>
                       {t.isUpi && <span className="mr-1 text-[10px] px-1 rounded bg-purple-100 text-purple-700">UPI</span>}{t.desc}
@@ -172,9 +193,7 @@ export default function BankTxnPicker({ projectCode, bankCashId, bankLabel, kind
           )}
         </div>
         <div className="px-4 py-2 border-t text-[11.5px] text-gray-500">
-          {list.length ? `${list.length} line(s)` : ""} · {docType === "receipt"
-            ? "The line is linked and reconciled when you save the receipt."
-            : `The line is reserved for this ${d.noun} when you save it, and reconciled when the ${d.noun} is finally approved.`}
+          {list.length ? `${list.length} line(s)` : ""} · {`The ${d.noun} is mapped to the line and reconciled when you save it. Its total can't be more than the line's available amount.`}
         </div>
       </div>
     </div>

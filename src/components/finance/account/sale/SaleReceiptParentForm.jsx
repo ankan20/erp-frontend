@@ -20,7 +20,7 @@ import PMTextarea        from "@/components/project-management/common/PMTextarea
 import AmountInput       from "@/components/common/AmountInput";
 import { formatAmount }  from "@/helper/numberFormatter";
 import FundHeadPicker    from "@/components/finance/account/common/FundHeadPicker";
-import BankTxnPicker, { BankTxnChip } from "@/components/finance/account/petty-cash/BankTxnPicker";
+import BankTxnPicker, { BankTxnChip, txnAvailable, txnOver } from "@/components/finance/account/petty-cash/BankTxnPicker";
 
 import { apiRequest }      from "@/lib/apiClient";
 import { API_ENDPOINTS }   from "@/config/api.config";
@@ -149,8 +149,8 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
       fundHeadId:     v.fundHeadId || null,
       bankTxnId:      activeTxn ? activeTxn.id : "",
     };
-    if (activeTxn && Math.round(payload.totalAmount * 100) !== Math.round(Number(activeTxn.amount) * 100)) {
-      toast.error(`Total amount ${formatAmount(payload.totalAmount)} must equal the linked bank CR amount ${formatAmount(activeTxn.amount)}`);
+    if (txnOver(payload.totalAmount, activeTxn)) {
+      toast.error(`Total amount ${formatAmount(payload.totalAmount)} is more than the ${formatAmount(txnAvailable(activeTxn))} available on the bank CR line`);
       return;
     }
     try {
@@ -168,7 +168,7 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
         toast.success("Receipt updated");
         setIsEditing(false);
         setInitialData(v);
-        const saved = activeTxn ? { ...activeTxn, status: "Reconciled" } : null;
+        const saved = activeTxn ? { ...activeTxn, mine: true } : null;
         setInitialTxn(saved);
         setLinkedTxn(saved);
         onSaved?.();
@@ -192,9 +192,9 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
   const applyTxn = (t) => {
     setLinkedTxn(t);
     setPickerOpen(false);
-    setValue("totalAmount", t.amount, { shouldValidate: true });
+    setValue("totalAmount", txnAvailable(t), { shouldValidate: true });
     if (!getValues("utrVoucherNo")) setValue("utrVoucherNo", (t.refNo || t.desc || "").slice(0, 200));
-    toast.success(`Filled from bank line: ${formatAmount(t.amount)} on ${String(t.date).split("-").reverse().join("-")}`);
+    toast.success(`Filled from bank line: ${formatAmount(txnAvailable(t))} available on ${String(t.date).split("-").reverse().join("-")}`);
   };
 
   const inputCls = (err) =>
@@ -284,12 +284,13 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
                 <BankTxnChip
                   txn={activeTxn}
                   total={watchTotal}
+                  docId={mode === "create" ? null : receiptId}
                   docType="receipt"
                   onRemove={!disabled ? () => { setLinkedTxn(null); toast.info("Bank transaction unlinked"); } : undefined}
                 />
               ) : (
                 <div className="text-[11.5px] text-gray-500">
-                  Optional: pick the imported CR (incoming) line of site {projectCode}. It fills the amount and UTR, and is reconciled when you save.
+                  Optional: pick the imported CR (incoming) line of site {projectCode}. It fills the amount and UTR; one line can be split across several receipts. Reconciled when you save.
                 </div>
               )}
               {!disabled && (

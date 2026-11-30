@@ -32,7 +32,7 @@ import AdvanceAdjustmentsTable  from "@/components/finance/account/payment/Advan
 import { apiRequest }      from "@/lib/apiClient";
 import { API_ENDPOINTS }   from "@/config/api.config";
 import FundHeadPicker from "@/components/finance/account/common/FundHeadPicker";
-import BankTxnPicker, { BankTxnChip } from "@/components/finance/account/petty-cash/BankTxnPicker";
+import BankTxnPicker, { BankTxnChip, txnAvailable, txnOver } from "@/components/finance/account/petty-cash/BankTxnPicker";
 import { getLocalStorage } from "@/lib/localStorage";
 import { zodDate }         from "@/lib/dateUtils";
 import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
@@ -654,7 +654,7 @@ export default function PaymentForm({
   const watchBankAcId  = watch("bankAcId");
   const activeTxn      = linkedTxn && paymentMode === "Bank" &&
     (!watchBankAcId || Number(watchBankAcId) === Number(linkedTxn.bankAccountId)) ? linkedTxn : null;
-  const txnMismatch    = !!activeTxn && Math.round(totalInvoice * 100) !== Math.round(Number(activeTxn.amount) * 100);
+  const txnMismatch    = txnOver(totalInvoice, activeTxn);
   // Bills that carry an adjusted advance: what is left after the advance
   const billAdvance = selectedBills.reduce((s, b) => s + Number(b.advanceAdjusted || 0), 0);
   const billAfterAdvance = selectedBills.reduce((s, b) => s + Number(b.balanceAfterAdvance || 0), 0);
@@ -1231,7 +1231,7 @@ export default function PaymentForm({
   // ── Save Draft ────────────────────────────────────────────────────
   const onSave = async (v) => {
     if (txnMismatch) {
-      toast.error(`Payment amount ${formatAmount(totalInvoice)} must equal the linked bank DR amount ${formatAmount(activeTxn.amount)}`);
+      toast.error(`Payment amount ${formatAmount(totalInvoice)} is more than the ${formatAmount(txnAvailable(activeTxn))} available on the bank DR line`);
       return;
     }
     const bankTxnId = activeTxn ? activeTxn.id : "";
@@ -1263,7 +1263,7 @@ export default function PaymentForm({
           },
         });
         toast.success(mode === "create" ? "Advance payment saved as draft" : "Advance payment updated");
-        setInitialTxn(activeTxn); setLinkedTxn(activeTxn);
+        { const saved = activeTxn ? { ...activeTxn, mine: true } : null; setInitialTxn(saved); setLinkedTxn(saved); }
         setAllowSubmit(true);
         setIsEditing(false);
         onAfterSubmit?.();
@@ -1359,7 +1359,7 @@ export default function PaymentForm({
     try {
       const res = await apiRequest({ url, method, data: payload });
       toast.success(mode === "create" ? "Payment saved as draft" : "Payment updated");
-      setInitialTxn(activeTxn); setLinkedTxn(activeTxn);
+      { const saved = activeTxn ? { ...activeTxn, mine: true } : null; setInitialTxn(saved); setLinkedTxn(saved); }
       setAllowSubmit(true);
       setIsEditing(false);
       onAfterSubmit?.();
@@ -1393,10 +1393,10 @@ export default function PaymentForm({
     setBankPickerOpen(false);
     if (!watch("utrVoucherNo")) setValue("utrVoucherNo", (t.refNo || t.desc || "").slice(0, 200), { shouldDirty: true });
     if (t.date) setValue("paymentDate", t.date, { shouldDirty: true });
-    if (isAdvance) setValue("advanceAmount", Number(t.amount), { shouldDirty: true });
-    const same = Math.round((isAdvance ? Number(t.amount) : totalInvoice) * 100) === Math.round(Number(t.amount) * 100);
-    if (same) toast.success(`Linked bank line ${formatAmount(t.amount)} on ${String(t.date).split("-").reverse().join("-")}`);
-    else toast.warning(`Bank line is ${formatAmount(t.amount)} but the payment total is ${formatAmount(totalInvoice)} — they must match to save`);
+    if (isAdvance) setValue("advanceAmount", txnAvailable(t), { shouldDirty: true });
+    if (!isAdvance && txnOver(totalInvoice, t))
+      toast.warning(`Only ${formatAmount(txnAvailable(t))} is available on this bank line but the payment is ${formatAmount(totalInvoice)} — reduce it to save`);
+    else toast.success(`Mapped bank line: ${formatAmount(txnAvailable(t))} available on ${String(t.date).split("-").reverse().join("-")}`);
   };
 
   const handleEdit = () => {
@@ -1681,12 +1681,13 @@ export default function PaymentForm({
                     <BankTxnChip
                       txn={activeTxn}
                       total={totalInvoice}
+                      docId={mode === "create" ? null : paymentId}
                       docType="payment"
                       onRemove={!disabled ? () => { setLinkedTxn(null); toast.info("Bank transaction unlinked"); } : undefined}
                     />
                   ) : (
                     <div className="text-[11.5px] text-gray-500">
-                      Optional: pick the imported DR (outgoing) line of site {projectCode}. It fills the UTR and date, is held for this payment on save, and is reconciled on final approval.
+                      Optional: pick the imported DR (outgoing) line of site {projectCode}. It fills the UTR and date; one line can be split across several payments and dockets. Reconciled when you save.
                     </div>
                   )}
                   {!disabled && (

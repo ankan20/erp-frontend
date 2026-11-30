@@ -31,7 +31,7 @@ const STATUS_STYLE = {
   duplicate:    "bg-gray-100 text-gray-600",
   error:        "bg-red-50 text-red-700",
   Unreconciled: "bg-amber-50 text-amber-800",
-  Reserved:     "bg-blue-50 text-blue-700",
+  "Partly reconciled": "bg-blue-50 text-blue-700",
   Reconciled:   "bg-green-50 text-green-700",
 };
 const Badge = ({ s, label }) => (
@@ -66,7 +66,7 @@ export default function BankStatementImport({ canImport = false }) {
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <h1 className="text-[17px] font-semibold text-gray-800">Bank Statements</h1>
-          <p className="text-[12.5px] text-gray-500">Import bank statements per account, then link DR lines to petty cash dockets or payments, and CR lines to receipts, of the same site.</p>
+          <p className="text-[12.5px] text-gray-500">Import bank statements per account, then map DR lines to petty cash dockets or payments, and CR lines to receipts, of the same site. One line can be split across several documents.</p>
         </div>
         <label className="ml-auto text-[11.5px] text-gray-500">
           Bank account
@@ -390,7 +390,7 @@ function TransactionsTab({ account, canEdit }) {
           <option value="">DR + CR</option><option value="DR">DR (outgoing)</option><option value="CR">CR (incoming)</option>
         </select>
         <select className={inp} value={f.status} onChange={(e) => set("status", e.target.value)}>
-          <option value="">Any status</option><option>Unreconciled</option><option>Reserved</option><option>Reconciled</option>
+          <option value="">Any status</option><option>Unreconciled</option><option>Partly reconciled</option><option>Reconciled</option>
         </select>
         <input type="date" className={inp} value={f.fromDate} onChange={(e) => set("fromDate", e.target.value)} />
         <input type="date" className={inp} value={f.toDate} onChange={(e) => set("toDate", e.target.value)} />
@@ -424,7 +424,8 @@ function TransactionsTab({ account, canEdit }) {
           </thead>
           <tbody>
             {data.list.map((t) => {
-              const st = t.status === "Reconciled" ? "Reconciled" : t.reserved ? "Reserved" : "Unreconciled";
+              const st = t.status || "Unreconciled";
+              const links = t.links || [];
               return (
                 <tr key={t.id} className="border-t">
                   <td className="px-2 py-1 whitespace-nowrap">{dmy(t.date)}</td>
@@ -441,20 +442,32 @@ function TransactionsTab({ account, canEdit }) {
                   </td>
                   <td className="px-2 py-1 whitespace-nowrap">
                     {t.site || <span className="text-amber-600" title="No site: this line is not offered to petty cash dockets">—</span>}
-                    {canEdit && !t.reserved && t.status !== "Reconciled" && (
+                    {canEdit && !links.length && (
                       <button type="button" onClick={() => setEdit({ txn: t, site: t.site || "", saving: false })}
                         className="ml-1.5 align-middle text-gray-400 hover:text-blue-600" title="Edit site">
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </td>
-                  <td className="px-2 py-1"><Badge s={st} /></td>
+                  <td className="px-2 py-1">
+                    <Badge s={st} />
+                    {links.length > 0 && st !== "Reconciled" && (
+                      <div className="text-[10.5px] text-gray-500 whitespace-nowrap tabular-nums">left {formatAmount(t.remaining)}</div>
+                    )}
+                  </td>
                   <td className="px-2 py-1 whitespace-nowrap">
-                    {t.linkedDocId ? (
-                      <a href={`${DOC_PATH[t.linkedDocType]}/${t.linkedDocId}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline">
-                        <span className="text-gray-500">{DOC_LABEL[t.linkedDocType]}</span>
-                        {t.linkedDocNo || `#${t.linkedDocId}`} <ExternalLink className="w-3 h-3" />
-                      </a>
+                    {links.length ? (
+                      <div className="space-y-0.5">
+                        {links.map((l) => (
+                          <a key={l.linkId} href={`${DOC_PATH[l.docType]}/${l.docId}`} target="_blank" rel="noreferrer"
+                            className="flex items-center gap-1 text-blue-600 hover:underline" title={l.docStatus ? `Status: ${l.docStatus}` : ""}>
+                            <span className="text-gray-500">{DOC_LABEL[l.docType]}</span>
+                            {l.docNo || `#${l.docId}`}
+                            <span className="text-gray-600 tabular-nums">· {formatAmount(l.amount)}</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        ))}
+                      </div>
                     ) : <span className="text-gray-300">—</span>}
                   </td>
                   <td className="px-2 py-1 whitespace-nowrap">{createdOnText(t)}</td>
@@ -588,7 +601,7 @@ function HistoryTab({ account, canImport }) {
               <td className="px-2 py-1">
                 {canImport && b.status === "Active" && (
                   <button type="button" onClick={() => revert(b)} disabled={b.linkedCount > 0}
-                    title={b.linkedCount ? "Some lines are linked to dockets — unlink them first" : "Undo this import"}
+                    title={b.linkedCount ? "Some lines are mapped to dockets / receipts / payments — unmap them first" : "Undo this import"}
                     className="inline-flex items-center gap-1 h-7 px-2 rounded-md border text-[12px] text-gray-700 hover:bg-gray-50 disabled:opacity-40">
                     <Undo2 className="w-3.5 h-3.5" /> Undo
                   </button>
