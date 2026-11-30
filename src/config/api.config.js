@@ -462,6 +462,7 @@ export const API_ENDPOINTS = {
       AMENDMENT_REJECT:   "/project-mgmt/og-sale-order/amendment/reject",           // /:id POST {comments}
       AMENDMENT_HISTORY:  "/project-mgmt/og-sale-order/amendment/history",          // /:id GET
       AMENDMENT_MY_STATUS:"/project-mgmt/og-sale-order/amendment/my-approval-status", // /:id GET
+      REVENUE_CC_LIST:    "/project-mgmt/og-sale-order/revenue-cc-list",              // GET — revenue CC codes for item selection
     },
     BUDGET_MASTER: {
       // Lookups

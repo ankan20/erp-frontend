@@ -243,7 +243,7 @@ export default function SaleOrderBulkUpload() {
       return {
         ...o,
         items: [...o.items, {
-          _key: newKey(), rowNo: "new", soRef: o.soRef, itemType: last?.itemType || "BOQ", itemCode: "", itemName: "",
+          _key: newKey(), rowNo: "new", soRef: o.soRef, itemType: last?.itemType || "BOQ", ccCode: last?.ccCode || "", itemCode: "", itemName: "",
           itemDescription: "", unit: last?.unit || "", qty: "", rate: "", gstPercent: last?.gstPercent ?? "", errors: [], errorFields: [],
         }],
       };
@@ -355,7 +355,7 @@ export default function SaleOrderBulkUpload() {
             ["2", "06-11-2026", "Electrical maintenance", "", "", "DR00031"],
           ]} />
           <div className="px-3 py-2 border-y text-[12px] font-medium text-gray-700">Sheet &quot;Items&quot; — one row per item, same SO Ref as its order</div>
-          <GlanceTable cols={ITEM_COLUMNS} rightFrom={6} rows={[
+          <GlanceTable cols={ITEM_COLUMNS} rightFrom={7} rows={[
             ["1", "BOQ", "1.1", "Excavation", "Earth work", "Cum", "120", "450", "18"],
             ["1", "BOQ", "1.2", "PCC 1:4:8", "", "Cum", "35", "5,200", "18"],
             ["2", "Non-BOQ", "", "Monthly maintenance", "Nov-2026", "LS", "1", "65,000", "18"],
@@ -607,12 +607,13 @@ const ORDER_INPUTS = [
 function ItemsTable({ items, showRef, onCell, onDel }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-[12.5px] min-w-[980px]">
+      <table className="w-full text-[12.5px] min-w-[1060px]">
         <thead className="text-gray-500">
           <tr>
             <th className="w-12 text-left font-medium px-1 py-1">Row</th>
             {showRef && <th className="w-20 text-left font-medium px-1">SO Ref</th>}
             <th className="w-28 text-left font-medium px-1">Type</th>
+            <th className="w-20 text-left font-medium px-1">CC Code</th>
             <th className="w-24 text-left font-medium px-1">Item Code</th>
             <th className="min-w-[180px] text-left font-medium px-1">Item Name</th>
             <th className="w-48 text-left font-medium px-1">Description</th>
@@ -642,6 +643,7 @@ function ItemsTable({ items, showRef, onCell, onDel }) {
                     <option value="Non-BOQ">Non-BOQ</option>
                   </select>
                 </td>
+                <td className="px-1 py-0.5"><input className={c("ccCode")} value={i.ccCode ?? ""} onChange={(e) => onCell(i._key, "ccCode", e.target.value)} placeholder="CC" /></td>
                 <td className="px-1 py-0.5"><input className={c("itemCode")} value={i.itemCode ?? ""} onChange={(e) => onCell(i._key, "itemCode", e.target.value)} /></td>
                 <td className="px-1 py-0.5"><input className={c("itemName")} value={i.itemName ?? ""} onChange={(e) => onCell(i._key, "itemName", e.target.value)} /></td>
                 <td className="px-1 py-0.5"><input className={c("itemDescription")} value={i.itemDescription ?? ""} onChange={(e) => onCell(i._key, "itemDescription", e.target.value)} /></td>
@@ -659,7 +661,7 @@ function ItemsTable({ items, showRef, onCell, onDel }) {
               i.errors?.length ? (
                 <tr key={`${i._key}e`}>
                   <td />
-                  <td colSpan={showRef ? 11 : 10} className="px-1 pb-1.5 text-[11.5px] text-red-600">{i.errors.join(" · ")}</td>
+                  <td colSpan={showRef ? 12 : 11} className="px-1 pb-1.5 text-[11.5px] text-red-600">{i.errors.join(" · ")}</td>
                 </tr>
               ) : null,
             ];

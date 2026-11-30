@@ -36,6 +36,9 @@ import { useColumnResize } from "@/hooks/useColumnResize";
 import { zodDate } from "@/lib/dateUtils";
 import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
 
+// Revenue CC options for sale order items (fetched once, used for the per-item CC dropdown)
+const CC_LABEL = (cc) => `${cc.ccCode} — ${cc.ccName}`;
+
 // ── SCHEMA ────────────────────────────────────────────────────────────────────
 const rowSchema = z.object({
   type:            z.enum(["boq", "non-boq"]).default("non-boq"),
@@ -123,6 +126,11 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
   const [debtorOptions, setDebtorOptions] = useState([]);
   const initialDebtorId = useRef(null);
 
+  // Revenue CC: frontend-only field for user convenience (not saved to sale order)
+  const [revenueCCs,    setRevenueCCs]    = useState([]);
+  const [bulkCcCode,    setBulkCcCode]    = useState("");   // bulk selector value
+  const [itemCcCodes,   setItemCcCodes]   = useState({});   // { [index]: ccCode }
+
   const [files,        setFiles]        = useState({ att1: null, att2: null, att3: null });
   const [existingUrls, setExistingUrls] = useState({ att1: "", att2: "", att3: "" });
   const [initialUrls,  setInitialUrls]  = useState({ att1: "", att2: "", att3: "" });
@@ -179,6 +187,17 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
       .catch(() => setDebtorOptions([]));
   }, [projectCode]);
 
+  // ── FETCH REVENUE CC LIST ───────────────────────────────────────────────────
+  useEffect(() => {
+    apiRequest({ url: API_ENDPOINTS.PROJECT.OG_SALE_ORDER.REVENUE_CC_LIST, method: "GET" })
+      .then((res) => {
+        const list = Array.isArray(res.data) ? res.data : [];
+        setRevenueCCs(list);
+        if (list.length > 0 && !bulkCcCode) setBulkCcCode(list[0].ccCode);
+      })
+      .catch(() => setRevenueCCs([]));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ── FETCH DETAIL ─────────────────────────────────────────────────────────────
   useEffect(() => {
     const loadId = isCopy ? copyFromId : saleOrderId;
@@ -209,6 +228,21 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
 
         reset(formatted);
         setInitialData(formatted);
+
+        // Populate CC codes from loaded data
+        const loadedCc = {};
+        const rawAll = [
+          ...(d.items    || []).map((it) => it.ccCode || ""),
+          ...(d.boqItems || []).map((it) => it.ccCode || ""),
+        ];
+        rawAll.forEach((cc, i) => { if (cc) loadedCc[i] = cc; });
+        setItemCcCodes(loadedCc);
+        const vals = Object.values(loadedCc);
+        if (vals.length > 0 && vals.length === rawAll.length && vals.every((v) => v === vals[0])) {
+          setBulkCcCode(vals[0]);
+        } else {
+          setBulkCcCode("");
+        }
 
         const dId = d.debtorId ?? null;
         setDebtorId(dId);
@@ -255,12 +289,34 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
       setFiles({ att1: null, att2: null, att3: null });
       setExistingUrls(initialUrls);
       setFileResetKey((k) => k + 1);
+      setItemCcCodes({});
+      if (revenueCCs.length > 0) setBulkCcCode(revenueCCs[0].ccCode);
       setIsEditing(false);
       setAllowSubmit(true);
       return;
     }
     setIsEditing(true);
     setAllowSubmit(false);
+  };
+
+  // ── CC HANDLERS (frontend-only convenience) ──────────────────────────────────
+  const handleBulkCcChange = (ccCode) => {
+    setBulkCcCode(ccCode);
+    // Apply same CC to all items
+    const next = {};
+    fields.forEach((_, i) => { next[i] = ccCode; });
+    setItemCcCodes(next);
+  };
+
+  const handleItemCcChange = (index, ccCode) => {
+    const next = { ...itemCcCodes, [index]: ccCode };
+    // Fill any unset items with the current bulk or first revenue CC
+    const fallback = bulkCcCode || (revenueCCs.length > 0 ? revenueCCs[0].ccCode : "");
+    fields.forEach((_, i) => { if (!next[i] && fallback) next[i] = fallback; });
+    setItemCcCodes(next);
+    const vals = Object.values(next);
+    const allSame = vals.length === fields.length && vals.every((v) => v === ccCode);
+    setBulkCcCode(allSame ? ccCode : "");
   };
 
   // ── BUILD PAYLOAD ─────────────────────────────────────────────────────────────
@@ -275,29 +331,40 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
     fd.append("orderTitle",      v.orderTitle      || "");
     fd.append("debtorId",        debtorId ?? "");
 
-    const serializeRows = (rows) =>
-      JSON.stringify(
-        (rows || [])
-          .filter((it) => (it.itemCode || "").trim() || (it.itemName || "").trim())
-          .map((it, i) => ({
-            slNo:            i + 1,
-            itemCode:        it.itemCode        || "",
-            itemName:        it.itemName        || "",
-            itemDescription: it.itemDescription || "",
-            unit:            it.unit            || "",
-            orderQty:        Number(it.orderQty   || 0),
-            rate:            Number(it.rate       || 0),
-            gstPercent:      Number(it.gstPercent || 0),
-            amendmentId:     it.amendmentId || null,
-          })),
-      );
-
     const allRows   = v.rows || [];
     const itemRows  = allRows.filter((r) => r.type === "non-boq");
     const boqRows   = allRows.filter((r) => r.type === "boq");
 
-    fd.append("items",    serializeRows(itemRows));
-    fd.append("boqItems", serializeRows(boqRows));
+    const serializeRows = (rows, originalIndices) =>
+      JSON.stringify(
+        (rows || [])
+          .filter((it) => (it.itemCode || "").trim() || (it.itemName || "").trim())
+          .map((it, i) => {
+            const origIdx = originalIndices[i];
+            return {
+              slNo:            i + 1,
+              itemCode:        it.itemCode        || "",
+              itemName:        it.itemName        || "",
+              itemDescription: it.itemDescription || "",
+              unit:            it.unit            || "",
+              orderQty:        Number(it.orderQty   || 0),
+              rate:            Number(it.rate       || 0),
+              gstPercent:      Number(it.gstPercent || 0),
+              ccCode:          itemCcCodes[origIdx] || bulkCcCode || (revenueCCs.length > 0 ? revenueCCs[0].ccCode : ""),
+              amendmentId:     it.amendmentId || null,
+            };
+          }),
+      );
+
+    const itemIndices = [];
+    const boqIndices  = [];
+    allRows.forEach((r, i) => {
+      if (r.type === "boq") boqIndices.push(i);
+      else itemIndices.push(i);
+    });
+
+    fd.append("items",    serializeRows(itemRows, itemIndices));
+    fd.append("boqItems", serializeRows(boqRows, boqIndices));
 
     if (files.att1) fd.append("attachment_1", files.att1);
     else if (mode === "edit" && !existingUrls.att1) fd.append("clearAttachment_1", "true");
@@ -313,6 +380,13 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
   const onSave = async () => {
     if (!projectCode) { toast.error("Please select a project first"); return; }
     if (!debtorId) { toast.error("Sundry Debtor is required"); return; }
+    const allRows = getValues("rows") || [];
+    const defaultCc = revenueCCs.length > 0 ? revenueCCs[0].ccCode : "";
+    const hasItemWithoutCc = allRows.some((r, i) => {
+      if (!(r.itemCode || "").trim() && !(r.itemName || "").trim()) return false;
+      return !(itemCcCodes[i] || bulkCcCode || defaultCc);
+    });
+    if (hasItemWithoutCc) { toast.error("CC Code is required for all items"); return; }
     let tid;
     try {
       tid = toast.loading(mode === "create" ? "Creating…" : "Saving…");
@@ -554,16 +628,38 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
           <div className="border border-[#b5b5b5]">
             <div className="bg-[#d6e4f5] px-3 py-1.5 border-b border-[#b5b5b5] font-bold text-[15px] text-[#1c3a5e] flex items-center gap-2">
               Items
+              {/* Bulk CC selector — applies same CC to all items */}
+              {revenueCCs.length > 0 && (
+                <div className="ml-4 flex items-center gap-1.5 font-normal">
+                  <span className="text-[11px] text-[#1c3a5e] font-semibold whitespace-nowrap">CC for all:</span>
+                  <div className="w-[260px]">
+                    <SearchableSelect
+                      options={revenueCCs}
+                      value={bulkCcCode}
+                      onChange={(val) => handleBulkCcChange(val)}
+                      placeholder={bulkCcCode ? "" : "Mixed"}
+                      valueKey="ccCode"
+                      labelKey={["ccCode", "ccName"]}
+                      labelSeparator=" — "
+                      searchKeys={["ccCode", "ccName"]}
+                      disabled={disabled}
+                    />
+                  </div>
+                </div>
+              )}
               {itemsHeaderExtra && <div className="ml-auto font-normal">{itemsHeaderExtra}</div>}
             </div>
             <div ref={scrollRef} className="overflow-x-auto overflow-y-auto lg:max-h-[calc(100vh-300px)]">
-              <table ref={tableRef} className="w-full border-collapse text-sm" style={{ minWidth: 1325, tableLayout: "fixed" }}>
+              <table ref={tableRef} className="w-full border-collapse text-sm" style={{ minWidth: 1405, tableLayout: "fixed" }}>
                 <thead className="sticky top-0 z-20">
                   <tr className="bg-[#3b6ea5] text-white">
                     <th className="border border-[#2a5080] w-[44px] text-center text-[13px] py-1.5">SL No</th>
                     <th className="border border-[#2a5080] w-[100px] text-center text-[13px] py-1.5">Type</th>
+                    <th className="border border-[#2a5080] w-[160px] text-center text-[13px] py-1.5">
+                      CC Code{!disabled && <span className="text-red-300 ml-0.5">*</span>}
+                    </th>
                     <th className="border border-[#2a5080] w-[100px] text-left px-2 text-[13px] py-1.5">Item Code</th>
-                    <th className="border border-[#2a5080] w-[280px] text-left px-2 text-[13px] py-1.5">Item Name &amp; Description</th>
+                    <th className="border border-[#2a5080] w-[250px] text-left px-2 text-[13px] py-1.5">Item Name &amp; Description</th>
                     <th className="border border-[#2a5080] w-[110px] text-center text-[13px] py-1.5">Unit</th>
                     <th className="border border-[#2a5080] w-[110px] text-right px-2 text-[13px] py-1.5">
                       Order Qty{!disabled && <span className="text-red-300 ml-0.5">*</span>}
@@ -608,6 +704,29 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
                             <option value="non-boq">Non-BOQ</option>
                             <option value="boq">BOQ</option>
                           </select>
+                        </td>
+
+                        {/* CC CODE */}
+                        <td className="border border-[#ccc] p-0 align-middle">
+                          {!disabled && revenueCCs.length > 0 ? (
+                            <select
+                              value={itemCcCodes[index] || bulkCcCode || revenueCCs[0]?.ccCode || ""}
+                              onChange={(e) => handleItemCcChange(index, e.target.value)}
+                              className={`${getInputClass(false, false)} border-0 rounded-none w-full h-[52px] text-[11px] text-center px-0.5 cursor-pointer`}
+                            >
+                              {revenueCCs.map((cc) => (
+                                <option key={cc.ccCode} value={cc.ccCode}>{cc.ccCode} — {cc.ccName}</option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span className="block text-[11px] text-center text-gray-600 px-1">
+                              {(() => {
+                                const code = itemCcCodes[index] || bulkCcCode || revenueCCs[0]?.ccCode || "";
+                                const cc = revenueCCs.find((c) => c.ccCode === code);
+                                return cc ? `${cc.ccCode} — ${cc.ccName}` : code || "—";
+                              })()}
+                            </span>
+                          )}
                         </td>
 
                         {/* ITEM CODE */}
@@ -731,6 +850,7 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
                 </tbody>
                 <tfoot className="sticky bottom-0 z-10 bg-[#b7d5f0]">
                   <tr className="font-bold">
+                    <td className="border border-[#9ec5e0]" />
                     <td className="border border-[#9ec5e0]" />
                     <td className="border border-[#9ec5e0]" />
                     <td className="border border-[#9ec5e0]" />

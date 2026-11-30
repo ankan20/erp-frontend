@@ -161,7 +161,7 @@ export default function PurchaseBillBreakdownTable({
                       {formatAmount(Number(item.basicAmount || 0))}
                     </td>
 
-                    {/* Item rows always included — show checked-disabled checkbox like SRCW in sale bill */}
+                    {/* Item rows always included — show checked-disabled checkbox like revenue row in sale bill */}
                     {!disabled && (
                       <td className="border border-[#d0d0d0] px-2 py-1 text-center">
                         <input

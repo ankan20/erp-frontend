@@ -7,7 +7,7 @@
  * This is the SOURCE OF TRUTH for which accounting entries are included in the invoice.
  *
  * For each selected certified bill it generates four potential rows:
- *   SRCW  — basic amount (Construction of Civil Work)
+ *   REVENUE — basic amount (dynamic revenue CC selected by user)
  *   IGST  — full GST amount
  *   CGST  — half GST amount
  *   SGST  — half GST amount
@@ -21,10 +21,6 @@
  *   onSelectionsChange  (newSel) => void
  *   disabled            bool
  */
-
-// TODO: Connect SRCW CC code/name to CC master lookup (currently hardcoded)
-const SRCW_CC_CODE = "SRCW";
-const SRCW_CC_NAME = "Construction of Civil Work";
 
 const GST_TYPES = [
   { key: "IGST", ccCode: "IGST", ccName: "Output-IGST",  fraction: 1   },
@@ -139,18 +135,42 @@ export default function BillwiseBreakdownTable({
           <tbody>
             {sources.map((source, si) => {
               const billBasic = Number(source.basicAmount) || 0;
-              const totalGst  = (billBasic * gstPercent) / 100;
+              const sourceGst = Number(source.totalGst || source.gstAmount || 0);
+              const totalGst  = sourceGst > 0 ? sourceGst : (billBasic * gstPercent) / 100;
               const halfGst   = totalGst / 2;
 
-              const rows = [
-                {
-                  key:    `${source.certifiedBillId}_SRCW`,
-                  ccCode: SRCW_CC_CODE,
-                  ccName: SRCW_CC_NAME,
+              // Build revenue rows — may be multi-CC (_REVENUE_SMCR etc.) or single (_REVENUE)
+              const prefix = `${source.certifiedBillId}_REVENUE`;
+              const multiCcKeys = Object.keys(selections).filter((k) => k.startsWith(prefix + "_"));
+              const revenueRows = [];
+              if (multiCcKeys.length > 0) {
+                multiCcKeys.forEach((k) => {
+                  const sel = selections[k] || {};
+                  revenueRows.push({
+                    key:    k,
+                    ccCode: sel.ccCode || "SRCW",
+                    ccName: sel.ccName || "",
+                    amount: Number(sel.amount || 0),
+                    gstRelated: false,
+                    disabled:   false,
+                    isRevenue:  true,
+                  });
+                });
+              } else {
+                const revSel = selections[prefix] || {};
+                revenueRows.push({
+                  key:    prefix,
+                  ccCode: revSel.ccCode || "SRCW",
+                  ccName: revSel.ccName || "Sale against Civil Construction Work",
                   amount: billBasic,
                   gstRelated: false,
                   disabled:   false,
-                },
+                  isRevenue:  true,
+                });
+              }
+
+              const rows = [
+                ...revenueRows,
                 {
                   key:    `${source.certifiedBillId}_IGST`,
                   ccCode: "IGST",
@@ -193,7 +213,7 @@ export default function BillwiseBreakdownTable({
                 // so users can click CGST/SGST to automatically switch from IGST and vice-versa
                 const isRowMuted       = disabled || row.disabled;
                 const isCheckboxDisabled = disabled;
-                // Description is only editable for non-GST rows (SRCW only) when checked
+                // Description is only editable for non-GST (revenue) rows when checked
                 const isDescEditable = !row.gstRelated && isChecked && !disabled;
 
                 return (
@@ -234,7 +254,7 @@ export default function BillwiseBreakdownTable({
                     {/* CC Name + Description combined */}
                     <td className="border border-[#d0d0d0] px-1 py-0.5 min-w-[160px]">
                       <div className="text-[11px] font-semibold text-gray-700 px-1 pb-0.5">
-                        {row.ccName}
+                        {row.isRevenue ? `${row.ccCode} — ${row.ccName}` : row.ccName}
                       </div>
                       {!row.gstRelated && (
                         <ExpandableTextCell
@@ -247,7 +267,7 @@ export default function BillwiseBreakdownTable({
                         />
                       )}
                     </td>
-                    {/* HSN/SAC — editable for SRCW rows only */}
+                    {/* HSN/SAC — editable for revenue rows only */}
                     <td className="border border-[#d0d0d0] px-1 py-1">
                       {!row.gstRelated ? (
                         <input

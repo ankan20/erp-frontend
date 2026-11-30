@@ -193,6 +193,15 @@ export default function CertifiedBillPickerModal({
           certifiedBillNo:  b.billingNo,
           billingDate:      b.billingDate,
           basicAmount:      Number(b.remaining) || 0,
+          ccCode:           b.ccCode || null,
+          ccName:           b.ccName || null,
+          gstPercent:       b.gstPercent ?? null,
+          gstAmount:        b.gstAmount ?? null,
+          totalBasic:       b.totalBasic ?? null,
+          totalGst:         b.totalGst ?? null,
+          items:            b.items || [],
+          billedByCc:       b.billedByCc || {},
+          billingStatus:    b.billingStatus || "UNBILLED",
         };
       })
       .filter(Boolean);

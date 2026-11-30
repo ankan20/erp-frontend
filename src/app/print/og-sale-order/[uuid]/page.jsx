@@ -156,9 +156,9 @@ async function downloadDocx(data, qrCanvasRef) {
     }),
   });
 
-  // 9 columns: SL No | Type | Item Code | Item Name & Desc | Unit | Qty | Rate | GST% | Amount
-  const cW = [0.05, 0.08, 0.08, 0.30, 0.07, 0.09, 0.11, 0.06, 0.16].map((p) => Math.round(PAGE_W * p));
-  cW[8] = PAGE_W - cW.slice(0, 8).reduce((a, b) => a + b, 0);
+  // 10 columns: SL No | Type | CC Code | Item Code | Item Name & Desc | Unit | Qty | Rate | GST% | Amount
+  const cW = [0.05, 0.07, 0.07, 0.08, 0.26, 0.07, 0.08, 0.10, 0.06, 0.16].map((p) => Math.round(PAGE_W * p));
+  cW[9] = PAGE_W - cW.slice(0, 9).reduce((a, b) => a + b, 0);
 
   const tCell = (text, w, bold = false, shading, align = AlignmentType.LEFT) =>
     new TableCell({
@@ -178,7 +178,7 @@ async function downloadDocx(data, qrCanvasRef) {
       margins: { top: 50, bottom: 50, left: 70, right: 70 },
     });
 
-  const hdrs = ["Sl\nNo", "Type", "Item\nCode", "Item Name & Description", "Unit", "Order\nQty", "Rate", "GST\n%", "Amount"];
+  const hdrs = ["Sl\nNo", "Type", "CC\nCode", "Item\nCode", "Item Name & Description", "Unit", "Order\nQty", "Rate", "GST\n%", "Amount"];
   const items    = (data.items    || []).filter(Boolean);
   const boqItems = (data.boqItems || []).filter(Boolean);
 
@@ -194,19 +194,20 @@ async function downloadDocx(data, qrCanvasRef) {
         children: [
           tCell(idx + 1,        cW[0], false, undefined, AlignmentType.CENTER),
           tCell(item.rowType,   cW[1], false, undefined, AlignmentType.CENTER),
-          tCell(item.itemCode || "", cW[2]),
+          tCell(item.ccCode || "-", cW[2], false, undefined, AlignmentType.CENTER),
+          tCell(item.itemCode || "", cW[3]),
           tCellMulti([
             new Paragraph({ children: [
               run(item.itemName || "", { bold: true, size: 19 }),
               ...(item.amendmentNo ? [run(`  [${item.amendmentNo}]`, { size: 15, color: "7E22CE" })] : []),
             ] }),
             ...(item.itemDescription ? [new Paragraph({ children: [run(item.itemDescription, { size: 16, color: "6B7280" })] })] : []),
-          ], cW[3]),
-          tCell(item.unit || "", cW[4], false, undefined, AlignmentType.CENTER),
-          tCell(item.orderQty ?? "", cW[5], false, undefined, AlignmentType.RIGHT),
-          tCell(fmt.number(item.rate), cW[6], false, undefined, AlignmentType.RIGHT),
-          tCell(item.gstPercent != null ? `${item.gstPercent}%` : "-", cW[7], false, undefined, AlignmentType.CENTER),
-          tCell(item.isBoq ? fmt.number(item.amount) : "-", cW[8], false, undefined, AlignmentType.RIGHT),
+          ], cW[4]),
+          tCell(item.unit || "", cW[5], false, undefined, AlignmentType.CENTER),
+          tCell(item.orderQty ?? "", cW[6], false, undefined, AlignmentType.RIGHT),
+          tCell(fmt.number(item.rate), cW[7], false, undefined, AlignmentType.RIGHT),
+          tCell(item.gstPercent != null ? `${item.gstPercent}%` : "-", cW[8], false, undefined, AlignmentType.CENTER),
+          tCell(item.isBoq ? fmt.number(item.amount) : "-", cW[9], false, undefined, AlignmentType.RIGHT),
         ],
       })
     );
@@ -246,7 +247,7 @@ async function downloadDocx(data, qrCanvasRef) {
   const mkAmtRow = (label, val, bold = false, shading) =>
     new TableRow({
       children: [
-        amtEmptyCell(true), amtEmptyCell(), amtEmptyCell(), amtEmptyCell(), amtEmptyCell(), amtEmptyCell(),
+        amtEmptyCell(true), amtEmptyCell(), amtEmptyCell(), amtEmptyCell(), amtEmptyCell(), amtEmptyCell(), amtEmptyCell(),
         new TableCell({
           children: [new Paragraph({ alignment: AlignmentType.LEFT, children: [run(label, { bold, size: bold ? 20 : 18 })] })],
           columnSpan: 2,
@@ -263,7 +264,7 @@ async function downloadDocx(data, qrCanvasRef) {
       children: [
         new TableCell({
           children: [new Paragraph({ text: "" })],
-          columnSpan: 6,
+          columnSpan: 7,
           borders: { top: nilSide, bottom: solidB, left: solidB, right: nilSide, insideH: nilSide, insideV: nilSide },
           margins: { top: 0, bottom: 0, left: 0, right: 0 },
         }),
@@ -293,15 +294,16 @@ async function downloadDocx(data, qrCanvasRef) {
         children: hdrs.map((h, i) => tCell(h, cW[i], true, headShading, AlignmentType.CENTER)),
       }),
       ...makeItemRows(allRows),
-      // Blue total row (9 cols)
+      // Blue total row (10 cols)
       new TableRow({
         children: [
           tCell("", cW[0], false, blueShading), tCell("", cW[1], false, blueShading),
           tCell("", cW[2], false, blueShading), tCell("", cW[3], false, blueShading),
           tCell("", cW[4], false, blueShading), tCell("", cW[5], false, blueShading),
-          tCell("TOTAL=", cW[6], true, blueShading, AlignmentType.RIGHT),
-          tCell("", cW[7], false, blueShading),
-          tCell(fmt.number(data.basicAmount), cW[8], true, blueShading, AlignmentType.RIGHT),
+          tCell("", cW[6], false, blueShading),
+          tCell("TOTAL=", cW[7], true, blueShading, AlignmentType.RIGHT),
+          tCell("", cW[8], false, blueShading),
+          tCell(fmt.number(data.basicAmount), cW[9], true, blueShading, AlignmentType.RIGHT),
         ],
       }),
       // Amount summary rows
@@ -454,14 +456,15 @@ export default function OGSaleOrderPrintPage() {
                   <tr className={COLOR.tableHeadBg}>
                     {[
                       { label: "SL\nNo",                  align: "center", cls: "w-[5%]"  },
-                      { label: "Type",                     align: "center", cls: "w-[8%]"  },
-                      { label: "Item\nCode",               align: "center", cls: "w-[9%]"  },
-                      { label: "Item Name & Description",  align: "center", cls: "w-[28%]" },
+                      { label: "Type",                     align: "center", cls: "w-[7%]"  },
+                      { label: "CC\nCode",                 align: "center", cls: "w-[7%]"  },
+                      { label: "Item\nCode",               align: "center", cls: "w-[8%]"  },
+                      { label: "Item Name & Description",  align: "center", cls: "w-[26%]" },
                       { label: "Unit",                     align: "center", cls: "w-[7%]"  },
                       { label: "Order\nQty",               align: "center", cls: "w-[8%]"  },
-                      { label: "Rate",                     align: "center", cls: "w-[11%]" },
-                      { label: "GST\n%",                   align: "center", cls: "w-[7%]"  },
-                      { label: "Amount",                   align: "center", cls: "w-[17%]" },
+                      { label: "Rate",                     align: "center", cls: "w-[10%]" },
+                      { label: "GST\n%",                   align: "center", cls: "w-[6%]"  },
+                      { label: "Amount",                   align: "center", cls: "w-[16%]" },
                     ].map(({ label, align, cls }) => (
                       <th
                         key={label}
@@ -481,6 +484,7 @@ export default function OGSaleOrderPrintPage() {
                       <td className={`border ${COLOR.tableBorder} px-1 py-1.5 ${SIZE.tableCell} text-center`} style={{ whiteSpace: "nowrap" }}>
                         {item.rowType}
                       </td>
+                      <td className={`border ${COLOR.tableBorder} px-1 py-1.5 ${SIZE.tableCell} text-center`} style={{ whiteSpace: "nowrap" }}>{item.ccCode || "-"}</td>
                       <td className={`border ${COLOR.tableBorder} px-1 py-1.5 ${SIZE.tableCell} text-center`} style={{ whiteSpace: "nowrap" }}>{item.itemCode || "-"}</td>
                       <td className={`border ${COLOR.tableBorder} px-1 py-1.5`}>
                         <p className={ITEM_NAME}>
@@ -507,7 +511,7 @@ export default function OGSaleOrderPrintPage() {
 
                   {/* ── Blue TOTAL row ── */}
                   <tr className={COLOR.signatureBg}>
-                    <td colSpan={8} className={`border ${COLOR.tableBorder} px-2 py-1.5 ${SIZE.tableCell} ${WEIGHT.bold} text-right`}>
+                    <td colSpan={9} className={`border ${COLOR.tableBorder} px-2 py-1.5 ${SIZE.tableCell} ${WEIGHT.bold} text-right`}>
                       TOTAL=
                     </td>
                     <td className={`border ${COLOR.tableBorder} px-2 py-1.5 ${SIZE.tableCell} ${WEIGHT.bold} text-right`}>
@@ -521,7 +525,7 @@ export default function OGSaleOrderPrintPage() {
                     ["GST Amount",   data.gstAmount],
                   ].map(([label, val]) => (
                     <tr key={label}>
-                      <td colSpan={6} style={{ borderLeft: borderSide, borderTop: "none", borderBottom: "none", borderRight: "none", padding: 0 }} />
+                      <td colSpan={7} style={{ borderLeft: borderSide, borderTop: "none", borderBottom: "none", borderRight: "none", padding: 0 }} />
                       <td
                         colSpan={2}
                         style={{ borderLeft: borderSide, borderTop: "none", borderBottom: "none", borderRight: borderSide, padding: "3px 6px" }}
@@ -541,7 +545,7 @@ export default function OGSaleOrderPrintPage() {
                   {/* ── Total Amount highlighted ── */}
                   <tr>
                     <td
-                      colSpan={6}
+                      colSpan={7}
                       style={{ borderLeft: borderSide, borderBottom: borderSide, borderTop: "none", borderRight: "none", padding: 0 }}
                     />
                     <td

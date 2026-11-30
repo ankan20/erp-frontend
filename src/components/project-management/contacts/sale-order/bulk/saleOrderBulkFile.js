@@ -14,6 +14,7 @@ export const ORDER_COLUMNS = [
 export const ITEM_COLUMNS = [
   { key: "soRef",           header: "SO Ref",           width: 10 },
   { key: "itemType",        header: "Item Type",        width: 11 },
+  { key: "ccCode",          header: "CC Code",          width: 10 },
   { key: "itemCode",        header: "Item Code",        width: 13 },
   { key: "itemName",        header: "Item Name",        width: 40 },
   { key: "itemDescription", header: "Item Description", width: 40 },
@@ -38,6 +39,7 @@ const ORDER_ALIASES = {
 const ITEM_ALIASES = {
   soRef:           ["soref", "ref", "refno", "orderref", "saleorderref", "group", "entryno"],
   itemType:        ["itemtype", "type", "boqnonboq", "boq"],
+  ccCode:          ["cccode", "cc", "costcentre", "costcenter", "revenuecode", "revenuecc"],
   itemCode:        ["itemcode", "code", "boqcode", "itemno", "slno"],
   itemName:        ["itemname", "name", "item", "particulars"],
   itemDescription: ["itemdescription", "description", "desc", "details", "specification"],

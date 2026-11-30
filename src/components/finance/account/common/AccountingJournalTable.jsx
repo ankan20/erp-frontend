@@ -43,9 +43,20 @@ export default function AccountingJournalTable({
   const hasBulkToggle = !!onBulkToggle && sources.length > 0;
   const hasToggle     = creditorMode && !!onToggle && hasData;
 
-  const isBulkChecked = (ccCode) =>
-    sources.length > 0 &&
-    sources.every((s) => selections[`${s.certifiedBillId}_${ccCode}`]?.checked);
+  const isBulkChecked = (ccCode) => {
+    if (sources.length === 0) return false;
+    const isGst = ["IGST", "CGST", "SGST"].includes(ccCode);
+    return sources.every((s) => {
+      if (isGst) return selections[`${s.certifiedBillId}_${ccCode}`]?.checked;
+      // Revenue CC: check multi-CC key (_REVENUE_SMCR) or single key (_REVENUE) with matching ccCode
+      const multiKey = `${s.certifiedBillId}_REVENUE_${ccCode}`;
+      if (selections[multiKey]) return selections[multiKey].checked;
+      const singleKey = `${s.certifiedBillId}_REVENUE`;
+      const sel = selections[singleKey];
+      if (sel && (sel.ccCode || "SRCW") === ccCode) return sel.checked;
+      return false;
+    });
+  };
 
   const colSpan = hasBulkToggle ? 5 : hasToggle ? 5 : 4;
 
