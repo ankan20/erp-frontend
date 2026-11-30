@@ -329,7 +329,7 @@ function TransactionsTab({ account, canEdit }) {
   const [f, setF] = useState({ site: "", type: "", status: "", fromDate: "", toDate: "", search: "" });
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
-  const [res, setRes] = useState({ key: null, list: [], total: 0 });   // key = query that produced it
+  const [res, setRes] = useState({ key: null, list: [], total: 0, totals: null });   // key = query that produced it
   const [hist, setHist] = useState(null);
   const [openDesc, setOpenDesc] = useState(null);   // row id whose full description is shown
   const [edit, setEdit] = useState(null);           // { txn, site, saving }
@@ -343,14 +343,14 @@ function TransactionsTab({ account, canEdit }) {
   }, [account, f, page]);
   const reqKey = query ? `${query}#${reload}` : null;
   const loading = !!reqKey && res.key !== reqKey;
-  const data = res.key === reqKey ? res : { list: res.list, total: res.total };
+  const data = res.key === reqKey ? res : { list: res.list, total: res.total, totals: res.totals };
 
   useEffect(() => {
     if (!reqKey) return;
     let alive = true;
     apiRequest({ url: `${EP.TRANSACTIONS}?${query}`, method: "GET" })
       .then((r) => { if (alive) setRes({ key: reqKey, ...(r.data || { list: [], total: 0 }) }); })
-      .catch((e) => { if (alive) { setRes({ key: reqKey, list: [], total: 0 }); toast.error(e?.message || "Could not load transactions"); } });
+      .catch((e) => { if (alive) { setRes({ key: reqKey, list: [], total: 0, totals: null }); toast.error(e?.message || "Could not load transactions"); } });
     return () => { alive = false; };
   }, [query, reqKey]);
   const load = () => setReload((n) => n + 1);
@@ -395,6 +395,18 @@ function TransactionsTab({ account, canEdit }) {
         </button>
         <span className="ml-auto text-[12px] text-gray-500">{data.total || 0} transactions</span>
       </div>
+
+      {(() => {
+        const tt = data.totals || { dr: 0, cr: 0, net: 0 };
+        const filtered = Object.values(f).some(Boolean);
+        return (
+          <div className={`grid grid-cols-1 sm:grid-cols-3 gap-2 transition-opacity ${loading ? "opacity-50" : ""}`}>
+            <Stat label={`Total DR (outgoing)${filtered ? " · filtered" : ""}`} value={formatAmount(tt.dr)} tone="red" small />
+            <Stat label={`Total CR (incoming)${filtered ? " · filtered" : ""}`} value={formatAmount(tt.cr)} tone="green" small />
+            <Stat label="Net (CR − DR)" value={`${tt.net < 0 ? "−" : ""}${formatAmount(Math.abs(tt.net))}`} tone={tt.net < 0 ? "red" : "green"} small />
+          </div>
+        );
+      })()}
 
       <div className="rounded-lg border bg-white overflow-x-auto">
         <table className="w-full text-[12px] min-w-[1100px]">
