@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { Loader2 } from "lucide-react";
 
 import {
@@ -27,6 +28,13 @@ export default function SaveButton({
   shortcut, // "submit" | "save" | "primary" — keyboard shortcut name (default: worked out from the text)
 }) {
   const isDisabled = loading || disabled;
+  // With a confirmation the dialog is rendered outside the <form>, so "Continue" cannot submit it
+  // by itself: without an onClick it submits the form this button sits in.
+  const triggerRef = useRef(null);
+  const onContinue = (e) => {
+    if (onClick) return onClick(e);
+    triggerRef.current?.form?.requestSubmit();
+  };
 
   // Which keyboard shortcut presses this button (see config/shortcuts.config.js):
   //   "Submit…"                   → submit  : Ctrl+Enter
@@ -40,6 +48,8 @@ export default function SaveButton({
 
   const buttonUI = (
     <button
+      ref={triggerRef}
+      type="button"
       disabled={isDisabled}
       data-shortcut={shortcutName}
       title={shortcutTitle}
@@ -135,7 +145,7 @@ export default function SaveButton({
             Cancel
           </AlertDialogCancel>
 
-          <AlertDialogAction onClick={onClick}>
+          <AlertDialogAction onClick={onContinue}>
             Continue
           </AlertDialogAction>
         </AlertDialogFooter>
