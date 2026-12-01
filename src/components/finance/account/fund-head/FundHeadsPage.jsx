@@ -256,17 +256,47 @@ function Statement({ head }) {
 
 // ── Transfers tab ────────────────────────────────────────────────────────────
 
-function TransferForm({ heads, projectCode, onDone }) {
+function TransferForm({ projectCode, onDone }) {
   const [type, setType] = useState("LOAN");
   const [fromId, setFromId] = useState("");
   const [toId, setToId] = useState("");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
-  const opts = heads.filter((h) => h.status === "Active")
-    .map((h) => ({ id: h.id, label: `${h.path} — ${rs(h.own.available)} available` }));
+  // heads of every bank / cash account (a loan may be between heads of any account), and open loans
+  const [allHeads, setAllHeads] = useState([]);
+  const [loans, setLoans] = useState([]);
+  const [loanKey, setLoanKey] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  useEffect(() => {
+    let live = true;
+    Promise.all([
+      apiRequest({ url: `${EP.TREE}?includeShared=true`, method: "GET" }),
+      apiRequest({ url: EP.LOANS, method: "GET" }),
+    ]).then(([t, l]) => {
+      if (!live) return;
+      setAllHeads(flatten(t.data?.tree || []).filter((h) => h.status === "Active"));
+      setLoans((l.data || []).filter((x) => Number(x.outstanding) > 0));
+    }).catch((e) => toast.error(e?.message || "Could not load heads"));
+    return () => { live = false; };
+  }, [reloadKey]);
+  const opts = allHeads.map((h) => ({
+    id: h.id,
+    label: `${h.path} · ${h.isShared ? "Shared" : h.bankCash || "—"} — ${rs(h.own.available)} available` }));
+  const loanOpts = loans.map((l) => ({
+    id: `${l.borrowerHeadId}-${l.lenderHeadId}`,
+    label: `${l.borrowerHead} owes ${l.lenderHead} — ${rs(l.outstanding)}`, ...l }));
+  const pickLoan = (key) => {
+    setLoanKey(key || "");
+    const l = loanOpts.find((x) => x.id === key);
+    setFromId(l ? String(l.borrowerHeadId) : "");
+    setToId(l ? String(l.lenderHeadId) : "");
+    setAmount(l ? String(l.outstanding) : "");
+  };
+  const switchType = (v) => { setType(v); setLoanKey(""); setFromId(""); setToId(""); setAmount(""); };
   const fromLabel = type === "REPAYMENT" ? "Paid back by (borrower)" : "From head (lender)";
   const toLabel = type === "REPAYMENT" ? "Paid back to (lender)" : "To head";
+  const nameOf = (id) => allHeads.find((h) => String(h.id) === String(id))?.path || "—";
 
   const save = async (submit) => {
     if (!fromId || !toId) return toast.error("Choose both heads");
@@ -283,7 +313,8 @@ function TransferForm({ heads, projectCode, onDone }) {
       } else {
         toast.success(`${res.data.transferNo} saved as draft — the amount is held on the 'from' head`);
       }
-      setAmount(""); setReason("");
+      setAmount(""); setReason(""); setLoanKey(""); setFromId(""); setToId("");
+      setReloadKey((k) => k + 1);
       onDone();
     } catch (e) {
       toast.error(e?.message || "Could not save transfer");
@@ -297,15 +328,34 @@ function TransferForm({ heads, projectCode, onDone }) {
       <div className="flex flex-wrap items-center gap-3">
         <b className="text-[13px]">New transfer</b>
         {[["LOAN", "Loan"], ["REPAYMENT", "Repayment"], ["TRANSFER", "Transfer (nothing owed)"]].map(([v, l]) => (
-          <label key={v} className="flex items-center gap-1"><input type="radio" checked={type === v} onChange={() => setType(v)} className="accent-[#3b6ea5]" />{l}</label>
+          <label key={v} className="flex items-center gap-1"><input type="radio" checked={type === v} onChange={() => switchType(v)} className="accent-[#3b6ea5]" />{l}</label>
         ))}
       </div>
-      <div className="grid gap-2 md:grid-cols-2">
-        <div><div className="mb-0.5 text-gray-600">{fromLabel}</div>
-          <SearchableSelect options={opts} value={fromId ? String(fromId) : ""} onChange={(v) => setFromId(v)} labelKey="label" valueKey="id" placeholder="Choose head" /></div>
-        <div><div className="mb-0.5 text-gray-600">{toLabel}</div>
-          <SearchableSelect options={opts} value={toId ? String(toId) : ""} onChange={(v) => setToId(v)} labelKey="label" valueKey="id" placeholder="Choose head" /></div>
-      </div>
+      {type === "REPAYMENT" ? (
+        <div className="space-y-1.5">
+          <div><div className="mb-0.5 text-gray-600">Loan to repay</div>
+            {loanOpts.length ? (
+              <SearchableSelect options={loanOpts} value={loanKey} onChange={(v) => pickLoan(v ? String(v) : "")}
+                labelKey="label" valueKey="id" placeholder="Choose an outstanding loan" searchKeys={["label"]} />
+            ) : (
+              <p className="rounded-sm bg-white px-2 py-1.5 text-gray-500">No outstanding loans between heads — nothing to repay.</p>
+            )}
+          </div>
+          {loanKey && (
+            <p className="rounded-sm bg-white px-2 py-1.5 text-gray-700">
+              {fromLabel}: <b>{nameOf(fromId)}</b> → {toLabel}: <b>{nameOf(toId)}</b>
+              <span className="ml-2 text-gray-500">(you can repay part of it — change the amount)</span>
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="grid gap-2 md:grid-cols-2">
+          <div><div className="mb-0.5 text-gray-600">{fromLabel}</div>
+            <SearchableSelect options={opts} value={fromId ? String(fromId) : ""} onChange={(v) => setFromId(v)} labelKey="label" valueKey="id" placeholder="Choose head" searchKeys={["label"]} /></div>
+          <div><div className="mb-0.5 text-gray-600">{toLabel}</div>
+            <SearchableSelect options={opts} value={toId ? String(toId) : ""} onChange={(v) => setToId(v)} labelKey="label" valueKey="id" placeholder="Choose head" searchKeys={["label"]} /></div>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <input value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount" inputMode="decimal"
           className="h-[30px] w-[140px] rounded-sm border bg-white px-2 text-right" />
@@ -406,7 +456,7 @@ function Transfers({ heads, projectCode, canEdit, onChanged }) {
 
   return (
     <div className="space-y-2">
-      {canEdit && <TransferForm heads={heads} projectCode={projectCode} onDone={refresh} />}
+      {canEdit && <TransferForm projectCode={projectCode} onDone={refresh} />}
       <div className="flex items-center gap-2 text-[12px]">
         <span>Status</span>
         <select value={status} onChange={(e) => setStatus(e.target.value)} className="h-[26px] rounded-sm border px-1">
