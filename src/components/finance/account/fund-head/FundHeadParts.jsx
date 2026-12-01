@@ -156,8 +156,10 @@ export function NewHeadDialog({ open, onClose, accounts, defaultBankId, parent, 
   const [name, setName] = useState("");
   const [account, setAccount] = useState(defaultBankId ? String(defaultBankId) : "");
   const [opening, setOpening] = useState("");
+  const [shareIds, setShareIds] = useState([]);
   const [saving, setSaving] = useState(false);
   const options = useMemo(() => [{ id: "SHARED", label: "◆ Shared — usable from every bank / cash account" }, ...accounts], [accounts]);
+  const others = accounts.filter((a) => String(a.id) !== String(account));
 
   const save = async () => {
     if (!name.trim()) return toast.error("Enter a head name");
@@ -168,6 +170,7 @@ export function NewHeadDialog({ open, onClose, accounts, defaultBankId, parent, 
       const res = await apiRequest({ url: EP.CREATE, method: "POST", data: {
         projectCode, headName: name.trim(), parentId: parent?.id || null,
         bankCashId: parent || shared ? null : Number(account), isShared: parent ? undefined : shared,
+        sharedWith: !parent && !shared && shareIds.length ? shareIds.filter((x) => String(x) !== String(account)) : undefined,
         openingBalance: Number(opening) > 0 ? Number(opening) : undefined } });
       toast.success(`Head '${res.data?.path}' created${Number(opening) > 0 ? ` with ${rs(opening)}` : ""}`);
       onSaved(res.data);
@@ -197,6 +200,21 @@ export function NewHeadDialog({ open, onClose, accounts, defaultBankId, parent, 
                 <SearchableSelect options={options} value={account} onChange={(v) => setAccount(v ? String(v) : "")}
                   labelKey="label" valueKey="id" placeholder="Choose bank / cash or Shared" searchKeys={["label"]} />
               </div>
+              {account && account !== "SHARED" && others.length > 0 && (
+                <div className="mt-2">
+                  <span className="text-gray-600">Also share with (optional)</span>
+                  <div className="mt-0.5 max-h-[150px] space-y-0.5 overflow-y-auto rounded-md border p-1.5">
+                    {others.map((a) => (
+                      <label key={a.id} className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 hover:bg-gray-50">
+                        <input type="checkbox" className="accent-indigo-600" checked={shareIds.includes(Number(a.id))}
+                          onChange={() => setShareIds((cur) => (cur.includes(Number(a.id)) ? cur.filter((x) => x !== Number(a.id)) : [...cur, Number(a.id)]))} />
+                        <span className={`rounded px-1 text-[10px] ${a.type === "CASH" ? "bg-amber-100 text-amber-800" : "bg-sky-100 text-sky-800"}`}>{a.type === "CASH" ? "Cash" : "Bank"}</span>
+                        <span className="truncate">{a.label.replace(/^(Cash|Bank) · /, "")}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
           {canPutMoney && (

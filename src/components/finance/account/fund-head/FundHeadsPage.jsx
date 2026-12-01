@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
-  ChevronDown, ChevronRight, Loader2, Pencil, Plus, Power, RefreshCw, Scale, Trash2, Wallet,
+  ChevronDown, ChevronRight, GripVertical, Loader2, Pencil, Plus, Power, RefreshCw, Scale, Share2, Trash2, Wallet,
 } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -33,6 +33,71 @@ const EP = API_ENDPOINTS.FINANCE.FUND_HEAD;
 const rs = (n) => `₹${formatAmount(Number(n || 0))}`;
 const flatten = (nodes, out = []) => { nodes.forEach((n) => { out.push(n); flatten(n.children || [], out); }); return out; };
 
+// put the siblings under parentId (null = top level) into the given id order
+const reorderTree = (nodes, parentId, ids) => {
+  if (parentId == null) return ids.map((id) => nodes.find((n) => n.id === id)).filter(Boolean);
+  return nodes.map((n) => (n.id === parentId
+    ? { ...n, children: ids.map((id) => n.children.find((c) => c.id === id)).filter(Boolean) }
+    : { ...n, children: reorderTree(n.children || [], parentId, ids) }));
+};
+
+/** Checkbox list of bank / cash accounts (banks first). */
+function AccountChecklist({ accounts, value, onChange, exclude }) {
+  const list = accounts.filter((a) => String(a.id) !== String(exclude ?? ""));
+  if (!list.length) return <p className="text-gray-500">No other bank / cash account in this project.</p>;
+  const set = new Set((value || []).map(String));
+  const flip = (id) => { const n = new Set(set); n.has(String(id)) ? n.delete(String(id)) : n.add(String(id)); onChange([...n].map(Number)); };
+  return (
+    <div className="max-h-[200px] space-y-0.5 overflow-y-auto rounded-md border p-1.5">
+      {list.map((a) => (
+        <label key={a.id} className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 hover:bg-gray-50">
+          <input type="checkbox" checked={set.has(String(a.id))} onChange={() => flip(a.id)} className="accent-indigo-600" />
+          <span className={`rounded px-1 text-[10px] ${a.type === "CASH" ? "bg-amber-100 text-amber-800" : "bg-sky-100 text-sky-800"}`}>{a.type === "CASH" ? "Cash" : "Bank"}</span>
+          <span className="truncate">{a.label.replace(/^(Cash|Bank) · /, "")}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** Share a top-level head: with every account, or its own account plus the ones ticked. */
+function ShareDialog({ node, accounts, projectCode, onClose, onSaved }) {
+  const [all, setAll] = useState(!!node.isShared);
+  const [ids, setIds] = useState((node.sharedWith || []).map((x) => x.id));
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (!all && !node.bankCashId && !ids.length) return toast.error("Tick at least one account");
+    setSaving(true);
+    try {
+      await apiRequest({ url: `${EP.EDIT}${node.id}`, method: "PUT", data: { projectCode, isShared: all, sharedWith: all ? [] : ids } });
+      toast.success(all ? `'${node.headName}' is shared with every account`
+        : ids.length ? `'${node.headName}' is shared with ${ids.length} more account${ids.length > 1 ? "s" : ""}` : `'${node.headName}' is no longer shared`);
+      onSaved();
+    } catch (e) { toast.error(e?.message || "Could not save sharing"); } finally { setSaving(false); }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="w-[95vw] max-w-[460px] sm:max-w-[460px]">
+        <DialogHeader><DialogTitle className="text-[15px]">Share &apos;{node.headName}&apos;</DialogTitle></DialogHeader>
+        <div className="space-y-2 text-[12px]">
+          {node.bankCash && !node.isShared && <p className="text-gray-600">Own account: <b>{node.bankCash}</b>. Sub-heads are shared with it.</p>}
+          <label className="flex items-center gap-2"><input type="radio" checked={!all} onChange={() => setAll(false)} className="accent-indigo-600" /> Share with these bank / cash accounts</label>
+          {!all && <AccountChecklist accounts={accounts} value={ids} onChange={setIds} exclude={node.bankCashId} />}
+          <label className="flex items-center gap-2"><input type="radio" checked={all} onChange={() => setAll(true)} className="accent-indigo-600" /> Share with every bank / cash account</label>
+          <p className="text-gray-500">Receipts and payments of a shared account can use this head, and loans / transfers between them are allowed.</p>
+        </div>
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="h-[30px] rounded-md border px-3 text-[12px]">Cancel</button>
+          <button type="button" onClick={save} disabled={saving}
+            className="h-[30px] rounded-md bg-gradient-to-r from-indigo-500 to-blue-500 px-4 text-[12px] font-medium text-white disabled:opacity-60">
+            {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : "Save"}
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 const STATUS_CLS = {
   Approved: "bg-green-100 text-green-700", Rejected: "bg-red-100 text-red-700",
   Reback: "bg-amber-100 text-amber-700", Draft: "bg-gray-100 text-gray-700",
@@ -50,21 +115,39 @@ function Btn({ children, className = "", ...p }) {
 
 // ── Heads tab ────────────────────────────────────────────────────────────────
 
-function TreeRow({ node, depth, expanded, toggle, selectedId, onSelect, onAddChild, onRename, onStatus, onDelete, onAdjust, canEdit, colour }) {
+function TreeRow({ node, depth, expanded, toggle, selectedId, onSelect, onAddChild, onRename, onStatus, onDelete, onAdjust, onShare,
+  canEdit, colour, siblings, drag, bankId }) {
   const open = expanded.has(node.id);
   const kids = node.children || [];
   const inactive = node.status !== "Active";
+  const parentKey = node.parentId ?? null;
+  const canDrop = drag.cur && drag.cur.parentId === parentKey && drag.cur.id !== node.id;
+  const sharedIn = depth === 0 && !node.isShared && node.bankCashId && String(node.bankCashId) !== String(bankId);
   return (
     <>
-      <tr className={`group border-b border-gray-100 text-[13px] ${selectedId === node.id ? "bg-[#e3eef9]" : "hover:bg-gray-50"} ${inactive ? "text-gray-400" : ""}`}>
+      <tr draggable={canEdit}
+        onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; drag.set({ id: node.id, parentId: parentKey }); }}
+        onDragEnd={() => { drag.set(null); drag.setOver(null); }}
+        onDragOver={(e) => { if (canDrop) { e.preventDefault(); drag.setOver(node.id); } }}
+        onDragLeave={() => drag.over === node.id && drag.setOver(null)}
+        onDrop={(e) => { e.preventDefault(); if (canDrop) drag.drop(siblings, drag.cur.id, node.id, parentKey); }}
+        className={`group border-b border-gray-100 text-[13px] ${selectedId === node.id ? "bg-[#e3eef9]" : "hover:bg-gray-50"} ${inactive ? "text-gray-400" : ""}
+          ${drag.over === node.id && canDrop ? "outline outline-2 -outline-offset-2 outline-indigo-400" : ""} ${drag.cur?.id === node.id ? "opacity-40" : ""}`}>
         <td className="py-1.5 pr-2" style={{ paddingLeft: depth * 18 + 6 }}>
           <span className="inline-flex items-center gap-1">
+            {canEdit && <GripVertical className="h-3.5 w-3.5 shrink-0 cursor-grab text-gray-300 group-hover:text-gray-500" title="Drag to move (among its siblings)" />}
             <button type="button" onClick={() => toggle(node.id)} className="w-4 text-gray-400">
               {kids.length ? (open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />) : null}
             </button>
             <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colour, opacity: depth ? 0.55 : 1 }} />
             <button type="button" onClick={() => onSelect(node)} className={`text-left hover:underline ${depth ? "" : "font-semibold"}`}>{node.headName}</button>
-            {node.isShared && depth === 0 && <span className="rounded bg-purple-100 px-1 text-[10px] text-purple-700">shared</span>}
+            {node.isShared && depth === 0 && <span className="rounded bg-purple-100 px-1 text-[10px] text-purple-700">shared · all</span>}
+            {!node.isShared && depth === 0 && (node.sharedWith || []).length > 0 && (
+              <span className="rounded bg-purple-100 px-1 text-[10px] text-purple-700" title={`Shared with: ${node.sharedWith.map((x) => x.label).join(", ")}`}>
+                shared · {node.sharedWith.length}
+              </span>
+            )}
+            {sharedIn && <span className="rounded bg-sky-100 px-1 text-[10px] text-sky-700" title="Shared into this account">from {node.bankCash}</span>}
             {inactive && <span className="rounded bg-gray-200 px-1 text-[10px]">inactive</span>}
           </span>
         </td>
@@ -80,14 +163,15 @@ function TreeRow({ node, depth, expanded, toggle, selectedId, onSelect, onAddChi
           )}
         </td>
         <td className="px-2 text-right tabular-nums text-gray-500">{kids.length ? rs(node.total.available) : ""}</td>
-        <td className="w-[130px] px-1 text-right">
+        <td className="w-[150px] px-1 text-right">
           {canEdit && (
             <span className="inline-flex gap-1.5 opacity-60 group-hover:opacity-100">
               {!inactive && <button type="button" title="Add sub-head" onClick={() => onAddChild(node)} className="text-[#3b6ea5]"><Plus className="h-3.5 w-3.5" /></button>}
+              {depth === 0 && <button type="button" title="Share with other bank / cash accounts" onClick={() => onShare(node)} className="text-purple-600"><Share2 className="h-3.5 w-3.5" /></button>}
               {!inactive && <button type="button" title="Adjust balance (add / reduce / set)" onClick={() => onAdjust(node)} className="text-violet-600"><Scale className="h-3.5 w-3.5" /></button>}
               <button type="button" title="Rename" onClick={() => onRename(node)} className="text-gray-600"><Pencil className="h-3.5 w-3.5" /></button>
               <button type="button" title={inactive ? "Activate" : "Deactivate"} onClick={() => onStatus(node)} className="text-gray-600"><Power className="h-3.5 w-3.5" /></button>
-              <button type="button" title="Delete (only if never used)" onClick={() => onDelete(node)} className="text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
+              <button type="button" title="Delete (not if used in a receipt / payment / transfer)" onClick={() => onDelete(node)} className="text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
             </span>
           )}
         </td>
@@ -95,7 +179,8 @@ function TreeRow({ node, depth, expanded, toggle, selectedId, onSelect, onAddChi
       {open && kids.map((c) => (
         <TreeRow key={c.id} node={c} depth={depth + 1} expanded={expanded} toggle={toggle} selectedId={selectedId}
           onSelect={onSelect} onAddChild={onAddChild} onRename={onRename} onStatus={onStatus} onDelete={onDelete}
-          onAdjust={onAdjust} canEdit={canEdit} colour={colour} />
+          onAdjust={onAdjust} onShare={onShare} canEdit={canEdit} colour={colour}
+          siblings={kids.map((k) => k.id)} drag={drag} bankId={bankId} />
       ))}
     </>
   );
@@ -426,6 +511,9 @@ export default function FundHeadsPage({ canEdit = false }) {
   const [newHead, setNewHead] = useState(null);  // { parent } — parent null for a top-level head
   const [adjusting, setAdjusting] = useState(null);
   const [loansOut, setLoansOut] = useState(0);
+  const [sharing, setSharing] = useState(null);   // root node being shared
+  const [dragCur, setDragCur] = useState(null);   // { id, parentId }
+  const [dragOver, setDragOver] = useState(null);
 
   useEffect(() => {
     if (!projectCode) return;
@@ -472,6 +560,24 @@ export default function FundHeadsPage({ canEdit = false }) {
       .then((r) => setLoansOut((r.data || []).reduce((t, l) => t + Number(l.outstanding || 0), 0)))
       .catch(() => {});
   }, [refreshKey]);
+  // drag & drop among siblings → saved on the server, so everyone sees the same order (even after logout)
+  const dropOn = async (siblings, dragId, targetId, parentId) => {
+    setDragCur(null); setDragOver(null);
+    const from = siblings.indexOf(dragId), to = siblings.indexOf(targetId);
+    if (from < 0 || to < 0 || from === to) return;
+    const ids = siblings.filter((x) => x !== dragId);
+    ids.splice(ids.indexOf(targetId) + (from < to ? 1 : 0), 0, dragId);
+    const before = tree;
+    setTree((t) => reorderTree(t, parentId, ids));
+    try {
+      await apiRequest({ url: EP.REORDER, method: "POST", data: { projectCode, ids } });
+    } catch (e) {
+      setTree(before);
+      toast.error(e?.message || "Could not save the new order");
+    }
+  };
+  const drag = { cur: dragCur, set: setDragCur, over: dragOver, setOver: setDragOver, drop: dropOn };
+
   const toggle = (id) => setExpanded((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const changed = () => setRefreshKey((k) => k + 1);
 
@@ -508,7 +614,7 @@ export default function FundHeadsPage({ canEdit = false }) {
 
   const remove = (node) => setConfirm({
     title: `Delete head '${node.path}'?`,
-    description: "Only heads that were never used can be deleted. A used head can be deactivated instead.",
+    description: "Its opening balance and manual adjustments are deleted with it. A head used in a receipt, payment or transfer can't be deleted — deactivate it instead.",
     confirmLabel: "Delete", variant: "destructive",
     onConfirm: () => doRemove(node),
   });
@@ -575,13 +681,22 @@ export default function FundHeadsPage({ canEdit = false }) {
                   <TreeRow key={n.id} node={n} depth={0} expanded={expanded} toggle={toggle} selectedId={selected?.id} onSelect={setSelected}
                     onAddChild={(node) => setNewHead({ parent: node })} onAdjust={setAdjusting} colour={rootOf[n.id]}
                     onRename={(node) => setEditor({ mode: "rename", node, name: node.headName })}
-                    onStatus={setStatus} onDelete={remove} canEdit={canEdit} />
+                    onStatus={setStatus} onDelete={remove} onShare={setSharing} canEdit={canEdit}
+                    siblings={tree.map((x) => x.id)} drag={drag} bankId={bankId} />
                 ))}
               </tbody>
             </table>
           </div>
           <div className="rounded-xl border border-[#c4d1df] bg-white p-2 shadow-sm"><Statement head={selected} key={`${selected?.id}-${refreshKey}`} /></div>
         </div>
+      )}
+
+      {sharing && (
+        <ShareDialog node={sharing} accounts={accounts} projectCode={projectCode}
+          onClose={() => setSharing(null)} onSaved={() => { setSharing(null); changed(); }} />
+      )}
+      {canEdit && tab === "heads" && tree.length > 1 && (
+        <p className="-mt-1 text-[11px] text-gray-500">Tip: drag a head by its handle to move it among its siblings — the order is saved for everyone.</p>
       )}
 
       {tab === "transfers" && (

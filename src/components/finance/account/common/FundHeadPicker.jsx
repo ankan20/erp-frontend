@@ -10,7 +10,8 @@
  *   • Payment: a head can only be chosen when its OWN available money covers
  *     the amount; otherwise "Take loan" raises a Fund Head Transfer (LOAN) from
  *     another head, which goes through L1/L2 approval.
- * New heads / sub-heads / grand-children can be created right in the pop-up.
+ * Heads are created, shared, ordered and deleted only on Finance › Fund Heads —
+ * not from here (receipt / payment users just pick one).
  *
  * Props: bankCashId, amount, value (head id), valueLabel, onChange(id, path),
  *        direction "in" | "out", disabled, projectCode, error
@@ -193,9 +194,11 @@ function HeadNode({ node, depth, direction, amount, selectedId, expanded, toggle
             <button type="button" onClick={() => setLoanFor(node.id)} title="Take loan from another head"
               className="text-amber-600 hover:text-amber-700"><HandCoins className="h-3.5 w-3.5" /></button>
           )}
-          <button type="button" onClick={() => { setAddingUnder(node.id); if (!open) toggle(node.id); }}
-            title="Add sub-head" className="text-[#3b6ea5] hover:text-[#2c5580]"><Plus className="h-3.5 w-3.5" /></button>
-          {!hasKids && node.own.balance === 0 && node.own.reserved === 0 && (
+          {ctx.allowManage && (
+            <button type="button" onClick={() => { setAddingUnder(node.id); if (!open) toggle(node.id); }}
+              title="Add sub-head" className="text-[#3b6ea5] hover:text-[#2c5580]"><Plus className="h-3.5 w-3.5" /></button>
+          )}
+          {ctx.allowManage && !hasKids && node.own.balance === 0 && node.own.reserved === 0 && (
             <button type="button" title="Delete head (only if never used)" className="text-red-400 hover:text-red-600"
               onClick={() => ctx.confirm({
                 title: `Delete head '${node.path}'?`,
@@ -250,6 +253,7 @@ export function fetchFundHeadSettings(force = false) {
 
 export default function FundHeadPicker({
   bankCashId, amount, value, valueLabel, onChange, direction = "out", disabled, projectCode, error,
+  allowManage = false,   // receipt / payment pickers never create or delete heads
   lockedDoc,   // { sourceType: "bill_payment" | "sale_receipt", sourceId } — saved document; lets the head change while locked
 }) {
   const [open, setOpen] = useState(false);
@@ -329,7 +333,7 @@ export default function FundHeadPicker({
     setOpen(false);
   };
 
-  const ctx = { flat, projectCode, reload: load, confirm: setConfirm, clear: () => { setLabel(""); onChange?.(null, ""); } };
+  const ctx = { flat, projectCode, allowManage, reload: load, confirm: setConfirm, clear: () => { setLabel(""); onChange?.(null, ""); } };
 
   return (
     <div className="flex-1">
@@ -383,14 +387,16 @@ export default function FundHeadPicker({
             ) : (
               <>
                 {tree.length === 0 && addingUnder !== "root" && (
-                  <div className="py-6 text-center text-[13px] text-gray-500">No heads yet for this account — add one below.</div>
+                  <div className="py-6 text-center text-[13px] text-gray-500">
+                    No heads for this account.{!allowManage && <div className="text-[11.5px] mt-1">Create or share heads on Finance › Fund Heads.</div>}
+                  </div>
                 )}
                 {tree.map((n) => (
                   <HeadNode key={n.id} node={n} depth={0} direction={direction} amount={amount}
                     selectedId={value} expanded={expanded} toggle={toggle} onPick={pick}
                     addingUnder={addingUnder} setAddingUnder={setAddingUnder} loanFor={loanFor} setLoanFor={setLoanFor} ctx={ctx} />
                 ))}
-                {addingUnder === "root" ? (
+                {allowManage && (addingUnder === "root" ? (
                   <NewHeadRow parent={null} bankCashId={bankCashId} projectCode={projectCode}
                     onCreated={(h) => { setAddingUnder(null); load(h?.id); }} onCancel={() => setAddingUnder(null)} />
                 ) : (
@@ -398,7 +404,7 @@ export default function FundHeadPicker({
                     className="mt-1 flex items-center gap-1 pl-5 text-[12px] text-[#3b6ea5] hover:underline">
                     <Plus className="h-3.5 w-3.5" /> New head
                   </button>
-                )}
+                ))}
               </>
             )}
           </div>
