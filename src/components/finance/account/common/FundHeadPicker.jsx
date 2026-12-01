@@ -27,6 +27,7 @@ import { API_ENDPOINTS } from "@/config/api.config";
 import { formatAmount } from "@/helper/numberFormatter";
 import { getLocalStorage } from "@/lib/localStorage";
 import { getCookie } from "@/lib/cookies";
+import { colourOf } from "@/components/finance/account/fund-head/FundHeadParts";
 
 const EP = API_ENDPOINTS.FINANCE.FUND_HEAD;
 const rs = (n) => `₹${formatAmount ? formatAmount(Number(n || 0)) : Number(n || 0).toFixed(2)}`;
@@ -161,33 +162,51 @@ function LoanForm({ borrower, need, heads, projectCode, onDone, onCancel }) {
   );
 }
 
+// amount colour: green when there is money, grey at zero, red when overdrawn
+const amtCls = (v) => (Number(v) < 0 ? "text-red-600 font-semibold" : Number(v) > 0 ? "text-emerald-700 font-semibold" : "text-gray-400");
+
 function HeadNode({ node, depth, direction, amount, selectedId, expanded, toggle, onPick,
-                    addingUnder, setAddingUnder, loanFor, setLoanFor, ctx }) {
+                    addingUnder, setAddingUnder, loanFor, setLoanFor, ctx, colour }) {
   const open = expanded.has(node.id);
   const hasKids = node.children?.length > 0;
   const isOut = direction === "out";
   const usable = node.status === "Active" && (!isOut || node.canUse !== false);
   const isSel = selectedId === node.id;
+  const root = depth === 0;
 
   return (
     <div>
-      <div className={`group flex items-center gap-1 rounded-sm py-1 pr-2 text-[13px] ${isSel ? "bg-[#e3eef9]" : "hover:bg-gray-50"}`}
-           style={{ paddingLeft: depth * 18 + 4 }}>
-        <button type="button" onClick={() => toggle(node.id)} className="w-4 text-gray-400">
+      <div className={`group my-0.5 flex items-center gap-1 rounded-md border-l-[3px] py-1 pr-2 text-[13px] transition ${isSel ? "ring-2 ring-offset-1" : ""}`}
+           style={{
+             paddingLeft: depth * 18 + 4,
+             borderLeftColor: colour,
+             background: isSel ? `${colour}2e` : root ? `${colour}14` : undefined,
+             "--tw-ring-color": colour,
+           }}
+           onMouseEnter={(e) => { if (!isSel) e.currentTarget.style.background = `${colour}24`; }}
+           onMouseLeave={(e) => { if (!isSel) e.currentTarget.style.background = root ? `${colour}14` : ""; }}>
+        <button type="button" onClick={() => toggle(node.id)} className="w-4" style={{ color: colour }}>
           {hasKids ? (open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />) : null}
         </button>
+        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colour, opacity: root ? 1 : 0.55 }} />
         <button type="button" disabled={!usable} onClick={() => onPick(node)}
-          className={`flex-1 text-left truncate ${usable ? "text-gray-800" : "text-gray-400 cursor-not-allowed"}`}
+          className={`flex-1 text-left truncate ${usable ? "" : "text-gray-400 cursor-not-allowed"} ${root ? "font-semibold" : ""}`}
+          style={usable ? { color: root ? colour : "#1f2937" } : undefined}
           title={usable ? "Choose this head" : "Not enough money in this head"}>
           {node.headName}
-          {node.isShared && depth === 0 && <span className="ml-1 rounded bg-purple-100 px-1 text-[10px] text-purple-700">shared</span>}
+          {node.isShared && root && <span className="ml-1 rounded bg-purple-100 px-1 text-[10px] font-normal text-purple-700">shared</span>}
+          {isSel && <span className="ml-1.5 rounded px-1 text-[10px] font-normal text-white" style={{ background: colour }}>selected</span>}
         </button>
-        <span className={`w-[110px] text-right tabular-nums ${node.own.available < 0 ? "text-red-600" : "text-gray-800"}`}
+        <span className={`w-[110px] text-right tabular-nums ${amtCls(node.own.available)}`}
               title={`Balance ${rs(node.own.balance)} · Reserved ${rs(node.own.reserved)}`}>
           {rs(node.own.available)}
         </span>
-        <span className="w-[110px] text-right tabular-nums text-gray-500" title="Including sub-heads">
-          {hasKids ? rs(node.total.available) : ""}
+        <span className="w-[110px] text-right tabular-nums" title="Including sub-heads">
+          {hasKids ? (
+            <span className={`rounded-full px-1.5 py-0.5 text-[12px] ${Number(node.total.available) > 0 ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-400"}`}>
+              {rs(node.total.available)}
+            </span>
+          ) : ""}
         </span>
         <span className="flex w-[84px] justify-end gap-1 opacity-70 group-hover:opacity-100">
           {isOut && !usable && node.status === "Active" && (
@@ -227,7 +246,7 @@ function HeadNode({ node, depth, direction, amount, selectedId, expanded, toggle
           {node.children.map((c) => (
             <HeadNode key={c.id} node={c} depth={depth + 1} direction={direction} amount={amount}
               selectedId={selectedId} expanded={expanded} toggle={toggle} onPick={onPick}
-              addingUnder={addingUnder} setAddingUnder={setAddingUnder} loanFor={loanFor} setLoanFor={setLoanFor} ctx={ctx} />
+              addingUnder={addingUnder} setAddingUnder={setAddingUnder} loanFor={loanFor} setLoanFor={setLoanFor} ctx={ctx} colour={colour} />
           ))}
           {addingUnder === node.id && (
             <div style={{ paddingLeft: depth * 18 }}>
@@ -366,16 +385,17 @@ export default function FundHeadPicker({
             </DialogTitle>
           </DialogHeader>
 
-          <div className="flex items-center justify-between rounded-sm bg-gray-50 px-2 py-1.5 text-[12px]">
-            <span>
-              Total available in this account&apos;s heads: <b>{rs(totals?.available)}</b>
-              {totals?.reserved > 0 && <span className="text-gray-500"> · reserved {rs(totals.reserved)}</span>}
+          <div className="flex items-center justify-between gap-2 rounded-lg bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 px-3 py-2 text-[12.5px] text-white shadow">
+            <span className="flex items-center gap-2">
+              <Wallet className="h-4 w-4" />
+              Total available in this account&apos;s heads: <b className="text-[14px]">{rs(totals?.available)}</b>
+              {totals?.reserved > 0 && <span className="rounded bg-amber-300/90 px-1.5 text-[11px] text-amber-950">reserved {rs(totals.reserved)}</span>}
             </span>
-            {direction === "out" && Number(amount) > 0 && <span>This payment: <b>{rs(amount)}</b></span>}
+            {direction === "out" && Number(amount) > 0 && <span className="rounded bg-white/20 px-2 py-0.5">This payment: <b>{rs(amount)}</b></span>}
           </div>
 
-          <div className="flex items-center gap-1 border-b pb-1 pr-2 text-[11px] font-medium uppercase text-gray-500">
-            <span className="flex-1 pl-5">Head</span>
+          <div className="flex items-center gap-1 rounded-md bg-indigo-50 py-1 pr-2 text-[11px] font-semibold uppercase tracking-wide text-indigo-700">
+            <span className="flex-1 pl-8">Head</span>
             <span className="w-[110px] text-right">Available</span>
             <span className="w-[110px] text-right">With sub-heads</span>
             <span className="w-[84px]" />
@@ -391,9 +411,9 @@ export default function FundHeadPicker({
                     No heads for this account.{!allowManage && <div className="text-[11.5px] mt-1">Create or share heads on Finance › Fund Heads.</div>}
                   </div>
                 )}
-                {tree.map((n) => (
+                {tree.map((n, i) => (
                   <HeadNode key={n.id} node={n} depth={0} direction={direction} amount={amount}
-                    selectedId={value} expanded={expanded} toggle={toggle} onPick={pick}
+                    selectedId={value} expanded={expanded} toggle={toggle} onPick={pick} colour={colourOf(i)}
                     addingUnder={addingUnder} setAddingUnder={setAddingUnder} loanFor={loanFor} setLoanFor={setLoanFor} ctx={ctx} />
                 ))}
                 {allowManage && (addingUnder === "root" ? (
