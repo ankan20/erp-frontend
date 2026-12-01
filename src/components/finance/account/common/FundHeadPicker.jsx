@@ -176,10 +176,9 @@ function HeadNode({ node, depth, direction, amount, selectedId, expanded, toggle
 
   return (
     <div>
-      <div className={`group my-0.5 flex items-center gap-1 rounded-md border-l-[3px] py-1 pr-2 text-[13px] transition ${isSel ? "ring-2 ring-offset-1" : ""}`}
+      <div className={`group my-0.5 flex items-center gap-1 rounded-md py-1 pr-2 text-[13px] transition ${isSel ? "ring-2 ring-offset-1" : ""}`}
            style={{
              paddingLeft: depth * 18 + 4,
-             borderLeftColor: colour,
              background: isSel ? `${colour}2e` : root ? `${colour}14` : undefined,
              "--tw-ring-color": colour,
            }}
