@@ -710,7 +710,8 @@ export const API_ENDPOINTS = {
       TREE:      "/finance/fund-head/tree",          // GET ?bankCashId&includeShared&amount — heads + own / total available, canUse
       CREATE:    "/finance/fund-head/create",        // POST { projectCode, headName, parentId | bankCashId, isShared }
       EDIT:      "/finance/fund-head/edit/",         // /:id PUT { projectCode, headName, status, remarks }
-      DELETE:    "/finance/fund-head/delete/",       // /:id DELETE ?projectCode (only never-used heads)
+      DELETE:    "/finance/fund-head/delete/",       // /:id DELETE ?projectCode (heads no receipt / payment / transfer used)
+      REORDER:   "/finance/fund-head/reorder",       // POST { projectCode, ids: [sibling ids in new order] }
       STATEMENT: "/finance/fund-head/",              // /:id/statement GET ?fromDate&toDate
       LOANS:     "/finance/fund-head/loans",         // GET ?headId — outstanding loans between heads
       SETTINGS:    "/finance/fund-head/settings",      // GET / PUT { projectCode, changeHeadAfterSubmit } (admin)
