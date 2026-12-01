@@ -39,6 +39,7 @@ function printAsPDF() { window.print(); }
 function downloadExcel(data) {
   const XLSX = require("xlsx");
   const items = (data.items || []).filter(Boolean);
+  const totalAmount = items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
   const rows = [
     ["GOODS ISSUE NOTE (GIN)"],
     [],
@@ -50,8 +51,9 @@ function downloadExcel(data) {
     ["Cost Head",     data.costHead             || "-", "", "Item Category",  data.itemCategory  || "-"],
     ["Cost Factor",   data.costFactor           || "-", "", "Received By",    data.handedOverTo  || "-"],
     [],
-    ["Sl No", "Item Code", "Item Name", "Unit", "Qty", "Used Location"],
-    ...items.map((item, i) => [i + 1, item.ginl || "-", item.itemName, item.unit, item.issueQty, item.itemUsedLocation || ""]),
+    ["Sl No", "Item Code", "Item Name", "Unit", "Qty", "Rate", "Amount", "Used Location"],
+    ...items.map((item, i) => [i + 1, item.ginl || item.itemCode || "-", item.itemName, item.unit, item.issueQty, item.rate ?? "", item.amount ?? "", item.itemUsedLocation || ""]),
+    ["", "", "", "", "", "Total:", totalAmount.toFixed(2), ""],
     [],
     ["Recommendation By", data.recommendationBy || "-"],
     ["Issued By",         `${data.submittedBy || "-"}  [${fmt.dateTime(data.submittedAt)}]`],
@@ -59,7 +61,7 @@ function downloadExcel(data) {
   ];
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws["!cols"] = [{ wch: 20 }, { wch: 32 }, { wch: 4 }, { wch: 20 }, { wch: 30 }];
+  ws["!cols"] = [{ wch: 8 }, { wch: 14 }, { wch: 32 }, { wch: 8 }, { wch: 10 }, { wch: 12 }, { wch: 14 }, { wch: 20 }];
   XLSX.utils.book_append_sheet(wb, ws, "GIN");
   XLSX.writeFile(wb, `GIN_${data.ginNo}.xlsx`);
 }
@@ -158,8 +160,9 @@ async function downloadDocx(data, qrCanvasRef) {
   });
 
   const items = (data.items || []).filter(Boolean);
-  const cW = [0.06, 0.12, 0.40, 0.10, 0.12, 0.20].map(p => Math.round(PAGE_W * p));
-  cW[5] = PAGE_W - cW.slice(0, 5).reduce((a, b) => a + b, 0);
+  const docxTotalAmt = items.reduce((s, it) => s + (Number(it.amount) || 0), 0);
+  const cW = [0.05, 0.10, 0.30, 0.07, 0.09, 0.10, 0.12, 0.17].map(p => Math.round(PAGE_W * p));
+  cW[7] = PAGE_W - cW.slice(0, 7).reduce((a, b) => a + b, 0);
   const iCell = (text, w, bold = false, shading) => new TableCell({
     children: [new Paragraph({ children: [run(String(text ?? "-"), { bold, size: bold ? 20 : 18 })] })],
     width: { size: w, type: WidthType.DXA }, shading: shading || undefined,
@@ -168,16 +171,27 @@ async function downloadDocx(data, qrCanvasRef) {
   const itemsTable = new Table({
     columnWidths: cW, width: { size: PAGE_W, type: WidthType.DXA }, borders: tblBorders,
     rows: [
-      new TableRow({ tableHeader: true, children: ["Sl No", "Item Code", "Item Name", "Unit", "Qty", "Used Location"].map((h, i) => iCell(h, cW[i], true, headShading)) }),
+      new TableRow({ tableHeader: true, children: ["Sl No", "Item Code", "Item Name", "Unit", "Qty", "Rate", "Amount", "Used Location"].map((h, i) => iCell(h, cW[i], true, headShading)) }),
       ...items.map((item, idx) => new TableRow({ children: [
         iCell(idx + 1, cW[0]),
-        iCell(item.ginl || "-", cW[1]),
+        iCell(item.ginl || item.itemCode || "-", cW[1]),
         iCell(item.itemName, cW[2]),
         iCell(item.unit, cW[3]),
         iCell(item.issueQty, cW[4]),
-        iCell(item.itemUsedLocation || "-", cW[5]),
+        iCell(item.rate != null ? Number(item.rate).toFixed(2) : "-", cW[5]),
+        iCell(item.amount != null ? Number(item.amount).toFixed(2) : "-", cW[6]),
+        iCell(item.itemUsedLocation || "-", cW[7]),
       ]})),
-      new TableRow({ children: cW.map(w => iCell("", w, false, blueShading)) }),
+      new TableRow({ children: [
+        iCell("", cW[0], false, blueShading),
+        iCell("", cW[1], false, blueShading),
+        iCell("", cW[2], false, blueShading),
+        iCell("", cW[3], false, blueShading),
+        iCell("", cW[4], false, blueShading),
+        iCell("Total", cW[5], true, blueShading),
+        iCell(docxTotalAmt.toFixed(2), cW[6], true, blueShading),
+        iCell("", cW[7], false, blueShading),
+      ]}),
     ],
   });
 
@@ -299,14 +313,16 @@ export default function GINPrintPage() {
             <div className="overflow-x-auto">
               <table className="w-full border-collapse" style={{ tableLayout: "auto" }}>
                 <colgroup>
-                  <col style={{ width: "6%" }} /><col style={{ width: "12%" }} /><col style={{ width: "40%" }} />
-                  <col style={{ width: "10%" }} /><col style={{ width: "12%" }} /><col style={{ width: "20%" }} />
+                  <col style={{ width: "5%" }} /><col style={{ width: "10%" }} /><col style={{ width: "28%" }} />
+                  <col style={{ width: "7%" }} /><col style={{ width: "9%" }} /><col style={{ width: "10%" }} />
+                  <col style={{ width: "12%" }} /><col style={{ width: "19%" }} />
                 </colgroup>
                 <thead>
                   <tr className={COLOR.tableHeadBg}>
                     {[
                       { label: "SL\nNo" }, { label: "Item\nCode" }, { label: "Item Name" },
-                      { label: "Unit" },   { label: "Qty" },        { label: "Used\nLocation" },
+                      { label: "Unit" },   { label: "Qty" },        { label: "Rate" },
+                      { label: "Amount" }, { label: "Used\nLocation" },
                     ].map(({ label }) => (
                       <th key={label} style={{ whiteSpace: "pre-line" }}
                         className={`border ${COLOR.tableBorder} px-2 py-1.5 text-center ${SIZE.tableHead} ${WEIGHT.bold} text-gray-900`}>
@@ -319,17 +335,22 @@ export default function GINPrintPage() {
                   {items.map((item, idx) => (
                     <tr key={idx} className={COLOR.tableRowOdd} style={{ breakInside: "avoid" }}>
                       <td className={`border ${COLOR.tableBorder} px-2 py-2 ${SIZE.tableCell} text-center`} style={{ whiteSpace: "nowrap" }}>{idx + 1}</td>
-                      <td className={`border ${COLOR.tableBorder} px-2 py-2 ${SIZE.tableCell}`} style={{ whiteSpace: "nowrap" }}>{item.ginl || "-"}</td>
+                      <td className={`border ${COLOR.tableBorder} px-2 py-2 ${SIZE.tableCell}`} style={{ whiteSpace: "nowrap" }}>{item.ginl || item.itemCode || "-"}</td>
                       <td className={`border ${COLOR.tableBorder} px-2 py-2 ${SIZE.tableCell}`}>{item.itemName}</td>
                       <td className={`border ${COLOR.tableBorder} px-2 py-2 ${SIZE.tableCell} text-center`} style={{ whiteSpace: "nowrap" }}>{item.unit}</td>
-                      <td className={`border ${COLOR.tableBorder} px-2 py-2 ${SIZE.tableCell} text-center`} style={{ whiteSpace: "nowrap" }}>{item.issueQty}</td>
+                      <td className={`border ${COLOR.tableBorder} px-2 py-2 ${SIZE.tableCell} text-right`} style={{ whiteSpace: "nowrap" }}>{item.issueQty}</td>
+                      <td className={`border ${COLOR.tableBorder} px-2 py-2 ${SIZE.tableCell} text-right`} style={{ whiteSpace: "nowrap" }}>{item.rate != null ? Number(item.rate).toFixed(2) : "-"}</td>
+                      <td className={`border ${COLOR.tableBorder} px-2 py-2 ${SIZE.tableCell} text-right`} style={{ whiteSpace: "nowrap" }}>{item.amount != null ? Number(item.amount).toFixed(2) : "-"}</td>
                       <td className={`border ${COLOR.tableBorder} px-2 py-2 ${SIZE.tableCell}`}>{item.itemUsedLocation || ""}</td>
                     </tr>
                   ))}
+                  {/* TOTALS ROW */}
                   <tr className={COLOR.signatureBg}>
-                    {Array(6).fill(null).map((_, j) => (
-                      <td key={j} className={`border ${COLOR.tableBorder} px-2 py-2`} />
-                    ))}
+                    <td colSpan={6} className={`border ${COLOR.tableBorder} px-2 py-2 ${SIZE.tableCell} ${WEIGHT.bold} text-right`}>Total</td>
+                    <td className={`border ${COLOR.tableBorder} px-2 py-2 ${SIZE.tableCell} ${WEIGHT.bold} text-right`}>
+                      {data.totalAmount != null ? Number(data.totalAmount).toFixed(2) : items.reduce((s, it) => s + (Number(it.amount) || 0), 0).toFixed(2)}
+                    </td>
+                    <td className={`border ${COLOR.tableBorder} px-2 py-2`} />
                   </tr>
                 </tbody>
               </table>

@@ -1,10 +1,16 @@
 "use client";
 
-import { Input } from "@/components/ui/input";
 import ExpandableTextField from "@/components/common/ExpandableTextField";
 import SearchableSelect from "@/components/common/SearchableSelect";
+import QtyInput from "@/components/common/QtyInput";
 import { getInputClass } from "@/lib/formStyles";
 import { useColumnResize } from "@/hooks/useColumnResize";
+
+const fmtNum = (v) => {
+  const n = Number(v);
+  if (!n && n !== 0) return "";
+  return n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
 
 // ── HEADER CELL ───────────────────────────────────────────────────────────────
 const TH = ({ children, w = "auto", center = false }) => (
@@ -41,7 +47,7 @@ const TD = ({ children, center = false, className = "" }) => (
 );
 
 // ── READ-ONLY CELL ────────────────────────────────────────────────────────────
-const ReadCell = ({ value, disabled = true }) => (
+const ReadCell = ({ value, disabled = true, right = false }) => (
   <div
     className={`
       ${getInputClass(false, disabled)}
@@ -49,6 +55,7 @@ const ReadCell = ({ value, disabled = true }) => (
       flex items-center
       text-[12px] border-0 bg-transparent
       min-w-[60px]
+      ${right ? "justify-end" : ""}
     `}
   >
     {value ?? ""}
@@ -56,30 +63,41 @@ const ReadCell = ({ value, disabled = true }) => (
 );
 
 // ── COMPONENT ─────────────────────────────────────────────────────────────────
-export default function GINItemsTable({ items, onItemChange, disabled, storeLocations = [] }) {
+export default function GINItemsTable({ items, onItemChange, disabled, storeLocations = [], isPoRequired }) {
   const { tableRef } = useColumnResize();
+
   if (!items?.length) {
     return (
       <div className="border rounded-sm p-4 text-center text-[13px] text-gray-400 italic">
-        Select an Order No from the left panel to load items
+        {isPoRequired
+          ? "Select an Order No from the left panel to load items"
+          : "Select an Issue Category to load stock items"}
       </div>
     );
   }
 
+  // Compute totals
+  const totalAmount = items.reduce((sum, it) => {
+    const amt = Number(it.amount) || 0;
+    return sum + amt;
+  }, 0);
+
   return (
     <div className="border border-[#b7bcc5] overflow-hidden">
       <div className="overflow-x-auto overflow-y-auto max-h-[840px] w-full">
-        <table ref={tableRef} className="border-collapse text-[12px] min-w-[1100px] w-full">
+        <table ref={tableRef} className="border-collapse text-[12px] min-w-[1300px] w-full">
           <thead>
             <tr>
               <TH w="50px"  center>SL no</TH>
               <TH w="120px">Item Code</TH>
-              <TH w="240px">Item Name</TH>
+              <TH w="200px">Item Name</TH>
               <TH w="70px"  center>Unit</TH>
               <TH w="100px" center>Stock Qty</TH>
-              <TH w="130px" center>Issue Qty</TH>
-              <TH w="200px">Store Location</TH>
-              <TH w="200px">Item Used Location</TH>
+              <TH w="110px" center>Issue Qty</TH>
+              <TH w="110px" center>Rate (WAC)</TH>
+              <TH w="120px" center>Amount</TH>
+              <TH w="180px">Store Location</TH>
+              <TH w="180px">Item Used Location</TH>
             </tr>
           </thead>
 
@@ -89,9 +107,11 @@ export default function GINItemsTable({ items, onItemChange, disabled, storeLoca
               const issueQty = item.issueQty;
               const issueNum = issueQty === "" || issueQty == null ? 0 : Number(issueQty);
               const qtyError = issueNum > stockQty && issueNum > 0;
+              const rate = Number(item.rate) || 0;
+              const amount = Number(item.amount) || 0;
 
               return (
-                <tr key={item.orderItemId ?? index}>
+                <tr key={`${index}-${item.orderItemId ?? item.itemId ?? ''}`}>
 
                   <TD center>{index + 1}</TD>
 
@@ -99,7 +119,6 @@ export default function GINItemsTable({ items, onItemChange, disabled, storeLoca
                     <ReadCell value={item.itemCode} />
                   </TD>
 
-                  {/* ITEM NAME — expandable read-only */}
                   <TD>
                     <ExpandableTextField
                       value={item.itemName || ""}
@@ -115,18 +134,13 @@ export default function GINItemsTable({ items, onItemChange, disabled, storeLoca
                     <ReadCell value={item.itemUnit} />
                   </TD>
 
-                  {/* STOCK QTY — read-only */}
                   <TD center>
                     <ReadCell value={stockQty} />
                   </TD>
 
-                  {/* ISSUE QTY — editable, cell turns red if > stockQty */}
                   <TD>
-                    <Input
-                      type="number"
+                    <QtyInput
                       value={issueQty ?? ""}
-                      min="0"
-                      step="any"
                       disabled={disabled}
                       onChange={(e) => onItemChange(index, "issueQty", e.target.value)}
                       title={qtyError ? `Max allowed: ${stockQty}` : undefined}
@@ -134,22 +148,32 @@ export default function GINItemsTable({ items, onItemChange, disabled, storeLoca
                     />
                   </TD>
 
-                  {/* STORE LOCATION — searchable select */}
                   <TD>
-                    <SearchableSelect
-                      options={storeLocations}
-                      value={item.stockLocation || ""}
-                      disabled={disabled}
-                      onChange={(value) => onItemChange(index, "stockLocation", value)}
-                      placeholder="Select store"
-                      labelKey="locationName"
-                      valueKey="locationName"
-                      searchKeys={["locationName"]}
-                      className="rounded-none border-0"
-                    />
+                    <ReadCell value={fmtNum(rate)} right />
                   </TD>
 
-                  {/* ITEM USED LOCATION — always read-only, comes from API */}
+                  <TD>
+                    <ReadCell value={fmtNum(amount)} right />
+                  </TD>
+
+                  <TD>
+                    {!isPoRequired ? (
+                      <ReadCell value={item.stockLocation} />
+                    ) : (
+                      <SearchableSelect
+                        options={storeLocations}
+                        value={item.stockLocation || ""}
+                        disabled={disabled}
+                        onChange={(value) => onItemChange(index, "stockLocation", value)}
+                        placeholder="Select store"
+                        labelKey="locationName"
+                        valueKey="locationName"
+                        searchKeys={["locationName"]}
+                        className="rounded-none border-0"
+                      />
+                    )}
+                  </TD>
+
                   <TD>
                     <ExpandableTextField
                       value={item.itemUsedLocation || ""}
@@ -163,6 +187,17 @@ export default function GINItemsTable({ items, onItemChange, disabled, storeLoca
                 </tr>
               );
             })}
+
+            {/* ── TOTALS ROW ────────────────────────────────────────────── */}
+            <tr className="bg-[#e8e8d8] font-semibold">
+              <td colSpan={7} className="border border-[#b7bcc5] px-2 py-1 text-[12px] text-right">
+                Total
+              </td>
+              <td className="border border-[#b7bcc5] px-2 py-1 text-[12px] text-right">
+                {fmtNum(totalAmount)}
+              </td>
+              <td colSpan={2} className="border border-[#b7bcc5]" />
+            </tr>
           </tbody>
         </table>
       </div>
