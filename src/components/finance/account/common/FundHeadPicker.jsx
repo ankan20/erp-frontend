@@ -442,7 +442,7 @@ export default function FundHeadPicker({
       {error && <p className="mt-0.5 text-[11px] text-red-500">{error}</p>}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="w-[95vw] max-w-[720px] sm:max-w-[720px]">
+        <DialogContent className="flex max-h-[92vh] w-[95vw] max-w-[720px] flex-col overflow-hidden sm:max-w-[720px]">
           <DialogHeader>
             <DialogTitle className="text-[15px]">
               {direction === "in" ? "Put this receipt into a fund head" : "Pay from a fund head"}
@@ -474,6 +474,7 @@ export default function FundHeadPicker({
             ) : (
               <div className="rounded-lg border border-indigo-100 bg-indigo-50/40 p-2">
                 {rows.length === 0 && <p className="py-2 text-center text-[12px] text-gray-500">No heads in the split yet — click a head below.</p>}
+                <div className="max-h-[190px] overflow-y-auto pr-1">
                 {rows.map((r, i) => {
                   const n = nodeOf(r.headId);
                   const over = direction === "out" && n && Number(r.amount) > Number(n.own.available);
@@ -490,6 +491,7 @@ export default function FundHeadPicker({
                     </div>
                   );
                 })}
+                </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 border-t border-indigo-100 pt-1.5 text-[12px]">
                   <span>Split <b className="tabular-nums">{rs(splitSum)}</b> of <b className="tabular-nums">{rs(total)}</b></span>
                   <span className={`rounded-full px-2 py-0.5 tabular-nums ${Math.abs(left) < 0.005 ? "bg-emerald-100 text-emerald-700" : left > 0 ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-700"}`}>
@@ -500,6 +502,9 @@ export default function FundHeadPicker({
                       onClick={() => setRows((cur) => cur.map((x, i) => (i === cur.length - 1 ? { ...x, amount: Math.round((Number(x.amount || 0) + left) * 100) / 100 } : x)))}>
                       put the rest on the last head
                     </button>
+                  )}
+                  {rows.some((r) => !(Number(r.amount) > 0)) && (
+                    <span className="text-[11.5px] text-amber-700">Remove the heads at 0 (✕) or give them an amount</span>
                   )}
                   <button type="button" disabled={!rowsValid || changing} onClick={applySplit}
                     className="ml-auto h-[28px] rounded-md bg-gradient-to-r from-indigo-500 to-blue-500 px-4 font-medium text-white disabled:opacity-40">
@@ -517,7 +522,7 @@ export default function FundHeadPicker({
             <span className="w-[84px]" />
           </div>
 
-          <div className="max-h-[420px] overflow-y-auto">
+          <div className="min-h-[160px] flex-1 overflow-y-auto">
             {loading ? (
               <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin" /></div>
             ) : (
