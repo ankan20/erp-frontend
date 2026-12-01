@@ -170,8 +170,8 @@ function HeadNode({ node, depth, direction, amount, selectedId, expanded, toggle
   const open = expanded.has(node.id);
   const hasKids = node.children?.length > 0;
   const isOut = direction === "out";
-  const usable = node.status === "Active" && (!isOut || node.canUse !== false);
-  const isSel = selectedId === node.id;
+  const usable = node.status === "Active" && (!isOut || ctx.splitMode || node.canUse !== false);
+  const isSel = ctx.splitMode ? ctx.inSplit(node.id) : selectedId === node.id;
   const root = depth === 0;
 
   return (
@@ -194,7 +194,7 @@ function HeadNode({ node, depth, direction, amount, selectedId, expanded, toggle
           title={usable ? "Choose this head" : "Not enough money in this head"}>
           {node.headName}
           {node.isShared && root && <span className="ml-1 rounded bg-purple-100 px-1 text-[10px] font-normal text-purple-700">shared</span>}
-          {isSel && <span className="ml-1.5 rounded px-1 text-[10px] font-normal text-white" style={{ background: colour }}>selected</span>}
+          {isSel && <span className="ml-1.5 rounded px-1 text-[10px] font-normal text-white" style={{ background: colour }}>{ctx.splitMode ? "in split" : "selected"}</span>}
         </button>
         <span className={`w-[110px] text-right tabular-nums ${amtCls(node.own.available)}`}
               title={`Balance ${rs(node.own.balance)} · Reserved ${rs(node.own.reserved)}`}>
@@ -208,7 +208,7 @@ function HeadNode({ node, depth, direction, amount, selectedId, expanded, toggle
           ) : ""}
         </span>
         <span className="flex w-[84px] justify-end gap-1 opacity-70 group-hover:opacity-100">
-          {isOut && !usable && node.status === "Active" && (
+          {isOut && !ctx.splitMode && !usable && node.status === "Active" && (
             <button type="button" onClick={() => setLoanFor(node.id)} title="Take loan from another head"
               className="text-amber-600 hover:text-amber-700"><HandCoins className="h-3.5 w-3.5" /></button>
           )}
@@ -273,7 +273,10 @@ export default function FundHeadPicker({
   bankCashId, amount, value, valueLabel, onChange, direction = "out", disabled, projectCode, error,
   allowManage = false,   // receipt / payment pickers never create or delete heads
   lockedDoc,   // { sourceType: "bill_payment" | "sale_receipt", sourceId } — saved document; lets the head change while locked
+  split = [],          // [{ headId, path, amount }] — 2+ rows = the amount is split across heads
+  onSplitChange,       // (rows) => void; [] = one head (value)
 }) {
+  const isSplit = (split || []).length > 1;
   const [open, setOpen] = useState(false);
   const [changeAllowed, setChangeAllowed] = useState(false);
   const [changing, setChanging] = useState(false);
@@ -296,6 +299,8 @@ export default function FundHeadPicker({
   const [addingUnder, setAddingUnder] = useState(null);   // node id, or "root"
   const [loanFor, setLoanFor] = useState(null);
   const [label, setLabel] = useState(valueLabel || "");
+  const [mode, setMode] = useState("one");      // "one" | "split"
+  const [rows, setRows] = useState([]);         // draft split rows while the pop-up is open
 
   useEffect(() => { setLabel(valueLabel || ""); }, [valueLabel]);
 
@@ -328,6 +333,50 @@ export default function FundHeadPicker({
 
   useEffect(() => { if (open) load(); }, [open, load]);
 
+  const openPicker = () => {
+    if (isSplit) { setMode("split"); setRows(split.map((r) => ({ ...r }))); }
+    else { setMode("one"); setRows(value ? [{ headId: value, path: label, amount: Number(amount) || 0 }] : []); }
+    setOpen(true);
+  };
+  const total = Number(amount) || 0;
+  const splitSum = rows.reduce((t, r) => t + (Number(r.amount) || 0), 0);
+  const left = Math.round((total - splitSum) * 100) / 100;
+  const addRow = (node) => {
+    setRows((cur) => (cur.some((r) => r.headId === node.id) ? cur.filter((r) => r.headId !== node.id)
+      : [...cur, { headId: node.id, path: node.path, amount: Math.max(0, Math.round((total - cur.reduce((t, r) => t + (Number(r.amount) || 0), 0)) * 100) / 100) }]));
+  };
+  const nodeOf = (id) => flatten(tree).find((n) => n.id === id);
+  // a head's colour = its top-level head's colour in the tree (same as the rows below)
+  const headColour = useMemo(() => {
+    const m = {};
+    tree.forEach((root, i) => flatten([root]).forEach((n) => { m[n.id] = colourOf(i); }));
+    return m;
+  }, [tree]);
+  const rowsValid = rows.length >= 1 && rows.every((r) => Number(r.amount) > 0) && Math.abs(left) < 0.005;
+
+  const applySplit = async () => {
+    const clean = rows.map((r) => ({ headId: r.headId, path: r.path, amount: Math.round(Number(r.amount) * 100) / 100 }));
+    if (clean.length === 1) { await pick(nodeOf(clean[0].headId) || { id: clean[0].headId, path: clean[0].path }); return; }
+    if (lockedChange) {
+      setChanging(true);
+      try {
+        await apiRequest({ url: EP.CHANGE_HEAD, method: "POST", data: {
+          projectCode, sourceType: lockedDoc.sourceType, sourceId: lockedDoc.sourceId,
+          fundHeadSplit: clean.map(({ headId, amount: a }) => ({ headId, amount: a })) } });
+        toast.success(`Split across ${clean.length} fund heads`);
+      } catch (e) {
+        toast.error(e?.message || "Could not change the fund heads");
+        setChanging(false);
+        return;
+      }
+      setChanging(false);
+    }
+    setLabel("");
+    onSplitChange?.(clean);
+    onChange?.(clean[0].headId, clean[0].path);
+    setOpen(false);
+  };
+
   const flat = useMemo(() => flatten(tree), [tree]);
   const toggle = (id) => setExpanded((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
@@ -337,7 +386,7 @@ export default function FundHeadPicker({
       setChanging(true);
       try {
         const res = await apiRequest({ url: EP.CHANGE_HEAD, method: "POST", data: {
-          projectCode, sourceType: lockedDoc.sourceType, sourceId: lockedDoc.sourceId, fundHeadId: node.id } });
+          projectCode, sourceType: lockedDoc.sourceType, sourceId: lockedDoc.sourceId, fundHeadId: node.id, fundHeadSplit: [] } });
         toast.success(`Fund head changed to '${res.data?.fundHead || node.path}'`);
       } catch (e) {
         toast.error(e?.message || "Could not change the fund head");
@@ -347,29 +396,45 @@ export default function FundHeadPicker({
       setChanging(false);
     }
     setLabel(node.path);
+    onSplitChange?.([]);
     onChange?.(node.id, node.path);
     setOpen(false);
   };
 
-  const ctx = { flat, projectCode, allowManage, reload: load, confirm: setConfirm, clear: () => { setLabel(""); onChange?.(null, ""); } };
+  const ctx = { flat, projectCode, allowManage, reload: load, confirm: setConfirm,
+    clear: () => { setLabel(""); onSplitChange?.([]); onChange?.(null, ""); },
+    splitMode: mode === "split", inSplit: (id) => rows.some((r) => r.headId === id) };
+  const splitTitle = isSplit ? split.map((r) => `${r.path}: ${rs(r.amount)}`).join("\n") : "";
 
   return (
     <div className="flex-1">
       <div className="flex items-center gap-1">
-        <button type="button" disabled={fieldDisabled || !bankCashId || changing} onClick={() => setOpen(true)}
+        <button type="button" disabled={fieldDisabled || !bankCashId || changing} onClick={openPicker}
           className={`flex h-[30px] flex-1 items-center gap-2 truncate rounded-sm border px-2 text-left text-[13px] ${
             error ? "border-red-500 bg-red-50"
               : lockedChange ? "border-amber-400 bg-amber-50 text-gray-800 hover:border-amber-500"
               : fieldDisabled ? "border-[#7fa37f] bg-[#edf8ed] text-gray-500" : "border-gray-300 bg-white hover:border-[#3b6ea5]"}`}
           title={!bankCashId ? "Choose the bank / cash account first"
             : lockedChange ? "Document is locked — only the fund head can still be changed (saved immediately)"
-            : label || "Choose fund head"}>
+            : isSplit ? splitTitle : label || "Choose fund head"}>
           <Wallet className="h-3.5 w-3.5 shrink-0 text-[#3b6ea5]" />
-          <span className="truncate">{label || (bankCashId ? "Choose fund head…" : "Choose bank / cash first")}</span>
+          {isSplit ? (
+            <span className="flex min-w-0 items-center gap-1 truncate">
+              <span className="shrink-0 rounded bg-indigo-100 px-1.5 text-[11px] font-semibold text-indigo-700">Split · {split.length} heads</span>
+              {split.map((r, i) => (
+                <span key={r.headId} className="inline-flex shrink-0 items-center gap-1 text-[12px]">
+                  <span className="h-2 w-2 rounded-full" style={{ background: headColour[r.headId] || colourOf(i) }} />
+                  {String(r.path || "").split(" › ").pop()} <span className="tabular-nums text-gray-500">{rs(r.amount)}</span>
+                </span>
+              ))}
+            </span>
+          ) : (
+            <span className="truncate">{label || (bankCashId ? "Choose fund head…" : "Choose bank / cash first")}</span>
+          )}
         </button>
         {changing && <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-600" />}
-        {value && !disabled && (
-          <button type="button" onClick={() => { setLabel(""); onChange?.(null, ""); }}
+        {(value || isSplit) && !disabled && (
+          <button type="button" onClick={() => { setLabel(""); onSplitChange?.([]); onChange?.(null, ""); }}
             className="text-gray-400 hover:text-gray-600" title="Clear"><X className="h-4 w-4" /></button>
         )}
       </div>
@@ -390,8 +455,60 @@ export default function FundHeadPicker({
               Total available in this account&apos;s heads: <b className="text-[14px]">{rs(totals?.available)}</b>
               {totals?.reserved > 0 && <span className="rounded bg-amber-300/90 px-1.5 text-[11px] text-amber-950">reserved {rs(totals.reserved)}</span>}
             </span>
-            {direction === "out" && Number(amount) > 0 && <span className="rounded bg-white/20 px-2 py-0.5">This payment: <b>{rs(amount)}</b></span>}
+            {Number(amount) > 0 && <span className="rounded bg-white/20 px-2 py-0.5">This {direction === "in" ? "receipt" : "payment"}: <b>{rs(amount)}</b></span>}
           </div>
+
+          <div className="flex items-center gap-2">
+            <div className="inline-flex rounded-lg bg-gray-100 p-0.5 text-[12px]">
+              {[["one", "One head"], ["split", "Split across heads"]].map(([k, l]) => (
+                <button key={k} type="button" onClick={() => { setMode(k); if (k === "split" && rows.length === 1) setRows([{ ...rows[0], amount: total }]); }}
+                  className={`rounded-md px-3 py-1 ${mode === k ? "bg-white font-semibold text-indigo-700 shadow-sm" : "text-gray-600"}`}>{l}</button>
+              ))}
+            </div>
+            {mode === "split" && <span className="text-[11.5px] text-gray-500">Click heads below to add them, then set each part.</span>}
+          </div>
+
+          {mode === "split" && (
+            total <= 0 ? (
+              <p className="rounded-md bg-amber-50 px-2 py-1.5 text-[12px] text-amber-800">Enter the {direction === "in" ? "receipt" : "payment"} amount first, then split it.</p>
+            ) : (
+              <div className="rounded-lg border border-indigo-100 bg-indigo-50/40 p-2">
+                {rows.length === 0 && <p className="py-2 text-center text-[12px] text-gray-500">No heads in the split yet — click a head below.</p>}
+                {rows.map((r, i) => {
+                  const n = nodeOf(r.headId);
+                  const over = direction === "out" && n && Number(r.amount) > Number(n.own.available);
+                  return (
+                    <div key={r.headId} className="flex items-center gap-2 py-0.5 text-[12.5px]">
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: headColour[r.headId] || colourOf(i) }} />
+                      <span className="flex-1 truncate font-medium text-gray-800" title={r.path}>{r.path}</span>
+                      {direction === "out" && n && <span className="text-[11px] text-gray-500">avail {rs(n.own.available)}</span>}
+                      <input value={r.amount} inputMode="decimal"
+                        onChange={(e) => { const v = e.target.value.replace(/[^0-9.]/g, ""); setRows((cur) => cur.map((x) => (x.headId === r.headId ? { ...x, amount: v } : x))); }}
+                        className={`h-[28px] w-[130px] rounded-md border px-2 text-right tabular-nums ${over ? "border-red-400 bg-red-50 text-red-700" : "border-gray-300 bg-white"}`} />
+                      <button type="button" title="Remove" onClick={() => setRows((cur) => cur.filter((x) => x.headId !== r.headId))}
+                        className="text-gray-400 hover:text-red-600"><X className="h-4 w-4" /></button>
+                    </div>
+                  );
+                })}
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 border-t border-indigo-100 pt-1.5 text-[12px]">
+                  <span>Split <b className="tabular-nums">{rs(splitSum)}</b> of <b className="tabular-nums">{rs(total)}</b></span>
+                  <span className={`rounded-full px-2 py-0.5 tabular-nums ${Math.abs(left) < 0.005 ? "bg-emerald-100 text-emerald-700" : left > 0 ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-700"}`}>
+                    {Math.abs(left) < 0.005 ? "✓ adds up" : left > 0 ? `${rs(left)} left` : `${rs(-left)} too much`}
+                  </span>
+                  {rows.length > 0 && left > 0.005 && (
+                    <button type="button" className="text-[11.5px] text-indigo-600 hover:underline"
+                      onClick={() => setRows((cur) => cur.map((x, i) => (i === cur.length - 1 ? { ...x, amount: Math.round((Number(x.amount || 0) + left) * 100) / 100 } : x)))}>
+                      put the rest on the last head
+                    </button>
+                  )}
+                  <button type="button" disabled={!rowsValid || changing} onClick={applySplit}
+                    className="ml-auto h-[28px] rounded-md bg-gradient-to-r from-indigo-500 to-blue-500 px-4 font-medium text-white disabled:opacity-40">
+                    {changing ? <Loader2 className="h-3 w-3 animate-spin" /> : rows.length > 1 ? `Apply split (${rows.length} heads)` : "Apply"}
+                  </button>
+                </div>
+              </div>
+            )
+          )}
 
           <div className="flex items-center gap-1 rounded-md bg-indigo-50 py-1 pr-2 text-[11px] font-semibold uppercase tracking-wide text-indigo-700">
             <span className="flex-1 pl-8">Head</span>
@@ -412,7 +529,7 @@ export default function FundHeadPicker({
                 )}
                 {tree.map((n, i) => (
                   <HeadNode key={n.id} node={n} depth={0} direction={direction} amount={amount}
-                    selectedId={value} expanded={expanded} toggle={toggle} onPick={pick} colour={colourOf(i)}
+                    selectedId={value} expanded={expanded} toggle={toggle} onPick={mode === "split" ? addRow : pick} colour={colourOf(i)}
                     addingUnder={addingUnder} setAddingUnder={setAddingUnder} loanFor={loanFor} setLoanFor={setLoanFor} ctx={ctx} />
                 ))}
                 {allowManage && (addingUnder === "root" ? (
@@ -428,7 +545,7 @@ export default function FundHeadPicker({
             )}
           </div>
 
-          {direction === "out" && (
+          {direction === "out" && mode === "one" && (
             <p className="text-[11px] text-gray-500">
               Greyed heads don&apos;t have enough money for this payment. Use <HandCoins className="inline h-3 w-3 text-amber-600" /> to
               take a loan from another head — it moves after approval.

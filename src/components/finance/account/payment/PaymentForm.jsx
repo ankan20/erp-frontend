@@ -560,6 +560,7 @@ export default function PaymentForm({
   const isViewMode  = mode === "view" || mode === "approver";
   const projectCode = getLocalStorage("projectInfo")?.projectCode || "";
   const [fundHeadLabel, setFundHeadLabel] = useState("");
+  const [fundSplit,     setFundSplit]     = useState([]);   // [{headId, path, amount}] — 2+ rows = split
 
   const [isEditing,          setIsEditing]          = useState(mode === "create");
   const [isSubmitted,        setIsSubmitted]        = useState(false);
@@ -985,6 +986,7 @@ export default function PaymentForm({
 
         if (loadedPaymentType === "advance") {
           setFundHeadLabel(d.fundHead || "");
+          if (!isCopy) setFundSplit((d.fundHeadSplit || []).length > 1 ? d.fundHeadSplit : []);
           reset({
             paymentDate:      d.paymentDate    || "",
             paymentType:      "advance",
@@ -1048,6 +1050,7 @@ export default function PaymentForm({
           const resolvedJeIds = jeIdsFromItems.length ? jeIdsFromItems : (d.journalEntryId ? [d.journalEntryId] : []);
 
           setFundHeadLabel(d.fundHead || "");
+          if (!isCopy) setFundSplit((d.fundHeadSplit || []).length > 1 ? d.fundHeadSplit : []);
           reset({
             paymentDate:     d.paymentDate    || "",
             paymentType:     "voucher",
@@ -1101,6 +1104,7 @@ export default function PaymentForm({
         const resolvedBillIds = billIdsFromItems.length ? billIdsFromItems : (d.purchaseBillId ? [d.purchaseBillId] : []);
 
         setFundHeadLabel(d.fundHead || "");
+          if (!isCopy) setFundSplit((d.fundHeadSplit || []).length > 1 ? d.fundHeadSplit : []);
         reset({
           paymentDate:       d.paymentDate    || "",
           paymentType:       "bill",
@@ -1235,6 +1239,14 @@ export default function PaymentForm({
       return;
     }
     const bankTxnId = activeTxn ? activeTxn.id : "";
+    const splitPayload = fundSplit.length > 1 ? fundSplit.map((r) => ({ headId: r.headId, amount: Number(r.amount) })) : [];
+    if (fundSplit.length > 1) {
+      const sum = fundSplit.reduce((t, r) => t + Number(r.amount || 0), 0);
+      if (Math.abs(sum - totalInvoice) > 0.005) {
+        toast.error(`Fund head split adds up to ${formatAmount(sum)} but the payment is ${formatAmount(totalInvoice)} — open the fund head and fix the split`);
+        return;
+      }
+    }
     if ((v.paymentType || "bill") === "advance") {
       if (!v.paymentRequestId) { toast.error("Select the Advance Payment Request"); return; }
       const amt = Number(v.advanceAmount || 0);
@@ -1257,6 +1269,7 @@ export default function PaymentForm({
             cashAcId:         v.paymentMode === "Cash" ? (v.cashAcId || null) : null,
             bankAcId:         v.paymentMode === "Bank" ? (v.bankAcId || null) : null,
             fundHeadId:         v.fundHeadId || null,
+            fundHeadSplit:     splitPayload,
             utrVoucherNo:     v.utrVoucherNo   || "",
             paymentRemarks:   v.paymentRemarks || "",
             bankTxnId,
@@ -1312,6 +1325,7 @@ export default function PaymentForm({
         cashAcId:          v.paymentMode === "Cash" ? (v.cashAcId || null) : null,
         bankAcId:          v.paymentMode === "Bank" ? (v.bankAcId || null) : null,
         fundHeadId:          v.fundHeadId || null,
+        fundHeadSplit:     splitPayload,
         utrVoucherNo:      v.utrVoucherNo   || "",
         paymentRemarks:    v.paymentRemarks || "",
         bankTxnId,
@@ -1337,6 +1351,7 @@ export default function PaymentForm({
         cashAcId:        v.paymentMode === "Cash" ? (v.cashAcId || null) : null,
         bankAcId:        v.paymentMode === "Bank" ? (v.bankAcId || null) : null,
         fundHeadId:        v.fundHeadId || null,
+        fundHeadSplit:     splitPayload,
         utrVoucherNo:    v.utrVoucherNo   || "",
         paymentRemarks:  v.paymentRemarks || "",
         bankTxnId,
@@ -1712,6 +1727,8 @@ export default function PaymentForm({
                   value={field.value}
                   valueLabel={fundHeadLabel}
                   onChange={(id, path) => { field.onChange(id); setFundHeadLabel(path || ""); }}
+                  split={fundSplit}
+                  onSplitChange={setFundSplit}
                   disabled={disabled}
                   projectCode={projectCode}
                   lockedDoc={mode !== "create" && paymentId ? { sourceType: "bill_payment", sourceId: Number(paymentId) } : undefined}

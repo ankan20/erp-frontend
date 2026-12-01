@@ -67,6 +67,7 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
   const [entryDate,    setEntryDate]    = useState("");
   const [bankCashOpts, setBankCashOpts] = useState([]);
   const [fundHeadLabel, setFundHeadLabel] = useState("");
+  const [fundSplit,    setFundSplit]    = useState([]);   // [{headId, path, amount}] — 2+ rows = split
   const [linkedTxn,    setLinkedTxn]    = useState(null);   // bank statement CR line
   const [initialTxn,   setInitialTxn]   = useState(null);
   const [pickerOpen,   setPickerOpen]   = useState(false);
@@ -120,6 +121,7 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
         };
         if (!isCopy) {
           setFundHeadLabel(d.fundHead || "");
+          setFundSplit((d.fundHeadSplit || []).length > 1 ? d.fundHeadSplit : []);
           setLinkedTxn(d.bankTransaction || null);
           setInitialTxn(d.bankTransaction || null);
         }
@@ -147,6 +149,7 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
       paymentRemarks: v.paymentRemarks || "",
       totalAmount:    Number(v.totalAmount),
       fundHeadId:     v.fundHeadId || null,
+      fundHeadSplit:  fundSplit.length > 1 ? fundSplit.map((r) => ({ headId: r.headId, amount: Number(r.amount) })) : [],
       bankTxnId:      activeTxn ? activeTxn.id : "",
     };
     if (txnOver(payload.totalAmount, activeTxn)) {
@@ -315,6 +318,8 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
               value={field.value}
               valueLabel={fundHeadLabel}
               onChange={(id, path) => { field.onChange(id); setFundHeadLabel(path || ""); }}
+              split={fundSplit}
+              onSplitChange={setFundSplit}
               disabled={disabled}
               projectCode={projectCode}
               lockedDoc={mode !== "create" && receiptId ? { sourceType: "sale_receipt", sourceId: Number(receiptId) } : undefined}
