@@ -176,7 +176,7 @@ function HeadNode({ node, depth, direction, amount, selectedId, expanded, toggle
 
   return (
     <div>
-      <div className={`group my-0.5 flex items-center gap-1 rounded-md py-1 pr-2 text-[13px] transition ${isSel ? "ring-2 ring-offset-1" : ""}`}
+      <div className={`group my-0.5 flex items-center gap-1 rounded-md py-1 pr-2 text-[13px] transition ${isSel && !ctx.splitMode ? "ring-2 ring-offset-1" : ""}`}
            style={{
              paddingLeft: depth * 18 + 4,
              background: isSel ? `${colour}2e` : root ? `${colour}14` : undefined,
@@ -522,7 +522,7 @@ export default function FundHeadPicker({
             <span className="w-[84px]" />
           </div>
 
-          <div className="min-h-[160px] flex-1 overflow-y-auto">
+          <div className="max-h-[300px] min-h-[140px] flex-1 overflow-y-auto pr-1">
             {loading ? (
               <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin" /></div>
             ) : (
