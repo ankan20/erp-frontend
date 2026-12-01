@@ -288,6 +288,9 @@ export const API_ENDPOINTS = {
         HISTORY: "/resource/grn/history", // /:grnId GET
         GET_BY_UUID: "/resource/grn/uuid", // /:uuid GET — no auth required
         MY_APPROVAL_STATUS: "/resource/grn/my-approval-status", // /:id GET
+        BULK_REFERENCE: "/resource/grn/bulk/reference", // GET ?projectCode — categories, vendors, projects, approved POs, permissions
+        BULK_VALIDATE: "/resource/grn/bulk/validate", // POST {projectCode, grns, items}
+        BULK_IMPORT: "/resource/grn/bulk/import", // POST {projectCode, grns, items} — Draft, backfills Indent + PO
       },
       SRN: {
         GET_VENDOR_ORDERS: "/resource/srn/vendor-orders", // vendorId projectCode filters GET

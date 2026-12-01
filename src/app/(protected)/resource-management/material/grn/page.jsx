@@ -125,7 +125,10 @@ export default function Page() {
           showDateRange
           actions={
             access.canAdd
-              ? [{ label: "+ New GRN", onClick: () => router.push("/resource-management/material/grn/new") }]
+              ? [
+                  { label: "+ New GRN",   onClick: () => router.push("/resource-management/material/grn/new") },
+                  { label: "Bulk Upload", onClick: () => router.push("/resource-management/material/grn/bulk-upload") },
+                ]
               : []
           }
         />
