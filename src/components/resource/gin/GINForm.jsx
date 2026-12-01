@@ -18,16 +18,17 @@ import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
 
-import GINLeftPanel from "./GINLeftPanel";
+import GINLeftPanel, { isPoRequired } from "./GINLeftPanel";
 import GINItemsTable from "./GINItemsTable";
 import { zodDate } from "@/lib/dateUtils";
 import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
 
 // ── ZOD SCHEMA ────────────────────────────────────────────────────────────────
+// vendorId and orderId are required only for PO-based categories
 const ginSchema = z.object({
   ginDate: zodDate(z, "ginDate", true),
-  vendorId:         z.string().min(1, "Party Name is required"),
-  orderId:          z.string().min(1, "Order No is required"),
+  vendorId:         z.string().optional(),
+  orderId:          z.string().optional(),
   ginNo:            z.string().optional(),
   issueCategory:    z.string().optional(),
   itemCategory:     z.string().optional(),
@@ -41,6 +42,7 @@ const ginSchema = z.object({
   recommendationBy: z.string().optional(),
   issueSlipNo:      z.string().optional(),
   handedOverTo:     z.string().optional(),
+  storeLocation:    z.string().optional(),
 });
 
 const defaultValues = {
@@ -60,6 +62,7 @@ const defaultValues = {
   recommendationBy: "",
   issueSlipNo:      "",
   handedOverTo:     "",
+  storeLocation:    "",
 };
 
 // ── COMPONENT ─────────────────────────────────────────────────────────────────
@@ -143,6 +146,7 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
           recommendationBy: d.recommendationBy || "",
           issueSlipNo:      d.issueSlipNo      || "",
           handedOverTo:     d.handedOverTo     || "",
+          storeLocation:    "",
         };
 
         reset(formData);
@@ -151,12 +155,15 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
         // Populate items from details
         const mappedItems = (d.items || []).map((it) => ({
           orderItemId:      it.orderItemId,
+          itemId:           it.itemId,
           ginl:             it.ginl          || "",
           itemCode:         it.itemCode      || "",
           itemName:         it.itemName      || "",
           itemUnit:         it.itemUnit      || "",
           stockQty:         it.stockQty      ?? 0,
           issueQty:         it.issueQty      ?? 0,
+          rate:             it.rate          ?? 0,
+          amount:           it.amount        ?? 0,
           stockLocation:    it.stockLocation    || "",
           itemUsedLocation: it.itemUsedLocation || "",
         }));
@@ -203,7 +210,7 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
     fetchGIN();
   }, [copyFromId, ginId, mode]);
 
-  // ── ORDER ITEMS CALLBACK (from GINLeftPanel) ───────────────────────────────
+  // ── ORDER ITEMS CALLBACK (PO-based, from GINLeftPanel) ─────────────────────
   const handleOrderItemsFetched = (orderData) => {
     if (!orderData) {
       setItems([]);
@@ -212,13 +219,36 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
     }
     const mapped = (orderData.items || []).map((it) => ({
       orderItemId:      it.orderItemId,
+      itemId:           it.itemId,
       ginl:             "",
       itemCode:         it.itemCode   || "",
       itemName:         it.itemName   || "",
       itemUnit:         it.itemUnit   || "",
       stockQty:         it.stockQty   ?? 0,
       issueQty:         0,
+      rate:             it.wacRate    ?? 0,
+      amount:           0,
       stockLocation:    "",
+      itemUsedLocation: "",
+    }));
+    setItems(mapped);
+    setInitialItems(mapped);
+  };
+
+  // ── STOCK ITEMS CALLBACK (stock-based, from GINLeftPanel) ─────────────────
+  const handleStockItemsFetched = (stockData) => {
+    const mapped = (stockData || []).map((it) => ({
+      orderItemId:      null,
+      itemId:           it.itemId,
+      ginl:             "",
+      itemCode:         it.itemCode   || "",
+      itemName:         it.itemName   || "",
+      itemUnit:         it.itemUnit   || "",
+      stockQty:         it.stockQty   ?? 0,
+      issueQty:         0,
+      rate:             it.wacRate    ?? 0,
+      amount:           0,
+      stockLocation:    it.locationId || "",
       itemUsedLocation: "",
     }));
     setItems(mapped);
@@ -229,15 +259,36 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
   const handleItemChange = (index, field, value) => {
     setItems((prev) => {
       const next = [...prev];
-      next[index] = { ...next[index], [field]: value };
+      const updated = { ...next[index], [field]: value };
+      if (field === "issueQty") {
+        const qty = Number(value) || 0;
+        const rate = Number(updated.rate) || 0;
+        updated.amount = +(qty * rate).toFixed(2);
+      }
+      next[index] = updated;
       return next;
     });
   };
 
   // ── VALIDATE ITEMS ─────────────────────────────────────────────────────────
   const validateItems = () => {
+    const v = getValues();
+    const needsPO = isPoRequired(v.issueCategory);
+
+    if (needsPO) {
+      if (!v.vendorId) {
+        toast.error("Party Name is required for this issue category");
+        return false;
+      }
+      if (!v.orderId) {
+        toast.error("Order No is required for this issue category");
+        return false;
+      }
+    }
     if (!items.length) {
-      toast.error("Please select an Order No to load items");
+      toast.error(needsPO
+        ? "Please select an Order No to load items"
+        : "No stock items available. Check store location or stock balance.");
       return false;
     }
     const hasQty = items.some((it) => Number(it.issueQty) > 0);
@@ -252,6 +303,13 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
       toast.error("One or more items exceed the available stock quantity");
       return false;
     }
+    const missingStore = items.some(
+      (it) => Number(it.issueQty) > 0 && !it.stockLocation,
+    );
+    if (missingStore) {
+      toast.error("Store location is required for all issued items");
+      return false;
+    }
     return true;
   };
 
@@ -259,11 +317,12 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
   const buildPayload = () => {
     const v  = getValues();
     const fd = new FormData();
+    const needsPO = isPoRequired(v.issueCategory);
 
     fd.append("projectCode", projectCode);
     fd.append("ginDate",     v.ginDate);
-    fd.append("orderId",     v.orderId);
-    fd.append("vendorId",    v.vendorId);
+    if (needsPO && v.orderId)  fd.append("orderId",  v.orderId);
+    if (needsPO && v.vendorId) fd.append("vendorId", v.vendorId);
     if (v.issueCategory)    fd.append("issueCategory",    v.issueCategory);
     if (v.itemCategory)     fd.append("itemCategory",     v.itemCategory);
     if (v.costHead)         fd.append("costHead",         v.costHead);
@@ -274,11 +333,11 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
     if (v.issueSlipNo)      fd.append("issueSlipNo",      v.issueSlipNo);
     if (v.handedOverTo)     fd.append("handedOverTo",     v.handedOverTo);
 
-    // Only items where issueQty > 0
     const itemsPayload = items
       .filter((it) => Number(it.issueQty) > 0)
       .map((it) => ({
-        orderItemId:      it.orderItemId,
+        orderItemId:      it.orderItemId || null,
+        itemId:           it.itemId      || null,
         issueQty:         Number(it.issueQty),
         stockLocation:    it.stockLocation    || "",
         itemUsedLocation: it.itemUsedLocation || "",
@@ -415,10 +474,12 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
             disabled={disabled}
             mode={mode}
             onOrderItemsFetched={handleOrderItemsFetched}
+            onStockItemsFetched={handleStockItemsFetched}
             onVendorClear={() => {
               setItems([]);
               setInitialItems([]);
             }}
+            storeLocations={storeLocations}
             existingFileUrl={existingFileUrl}
             onFileChange={(file) => setAttachedFile(file)}
             onClearExisting={() => setExistingFileUrl("")}
@@ -456,6 +517,7 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
             onItemChange={handleItemChange}
             disabled={disabled}
             storeLocations={storeLocations}
+            isPoRequired={isPoRequired(form.watch("issueCategory"))}
           />
         </div>
 

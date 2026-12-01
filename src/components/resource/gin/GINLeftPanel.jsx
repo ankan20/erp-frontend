@@ -20,9 +20,12 @@ import { getInputClass, labelClass } from "@/lib/formStyles";
 import { getLocalStorage } from "@/lib/localStorage";
 
 // ── GIN CATEGORY CONFIG — underscore keys (URL-safe), label for display ──────
+// needsPO: true → requires vendor + purchase order selection
+// needsPO: false → stock-based flow, items come from stock_ledger
 const GIN_CATEGORY_CONFIG = {
   Project_Consumption: {
     label: "Project Consumption",
+    needsPO: false,
     costHeads: [
       { label: "Project Work", value: "Project_Work" },
       { label: "Fixed Asset", value: "Fixed_Asset" },
@@ -30,6 +33,7 @@ const GIN_CATEGORY_CONFIG = {
   },
   Return_to_Vendor: {
     label: "Return to Vendor",
+    needsPO: true,
     costHeads: [
       { label: "Project Work", value: "Project_Work" },
       { label: "Fixed Asset", value: "Fixed_Asset" },
@@ -37,6 +41,7 @@ const GIN_CATEGORY_CONFIG = {
   },
   Return_to_Customer: {
     label: "Return to Customer",
+    needsPO: false,
     costHeads: [
       { label: "Project Work", value: "Project_Work" },
       { label: "Fixed Asset", value: "Fixed_Asset" },
@@ -44,6 +49,7 @@ const GIN_CATEGORY_CONFIG = {
   },
   Site_Transfer_Order: {
     label: "Site Transfer Order",
+    needsPO: true,
     costHeads: [
       { label: "Project Work", value: "Project_Work" },
       { label: "Fixed Asset", value: "Fixed_Asset" },
@@ -51,20 +57,22 @@ const GIN_CATEGORY_CONFIG = {
   },
   Returnable_Inventory: {
     label: "Returnable Inventory",
+    needsPO: false,
     costHeads: [
       { label: "Fixed Asset", value: "Fixed_Asset" },
     ],
   },
-  Loan_to_Others :{
+  Loan_to_Others: {
     label: "Loan to Others",
+    needsPO: false,
     costHeads: [
       { label: "Project Work", value: "Project_Work" },
       { label: "Fixed Asset", value: "Fixed_Asset" },
     ],
   },
-  
-  Chargeable_to_Vendor :{
+  Chargeable_to_Vendor: {
     label: "Chargeable to Vendor",
+    needsPO: true,
     costHeads: [
       { label: "Project Work", value: "Project_Work" },
       { label: "Fixed Asset", value: "Fixed_Asset" },
@@ -75,6 +83,10 @@ const GIN_CATEGORY_CONFIG = {
 export const ISSUE_CATEGORY_OPTIONS = Object.entries(GIN_CATEGORY_CONFIG).map(
   ([value, config]) => ({ label: config.label, value }),
 );
+
+export function isPoRequired(issueCategory) {
+  return GIN_CATEGORY_CONFIG[issueCategory]?.needsPO ?? false;
+}
 
 // Item category is always "Material" for GIN
 const ITEM_CATEGORY = "Material";
@@ -100,9 +112,10 @@ export default function GINLeftPanel({
   form,
   disabled,
   mode,
-  onOrderItemsFetched, // (orderData | null) => void
-  onVendorClear, // () => void — called when vendor/category changes
-  // file props
+  onOrderItemsFetched,
+  onStockItemsFetched,
+  onVendorClear,
+  storeLocations = [],
   existingFileUrl,
   onFileChange,
   onClearExisting,
@@ -123,9 +136,8 @@ export default function GINLeftPanel({
   const vendorId = watch("vendorId");
   const issueCategory = watch("issueCategory");
   const costHead = watch("costHead");
-  const itemCategory = watch("itemCategory");
+  const storeLocation = watch("storeLocation");
 
-  // true only when the user explicitly changed vendor/category (not on initial data load)
   const userChangedRef = useRef(false);
 
   const [ledgerList, setLedgerList] = useState([]);
@@ -133,11 +145,11 @@ export default function GINLeftPanel({
   const [vendorOrders, setVendorOrders] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [loadingItems, setLoadingItems] = useState(false);
+  const [loadingStock, setLoadingStock] = useState(false);
 
-  const categoryConfig = GIN_CATEGORY_CONFIG[issueCategory] || {
-    costHeads: [],
-  };
+  const categoryConfig = GIN_CATEGORY_CONFIG[issueCategory] || { costHeads: [], needsPO: false };
   const costHeadOptions = categoryConfig.costHeads;
+  const needsPO = categoryConfig.needsPO;
 
   // ── LOAD LEDGER LIST (vendors / parties) ──────────────────────────────────
   useEffect(() => {
@@ -178,9 +190,9 @@ export default function GINLeftPanel({
     fetch();
   }, [projectId]);
 
-  // ── FETCH VENDOR ORDERS when vendor or category changes ───────────────────
+  // ── FETCH VENDOR ORDERS (PO-based categories only) ────────────────────────
   useEffect(() => {
-    if (!vendorId || !projectCode) {
+    if (!needsPO || !vendorId || !projectCode) {
       setVendorOrders([]);
       return;
     }
@@ -190,16 +202,12 @@ export default function GINLeftPanel({
         let url = `${API_ENDPOINTS.RESOURCE.MATERIAL_MANAGEMENT.GIN.GET_VENDOR_ORDERS}?vendorId=${vendorId}&projectCode=${projectCode}`;
         if (issueCategory)
           url += `&issueCategory=${encodeURIComponent(issueCategory)}`;
-        if (itemCategory)
-          url += `&itemCategory=${encodeURIComponent(itemCategory)}`;
         if (costHead) url += `&costHead=${encodeURIComponent(costHead)}`;
         const res = await apiRequest({ url });
         const orders = res.data || [];
         setVendorOrders(orders);
         if (orders.length === 0 && userChangedRef.current) {
-          toast.info(
-            "No approved orders found for the selected party / category filters",
-          );
+          toast.info("No approved orders found for the selected party / category filters");
         }
         userChangedRef.current = false;
       } catch {
@@ -209,7 +217,30 @@ export default function GINLeftPanel({
       }
     };
     fetch();
-  }, [vendorId, issueCategory, itemCategory, costHead, projectCode]);
+  }, [vendorId, issueCategory, costHead, projectCode, needsPO]);
+
+  // ── FETCH STOCK ITEMS (stock-based categories, no PO) ────────────────────
+  useEffect(() => {
+    if (needsPO || !projectCode || !issueCategory) return;
+    if (mode !== "create") return;
+    const fetch = async () => {
+      setLoadingStock(true);
+      try {
+        let url = `${API_ENDPOINTS.RESOURCE.MATERIAL_MANAGEMENT.GIN.GET_STOCK_ITEMS}?projectCode=${projectCode}`;
+        if (storeLocation)
+          url += `&locationId=${encodeURIComponent(storeLocation)}`;
+        if (costHead)
+          url += `&costHead=${encodeURIComponent(costHead)}`;
+        const res = await apiRequest({ url });
+        onStockItemsFetched?.(res.data || []);
+      } catch {
+        onStockItemsFetched?.([]);
+      } finally {
+        setLoadingStock(false);
+      }
+    };
+    fetch();
+  }, [issueCategory, projectCode, storeLocation, costHead, needsPO]);
 
   // ── HANDLE VENDOR CHANGE ──────────────────────────────────────────────────
   const handleVendorChange = (val) => {
@@ -237,7 +268,6 @@ export default function GINLeftPanel({
     setValue("issueCategory", val);
     setValue("itemCategory", ITEM_CATEGORY);
     const config = GIN_CATEGORY_CONFIG[val];
-    // auto-set costHead if single option, otherwise clear if no longer valid
     if (config?.costHeads.length === 1) {
       setValue("costHead", config.costHeads[0].value);
     } else {
@@ -248,6 +278,7 @@ export default function GINLeftPanel({
     if (mode === "create") {
       setValue("orderId", "");
       setValue("orderDate", "");
+      setValue("storeLocation", "");
       onVendorClear?.();
     }
   };
@@ -422,145 +453,168 @@ export default function GINLeftPanel({
           </div>
         </div>
 
-        {/* ── GROUP 3: PARTY ───────────────────────────────────────────────── */}
-        <div className="flex flex-col gap-[2px]">
-          {/* Party Name */}
-          <div className="flex items-center">
-            <div className={LABEL}>Party Name</div>
-            <div className="w-[220px]">
-              <Controller
-                control={control}
-                name="vendorId"
-                render={({ field }) => (
-                  <SearchableSelect
-                    options={ledgerList}
-                    value={field.value ? String(field.value) : ""}
-                    onChange={(val) => {
-                      field.onChange(val ? String(val) : "");
-                      handleVendorChange(val ? String(val) : "");
-                    }}
-                    disabled={disabled}
-                    placeholder="Select from Vendor List"
-                    labelKey="ledgerName"
-                    valueKey="ledgerId"
-                    searchKeys={["ledgerName"]}
-                    className={errors.vendorId ? "border-red-500" : ""}
-                  />
-                )}
-              />
+        {/* ── GROUP 3: STORE LOCATION (stock-based categories) ────────────── */}
+        {!needsPO && issueCategory && (
+          <div className="flex flex-col gap-[2px]">
+            <div className="flex items-center">
+              <div className={LABEL}>Store Location</div>
+              <div className="w-[220px]">
+                <Controller
+                  control={control}
+                  name="storeLocation"
+                  render={({ field }) => (
+                    <SearchableSelect
+                      options={storeLocations}
+                      value={field.value || ""}
+                      onChange={(val) => field.onChange(val || "")}
+                      disabled={disabled}
+                      placeholder="All Locations"
+                      labelKey="locationName"
+                      valueKey="locationName"
+                      searchKeys={["locationName"]}
+                    />
+                  )}
+                />
+              </div>
+            </div>
+            {loadingStock && (
+              <p className="text-[11px] text-gray-400 ml-[184px]">Loading stock items…</p>
+            )}
+          </div>
+        )}
+
+        {/* ── GROUP 3b: PARTY (PO-based categories) ──────────────────────── */}
+        {needsPO && (
+          <div className="flex flex-col gap-[2px]">
+            <div className="flex items-center">
+              <div className={LABEL}>Party Name</div>
+              <div className="w-[220px]">
+                <Controller
+                  control={control}
+                  name="vendorId"
+                  render={({ field }) => (
+                    <SearchableSelect
+                      options={ledgerList}
+                      value={field.value ? String(field.value) : ""}
+                      onChange={(val) => {
+                        field.onChange(val ? String(val) : "");
+                        handleVendorChange(val ? String(val) : "");
+                      }}
+                      disabled={disabled}
+                      placeholder="Select from Vendor List"
+                      labelKey="ledgerName"
+                      valueKey="ledgerId"
+                      searchKeys={["ledgerName"]}
+                      className={errors.vendorId ? "border-red-500" : ""}
+                    />
+                  )}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center">
+              <div className={LABEL}>Party Address</div>
+              <div className="w-[220px]">
+                <Controller
+                  control={control}
+                  name="partyAddress"
+                  render={({ field }) => (
+                    <ExpandableTextField
+                      value={field.value}
+                      onChange={field.onChange}
+                      disabled
+                      title="Party Address"
+                      placeholder="[Auto]"
+                      minHeight="min-h-[30px]"
+                      modalHeight="min-h-[180px]"
+                    />
+                  )}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center">
+              <div className={LABEL}>Party GSTN</div>
+              <div className="w-[220px]">
+                <Controller
+                  control={control}
+                  name="partyGstn"
+                  render={({ field }) => (
+                    <ExpandableTextField
+                      value={field.value}
+                      onChange={field.onChange}
+                      disabled
+                      title="Party GSTN"
+                      placeholder="[Auto]"
+                      minHeight="min-h-[30px]"
+                      modalHeight="min-h-[140px]"
+                    />
+                  )}
+                />
+              </div>
             </div>
           </div>
-          {/* {errors.vendorId && (
-          <p className="text-red-500 text-[11px] ml-[184px]">{errors.vendorId.message}</p>
-        )} */}
+        )}
 
-          {/* Party Address — auto */}
-          <div className="flex items-center">
-            <div className={LABEL}>Party Address</div>
-            <div className="w-[220px]">
-              <Controller
-                control={control}
-                name="partyAddress"
-                render={({ field }) => (
-                  <ExpandableTextField
-                    value={field.value}
-                    onChange={field.onChange}
-                    disabled
-                    title="Party Address"
-                    placeholder="[Auto]"
-                    minHeight="min-h-[30px]"
-                    modalHeight="min-h-[180px]"
-                  />
-                )}
-              />
-            </div>
-          </div>
-
-          {/* Party GSTN — auto */}
-          <div className="flex items-center">
-            <div className={LABEL}>Party GSTN</div>
-            <div className="w-[220px]">
-              <Controller
-                control={control}
-                name="partyGstn"
-                render={({ field }) => (
-                  <ExpandableTextField
-                    value={field.value}
-                    onChange={field.onChange}
-                    disabled
-                    title="Party GSTN"
-                    placeholder="[Auto]"
-                    minHeight="min-h-[30px]"
-                    modalHeight="min-h-[140px]"
-                  />
-                )}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* ── GROUP 4: ORDER ────────────────────────────────────────────────── */}
-        <div className="flex flex-col gap-[2px]">
-          {/* Order No — yellow, select from vendor orders */}
-          <div className="flex items-center">
-            <div className={LABEL}>Order No</div>
-            <div className="w-[220px]">
-              <Controller
-                control={control}
-                name="orderId"
-                render={({ field }) => (
-                  <Select
-                    value={field.value ? String(field.value) : ""}
-                    onValueChange={(v) => {
-                      field.onChange(v);
-                      handleOrderSelect(v);
-                    }}
-                    disabled={disabled || loadingOrders || loadingItems}
-                  >
-                    <SelectTrigger
-                      className={`
-                      ${getInputClass(!!errors.orderId, disabled)}
-                      w-full h-[30px]
-                      ${!disabled && !errors.orderId ? "bg-[#fff8c5] border-[#c9a800]" : ""}
-                    `}
+        {/* ── GROUP 4: ORDER (PO-based categories only) ────────────────────── */}
+        {needsPO && (
+          <div className="flex flex-col gap-[2px]">
+            <div className="flex items-center">
+              <div className={LABEL}>Order No</div>
+              <div className="w-[220px]">
+                <Controller
+                  control={control}
+                  name="orderId"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value ? String(field.value) : ""}
+                      onValueChange={(v) => {
+                        field.onChange(v);
+                        handleOrderSelect(v);
+                      }}
+                      disabled={disabled || loadingOrders || loadingItems}
                     >
-                      <SelectValue
-                        placeholder={
-                          loadingOrders
-                            ? "Loading orders..."
-                            : loadingItems
-                              ? "Loading items..."
-                              : "Select from Filter Order List"
-                        }
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {vendorOrders.map((o) => (
-                        <SelectItem key={o.id} value={String(o.id)}>
-                          {o.orderNo}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
+                      <SelectTrigger
+                        className={`
+                        ${getInputClass(!!errors.orderId, disabled)}
+                        w-full h-[30px]
+                        ${!disabled && !errors.orderId ? "bg-[#fff8c5] border-[#c9a800]" : ""}
+                      `}
+                      >
+                        <SelectValue
+                          placeholder={
+                            loadingOrders
+                              ? "Loading orders..."
+                              : loadingItems
+                                ? "Loading items..."
+                                : "Select from Filter Order List"
+                          }
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {vendorOrders.map((o) => (
+                          <SelectItem key={o.id} value={String(o.id)}>
+                            {o.orderNo}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center">
+              <div className={LABEL}>Order Date</div>
+              <Input
+                {...register("orderDate")}
+                disabled
+                placeholder="[Auto]"
+                className={`${getInputClass(false, true)} w-[220px] h-[30px]`}
               />
             </div>
           </div>
-          {/* {errors.orderId && (
-          <p className="text-red-500 text-[11px] ml-[184px]">{errors.orderId.message}</p>
-        )} */}
-
-          {/* Order Date — auto */}
-          <div className="flex items-center">
-            <div className={LABEL}>Order Date</div>
-            <Input
-              {...register("orderDate")}
-              disabled
-              placeholder="[Auto]"
-              className={`${getInputClass(false, true)} w-[220px] h-[30px]`}
-            />
-          </div>
-        </div>
+        )}
 
         {/* ── GROUP 5: SITE & ADDRESSES ─────────────────────────────────────── */}
         <div className="flex flex-col gap-[2px]">
@@ -575,7 +629,7 @@ export default function GINLeftPanel({
             />
           </div>
 
-          {/* Despatch From — select from project store locations */}
+          {/* Despatch From — select from store locations */}
           <div className="flex items-center">
             <div className={LABEL}>Despatch From</div>
             <div className="w-[220px]">
@@ -583,24 +637,16 @@ export default function GINLeftPanel({
                 control={control}
                 name="despatchFrom"
                 render={({ field }) => (
-                  <Select
+                  <SearchableSelect
+                    options={storeLocations}
                     value={field.value || ""}
-                    onValueChange={field.onChange}
+                    onChange={field.onChange}
                     disabled={disabled}
-                  >
-                    <SelectTrigger
-                      className={`${getInputClass(false, disabled)} w-full h-[30px]`}
-                    >
-                      <SelectValue placeholder="Select from List" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {despatchOptions.map((item, i) => (
-                        <SelectItem key={i} value={item}>
-                          {item}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    placeholder="Select Store Location"
+                    labelKey="locationName"
+                    valueKey="locationName"
+                    searchKeys={["locationName"]}
+                  />
                 )}
               />
             </div>

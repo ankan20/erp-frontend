@@ -230,7 +230,7 @@ export default function GRNItemsTable({
                   </TD>
 
                   {/* NOTE */}
-                  <TD>
+                  <TD className="max-w-[180px]">
                     <ExpandableTextField
                       value={item.note || ""}
                       onChange={() => {}}

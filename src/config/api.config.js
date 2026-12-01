@@ -260,6 +260,7 @@ export const API_ENDPOINTS = {
       GIN: {
         GET_VENDOR_ORDERS: "/resource/gin/vendor-orders", // vendorId projectCode filters GET
         GET_ORDER_ITEMS: "/resource/gin/order-items", // /:orderId GET
+        GET_STOCK_ITEMS: "/resource/gin/stock-items", // ?projectCode&locationId&search GET
         CREATE_GIN: "/resource/gin/create", // POST multipart/form-data
         GET_ALL_GIN: "/resource/gin/list", // GET
         GET_GIN_BY_ID: "/resource/gin/details", // /:ginId GET
