@@ -14,18 +14,18 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
-  AlertTriangle, CalendarRange, ChevronLeft, ChevronRight, Loader2, Plus, RefreshCw, RotateCcw, Trash2,
+  AlertTriangle, ArrowDownLeft, ArrowUpRight, CalendarRange, ChevronLeft, ChevronRight, Gauge, Loader2, Plus, RefreshCw,
+  RotateCcw, Scale, Trash2,
 } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
-import { formatAmount } from "@/helper/numberFormatter";
 import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
+import { C_IN, C_NET, C_OUT, FlowKpi, PartyBars, WeeklyFlowChart, byParty, rs } from "./CashFlowCharts";
 
 const EP = API_ENDPOINTS.FINANCE.CASH_FLOW;
-const rs = (n) => `${Number(n) < 0 ? "−" : ""}₹${formatAmount(Math.abs(Number(n || 0)))}`;
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const shortDate = (s) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "");
 const thisMonth = () => ymd(new Date()).slice(0, 7);
@@ -66,21 +66,6 @@ const StatusChip = ({ s }) => (
     {String(s || "").replace(/_/g, " ")}
   </span>
 );
-
-function SummaryCard({ label, value, hint, tone }) {
-  const toneCls = {
-    in:  "text-emerald-700",
-    out: "text-rose-700",
-    neg: "text-rose-700",
-  }[tone] || "text-gray-900";
-  return (
-    <div className="rounded-lg border bg-white px-4 py-3">
-      <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500">{label}</p>
-      <p className={`mt-1 text-lg font-semibold tabular-nums ${toneCls}`}>{value}</p>
-      {hint && <p className="mt-0.5 text-[11px] text-gray-500">{hint}</p>}
-    </div>
-  );
-}
 
 /** Edit W1…W5 date ranges for one month. */
 function WeeksDialog({ month, projectCode, scopeLabel, current, source, onClose, onSaved }) {
@@ -179,44 +164,45 @@ function WeeksDialog({ month, projectCode, scopeLabel, current, source, onClose,
   );
 }
 
-function BillTable({ title, tone, rows, kind, onOpen }) {
+function BillTable({ title, color, rows, kind, onOpen }) {
   const total = rows.reduce((a, r) => a + Number(r.amount || 0), 0);
   return (
-    <div className="rounded-lg border bg-white">
-      <div className="flex items-center justify-between border-b px-3 py-2">
-        <p className="text-sm font-semibold text-gray-800">{title}</p>
-        <p className={`text-sm font-semibold tabular-nums ${tone === "in" ? "text-emerald-700" : "text-rose-700"}`}>
-          {rows.length} · {rs(total)}
+    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <div className="flex items-center justify-between border-b border-gray-100 px-4 py-2.5">
+        <p className="inline-flex items-center gap-2 text-sm font-semibold text-gray-800">
+          <span className="h-2.5 w-2.5 rounded-sm" style={{ background: color }} />{title}
+          <span className="rounded-full bg-gray-100 px-1.5 text-[10px] font-medium text-gray-600">{rows.length}</span>
         </p>
+        <p className="text-sm font-semibold tabular-nums text-gray-900">{rs(total)}</p>
       </div>
       {!rows.length ? (
         <p className="px-3 py-6 text-center text-xs text-gray-500">No {kind === "sale" ? "sale bills fall due" : "purchase bills"} in this week.</p>
       ) : (
         <div className="max-h-[360px] overflow-auto">
           <table className="w-full text-xs">
-            <thead className="sticky top-0 bg-gray-50 text-left text-[11px] uppercase text-gray-500">
+            <thead className="sticky top-0 bg-gray-50 text-left text-[10px] font-semibold uppercase tracking-wide text-gray-500">
               <tr>
-                <th className="px-3 py-1.5">Bill</th>
-                <th className="px-3 py-1.5">{kind === "sale" ? "Customer" : "Vendor"}</th>
-                <th className="px-3 py-1.5">{kind === "sale" ? "Invoice → Due" : "Bill date"}</th>
-                <th className="px-3 py-1.5 text-right">Amount</th>
+                <th className="px-4 py-2">Bill</th>
+                <th className="px-4 py-2">{kind === "sale" ? "Customer" : "Vendor"}</th>
+                <th className="px-4 py-2">{kind === "sale" ? "Invoice → Due" : "Bill date"}</th>
+                <th className="px-4 py-2 text-right">Amount</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="cursor-pointer border-t hover:bg-indigo-50/40" onClick={() => onOpen(kind, r)}>
-                  <td className="px-3 py-1.5">
+                <tr key={r.id} className="cursor-pointer border-t border-gray-100 hover:bg-indigo-50/40" onClick={() => onOpen(kind, r)}>
+                  <td className="px-4 py-2">
                     <p className="font-medium text-indigo-700">{r.billNo || `#${r.id}`}</p>
                     <div className="mt-0.5 flex items-center gap-1">
                       <StatusChip s={r.workflowStatus} />
                       <span className="text-[10px] text-gray-400">{r.projectCode}</span>
                     </div>
                   </td>
-                  <td className="px-3 py-1.5 text-gray-700">
+                  <td className="px-4 py-2 text-gray-700">
                     {r.partyName || "—"}
                     {kind === "purchase" && r.vendorBillNo && <p className="text-[10px] text-gray-400">Vendor bill {r.vendorBillNo}</p>}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-1.5 text-gray-700">
+                  <td className="whitespace-nowrap px-4 py-2 text-gray-700">
                     {kind === "sale" ? (
                       <>
                         {getfmtDisplaydate(r.invoiceDate)} → <span className="font-medium">{getfmtDisplaydate(r.dueDate)}</span>
@@ -224,7 +210,7 @@ function BillTable({ title, tone, rows, kind, onOpen }) {
                       </>
                     ) : getfmtDisplaydate(r.billDate)}
                   </td>
-                  <td className="px-3 py-1.5 text-right font-medium tabular-nums">{rs(r.amount)}</td>
+                  <td className="px-4 py-2 text-right font-medium tabular-nums">{rs(r.amount)}</td>
                 </tr>
               ))}
             </tbody>
@@ -280,9 +266,9 @@ export default function CashFlowPage({ isAdmin }) {
   };
 
   const ROWS = [
-    { key: "inflow",  label: "+ Sale bills due",   sub: "money to receive", cls: "text-emerald-700", count: "saleBills" },
-    { key: "outflow", label: "− Purchase bills",   sub: "billed in the week", cls: "text-rose-700", count: "purchaseBills" },
-    { key: "net",     label: "Net for the week",   sub: "inflow − outflow", cls: "font-semibold", strong: true },
+    { key: "inflow",  label: "Sale bills due",   sub: "money to receive",   color: C_IN,  count: "saleBills" },
+    { key: "outflow", label: "Purchase bills",   sub: "billed in the week", color: C_OUT, count: "purchaseBills" },
+    { key: "net",     label: "Net for the week", sub: "inflow − outflow",   color: C_NET, strong: true },
   ];
   const totalFor = (key) => {
     if (!data) return null;
@@ -291,57 +277,68 @@ export default function CashFlowPage({ isAdmin }) {
     return data.totals.net;
   };
 
+  const allSales = useMemo(() => weeks.flatMap((w) => w.saleBills || []), [weeks]);
+  const allPurchases = useMemo(() => weeks.flatMap((w) => w.purchaseBills || []), [weeks]);
+  const customers = useMemo(() => byParty(allSales, "Customer not set"), [allSales]);
+  const vendors = useMemo(() => byParty(allPurchases, "Vendor not set"), [allPurchases]);
+  const coverage = data && Number(data.totals.outflow) > 0
+    ? (Number(data.totals.inflow) / Number(data.totals.outflow)) * 100 : null;
+
+  const ctrl = "h-8 rounded-lg border border-gray-200 bg-white text-xs text-gray-700 shadow-[0_1px_2px_rgba(16,24,40,0.04)]";
+
   return (
-    <div className="space-y-4 p-4 text-sm">
-      {/* toolbar */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center rounded-md border bg-white">
-          <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} className="p-1.5 hover:bg-gray-50" title="Previous month">
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)}
-            className="h-8 border-x px-2 text-sm outline-none" />
-          <button type="button" onClick={() => setMonth((m) => shiftMonth(m, 1))} className="p-1.5 hover:bg-gray-50" title="Next month">
-            <ChevronRight className="h-4 w-4" />
-          </button>
+    <div className="min-h-full space-y-4 bg-slate-50/60 p-4 text-sm">
+      {/* header + controls */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-semibold text-gray-900">Cash Flow</h1>
+          <p className="text-xs text-gray-500">
+            {data ? `${data.scopeLabel} · ${monthLabel(data.month)} · ${SOURCE_TEXT[data.weeksSource] || "default ranges"}` : "Weekly sale inflow vs purchase outflow"}
+          </p>
         </div>
-        {month !== thisMonth() && (
-          <button type="button" onClick={() => setMonth(thisMonth())} className="text-xs text-indigo-600 hover:underline">This month</button>
-        )}
-
-        <div className="flex rounded-md border bg-white p-0.5">
-          <button type="button" disabled={!projectCode} onClick={() => setScope("project")}
-            className={`rounded px-2.5 py-1 text-xs ${scope === "project" ? "bg-indigo-600 text-white" : "text-gray-600 hover:bg-gray-50"} disabled:opacity-40`}>
-            {projectCode ? `Project ${projectCode}` : "No project selected"}
-          </button>
-          {isAdmin && (
-            <button type="button" onClick={() => setScope("all")}
-              className={`rounded px-2.5 py-1 text-xs ${scope === "all" ? "bg-indigo-600 text-white" : "text-gray-600 hover:bg-gray-50"}`}>
-              All projects
+        <div className="flex flex-wrap items-center gap-2">
+          <div className={`flex items-center ${ctrl}`}>
+            <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} className="h-full rounded-l-lg px-2 hover:bg-gray-50" title="Previous month">
+              <ChevronLeft className="h-4 w-4" />
             </button>
+            <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)}
+              className="h-full border-x border-gray-200 px-2 text-xs outline-none" />
+            <button type="button" onClick={() => setMonth((m) => shiftMonth(m, 1))} className="h-full rounded-r-lg px-2 hover:bg-gray-50" title="Next month">
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+          {month !== thisMonth() && (
+            <button type="button" onClick={() => setMonth(thisMonth())} className="text-xs font-medium text-indigo-600 hover:underline">Today</button>
           )}
-        </div>
-
-        <select value={statuses} onChange={(e) => setStatuses(e.target.value)} className="h-8 rounded-md border bg-white px-2 text-xs">
-          {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-
-        <div className="ml-auto flex items-center gap-2">
+          <div className={`flex p-0.5 ${ctrl}`}>
+            <button type="button" disabled={!projectCode} onClick={() => setScope("project")}
+              className={`rounded-md px-2.5 ${scope === "project" ? "bg-indigo-600 text-white shadow-sm" : "text-gray-600 hover:bg-gray-50"} disabled:opacity-40`}>
+              {projectCode ? `Project ${projectCode}` : "No project"}
+            </button>
+            {isAdmin && (
+              <button type="button" onClick={() => setScope("all")}
+                className={`rounded-md px-2.5 ${scope === "all" ? "bg-indigo-600 text-white shadow-sm" : "text-gray-600 hover:bg-gray-50"}`}>
+                All projects
+              </button>
+            )}
+          </div>
+          <select value={statuses} onChange={(e) => setStatuses(e.target.value)} className={`px-2 ${ctrl}`}>
+            {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
           {data?.canEditWeeks && (
-            <button type="button" onClick={() => setEditing(true)}
-              className="inline-flex items-center gap-1 rounded-md border bg-white px-2.5 py-1.5 text-xs hover:bg-gray-50">
-              <CalendarRange className="h-3.5 w-3.5" /> Edit week ranges
+            <button type="button" onClick={() => setEditing(true)} className={`inline-flex items-center gap-1.5 px-2.5 hover:bg-gray-50 ${ctrl}`}>
+              <CalendarRange className="h-3.5 w-3.5" /> Week ranges
             </button>
           )}
-          <button type="button" onClick={load} disabled={loading}
-            className="inline-flex items-center gap-1 rounded-md border bg-white px-2.5 py-1.5 text-xs hover:bg-gray-50 disabled:opacity-50">
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
+          <button type="button" onClick={load} disabled={loading} title="Refresh"
+            className={`inline-flex w-8 items-center justify-center hover:bg-gray-50 disabled:opacity-50 ${ctrl}`}>
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
         </div>
       </div>
 
       {error && !loading && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-rose-700">{error}</div>
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-700">{error}</div>
       )}
       {loading && !data && (
         <div className="flex items-center justify-center gap-2 py-16 text-gray-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading cash flow…</div>
@@ -349,66 +346,52 @@ export default function CashFlowPage({ isAdmin }) {
 
       {data && (
         <>
-          {/* summary */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <SummaryCard label="Sale bills due (inflow)" value={rs(data.totals.inflow)} hint={`${data.totals.saleBillCount} sale bill(s)`} tone="in" />
-            <SummaryCard label="Purchase bills (outflow)" value={rs(data.totals.outflow)} hint={`${data.totals.purchaseBillCount} purchase bill(s)`} tone="out" />
-            <SummaryCard label="Net for the month" value={rs(data.totals.net)} hint="inflow − outflow"
-              tone={Number(data.totals.net) < 0 ? "neg" : "in"} />
+          {/* KPIs */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <FlowKpi icon={ArrowDownLeft} accent={C_IN} label="Sale bills due" value={rs(data.totals.inflow)}
+              sub={`${data.totals.saleBillCount} bill(s) · ${customers.length} customer(s)`} />
+            <FlowKpi icon={ArrowUpRight} accent={C_OUT} label="Purchase bills" value={rs(data.totals.outflow)}
+              sub={`${data.totals.purchaseBillCount} bill(s) · ${vendors.length} vendor(s)`} />
+            <FlowKpi icon={Scale} accent={C_NET} label="Net for the month" value={rs(data.totals.net)}
+              valueClass={Number(data.totals.net) < 0 ? "text-rose-700" : "text-gray-900"}
+              sub={Number(data.totals.net) < 0 ? "More going out than coming in" : "More coming in than going out"} />
+            <FlowKpi icon={Gauge} accent="#6366f1" label="Inflow covers outflow"
+              value={coverage == null ? "—" : `${Math.round(coverage)}%`}
+              meter={coverage == null ? null : coverage}
+              sub={coverage == null ? "No purchase bills this month" : coverage >= 100 ? "Sales cover all purchases" : `Short by ${rs(Number(data.totals.outflow) - Number(data.totals.inflow))}`} />
           </div>
 
-          {/* weekly grid */}
-          <div className="overflow-x-auto rounded-lg border bg-white">
-            <table className="w-full min-w-[760px] text-sm">
-              <thead>
-                <tr className="border-b bg-gray-50">
-                  <th className="w-[200px] px-3 py-2 text-left text-xs font-medium text-gray-500">
-                    {data.scopeLabel} · {monthLabel(data.month)}
-                    <p className="font-normal text-[10px] text-gray-400">Using {SOURCE_TEXT[data.weeksSource] || "default ranges"}</p>
-                  </th>
-                  {weeks.map((w) => (
-                    <th key={w.weekNo} onClick={() => setSelected(w.weekNo)}
-                      className={`cursor-pointer px-3 py-2 text-right ${selected === w.weekNo ? "bg-indigo-50" : "hover:bg-gray-100"}`}>
-                      <p className={`text-sm font-semibold ${selected === w.weekNo ? "text-indigo-700" : "text-gray-800"}`}>{w.label}</p>
-                      <p className="text-[10px] font-normal text-gray-500">{shortDate(w.start)} – {shortDate(w.end)} · {w.days}d</p>
-                    </th>
-                  ))}
-                  <th className="bg-gray-100 px-3 py-2 text-right text-sm font-semibold text-gray-800">Month</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ROWS.map((row) => (
-                  <tr key={row.key} className={`border-b last:border-0 ${row.strong ? "bg-gray-50/60" : ""}`}>
-                    <td className="px-3 py-2">
-                      <p className={`text-sm ${row.strong ? "font-semibold text-gray-900" : "text-gray-700"}`}>{row.label}</p>
-                      <p className="text-[10px] text-gray-400">{row.sub}</p>
-                    </td>
-                    {weeks.map((w) => {
-                      const v = Number(w[row.key] || 0);
-                      const tone = row.key === "net"
-                        ? (v < 0 ? "text-rose-700" : v > 0 ? "text-emerald-700" : "text-gray-900")
-                        : row.cls;
-                      return (
-                        <td key={w.weekNo} onClick={() => setSelected(w.weekNo)}
-                          className={`cursor-pointer whitespace-nowrap px-3 py-2 text-right tabular-nums ${selected === w.weekNo ? "bg-indigo-50/60" : ""} ${row.strong ? "font-semibold" : ""} ${tone}`}>
-                          {v === 0 && (row.key === "inflow" || row.key === "outflow") ? <span className="text-gray-300">—</span> : rs(v)}
-                          {row.count && w[row.count]?.length > 0 && (
-                            <p className="text-[10px] font-normal text-gray-400">{w[row.count].length} bill{w[row.count].length > 1 ? "s" : ""}</p>
-                          )}
-                        </td>
-                      );
-                    })}
-                    <td className={`bg-gray-50 whitespace-nowrap px-3 py-2 text-right tabular-nums ${row.strong ? "font-semibold" : ""} ${Number(totalFor(row.key)) < 0 ? "text-rose-700" : row.key === "inflow" ? "text-emerald-700" : row.key === "outflow" ? "text-rose-700" : "text-gray-900"}`}>
-                      {rs(totalFor(row.key))}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          {/* chart + parties */}
+          <div className="grid gap-3 xl:grid-cols-3">
+            <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] xl:col-span-2">
+              <header className="mb-2 flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-gray-800">Weekly cash flow</h2>
+                  <p className="text-[11px] text-gray-500">Sale bills by due date above the line, purchase bills by bill date below. Click a week for its bills.</p>
+                </div>
+                <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-600">
+                  <li className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: C_IN }} />Sale bills due</li>
+                  <li className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: C_OUT }} />Purchase bills</li>
+                  <li className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: C_NET }} />Net</li>
+                </ul>
+              </header>
+              <WeeklyFlowChart weeks={weeks} selected={selected} onSelect={setSelected} />
+            </section>
+
+            <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+              <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                <h2 className="mb-3 text-sm font-semibold text-gray-800">Top customers to collect from</h2>
+                <PartyBars rows={customers} color={C_IN} limit={3} empty="No sale bills fall due this month" />
+              </div>
+              <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                <h2 className="mb-3 text-sm font-semibold text-gray-800">Top vendors billed</h2>
+                <PartyBars rows={vendors} color={C_OUT} limit={3} empty="No purchase bills this month" />
+              </div>
+            </section>
           </div>
 
           {outsideCount > 0 && (
-            <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
                 {outsideCount} bill(s) of {monthLabel(data.month)} fall between the week ranges and are not counted
@@ -420,23 +403,85 @@ export default function CashFlowPage({ isAdmin }) {
             </div>
           )}
 
+          {/* weekly table */}
+          <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px] text-sm">
+                <thead>
+                  <tr className="border-b border-gray-200 bg-gray-50/80">
+                    <th className="w-[190px] px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">Week</th>
+                    {weeks.map((w) => (
+                      <th key={w.weekNo} onClick={() => setSelected(w.weekNo)}
+                        className={`cursor-pointer px-4 py-2.5 text-right transition-colors ${selected === w.weekNo ? "bg-indigo-50" : "hover:bg-gray-100"}`}>
+                        <p className={`text-sm font-semibold ${selected === w.weekNo ? "text-indigo-700" : "text-gray-800"}`}>{w.label}</p>
+                        <p className="text-[10px] font-normal text-gray-500">{shortDate(w.start)} – {shortDate(w.end)} · {w.days}d</p>
+                      </th>
+                    ))}
+                    <th className="bg-gray-100/80 px-4 py-2.5 text-right text-sm font-semibold text-gray-800">Month</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ROWS.map((row) => (
+                    <tr key={row.key} className={`border-b border-gray-100 last:border-0 ${row.strong ? "bg-gray-50/60" : ""}`}>
+                      <td className="px-4 py-2.5">
+                        <p className={`inline-flex items-center gap-2 text-sm ${row.strong ? "font-semibold text-gray-900" : "text-gray-700"}`}>
+                          <span className={`h-2.5 w-2.5 ${row.key === "net" ? "rounded-full" : "rounded-sm"}`} style={{ background: row.color }} />
+                          {row.label}
+                        </p>
+                        <p className="pl-[18px] text-[10px] text-gray-400">{row.sub}</p>
+                      </td>
+                      {weeks.map((w) => {
+                        const v = Number(w[row.key] || 0);
+                        return (
+                          <td key={w.weekNo} onClick={() => setSelected(w.weekNo)}
+                            className={`cursor-pointer whitespace-nowrap px-4 py-2.5 text-right tabular-nums ${selected === w.weekNo ? "bg-indigo-50/60" : ""} ${row.strong ? "font-semibold" : ""} ${v < 0 ? "text-rose-700" : "text-gray-900"}`}>
+                            {v === 0 && row.key !== "net" ? <span className="text-gray-300">—</span> : rs(v)}
+                            {row.count && w[row.count]?.length > 0 && (
+                              <p className="text-[10px] font-normal text-gray-400">{w[row.count].length} bill{w[row.count].length > 1 ? "s" : ""}</p>
+                            )}
+                          </td>
+                        );
+                      })}
+                      <td className={`whitespace-nowrap bg-gray-50 px-4 py-2.5 text-right font-semibold tabular-nums ${Number(totalFor(row.key)) < 0 ? "text-rose-700" : "text-gray-900"}`}>
+                        {rs(totalFor(row.key))}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
           {/* drill-down of the selected week */}
           {week && (
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-baseline gap-x-3">
-                <p className="text-sm font-semibold text-gray-900">
-                  {week.label} · {getfmtDisplaydate(week.start)} – {getfmtDisplaydate(week.end)}
-                </p>
-                <p className="text-xs text-gray-500">
-                  In {rs(week.inflow)} − Out {rs(week.outflow)} =
-                  <span className={`ml-1 font-semibold ${Number(week.net) < 0 ? "text-rose-700" : "text-emerald-700"}`}>{rs(week.net)}</span>
-                </p>
+            <section className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex rounded-lg border border-gray-200 bg-white p-0.5">
+                  {weeks.map((w) => (
+                    <button key={w.weekNo} type="button" onClick={() => setSelected(w.weekNo)}
+                      className={`rounded-md px-3 py-1 text-xs font-semibold ${selected === w.weekNo ? "bg-indigo-600 text-white shadow-sm" : "text-gray-600 hover:bg-gray-50"}`}>
+                      {w.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-sm font-semibold text-gray-900">{getfmtDisplaydate(week.start)} – {getfmtDisplaydate(week.end)}</p>
+                <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
+                  <span className="rounded-full border border-gray-200 bg-white px-2.5 py-1 text-gray-600">
+                    <span className="mr-1 inline-block h-2 w-2 rounded-sm" style={{ background: C_IN }} />In <b className="tabular-nums text-gray-900">{rs(week.inflow)}</b>
+                  </span>
+                  <span className="rounded-full border border-gray-200 bg-white px-2.5 py-1 text-gray-600">
+                    <span className="mr-1 inline-block h-2 w-2 rounded-sm" style={{ background: C_OUT }} />Out <b className="tabular-nums text-gray-900">{rs(week.outflow)}</b>
+                  </span>
+                  <span className={`rounded-full px-2.5 py-1 font-semibold tabular-nums ${Number(week.net) < 0 ? "bg-rose-50 text-rose-700" : "bg-slate-100 text-gray-900"}`}>
+                    Net {rs(week.net)}
+                  </span>
+                </div>
               </div>
               <div className="grid gap-3 lg:grid-cols-2">
-                <BillTable title="Sale bills falling due (inflow)" tone="in" rows={week.saleBills || []} kind="sale" onOpen={openBill} />
-                <BillTable title="Purchase bills billed (outflow)" tone="out" rows={week.purchaseBills || []} kind="purchase" onOpen={openBill} />
+                <BillTable title="Sale bills falling due" color={C_IN} rows={week.saleBills || []} kind="sale" onOpen={openBill} />
+                <BillTable title="Purchase bills billed" color={C_OUT} rows={week.purchaseBills || []} kind="purchase" onOpen={openBill} />
               </div>
-            </div>
+            </section>
           )}
         </>
       )}
