@@ -283,6 +283,17 @@ export default function CashFlowPage({ isAdmin }) {
     { key: "net",     actual: "actualNet", actualLabel: "Actual",   label: "Net for the week", sub: "booked · received − paid", color: C_NET, strong: true },
   ];
   const pctOf = (part, whole) => (Number(whole) > 0 ? Math.round((Number(part) / Number(whole)) * 100) : null);
+  // table colours: Booked = white, Got / Paid = pale blue; selected week = soft indigo wash; Month = grey
+  const TINTS = {
+    normal:   { head: "#f9fafb", booked: "#ffffff", actual: "#f2f8fd" },
+    selected: { head: "#eef0fb", booked: "#f4f5fc", actual: "#e9eef9" },
+    month:    { head: "#f1f3f5", booked: "#f6f7f8", actual: "#ebf2f9" },
+  };
+  const tint = (part, w, strong = false) => {
+    const set = !w ? TINTS.month : selected === w.weekNo ? TINTS.selected : TINTS.normal;
+    if (strong && part === "booked" && set === TINTS.normal) return "#fafafa";
+    return set[part];
+  };
 
   const allSales = useMemo(() => weeks.flatMap((w) => w.saleBills || []), [weeks]);
   const allPurchases = useMemo(() => weeks.flatMap((w) => w.purchaseBills || []), [weeks]);
@@ -353,74 +364,71 @@ export default function CashFlowPage({ isAdmin }) {
 
       {data && (
         <>
-          {/* weekly table — every week split into Booked | Received / Paid */}
+          {/* weekly table — every week split into Booked | Got / Paid */}
           <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[980px] text-sm">
+              <table className="w-full min-w-[980px] border-collapse text-sm">
                 <thead>
-                  <tr className="bg-gray-50/80">
-                    <th rowSpan={2} className="w-[150px] border-b border-gray-200 px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">Week</th>
+                  <tr>
+                    <th rowSpan={2} className="w-[150px] border-b border-gray-200 bg-gray-50 px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">Week</th>
                     {[...weeks, null].map((w) => {
                       const sel = w && selected === w.weekNo;
                       return (
                         <th key={w ? w.weekNo : "month"} colSpan={2} onClick={() => w && setSelected(w.weekNo)}
-                          className={`border-l border-gray-200 px-2 pt-2 pb-1 text-center transition-colors ${w ? "cursor-pointer" : "bg-gray-100/80"} ${sel ? "bg-indigo-50" : w ? "hover:bg-gray-100" : ""}`}>
+                          style={{ background: tint("head", w), boxShadow: sel ? "inset 0 2px 0 #6366f1" : undefined }}
+                          className={`border-l-2 border-slate-200 px-2 pt-2 pb-1 text-center transition-colors ${w ? "cursor-pointer hover:brightness-[0.98]" : ""}`}>
                           <p className={`text-sm font-semibold ${sel ? "text-indigo-700" : "text-gray-800"}`}>{w ? w.label : "Month"}</p>
                           <p className="text-[10px] font-normal text-gray-500">{w ? `${shortDate(w.start)} – ${shortDate(w.end)} · ${w.days}d` : monthLabel(data.month)}</p>
                         </th>
                       );
                     })}
                   </tr>
-                  <tr className="border-b border-gray-200 bg-gray-50/80 text-[10px] font-semibold uppercase tracking-wide text-gray-500">
-                    {[...weeks, null].map((w) => {
-                      const sel = w && selected === w.weekNo;
-                      const bg = sel ? "bg-indigo-50" : w ? "" : "bg-gray-100/80";
-                      return [
-                        <th key={`${w ? w.weekNo : "m"}-b`} className={`border-l border-gray-200 px-2 pb-1.5 text-right ${bg}`}>Booked</th>,
-                        <th key={`${w ? w.weekNo : "m"}-a`} className={`px-2 pb-1.5 text-right ${bg}`}>Got / Paid</th>,
-                      ];
-                    })}
+                  <tr className="border-b border-gray-200 text-[10px] font-semibold uppercase tracking-wide">
+                    {[...weeks, null].map((w) => [
+                      <th key={`${w ? w.weekNo : "m"}-b`} style={{ background: tint("booked", w) }}
+                        className="border-l-2 border-slate-200 px-2 pb-1.5 pt-1 text-right text-gray-500">Booked</th>,
+                      <th key={`${w ? w.weekNo : "m"}-a`} style={{ background: tint("actual", w) }}
+                        className="px-2 pb-1.5 pt-1 text-right text-sky-800">Got / Paid</th>,
+                    ])}
                   </tr>
                 </thead>
                 <tbody>
                   {ROWS.map((row) => (
-                    <tr key={row.key} className={`border-b border-gray-100 last:border-0 ${row.strong ? "bg-gray-50/60" : ""}`}>
-                      <td className="px-2 py-2">
+                    <tr key={row.key} className={`border-b border-gray-100 last:border-0 ${row.strong ? "font-semibold" : ""}`}>
+                      <td className={`px-2 py-2 ${row.strong ? "bg-gray-50" : "bg-white"}`}>
                         <p className={`inline-flex items-center gap-2 whitespace-nowrap text-sm ${row.strong ? "font-semibold text-gray-900" : "text-gray-700"}`}>
                           <span className={`h-2.5 w-2.5 ${row.key === "net" ? "rounded-full" : "rounded-sm"}`} style={{ background: row.color }} />
                           {row.label}
                         </p>
-                        <p className="whitespace-nowrap pl-[18px] text-[10px] text-gray-400">{row.sub}</p>
+                        <p className="whitespace-nowrap pl-[18px] text-[10px] font-normal text-gray-400">{row.sub}</p>
                       </td>
                       {[...weeks, null].map((w) => {
                         const src = w || data.totals;
                         const booked = Number(src[row.key] || 0);
                         const actual = Number(src[row.actual] || 0);
-                        const sel = w && selected === w.weekNo;
-                        const bg = sel ? "bg-indigo-50/60" : w ? "" : "bg-gray-50";
                         const click = w ? () => setSelected(w.weekNo) : undefined;
                         const pct = row.key === "net" ? null : pctOf(actual, booked);
                         const n = w && row.count ? (w[row.count]?.length || 0) : null;
                         const emptyCell = booked === 0 && actual === 0 && row.key !== "net";
                         return [
-                          <td key={`${w ? w.weekNo : "m"}-b`} onClick={click}
-                            className={`whitespace-nowrap border-l border-gray-100 px-2 py-2 text-right tabular-nums ${w ? "cursor-pointer" : ""} ${bg} ${row.strong || !w ? "font-semibold" : ""} ${booked < 0 ? "text-rose-700" : "text-gray-900"}`}>
+                          <td key={`${w ? w.weekNo : "m"}-b`} onClick={click} style={{ background: tint("booked", w, row.strong) }}
+                            className={`whitespace-nowrap border-l-2 border-slate-200 px-2 py-2 text-right tabular-nums ${w ? "cursor-pointer" : ""} ${!w ? "font-semibold" : ""} ${booked < 0 ? "text-rose-700" : "text-gray-900"}`}>
                             {emptyCell ? <span className="text-gray-300">—</span> : rs(booked)}
                             {n > 0 && <p className="text-[10px] font-normal text-gray-400">{n} bill{n > 1 ? "s" : ""}</p>}
                           </td>,
-                          <td key={`${w ? w.weekNo : "m"}-a`} onClick={click}
-                            className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${w ? "cursor-pointer" : ""} ${bg} ${row.strong || !w ? "font-semibold" : ""} ${actual < 0 ? "text-rose-700" : "text-gray-900"}`}>
+                          <td key={`${w ? w.weekNo : "m"}-a`} onClick={click} style={{ background: tint("actual", w, row.strong) }}
+                            className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${w ? "cursor-pointer" : ""} ${!w ? "font-semibold" : ""} ${actual < 0 ? "text-rose-700" : "text-gray-900"}`}>
                             {emptyCell ? <span className="text-gray-300">—</span> : rs(actual)}
                             {pct != null && (
                               <div className="mt-1 flex items-center justify-end gap-1.5">
-                                <div className="h-1 w-10 overflow-hidden rounded-full bg-gray-100">
+                                <div className="h-1 w-10 overflow-hidden rounded-full bg-white/80 ring-1 ring-sky-100">
                                   <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct)}%`, background: row.color }} />
                                 </div>
                                 <span className="text-[10px] font-normal text-gray-500">{pct}%</span>
                               </div>
                             )}
                             {pct != null && booked - actual > 0 && (
-                              <p className="text-[10px] font-normal text-gray-400">{rsShort(booked - actual)} {row.key === "inflow" ? "to get" : "to pay"}</p>
+                              <p className="text-[10px] font-normal text-gray-500">{rsShort(booked - actual)} {row.key === "inflow" ? "to get" : "to pay"}</p>
                             )}
                           </td>,
                         ];
