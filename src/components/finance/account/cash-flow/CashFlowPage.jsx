@@ -4,10 +4,9 @@
  * Cash Flow — Finance › Accounts › Cash Flow
  *
  * One month split into W1…W5 (editable date ranges). For each week:
- *   opening     available money brought forward (bank + cash balance before W1, then rolled)
  *   + inflow    sale bills falling due in the week (invoice date + payment-terms days)
  *   − outflow   purchase bills billed in the week (bill / processing date)
- *   = closing   available money at the end of the week
+ *   = net
  *
  * Scope: the selected project, or All projects (admins only).
  */
@@ -15,7 +14,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
-  AlertTriangle, CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Loader2, Plus, RefreshCw, RotateCcw, Trash2,
+  AlertTriangle, CalendarRange, ChevronLeft, ChevronRight, Loader2, Plus, RefreshCw, RotateCcw, Trash2,
 } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -249,7 +248,6 @@ export default function CashFlowPage({ isAdmin }) {
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(null);       // weekNo
   const [editing, setEditing] = useState(false);
-  const [showAccounts, setShowAccounts] = useState(false);
 
   const scopeCode = scope === "project" ? projectCode : "";
 
@@ -273,7 +271,6 @@ export default function CashFlowPage({ isAdmin }) {
 
   const weeks = data?.weeks || [];
   const week = weeks.find((w) => w.weekNo === selected);
-  const firstNegative = weeks.find((w) => Number(w.closingBalance) < 0);
   const outside = data?.outsideWeeks;
   const outsideCount = (outside?.saleBills?.length || 0) + (outside?.purchaseBills?.length || 0);
 
@@ -283,19 +280,15 @@ export default function CashFlowPage({ isAdmin }) {
   };
 
   const ROWS = [
-    { key: "openingBalance", label: "Opening (available)", sub: "brought forward", cls: "text-gray-700" },
     { key: "inflow",  label: "+ Sale bills due",   sub: "money to receive", cls: "text-emerald-700", count: "saleBills" },
     { key: "outflow", label: "− Purchase bills",   sub: "billed in the week", cls: "text-rose-700", count: "purchaseBills" },
-    { key: "net",     label: "Net for the week",   sub: "inflow − outflow", cls: "" },
-    { key: "closingBalance", label: "Available money", sub: "closing balance", cls: "font-semibold", strong: true },
+    { key: "net",     label: "Net for the week",   sub: "inflow − outflow", cls: "font-semibold", strong: true },
   ];
   const totalFor = (key) => {
     if (!data) return null;
-    if (key === "openingBalance") return data.openingBalance;
     if (key === "inflow") return data.totals.inflow;
     if (key === "outflow") return data.totals.outflow;
-    if (key === "net") return data.totals.net;
-    return data.totals.closingBalance;
+    return data.totals.net;
   };
 
   return (
@@ -357,22 +350,12 @@ export default function CashFlowPage({ isAdmin }) {
       {data && (
         <>
           {/* summary */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <SummaryCard label={`Opening · ${getfmtDisplaydate(data.openingDate)}`} value={rs(data.openingBalance)}
-              hint="Bank + cash balance" tone={Number(data.openingBalance) < 0 ? "neg" : ""} />
-            <SummaryCard label="Expected inflow" value={rs(data.totals.inflow)} hint={`${data.totals.saleBillCount} sale bill(s) due`} tone="in" />
-            <SummaryCard label="Outflow" value={rs(data.totals.outflow)} hint={`${data.totals.purchaseBillCount} purchase bill(s)`} tone="out" />
-            <SummaryCard label={`Available at end of W${weeks.length || ""}`} value={rs(data.totals.closingBalance)}
-              hint={`Net ${rs(data.totals.net)}`} tone={Number(data.totals.closingBalance) < 0 ? "neg" : ""} />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <SummaryCard label="Sale bills due (inflow)" value={rs(data.totals.inflow)} hint={`${data.totals.saleBillCount} sale bill(s)`} tone="in" />
+            <SummaryCard label="Purchase bills (outflow)" value={rs(data.totals.outflow)} hint={`${data.totals.purchaseBillCount} purchase bill(s)`} tone="out" />
+            <SummaryCard label="Net for the month" value={rs(data.totals.net)} hint="inflow − outflow"
+              tone={Number(data.totals.net) < 0 ? "neg" : "in"} />
           </div>
-
-          {firstNegative && (
-            <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              Available money goes negative in {firstNegative.label} ({shortDate(firstNegative.start)} – {shortDate(firstNegative.end)}):
-              {" "}{rs(firstNegative.closingBalance)}. Plan funds or move payments before then.
-            </div>
-          )}
 
           {/* weekly grid */}
           <div className="overflow-x-auto rounded-lg border bg-white">
@@ -402,12 +385,12 @@ export default function CashFlowPage({ isAdmin }) {
                     </td>
                     {weeks.map((w) => {
                       const v = Number(w[row.key] || 0);
-                      const tone = row.key === "net" || row.key === "closingBalance" || row.key === "openingBalance"
-                        ? (v < 0 ? "text-rose-700" : row.key === "net" && v > 0 ? "text-emerald-700" : "text-gray-900")
+                      const tone = row.key === "net"
+                        ? (v < 0 ? "text-rose-700" : v > 0 ? "text-emerald-700" : "text-gray-900")
                         : row.cls;
                       return (
                         <td key={w.weekNo} onClick={() => setSelected(w.weekNo)}
-                          className={`cursor-pointer px-3 py-2 text-right tabular-nums ${selected === w.weekNo ? "bg-indigo-50/60" : ""} ${row.strong ? "font-semibold" : ""} ${tone}`}>
+                          className={`cursor-pointer whitespace-nowrap px-3 py-2 text-right tabular-nums ${selected === w.weekNo ? "bg-indigo-50/60" : ""} ${row.strong ? "font-semibold" : ""} ${tone}`}>
                           {v === 0 && (row.key === "inflow" || row.key === "outflow") ? <span className="text-gray-300">—</span> : rs(v)}
                           {row.count && w[row.count]?.length > 0 && (
                             <p className="text-[10px] font-normal text-gray-400">{w[row.count].length} bill{w[row.count].length > 1 ? "s" : ""}</p>
@@ -415,47 +398,13 @@ export default function CashFlowPage({ isAdmin }) {
                         </td>
                       );
                     })}
-                    <td className={`bg-gray-50 px-3 py-2 text-right tabular-nums ${row.strong ? "font-semibold" : ""} ${Number(totalFor(row.key)) < 0 ? "text-rose-700" : row.key === "inflow" ? "text-emerald-700" : row.key === "outflow" ? "text-rose-700" : "text-gray-900"}`}>
+                    <td className={`bg-gray-50 whitespace-nowrap px-3 py-2 text-right tabular-nums ${row.strong ? "font-semibold" : ""} ${Number(totalFor(row.key)) < 0 ? "text-rose-700" : row.key === "inflow" ? "text-emerald-700" : row.key === "outflow" ? "text-rose-700" : "text-gray-900"}`}>
                       {rs(totalFor(row.key))}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-
-          {/* opening accounts */}
-          <div className="rounded-lg border bg-white">
-            <button type="button" onClick={() => setShowAccounts((s) => !s)}
-              className="flex w-full items-center justify-between px-3 py-2 text-left">
-              <span className="text-xs font-medium text-gray-700">
-                Opening balance by account · {data.openingAccounts?.length || 0} account(s) as of {getfmtDisplaydate(data.openingDate)}
-              </span>
-              <ChevronDown className={`h-4 w-4 text-gray-400 transition ${showAccounts ? "rotate-180" : ""}`} />
-            </button>
-            {showAccounts && (
-              <div className="border-t px-3 py-2">
-                {!data.openingAccounts?.length ? (
-                  <p className="text-xs text-gray-500">No bank / cash postings up to this date.</p>
-                ) : (
-                  <table className="w-full text-xs">
-                    <tbody>
-                      {data.openingAccounts.map((a) => (
-                        <tr key={a.bankCashId} className="border-b last:border-0">
-                          <td className="py-1">
-                            <span className={`mr-1.5 rounded px-1 text-[10px] ${a.type === "CASH" ? "bg-amber-100 text-amber-800" : "bg-sky-100 text-sky-800"}`}>
-                              {a.type === "CASH" ? "Cash" : "Bank"}
-                            </span>
-                            {a.name} {a.code && <span className="text-gray-400">({a.code})</span>}
-                          </td>
-                          <td className={`py-1 text-right tabular-nums ${Number(a.balance) < 0 ? "text-rose-700" : ""}`}>{rs(a.balance)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            )}
           </div>
 
           {outsideCount > 0 && (
@@ -479,8 +428,8 @@ export default function CashFlowPage({ isAdmin }) {
                   {week.label} · {getfmtDisplaydate(week.start)} – {getfmtDisplaydate(week.end)}
                 </p>
                 <p className="text-xs text-gray-500">
-                  Opening {rs(week.openingBalance)} + {rs(week.inflow)} − {rs(week.outflow)} =
-                  <span className={`ml-1 font-semibold ${Number(week.closingBalance) < 0 ? "text-rose-700" : "text-gray-900"}`}>{rs(week.closingBalance)}</span>
+                  In {rs(week.inflow)} − Out {rs(week.outflow)} =
+                  <span className={`ml-1 font-semibold ${Number(week.net) < 0 ? "text-rose-700" : "text-emerald-700"}`}>{rs(week.net)}</span>
                 </p>
               </div>
               <div className="grid gap-3 lg:grid-cols-2">
