@@ -34,7 +34,30 @@ export const rsShort = (n) => {
 const shortDate = (s) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "");
 
 // ─── KPI tile ──────────────────────────────────────────────────────────────
-export function FlowKpi({ icon: Icon, label, value, sub, accent = "#64748b", meter, valueClass = "text-gray-900" }) {
+export function FlowKpi({ icon: Icon, label, value, sub, accent = "#64748b", meter, valueClass = "text-gray-900", compact = false }) {
+  if (compact) {
+    return (
+      <div className="flex min-w-0 items-center gap-2.5 rounded-lg border border-gray-200 bg-white px-3 py-2" title={sub}>
+        {Icon && (
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md" style={{ background: `${accent}14`, color: accent }}>
+            <Icon className="h-3.5 w-3.5" />
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500">{label}</p>
+          <div className="flex items-center gap-2">
+            <p className={`text-sm font-bold tabular-nums ${valueClass}`}>{value}</p>
+            {meter != null && (
+              <div className="h-1 w-12 overflow-hidden rounded-full bg-gray-100">
+                <div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, meter))}%`, background: accent }} />
+              </div>
+            )}
+          </div>
+          {sub && <p className="truncate text-[10px] text-gray-400">{sub}</p>}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
       <span className="absolute inset-x-0 top-0 h-0.5" style={{ background: accent }} aria-hidden />
@@ -79,7 +102,7 @@ export function WeeklyFlowChart({ weeks = [], selected, onSelect, height = 260 }
     const ro = new ResizeObserver(([e]) => setWidth(Math.max(280, Math.floor(e.contentRect.width))));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [weeks.length === 0 || weeks.every((w) => !Number(w.inflow) && !Number(w.outflow))]);
 
   const geo = useMemo(() => {
     const maxIn = Math.max(0, ...weeks.map((w) => Number(w.inflow || 0)), ...weeks.map((w) => Number(w.net || 0)));
@@ -112,6 +135,15 @@ export function WeeklyFlowChart({ weeks = [], selected, onSelect, height = 260 }
     return `M${x},${from} V${to - r} Q${x},${to} ${x + r},${to} H${x + barW - r} Q${x + barW},${to} ${x + barW},${to - r} V${from} Z`;
   };
 
+  const empty = weeks.every((w) => !Number(w.inflow) && !Number(w.outflow));
+  if (empty) {
+    return (
+      <div ref={wrap} className="flex h-[140px] w-full flex-col items-center justify-center rounded-lg border border-dashed border-gray-200 text-center">
+        <p className="text-xs font-medium text-gray-500">No sale or purchase bills in these weeks</p>
+        <p className="mt-0.5 text-[11px] text-gray-400">Try another month or include drafts in the status filter.</p>
+      </div>
+    );
+  }
   const netPts = weeks.map((w, i) => [cx(i), y(Number(w.net || 0))]);
   const hw = hover != null ? weeks[hover] : null;
 
