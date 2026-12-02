@@ -905,6 +905,11 @@ export const routeMetaConfig = [
     basePath: "/finance-management/account/fund-heads",
     breadcrumbs: ["Finance Management", "Accounts", "Fund Heads"],
   },
+  // Finance Management — Cash Flow
+  {
+    basePath: "/finance-management/account/cash-flow",
+    breadcrumbs: ["Finance Management", "Accounts", "Cash Flow"],
+  },
   // Finance Management — Bank Statements
   {
     basePath: "/finance-management/account/bank-statement",

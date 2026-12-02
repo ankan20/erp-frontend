@@ -709,6 +709,11 @@ export const API_ENDPOINTS = {
       HISTORY:            "/finance/payment-voucher/history/",              // /<pvm_id> GET
       MY_APPROVAL_STATUS: "/finance/payment-voucher/my-approval-status/",   // /<pvm_id> GET
     },
+    CASH_FLOW: {
+      GET:         "/finance/cash-flow",               // GET ?month=YYYY-MM&projectCode(blank = all projects, admin)&statuses=submitted|approved|all
+      SAVE_WEEKS:  "/finance/cash-flow/weeks",         // POST { month, projectCode, weeks: [{ start, end }] }
+      RESET_WEEKS: "/finance/cash-flow/weeks/reset",   // POST { month, projectCode }
+    },
     FUND_HEAD: {
       TREE:      "/finance/fund-head/tree",          // GET ?bankCashId&includeShared&amount — heads + own / total available, canUse
       CREATE:    "/finance/fund-head/create",        // POST { projectCode, headName, parentId | bankCashId, isShared }
