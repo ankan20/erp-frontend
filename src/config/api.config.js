@@ -803,6 +803,7 @@ export const API_ENDPOINTS = {
       REF_BILLS:          "/finance/journal-entry/ref-bills",             // GET ?projectCode — unified approved bills for adjustment reference
       BULK_VALIDATE:      "/finance/journal-entry/bulk/validate",         // POST { projectCode, rows[] } — dry run
       BULK_IMPORT:        "/finance/journal-entry/bulk/import",           // POST { projectCode, rows[] } — creates valid vouchers as Draft
+      RECURRING:          "/finance/journal-entry/recurring/",            // /:id GET — source + Draft copies made from it | PUT { isRecurring, recurringDay, recurringEndDate }
     },
     JOURNAL_VOUCHERING: {
       BASE:              "/finance/journal-entry/journal-voucher",

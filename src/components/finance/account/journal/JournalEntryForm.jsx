@@ -7,7 +7,8 @@ import { z }                            from "zod";
 import { zodResolver }                  from "@hookform/resolvers/zod";
 import { toast }                        from "sonner";
 import { useRouter }                    from "next/navigation";
-import { Plus, Trash2, X, ListFilter, Link2, Unlink } from "lucide-react";
+import { Plus, Trash2, X, ListFilter, Link2, Unlink, Repeat } from "lucide-react";
+import RecurringRunsModal from "@/components/finance/account/journal/RecurringRunsModal";
 
 import SaveButton          from "@/components/common/SaveButton";
 import SaveDraftButton     from "@/components/common/SaveDraftButton";
@@ -78,6 +79,12 @@ const BLANK_CR    = { type: "CC",     accountId: null, customerRef: "" };
 const BLANK_CR_JE = { type: "Vendor", accountId: null, customerRef: "" };
 const DEFAULT_VALUES = { entryDate: "", remarks: "", drLines: [{ ...BLANK_DR }], crLine: { ...BLANK_CR } };
 
+const _periodLabel = (p) => {
+  if (!p) return "";
+  const [y, m] = p.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleString("en-IN", { month: "short", year: "numeric" });
+};
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function JournalEntryForm({ mode = "create", journalId, onAfterSubmit, onUuid, onStatus }) {
@@ -115,6 +122,13 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
   const [refBillLoading,     setRefBillLoading]     = useState(false);
   const [refBillSearch,      setRefBillSearch]      = useState("");
 
+  // Recurring (monthly Draft copies) — the source voucher carries the rule
+  const [isRecurring,        setIsRecurring]        = useState(false);
+  const [recurringDay,       setRecurringDay]       = useState("");
+  const [recurringEndDate,   setRecurringEndDate]   = useState("");
+  const [recurringSource,    setRecurringSource]    = useState(null);  // { id, voucherNo, period } on an auto-created copy
+  const [runsOpen,           setRunsOpen]           = useState(false);
+
   const {
     register, control, handleSubmit, reset, watch, setValue,
     formState: { isSubmitting },
@@ -128,6 +142,10 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
   const disabled       = isViewMode || !isEditing || isSubmitting || isSubmitted;
   const isBulkDocket   = entryMode === "bulk_docket";
   const drDisabled     = disabled || (isBulkDocket && isEditing && !isSubmitted);
+
+  // Recurring only for New Voucher, and never on a voucher the system auto-created
+  const canRecur    = entryMode === "new_voucher" && !recurringSource;
+  const watchedDate = watch("entryDate");
 
   const totalDebit  = watchedDrLines.reduce((s, l) => s + Number(l.debitAmount || 0), 0);
   const totalCredit = totalDebit;
@@ -214,6 +232,10 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
           copyLoadedToast(d.voucherNo);
           return;
         }
+        setIsRecurring(!!d.isRecurring);
+        setRecurringDay(d.recurringDay ? String(d.recurringDay) : "");
+        setRecurringEndDate(d.recurringEndDate || "");
+        setRecurringSource(d.recurringSourceId ? { id: d.recurringSourceId, voucherNo: d.recurringSourceNo, period: d.recurringPeriod } : null);
         setErpVoucherNo(d.voucherNo || "");
         const locked = d.workflowStatus && !["Draft", "Reback"].includes(d.workflowStatus);
         setIsSubmitted(locked);
@@ -262,6 +284,9 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
   );
 
   const onSave = async (v) => {
+    if (canRecur && isRecurring && recurringEndDate && v.entryDate && recurringEndDate < v.entryDate) {
+      toast.error("Recurring end date cannot be before the entry date"); return;
+    }
     for (let i = 0; i < v.drLines.length; i++) {
       const l = v.drLines[i];
       if (l.type !== "Customer" && !l.accountId) { toast.error(`Select account for Dr line ${i + 1}`); return; }
@@ -295,6 +320,11 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
       refBillType: entryMode === "adjustment" ? (refBillType || null) : null,
       refBillId:   entryMode === "adjustment" ? (refBillId   || null) : null,
       docketIds:   entryMode === "bulk_docket" ? selectedDocketIds : [],
+      ...(canRecur ? {
+        isRecurring,
+        recurringDay:     isRecurring ? Number(recurringDay || (v.entryDate ? new Date(v.entryDate).getDate() : 1)) : null,
+        recurringEndDate: isRecurring ? (recurringEndDate || null) : null,
+      } : {}),
       lines: [
         ...v.drLines.map((l, i) => _linePayload(l, i + 1, "Dr", Number(l.debitAmount || 0), 0)),
         ...crLines,
@@ -441,6 +471,84 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
             )} />
           </PMFormRow>
 
+          {/* Recurring */}
+          {canRecur && (
+            <PMFormRow label="Recurring" labelWidth="sm:w-[150px] sm:min-w-[150px]">
+              <div className="flex flex-wrap items-center gap-3 text-[12.5px]">
+                <label className={`flex items-center gap-1.5 ${disabled ? "" : "cursor-pointer"}`}>
+                  <input
+                    type="checkbox"
+                    checked={isRecurring}
+                    disabled={disabled}
+                    onChange={(e) => {
+                      setIsRecurring(e.target.checked);
+                      if (e.target.checked && !recurringDay) {
+                        setRecurringDay(String(watchedDate ? new Date(watchedDate).getDate() || 1 : new Date().getDate()));
+                      }
+                    }}
+                    className="accent-[#25507a]"
+                  />
+                  <span className="text-gray-700">Repeat every month</span>
+                </label>
+                {isRecurring && (
+                  <>
+                    <span className="text-gray-600">on day</span>
+                    <select
+                      value={recurringDay}
+                      disabled={disabled}
+                      onChange={(e) => setRecurringDay(e.target.value)}
+                      className="h-[28px] border border-gray-300 rounded px-1.5 bg-white disabled:bg-gray-50"
+                    >
+                      {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                    <span className="text-gray-600">until</span>
+                    <PMDateInput
+                      value={recurringEndDate}
+                      onChange={(e) => setRecurringEndDate(e?.target ? e.target.value : (e || ""))}
+                      disabled={disabled}
+                      className="w-[220px] shrink-0"
+                    />
+                    {!disabled && <span className="text-[11px] text-gray-400">(blank = no end)</span>}
+                  </>
+                )}
+                {mode !== "create" && journalId && isRecurring && (
+                  <button
+                    type="button"
+                    onClick={() => setRunsOpen(true)}
+                    className="flex items-center gap-1 text-[11.5px] px-2 py-0.5 rounded border border-[#25507a] text-[#25507a] hover:bg-[#25507a] hover:text-white transition"
+                  >
+                    <Repeat size={12} /> View recurring vouchers
+                  </button>
+                )}
+              </div>
+              {isRecurring && !disabled && (
+                <div className="text-[11px] text-gray-500 mt-1">
+                  A copy with the same lines and amount is created as Draft every month on this day (last day of the month if shorter). You can edit and submit each one.
+                </div>
+              )}
+            </PMFormRow>
+          )}
+          {recurringSource && (
+            <PMFormRow label="Recurring" labelWidth="sm:w-[150px] sm:min-w-[150px]">
+              <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[11.5px]">
+                  Auto-created for {_periodLabel(recurringSource.period)} from{" "}
+                  <button type="button" className="text-blue-600 hover:underline"
+                    onClick={() => router.push(`/finance-management/account/journal/${recurringSource.id}`)}>
+                    {recurringSource.voucherNo}
+                  </button>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setRunsOpen(true)}
+                  className="flex items-center gap-1 text-[11.5px] px-2 py-0.5 rounded border border-[#25507a] text-[#25507a] hover:bg-[#25507a] hover:text-white transition"
+                >
+                  <Repeat size={12} /> View all
+                </button>
+              </div>
+            </PMFormRow>
+          )}
+
           {/* Status */}
           {mode !== "create" && workflowStatus && (
             <PMFormRow label="Status" labelWidth="sm:w-[150px] sm:min-w-[150px]">
@@ -455,6 +563,14 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
 
         </div>
       </PMSection>
+
+      <RecurringRunsModal
+        entryId={journalId ? Number(journalId) : null}
+        open={runsOpen}
+        onClose={() => setRunsOpen(false)}
+        canEdit={mode !== "approver"}
+        onChanged={() => setIsRecurring(false)}
+      />
 
       {/* ── 3. JOURNAL LINES ─────────────────────────────────────────────── */}
       <PMSection title="Journal Lines:">
