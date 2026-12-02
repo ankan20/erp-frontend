@@ -602,6 +602,12 @@ export const sidebarConfig = [
             permissionKey: "fund_head",
           },
           {
+            title: "Cash Flow",
+            path: "/finance-management/account/cash-flow",
+            activePaths: ["/finance-management/account/cash-flow"],
+            permissionKey: "cash_flow",
+          },
+          {
             title: "Ledger View",
             path: "/finance-management/account/ledger",
             activePaths: ["/finance-management/account/ledger"],
