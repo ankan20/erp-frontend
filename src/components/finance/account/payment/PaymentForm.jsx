@@ -1402,6 +1402,26 @@ export default function PaymentForm({
     }
   };
 
+  // opened from Bank Statements › Map (?bankTxnId=…) → attach that DR line
+  useEffect(() => {
+    if (mode !== "create") return;
+    const id = new URLSearchParams(window.location.search).get("bankTxnId");
+    if (!id) return;
+    apiRequest({ url: `${API_ENDPOINTS.FINANCE.BANK_STATEMENT.TXN_HISTORY}${id}`, method: "GET" })
+      .then((r) => {
+        const t = r.data;
+        if (!t) return;
+        if (t.type !== "DR") { toast.error("Only a DR (outgoing) bank line can become a payment"); return; }
+        if (t.site && t.site !== projectCode) { toast.error(`This bank line belongs to site ${t.site} — switch to that project first`); return; }
+        if (!(Number(t.available) > 0)) { toast.error("This bank line is already fully mapped"); return; }
+        setValue("paymentMode", "Bank");
+        setValue("bankAcId", t.bankAccountId);
+        applyBankTxn(t);
+        toast.info("Bank line attached — now choose the bills / voucher; the payment total can't be more than the line's available amount");
+      })
+      .catch((e) => toast.error(e?.message || "Could not load the bank line"));
+  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // selected bank DR line → fill UTR + date (and the amount of an advance)
   const applyBankTxn = (t) => {
     setLinkedTxn(t);
