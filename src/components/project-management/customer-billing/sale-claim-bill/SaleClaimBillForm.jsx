@@ -34,6 +34,10 @@ import { zodDate }             from "@/lib/dateUtils";
 import { useResizableTable }   from "@/hooks/useResizableTable";
 import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
 import { AmdBadge } from "@/components/project-management/contacts/sale-order/SaleOrderAmendments";
+import FormItemsUpload from "@/components/project-management/customer-billing/bulk/FormItemsUpload";
+import { BULK_KINDS } from "@/components/project-management/customer-billing/bulk/billingBulkConfig";
+
+const ITEM_UPLOAD_COLS = BULK_KINDS.claim.itemColumns;
 
 const BILL_MODE = "sale_claim_bill";
 
@@ -704,11 +708,25 @@ export default function SaleClaimBillForm({ mode = "create", billId, onAfterSubm
     doc.save(`claim-statement-${billNo}.pdf`);
   };
 
+  // ── ITEM ROWS FROM EXCEL (fills Claim Qty / GST % of the loaded lines) ──────
+  const itemUploadLines = watchedItems.map((it, i) => ({
+    type: it?.type || "non-boq", gridSl: i + 1,
+    itemCode: it?.itemCode || "", itemDisplayCode: it?.itemDisplayCode || "", itemName: it?.itemName || "",
+    claimQty: it?.claimQty ?? "", gstPercent: it?.gstPercent ?? "",
+  }));
+  const applyItemRows = (updates) => updates.forEach(({ index, values }) =>
+    Object.entries(values).forEach(([k, v]) => setValue(`items.${index}.${k}`, v, { shouldDirty: true })));
+
   const viewTableJsx = (
       <div className="border border-[#b5b5b5]">
         {/* header row with download button */}
-        <div className="bg-[#d6e4f5] px-3 py-1.5 border-b border-[#b5b5b5] flex items-center justify-between">
-          <span className="font-bold text-[15px] text-[#1c3a5e]">Certification Statement</span>
+        <div className="bg-[#d6e4f5] px-3 py-1.5 border-b border-[#b5b5b5] flex items-center justify-between gap-2">
+          <span className="font-bold text-[15px] text-[#1c3a5e] mr-auto">Certification Statement</span>
+          {!disabled && (
+            <FormItemsUpload columns={ITEM_UPLOAD_COLS} valueKeys={["claimQty", "gstPercent"]}
+              lines={itemUploadLines} onApply={applyItemRows} fileBase="Sale_Claim_Bill"
+              hint="Select the Sale Order first — its lines are filled from the file" />
+          )}
           <button
             type="button"
             onClick={handleDownloadPdf}

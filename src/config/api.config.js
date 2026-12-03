@@ -508,6 +508,9 @@ export const API_ENDPOINTS = {
       HISTORY:            "/project-mgmt/billing/history/",                         // /:id GET
       MY_APPROVAL_STATUS: "/project-mgmt/billing/my-approval-status/",              // /:id GET
       ORDER_LOOKUP:       "/project-mgmt/billing/order-lookup",                     // GET ?erpDocNumber&projectCode&mode
+      BULK_REFERENCE:     "/project-mgmt/billing/bulk/reference",                   // GET ?projectCode&mode — sale orders, job locations
+      BULK_VALIDATE:      "/project-mgmt/billing/bulk/validate",                    // POST {projectCode, mode, rows}
+      BULK_IMPORT:        "/project-mgmt/billing/bulk/import",                      // POST {projectCode, mode, rows} → Drafts
     },
     EXTRA_WORK: {
       LIST:               "/project-mgmt/extra-work/",                              // GET ?projectCode&workflowStatus&search
@@ -536,6 +539,9 @@ export const API_ENDPOINTS = {
       MY_APPROVAL_STATUS:   "/project-mgmt/billing/my-approval-status/",            // /:id GET
       ORDER_LOOKUP:         "/project-mgmt/billing/order-lookup",                   // GET ?erpDocNumber&projectCode&mode
       CERT_BILLS_FOR_CLAIM: "/project-mgmt/billing/cert-bills-for-claim",           // GET ?claimBillId
+      BULK_REFERENCE:       "/project-mgmt/billing/bulk/reference",                 // GET ?projectCode&mode — claim bills, job locations
+      BULK_VALIDATE:        "/project-mgmt/billing/bulk/validate",                  // POST {projectCode, mode, rows}
+      BULK_IMPORT:          "/project-mgmt/billing/bulk/import",                    // POST {projectCode, mode, rows} → Drafts
     },
     UNCERTAIN_ALLOCATION: {
       SALE_ORDER_LOOKUP:  "/project-mgmt/uncertain-allocation/sale-order-lookup",   // GET ?projectCode&search
@@ -553,6 +559,9 @@ export const API_ENDPOINTS = {
       REJECT:             "/project-mgmt/uncertain-allocation/reject/",             // /:id POST
       HISTORY:            "/project-mgmt/uncertain-allocation/history/",            // /:id GET
       MY_APPROVAL_STATUS: "/project-mgmt/uncertain-allocation/my-approval-status/", // /:id GET
+      BULK_REFERENCE:     "/project-mgmt/uncertain-allocation/bulk/reference",      // GET ?projectCode — approved certified bills
+      BULK_VALIDATE:      "/project-mgmt/uncertain-allocation/bulk/validate",       // POST {projectCode, rows}
+      BULK_IMPORT:        "/project-mgmt/uncertain-allocation/bulk/import",         // POST {projectCode, rows} → Drafts
     },
     REGISTER: {
       CONCRETE: {

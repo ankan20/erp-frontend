@@ -27,6 +27,12 @@ import AmountInput         from "@/components/common/AmountInput";
 import QtyInput            from "@/components/common/QtyInput";
 import ExpandableTextField  from "@/components/common/ExpandableTextField";
 import { useColumnResize } from "@/hooks/useColumnResize";
+import FormItemsUpload from "@/components/project-management/customer-billing/bulk/FormItemsUpload";
+import { BULK_KINDS, JUSTIFICATION_COLUMNS } from "@/components/project-management/customer-billing/bulk/billingBulkConfig";
+
+// in-form upload: the line pointer + justification qtys + line remarks (one certified bill is loaded at a time)
+const ITEM_UPLOAD_COLS = BULK_KINDS.uncertified.itemColumns.filter((c) => c.key !== "certifiedBill");
+const UPLOAD_FIELD = { ...Object.fromEntries(JUSTIFICATION_COLUMNS.map((c) => [c.key, c.field])), lineRemarks: "remarks" };
 
 const UA = API_ENDPOINTS.PROJECT.UNCERTAIN_ALLOCATION;
 
@@ -484,7 +490,27 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
               <span className="text-[13px] font-semibold text-[#144664]">
                 Uncertified Statement — Item Level
               </span>
-              <span className="ml-auto text-[12px] font-semibold text-[#144664] tabular-nums">
+              {isEditing && (
+                <span className="ml-auto">
+                  <FormItemsUpload columns={ITEM_UPLOAD_COLS} valueKeys={Object.keys(UPLOAD_FIELD)}
+                    ignoreKeys={[BULK_KINDS.uncertified.itemColumns.find((c) => c.key === "certifiedBill")]}
+                    lines={lines.map((l, i) => ({
+                      type: l.itemType === "boq_item" ? "boq" : "non-boq", gridSl: l.boqSlNo ?? i + 1, typeSl: l.boqSlNo,
+                      itemCode: l.itemCode || "", itemName: l.itemName || "",
+                      ...Object.fromEntries(Object.entries(UPLOAD_FIELD).map(([k, f]) => [k, l[f] ?? ""])),
+                    }))}
+                    onApply={(updates) => setLines((prev) => prev.map((l, i) => {
+                      const u = updates.find((x) => x.index === i);
+                      if (!u) return l;
+                      const next = { ...l };
+                      Object.entries(u.values).forEach(([k, v]) => { next[UPLOAD_FIELD[k]] = v; });
+                      return next;
+                    }))}
+                    fileBase="Uncertified_Statement"
+                    hint="Select the Sale Order and Certified Bill first — their lines are filled from the file" />
+                </span>
+              )}
+              <span className={`${isEditing ? "" : "ml-auto "}text-[12px] font-semibold text-[#144664] tabular-nums`}>
                 Rows: {lines.length}
               </span>
             </div>

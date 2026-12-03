@@ -113,7 +113,10 @@ export default function Page() {
           onSearch={handleSearch}
           actions={
             access.canAdd
-              ? [{ label: "+ New Uncertified Statement", onClick: () => router.push("/project-management/customer-billing/uncertified-statement/new") }]
+              ? [
+                { label: "+ New Uncertified Statement", onClick: () => router.push("/project-management/customer-billing/uncertified-statement/new") },
+                { label: "Bulk Upload",                 onClick: () => router.push("/project-management/customer-billing/uncertified-statement/bulk-upload") },
+              ]
               : []
           }
         />
