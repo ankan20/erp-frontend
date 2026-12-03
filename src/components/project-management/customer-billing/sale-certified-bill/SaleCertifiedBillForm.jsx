@@ -34,6 +34,10 @@ import { useResizableTable } from "@/hooks/useResizableTable";
 import { zodDate } from "@/lib/dateUtils";
 import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
 import { AmdBadge } from "@/components/project-management/contacts/sale-order/SaleOrderAmendments";
+import FormItemsUpload from "@/components/project-management/customer-billing/bulk/FormItemsUpload";
+import { BULK_KINDS } from "@/components/project-management/customer-billing/bulk/billingBulkConfig";
+
+const ITEM_UPLOAD_COLS = BULK_KINDS.certified.itemColumns;
 
 const BILL_MODE = "sale_certified_bill";
 
@@ -1035,8 +1039,20 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
           {/* ── CERTIFICATION STATEMENT ──────────────────────────────────────── */}
           {(
           <div className="border border-[#b5b5b5]">
-            <div className="bg-[#d6e4f5] px-3 py-1.5 border-b border-[#b5b5b5] flex items-center justify-between">
-              <span className="font-bold text-[15px] text-[#1c3a5e]">Certification Statement</span>
+            <div className="bg-[#d6e4f5] px-3 py-1.5 border-b border-[#b5b5b5] flex items-center justify-between gap-2">
+              <span className="font-bold text-[15px] text-[#1c3a5e] mr-auto">Certification Statement</span>
+              {!disabled && (
+                <FormItemsUpload columns={ITEM_UPLOAD_COLS} valueKeys={["certifiedQty", "gstPercent"]}
+                  lines={watchedItems.map((it, i) => ({
+                    type: it?.type || "non-boq", gridSl: i + 1,
+                    itemCode: it?.itemCode || "", itemDisplayCode: it?.itemDisplayCode || "", itemName: it?.itemName || "",
+                    certifiedQty: it?.certifiedQty ?? "", gstPercent: it?.gstPercent ?? "",
+                  }))}
+                  onApply={(updates) => updates.forEach(({ index, values }) =>
+                    Object.entries(values).forEach(([k, v]) => setValue(`items.${index}.${k}`, v, { shouldDirty: true })))}
+                  fileBase="Sale_Certified_Bill"
+                  hint="Select the Claim Bill first — its lines are filled from the file" />
+              )}
               <button type="button" onClick={handleDownloadPdf}
                 className="flex items-center gap-1.5 px-3 py-1 text-[13px] bg-[#3b6ea5] text-white rounded hover:bg-[#2a5080] transition-colors">
                 <Download size={14} />Download PDF

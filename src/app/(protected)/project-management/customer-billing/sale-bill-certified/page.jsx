@@ -135,6 +135,7 @@ export default function Page() {
             access.canAdd
               ? [
                   { label: "+ New Sale Bill",   onClick: () => router.push("/project-management/customer-billing/sale-bill-certified/new") },
+                  { label: "Bulk Upload",       onClick: () => router.push("/project-management/customer-billing/sale-bill-certified/bulk-upload") },
                 ]
               : []
           }

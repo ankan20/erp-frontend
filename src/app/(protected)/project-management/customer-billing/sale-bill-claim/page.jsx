@@ -133,7 +133,10 @@ export default function Page() {
           showDateRange
           actions={
             access.canAdd
-              ? [{ label: "+ New Sale Bill", onClick: () => router.push("/project-management/customer-billing/sale-bill-claim/new") }]
+              ? [
+                { label: "+ New Sale Bill", onClick: () => router.push("/project-management/customer-billing/sale-bill-claim/new") },
+                { label: "Bulk Upload",     onClick: () => router.push("/project-management/customer-billing/sale-bill-claim/bulk-upload") },
+              ]
               : []
           }
         />

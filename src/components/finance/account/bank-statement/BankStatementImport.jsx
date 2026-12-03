@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Upload, FileSpreadsheet, FileText, Download, CheckCircle2, Loader2,
-  RefreshCw, Undo2, ExternalLink, History, Pencil, AlertTriangle, X,
+  RefreshCw, Undo2, ExternalLink, History, Pencil, AlertTriangle, X, Link2,
 } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 
@@ -12,6 +12,9 @@ import { apiRequest }    from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { formatAmount }  from "@/helper/numberFormatter";
 import { createdOnText } from "@/lib/createdOn";
+import { useRouter }     from "next/navigation";
+import DataTable         from "@/components/common/DataTable";
+import { getLocalStorage } from "@/lib/localStorage";
 import { COLUMNS, downloadStatementTemplate, downloadStatementErrors, parseStatementFile } from "./bankStatementFile";
 
 const EP = API_ENDPOINTS.FINANCE.BANK_STATEMENT;
@@ -19,8 +22,10 @@ const DOC_PATH = {
   docket:  "/finance-management/account/petty-cash/expenses-docket",
   receipt: "/finance-management/account/receipt",
   payment: "/finance-management/account/payment",
+  contra:  "/finance-management/account/contra",
 };
-const DOC_LABEL = { docket: "Docket", receipt: "Receipt", payment: "Payment", DOCKET: "Docket", RECEIPT: "Receipt", PAYMENT: "Payment" };
+const DOC_LABEL = { docket: "Docket", receipt: "Receipt", payment: "Payment", contra: "Contra",
+  DOCKET: "Docket", RECEIPT: "Receipt", PAYMENT: "Payment", CONTRA: "Contra" };
 
 const dmy = (s) => (s ? String(s).slice(0, 10).split("-").reverse().join("-") : "");
 const amt = (v) => (v ? formatAmount(v) : "");
@@ -338,14 +343,17 @@ function TransactionsTab({ account, canEdit }) {
   const [hist, setHist] = useState(null);
   const [openDesc, setOpenDesc] = useState(null);   // row id whose full description is shown
   const [edit, setEdit] = useState(null);           // { txn, site, saving }
-  const size = 50;
+  const [size, setSize] = useState(50);
+  const [mapPick, setMapPick] = useState({});   // txnId → "contra" | "payment" | "receipt" (user override)
+  const router = useRouter();
+  const currentProject = getLocalStorage("projectInfo")?.projectCode || "";
 
   const query = useMemo(() => {
     if (!account) return null;
     const q = new URLSearchParams({ bankAccountId: account.id, page, pageSize: size });
     Object.entries(f).forEach(([k, v]) => { if (v) q.set(k, v); });
     return q.toString();
-  }, [account, f, page]);
+  }, [account, f, page, size]);
   const reqKey = query ? `${query}#${reload}` : null;
   const loading = !!reqKey && res.key !== reqKey;
   const data = res.key === reqKey ? res : { list: res.list, total: res.total, totals: res.totals };
@@ -378,6 +386,121 @@ function TransactionsTab({ account, canEdit }) {
   const set = (k, v) => { setPage(1); setF((p) => ({ ...p, [k]: v })); };
   const inp = "h-8 text-[12.5px] px-2 border border-gray-300 rounded bg-white";
   const pages = Math.max(1, Math.ceil((data.total || 0) / size));
+
+  // Map: DR line → new Payment, CR line → new Receipt, with the line already attached.
+  // A transfer with one of our own bank / cash accounts (bank↔bank, bank↔cash) → new Contra
+  // (the server suggests it in mapTo; ⇄ switches when the guess is wrong).
+  // One line can be split across several documents of ONE type.
+  const plainTarget = (t) => (t.type === "DR" ? "payment" : "receipt");
+  const mapTarget = (t) => t.mappedType || mapPick[t.id] || t.mapTo || plainTarget(t);
+  const mapBlocked = (t) => (t.mappedType && !["payment", "receipt", "contra"].includes(t.mappedType) ? t.mappedType : null);
+  const switchMap = (t) => setMapPick((p) => ({ ...p, [t.id]: mapTarget(t) === "contra" ? plainTarget(t) : "contra" }));
+  const openMap = (t) => {
+    if (t.site && t.site !== currentProject) {
+      toast.warning(`This line belongs to site ${t.site} — switch to project ${t.site} first, the ${mapTarget(t)} is made in that project`);
+      return;
+    }
+    router.push(`${DOC_PATH[mapTarget(t)]}/new?bankTxnId=${t.id}`);
+  };
+  const amtCell = (v, cls) => (v ? <span className={`tabular-nums ${cls}`}>{formatAmount(v)}</span> : "");
+  const columns = [
+    { header: "Date", accessor: "date", width: "92px", render: (t) => dmy(t.date) },
+    { header: "BY-DR", accessor: "byDr", width: "140px", render: (t) => <span className="block max-w-[140px] truncate" title={t.byDr || ""}>{t.byDr}</span> },
+    { header: "TO-CR", accessor: "toCr", width: "140px", render: (t) => <span className="block max-w-[140px] truncate" title={t.toCr || ""}>{t.toCr}</span> },
+    { header: "DR", accessor: "dr", align: "right", render: (t) => amtCell(t.dr, "text-red-700") },
+    { header: "CR", accessor: "cr", align: "right", render: (t) => amtCell(t.cr, "text-green-700") },
+    { header: "Balance", accessor: "balance", align: "right", render: (t) => (t.balance != null ? <span className="tabular-nums">{formatAmount(t.balance)}</span> : "") },
+    {
+      header: "Desc", accessor: "desc", width: "260px",
+      render: (t) => (
+        <span className={`block max-w-[260px] cursor-pointer ${openDesc === t.id ? "whitespace-normal break-all" : "truncate"}`}
+          title={openDesc === t.id ? "Click to collapse" : `${t.desc || ""}\n(click to show full text)`}
+          onClick={(e) => { e.stopPropagation(); setOpenDesc((id) => (id === t.id ? null : t.id)); }}>
+          {t.isUpi && <span className="mr-1 text-[10.5px] text-purple-700">UPI</span>}{t.desc}
+          {openDesc === t.id && t.refNo ? <span className="block text-gray-500">Ref {t.refNo}</span> : null}
+        </span>
+      ),
+    },
+    {
+      header: "Site", accessor: "site",
+      render: (t) => (
+        <span className="whitespace-nowrap">
+          {t.site || <span className="text-amber-600" title="No site: this line is not offered to dockets / receipts / payments">—</span>}
+          {canEdit && !(t.links || []).length && (
+            <button type="button" onClick={(e) => { e.stopPropagation(); setEdit({ txn: t, site: t.site || "", saving: false }); }}
+              className="ml-1.5 align-middle text-gray-400 hover:text-blue-600" title="Edit site">
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </span>
+      ),
+    },
+    {
+      header: "Status", accessor: "status",
+      render: (t) => (
+        <span>
+          <Badge s={t.status || "Unreconciled"} />
+          {(t.links || []).length > 0 && t.status !== "Reconciled" && (
+            <span className="block whitespace-nowrap text-[10.5px] text-gray-500 tabular-nums">left {formatAmount(t.remaining)}</span>
+          )}
+        </span>
+      ),
+    },
+    {
+      header: "Linked To", accessor: "mappedType",
+      render: (t) => ((t.links || []).length ? (
+        <span className="block space-y-0.5">
+          {t.links.map((l) => (
+            <a key={l.linkId} href={`${DOC_PATH[l.docType]}/${l.docId}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}
+              className="flex items-center gap-1 whitespace-nowrap text-blue-600 hover:underline" title={l.docStatus ? `Status: ${l.docStatus}` : ""}>
+              <span className="text-gray-500">{DOC_LABEL[l.docType]}</span>
+              {l.docNo || `#${l.docId}`}
+              <span className="text-gray-600 tabular-nums">· {formatAmount(l.amount)}</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          ))}
+        </span>
+      ) : <span className="text-gray-300">—</span>),
+    },
+    {
+      header: "Map", accessor: "mapTo", width: "116px", align: "center", sortable: false,
+      render: (t) => {
+        if (!(Number(t.remaining) > 0) || !t.site) return <span className="text-gray-400">-</span>;
+        const target = mapTarget(t);
+        const blocked = mapBlocked(t);
+        const contra = target === "contra";
+        return (
+          <span className="inline-flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+            <button type="button" disabled={!!blocked} onClick={() => openMap(t)}
+              title={blocked
+                ? `Already mapped to ${blocked}s — a line can't mix document types`
+                : `Create a new ${DOC_LABEL[target].toLowerCase()} for ${formatAmount(t.remaining)} from this ${t.type} line`
+                  + (contra && t.counterAccount ? ` (transfer with ${t.counterAccount.code})` : "")}
+              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11.5px] font-medium disabled:opacity-50 ${
+                contra ? "border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100"
+                  : "border-[#9cc3e0] bg-[#f0f7fd] text-[#144664] hover:bg-[#e1effa]"}`}>
+              <Link2 className="h-3.5 w-3.5" /> {DOC_LABEL[target]}
+            </button>
+            {!t.mappedType && (
+              <button type="button" onClick={() => switchMap(t)} className="px-0.5 text-gray-400 hover:text-gray-700"
+                title={contra ? `Not a transfer — make a ${plainTarget(t)} instead` : "Transfer between our own accounts — make a contra instead"}>
+                ⇄
+              </button>
+            )}
+          </span>
+        );
+      },
+    },
+    { header: "Created On", accessor: "createdTs", render: (t) => <span className="whitespace-nowrap">{createdOnText(t)}</span> },
+    {
+      header: "", accessor: "_history", width: "36px", sortable: false,
+      render: (t) => (
+        <button type="button" onClick={(e) => { e.stopPropagation(); openHistory(t.id); }} className="text-gray-400 hover:text-gray-700" title="Audit trail">
+          <History className="w-3.5 h-3.5" />
+        </button>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-2">
@@ -413,83 +536,15 @@ function TransactionsTab({ account, canEdit }) {
         );
       })()}
 
-      <div className="rounded-lg border bg-white overflow-x-auto">
-        <table className="w-full text-[12px] min-w-[1100px]">
-          <thead className="bg-gray-50 text-gray-600">
-            <tr>
-              {["Date", "BY-DR", "TO-CR", "DR", "CR", "Balance", "Desc", "Site", "Status", "Linked To", "Created On", ""].map((h, i) => (
-                <th key={i} className={`px-2 py-1.5 font-medium whitespace-nowrap ${["DR", "CR", "Balance"].includes(h) ? "text-right" : "text-left"}`}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {data.list.map((t) => {
-              const st = t.status || "Unreconciled";
-              const links = t.links || [];
-              return (
-                <tr key={t.id} className="border-t">
-                  <td className="px-2 py-1 whitespace-nowrap">{dmy(t.date)}</td>
-                  <td className="px-2 py-1 max-w-[150px] truncate" title={t.byDr || ""}>{t.byDr}</td>
-                  <td className="px-2 py-1 max-w-[150px] truncate" title={t.toCr || ""}>{t.toCr}</td>
-                  <td className="px-2 py-1 text-right tabular-nums text-red-700">{amt(t.dr)}</td>
-                  <td className="px-2 py-1 text-right tabular-nums text-green-700">{amt(t.cr)}</td>
-                  <td className="px-2 py-1 text-right tabular-nums">{t.balance != null ? formatAmount(t.balance) : ""}</td>
-                  <td className={`px-2 py-1 max-w-[260px] cursor-pointer ${openDesc === t.id ? "whitespace-normal break-all" : "truncate"}`}
-                    title={openDesc === t.id ? "Click to collapse" : `${t.desc || ""}\n(click to show full text)`}
-                    onClick={() => setOpenDesc((id) => (id === t.id ? null : t.id))}>
-                    {t.isUpi && <span className="mr-1 text-[10.5px] text-purple-700">UPI</span>}{t.desc}
-                    {openDesc === t.id && t.refNo ? <div className="text-gray-500">Ref {t.refNo}</div> : null}
-                  </td>
-                  <td className="px-2 py-1 whitespace-nowrap">
-                    {t.site || <span className="text-amber-600" title="No site: this line is not offered to petty cash dockets">—</span>}
-                    {canEdit && !links.length && (
-                      <button type="button" onClick={() => setEdit({ txn: t, site: t.site || "", saving: false })}
-                        className="ml-1.5 align-middle text-gray-400 hover:text-blue-600" title="Edit site">
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </td>
-                  <td className="px-2 py-1">
-                    <Badge s={st} />
-                    {links.length > 0 && st !== "Reconciled" && (
-                      <div className="text-[10.5px] text-gray-500 whitespace-nowrap tabular-nums">left {formatAmount(t.remaining)}</div>
-                    )}
-                  </td>
-                  <td className="px-2 py-1 whitespace-nowrap">
-                    {links.length ? (
-                      <div className="space-y-0.5">
-                        {links.map((l) => (
-                          <a key={l.linkId} href={`${DOC_PATH[l.docType]}/${l.docId}`} target="_blank" rel="noreferrer"
-                            className="flex items-center gap-1 text-blue-600 hover:underline" title={l.docStatus ? `Status: ${l.docStatus}` : ""}>
-                            <span className="text-gray-500">{DOC_LABEL[l.docType]}</span>
-                            {l.docNo || `#${l.docId}`}
-                            <span className="text-gray-600 tabular-nums">· {formatAmount(l.amount)}</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                        ))}
-                      </div>
-                    ) : <span className="text-gray-300">—</span>}
-                  </td>
-                  <td className="px-2 py-1 whitespace-nowrap">{createdOnText(t)}</td>
-                  <td className="px-2 py-1">
-                    <button type="button" onClick={() => openHistory(t.id)} className="text-gray-400 hover:text-gray-700" title="Audit trail">
-                      <History className="w-3.5 h-3.5" />
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {!data.list.length && <div className="px-3 py-6 text-center text-[12px] text-gray-500">{loading ? "Loading…" : "No transactions."}</div>}
-      </div>
-      {pages > 1 && (
-        <div className="flex items-center justify-end gap-2 text-[12px]">
-          <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="px-2 py-1 border rounded disabled:opacity-40">Prev</button>
-          <span>Page {page} / {pages}</span>
-          <button type="button" disabled={page >= pages} onClick={() => setPage((p) => p + 1)} className="px-2 py-1 border rounded disabled:opacity-40">Next</button>
-        </div>
-      )}
+      <DataTable
+        columns={columns}
+        data={data.list}
+        loading={loading}
+        showCreatedOn={false}
+        storageKey="bank-statement-transactions"
+        pagination={{ page, limit: size, total: data.total || 0, totalPages: pages }}
+        onPageChange={(p, l) => { if (l && l !== size) { setSize(l); setPage(1); } else setPage(p); }}
+      />
 
       {edit && (
         <div className="fixed inset-0 z-50 bg-black/30 flex items-center justify-center p-4" onClick={() => !edit.saving && setEdit(null)}>

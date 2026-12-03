@@ -288,6 +288,9 @@ export const API_ENDPOINTS = {
         HISTORY: "/resource/grn/history", // /:grnId GET
         GET_BY_UUID: "/resource/grn/uuid", // /:uuid GET — no auth required
         MY_APPROVAL_STATUS: "/resource/grn/my-approval-status", // /:id GET
+        BULK_REFERENCE: "/resource/grn/bulk/reference", // GET ?projectCode — categories, vendors, projects, approved POs, permissions
+        BULK_VALIDATE: "/resource/grn/bulk/validate", // POST {projectCode, grns, items}
+        BULK_IMPORT: "/resource/grn/bulk/import", // POST {projectCode, grns, items} — Draft, backfills Indent + PO
       },
       SRN: {
         GET_VENDOR_ORDERS: "/resource/srn/vendor-orders", // vendorId projectCode filters GET
@@ -505,6 +508,9 @@ export const API_ENDPOINTS = {
       HISTORY:            "/project-mgmt/billing/history/",                         // /:id GET
       MY_APPROVAL_STATUS: "/project-mgmt/billing/my-approval-status/",              // /:id GET
       ORDER_LOOKUP:       "/project-mgmt/billing/order-lookup",                     // GET ?erpDocNumber&projectCode&mode
+      BULK_REFERENCE:     "/project-mgmt/billing/bulk/reference",                   // GET ?projectCode&mode — sale orders, job locations
+      BULK_VALIDATE:      "/project-mgmt/billing/bulk/validate",                    // POST {projectCode, mode, rows}
+      BULK_IMPORT:        "/project-mgmt/billing/bulk/import",                      // POST {projectCode, mode, rows} → Drafts
     },
     EXTRA_WORK: {
       LIST:               "/project-mgmt/extra-work/",                              // GET ?projectCode&workflowStatus&search
@@ -533,6 +539,9 @@ export const API_ENDPOINTS = {
       MY_APPROVAL_STATUS:   "/project-mgmt/billing/my-approval-status/",            // /:id GET
       ORDER_LOOKUP:         "/project-mgmt/billing/order-lookup",                   // GET ?erpDocNumber&projectCode&mode
       CERT_BILLS_FOR_CLAIM: "/project-mgmt/billing/cert-bills-for-claim",           // GET ?claimBillId
+      BULK_REFERENCE:       "/project-mgmt/billing/bulk/reference",                 // GET ?projectCode&mode — claim bills, job locations
+      BULK_VALIDATE:        "/project-mgmt/billing/bulk/validate",                  // POST {projectCode, mode, rows}
+      BULK_IMPORT:          "/project-mgmt/billing/bulk/import",                    // POST {projectCode, mode, rows} → Drafts
     },
     UNCERTAIN_ALLOCATION: {
       SALE_ORDER_LOOKUP:  "/project-mgmt/uncertain-allocation/sale-order-lookup",   // GET ?projectCode&search
@@ -550,6 +559,9 @@ export const API_ENDPOINTS = {
       REJECT:             "/project-mgmt/uncertain-allocation/reject/",             // /:id POST
       HISTORY:            "/project-mgmt/uncertain-allocation/history/",            // /:id GET
       MY_APPROVAL_STATUS: "/project-mgmt/uncertain-allocation/my-approval-status/", // /:id GET
+      BULK_REFERENCE:     "/project-mgmt/uncertain-allocation/bulk/reference",      // GET ?projectCode — approved certified bills
+      BULK_VALIDATE:      "/project-mgmt/uncertain-allocation/bulk/validate",       // POST {projectCode, rows}
+      BULK_IMPORT:        "/project-mgmt/uncertain-allocation/bulk/import",         // POST {projectCode, rows} → Drafts
     },
     REGISTER: {
       CONCRETE: {
@@ -706,6 +718,11 @@ export const API_ENDPOINTS = {
       HISTORY:            "/finance/payment-voucher/history/",              // /<pvm_id> GET
       MY_APPROVAL_STATUS: "/finance/payment-voucher/my-approval-status/",   // /<pvm_id> GET
     },
+    CASH_FLOW: {
+      GET:         "/finance/cash-flow",               // GET ?month=YYYY-MM&projectCode(blank = all projects, admin)&statuses=submitted|approved|all
+      SAVE_WEEKS:  "/finance/cash-flow/weeks",         // POST { month, projectCode, weeks: [{ start, end }] }
+      RESET_WEEKS: "/finance/cash-flow/weeks/reset",   // POST { month, projectCode }
+    },
     FUND_HEAD: {
       TREE:      "/finance/fund-head/tree",          // GET ?bankCashId&includeShared&amount — heads + own / total available, canUse
       CREATE:    "/finance/fund-head/create",        // POST { projectCode, headName, parentId | bankCashId, isShared }
@@ -795,6 +812,7 @@ export const API_ENDPOINTS = {
       REF_BILLS:          "/finance/journal-entry/ref-bills",             // GET ?projectCode — unified approved bills for adjustment reference
       BULK_VALIDATE:      "/finance/journal-entry/bulk/validate",         // POST { projectCode, rows[] } — dry run
       BULK_IMPORT:        "/finance/journal-entry/bulk/import",           // POST { projectCode, rows[] } — creates valid vouchers as Draft
+      RECURRING:          "/finance/journal-entry/recurring/",            // /:id GET — source + Draft copies made from it | PUT { isRecurring, recurringDay, recurringEndDate }
     },
     JOURNAL_VOUCHERING: {
       BASE:              "/finance/journal-entry/journal-voucher",

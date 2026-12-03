@@ -259,6 +259,10 @@ export const routeMetaConfig = [
     breadcrumbs: ["Resources Management", "Materials","Goods Received Note (GRN)","List"],
   },
   {
+    basePath: "/resource-management/material/grn/bulk-upload",
+    breadcrumbs: ["Resources Management", "Materials","Goods Received Note (GRN)","Bulk Upload"],
+  },
+  {
     basePath: "/resource-management/material/grn/new",
     breadcrumbs: ["Resources Management", "Materials","Goods Received Note (GRN)","New"],
   },
@@ -900,6 +904,11 @@ export const routeMetaConfig = [
   {
     basePath: "/finance-management/account/fund-heads",
     breadcrumbs: ["Finance Management", "Accounts", "Fund Heads"],
+  },
+  // Finance Management — Cash Flow
+  {
+    basePath: "/finance-management/account/cash-flow",
+    breadcrumbs: ["Finance Management", "Accounts", "Cash Flow"],
   },
   // Finance Management — Bank Statements
   {
