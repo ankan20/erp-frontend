@@ -56,6 +56,15 @@ function buildExtraRows(data, side, onReconcile) {
         bgCls: "bg-[#fef2f2]",
       });
     }
+    if (data.stockMemo && data.stockMemo.value > 0) {
+      rows.push({
+        label: data.stockMemo.label,
+        code: "STOCK",
+        balance: data.stockMemo.value,
+        bgCls: "bg-[#fffbeb]",
+        isMemo: true,
+      });
+    }
   }
 
   if (side === "liability") {
@@ -152,6 +161,10 @@ export default function AccountingBalanceSheetPage() {
       bodyRows.push(["", "", "", ""]);
       bodyRows.push(["Difference", "", "", formatAmount(data.difference)]);
     }
+    if (data.stockMemo && data.stockMemo.value > 0) {
+      bodyRows.push(["", "", "", ""]);
+      bodyRows.push([`* ${data.stockMemo.label}`, "", "", formatAmount(data.stockMemo.value)]);
+    }
     exportPDF({
       title: "Balance Sheet",
       period, project: projectCode || "All",
@@ -174,6 +187,10 @@ export default function AccountingBalanceSheetPage() {
     if (data.difference != null && Math.abs(data.difference) > 0.01) {
       excelRows.push(["", "", "", ""]);
       excelRows.push(["Difference", "", "", data.difference]);
+    }
+    if (data.stockMemo && data.stockMemo.value > 0) {
+      excelRows.push(["", "", "", ""]);
+      excelRows.push([`* ${data.stockMemo.label}`, "", "", data.stockMemo.value]);
     }
     exportExcel({
       title: "Balance Sheet",
