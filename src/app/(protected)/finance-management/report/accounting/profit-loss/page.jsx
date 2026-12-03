@@ -241,7 +241,7 @@ export default function AccountingProfitLossPage() {
                   groups={data?.expense || []}
                   title="Expenses"
                   headerBg="#7f1d1d"
-                  grandTotal={totalIncome}
+                  grandTotal={totalExpense}
                   grandTotalLabel="Total Expenses"
                   onReconcile={onReconcile}
                   showPercent
