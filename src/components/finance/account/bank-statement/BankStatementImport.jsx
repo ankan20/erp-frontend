@@ -22,8 +22,10 @@ const DOC_PATH = {
   docket:  "/finance-management/account/petty-cash/expenses-docket",
   receipt: "/finance-management/account/receipt",
   payment: "/finance-management/account/payment",
+  contra:  "/finance-management/account/contra",
 };
-const DOC_LABEL = { docket: "Docket", receipt: "Receipt", payment: "Payment", DOCKET: "Docket", RECEIPT: "Receipt", PAYMENT: "Payment" };
+const DOC_LABEL = { docket: "Docket", receipt: "Receipt", payment: "Payment", contra: "Contra",
+  DOCKET: "Docket", RECEIPT: "Receipt", PAYMENT: "Payment", CONTRA: "Contra" };
 
 const dmy = (s) => (s ? String(s).slice(0, 10).split("-").reverse().join("-") : "");
 const amt = (v) => (v ? formatAmount(v) : "");
@@ -342,6 +344,7 @@ function TransactionsTab({ account, canEdit }) {
   const [openDesc, setOpenDesc] = useState(null);   // row id whose full description is shown
   const [edit, setEdit] = useState(null);           // { txn, site, saving }
   const [size, setSize] = useState(50);
+  const [mapPick, setMapPick] = useState({});   // txnId → "contra" | "payment" | "receipt" (user override)
   const router = useRouter();
   const currentProject = getLocalStorage("projectInfo")?.projectCode || "";
 
@@ -385,9 +388,13 @@ function TransactionsTab({ account, canEdit }) {
   const pages = Math.max(1, Math.ceil((data.total || 0) / size));
 
   // Map: DR line → new Payment, CR line → new Receipt, with the line already attached.
-  // One line can be split across several documents of ONE type (receipts, payments or dockets).
-  const mapTarget = (t) => (t.type === "DR" ? "payment" : "receipt");
-  const mapBlocked = (t) => (t.mappedType && t.mappedType !== mapTarget(t) ? t.mappedType : null);
+  // A transfer with one of our own bank / cash accounts (bank↔bank, bank↔cash) → new Contra
+  // (the server suggests it in mapTo; ⇄ switches when the guess is wrong).
+  // One line can be split across several documents of ONE type.
+  const plainTarget = (t) => (t.type === "DR" ? "payment" : "receipt");
+  const mapTarget = (t) => t.mappedType || mapPick[t.id] || t.mapTo || plainTarget(t);
+  const mapBlocked = (t) => (t.mappedType && !["payment", "receipt", "contra"].includes(t.mappedType) ? t.mappedType : null);
+  const switchMap = (t) => setMapPick((p) => ({ ...p, [t.id]: mapTarget(t) === "contra" ? plainTarget(t) : "contra" }));
   const openMap = (t) => {
     if (t.site && t.site !== currentProject) {
       toast.warning(`This line belongs to site ${t.site} — switch to project ${t.site} first, the ${mapTarget(t)} is made in that project`);
@@ -456,19 +463,32 @@ function TransactionsTab({ account, canEdit }) {
       ) : <span className="text-gray-300">—</span>),
     },
     {
-      header: "Map", accessor: "id", width: "96px", align: "center",
-      action: {
-        label: (t) => (
-          <span className="inline-flex items-center gap-1">
-            <Link2 className="h-3.5 w-3.5" /> {t.type === "DR" ? "Payment" : "Receipt"}
+      header: "Map", accessor: "mapTo", width: "116px", align: "center", sortable: false,
+      render: (t) => {
+        if (!(Number(t.remaining) > 0) || !t.site) return <span className="text-gray-400">-</span>;
+        const target = mapTarget(t);
+        const blocked = mapBlocked(t);
+        const contra = target === "contra";
+        return (
+          <span className="inline-flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+            <button type="button" disabled={!!blocked} onClick={() => openMap(t)}
+              title={blocked
+                ? `Already mapped to ${blocked}s — a line can't mix document types`
+                : `Create a new ${DOC_LABEL[target].toLowerCase()} for ${formatAmount(t.remaining)} from this ${t.type} line`
+                  + (contra && t.counterAccount ? ` (transfer with ${t.counterAccount.code})` : "")}
+              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11.5px] font-medium disabled:opacity-50 ${
+                contra ? "border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100"
+                  : "border-[#9cc3e0] bg-[#f0f7fd] text-[#144664] hover:bg-[#e1effa]"}`}>
+              <Link2 className="h-3.5 w-3.5" /> {DOC_LABEL[target]}
+            </button>
+            {!t.mappedType && (
+              <button type="button" onClick={() => switchMap(t)} className="px-0.5 text-gray-400 hover:text-gray-700"
+                title={contra ? `Not a transfer — make a ${plainTarget(t)} instead` : "Transfer between our own accounts — make a contra instead"}>
+                ⇄
+              </button>
+            )}
           </span>
-        ),
-        title: (t) => (mapBlocked(t)
-          ? `Already mapped to ${mapBlocked(t)}s — a line can't mix ${mapBlocked(t)}s and ${mapTarget(t)}s`
-          : `Create a new ${mapTarget(t)} for ${formatAmount(t.remaining)} from this ${t.type} line`),
-        hidden: (t) => !(Number(t.remaining) > 0) || !t.site,
-        disabled: (t) => !!mapBlocked(t),
-        onClick: (t) => openMap(t),
+        );
       },
     },
     { header: "Created On", accessor: "createdTs", render: (t) => <span className="whitespace-nowrap">{createdOnText(t)}</span> },

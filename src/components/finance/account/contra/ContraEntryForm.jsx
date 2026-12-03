@@ -7,7 +7,7 @@ import { z }                             from "zod";
 import { zodResolver }                   from "@hookform/resolvers/zod";
 import { toast }                         from "sonner";
 import { useRouter }                     from "next/navigation";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Landmark } from "lucide-react";
 
 import SaveButton       from "@/components/common/SaveButton";
 import SaveDraftButton  from "@/components/common/SaveDraftButton";
@@ -27,6 +27,7 @@ import { getLocalStorage } from "@/lib/localStorage";
 import { formatAmount }    from "@/helper/numberFormatter";
 import { useColumnResize } from "@/hooks/useColumnResize";
 import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
+import BankTxnPicker, { BankTxnChip, txnAvailable } from "@/components/finance/account/petty-cash/BankTxnPicker";
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
@@ -69,6 +70,10 @@ export default function ContraEntryForm({ mode = "create", contraId, onAfterSubm
   const [erpVoucherNo, setErpVoucherNo] = useState("");
   const [entryDate,    setEntryDate]    = useState("");
   const [bankCashOpts, setBankCashOpts] = useState([]);
+  // bank statement line per row (0 = Dr row ← statement CR line, 1 = Cr row ← statement DR line)
+  const [txns,   setTxns]   = useState([null, null]);
+  const [picker, setPicker] = useState(null);           // row index whose picker is open
+  const setTxn = (idx, t) => setTxns((p) => p.map((x, i) => (i === idx ? t : x)));
 
   const {
     register, control, handleSubmit, reset, watch, setValue,
@@ -129,6 +134,7 @@ export default function ContraEntryForm({ mode = "create", contraId, onAfterSubm
           copyLoadedToast(d.voucherNo);
           return;
         }
+        setTxns(sorted.length === 2 ? sorted.map((l) => l.bankTransaction || null) : [null, null]);
         setErpVoucherNo(d.voucherNo || "");
         setEntryDate(d.entryDate   || "");
         const locked = d.workflowStatus && !["Draft", "Reback"].includes(d.workflowStatus);
@@ -138,6 +144,31 @@ export default function ContraEntryForm({ mode = "create", contraId, onAfterSubm
       })
       .catch(() => toast.error("Failed to load contra entry"));
   }, [copyFromId, contraId, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Map from Bank Statements: /new?bankTxnId=<id> ────────────────────────
+  // statement CR (money in) → our Dr row; statement DR (money out) → our Cr row.
+  // The other row gets the own account named on the line (e.g. "ICICI 912"), if recognised.
+  useEffect(() => {
+    if (mode !== "create" || isCopy) return;
+    const id = new URLSearchParams(window.location.search).get("bankTxnId");
+    if (!id) return;
+    apiRequest({ url: `${API_ENDPOINTS.FINANCE.BANK_STATEMENT.TXN_HISTORY}${id}`, method: "GET" })
+      .then((r) => {
+        const t = r?.data;
+        if (!t) return;
+        const amount = txnAvailable(t);
+        const own = t.type === "CR" ? 0 : 1;
+        const other = 1 - own;
+        setValue(`lines.${own}.accountId`, t.bankAccountId);
+        if (t.counterAccount?.id) setValue(`lines.${other}.accountId`, t.counterAccount.id);
+        setValue("lines.0.debitAmount", amount, { shouldDirty: true });
+        setValue("lines.1.creditAmount", amount, { shouldDirty: true });
+        if (t.desc) setValue("remarks", t.desc);
+        setTxns(own === 0 ? [t, null] : [null, t]);
+        toast.info(`Bank ${t.type} line of ${formatAmount(t.amount)} attached — it is reconciled when you save`);
+      })
+      .catch((e) => toast.error(e?.message || "Could not load the bank line"));
+  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Save Draft ────────────────────────────────────────────────────────────
   const onSave = async (v) => {
@@ -158,6 +189,18 @@ export default function ContraEntryForm({ mode = "create", contraId, onAfterSubm
       return;
     }
 
+    for (const [i, t] of txns.entries()) {
+      if (!t) continue;
+      if (Number(t.bankAccountId) !== Number(v.lines[i].accountId)) {
+        toast.error(`The bank line on the ${i ? "Cr" : "Dr"} row belongs to ${t.bankCode} — pick it again or remove it`);
+        return;
+      }
+      if (Math.round(drAmt * 100) > Math.round(txnAvailable(t) * 100)) {
+        toast.error(`Amount ${formatAmount(drAmt)} is more than the ${formatAmount(txnAvailable(t))} left on the ${t.bankCode} bank line`);
+        return;
+      }
+    }
+
     const url    = mode === "create"
       ? API_ENDPOINTS.FINANCE.CONTRA_ENTRY.CREATE
       : `${API_ENDPOINTS.FINANCE.CONTRA_ENTRY.EDIT}${contraId}`;
@@ -174,6 +217,7 @@ export default function ContraEntryForm({ mode = "create", contraId, onAfterSubm
           openingBalance: Number(v.lines[0].openingBalance || 0),
           debitAmount:    drAmt,
           creditAmount:   0,
+          bankTxnId:      txns[0]?.id ?? "",
         },
         {
           slNo:           2,
@@ -182,6 +226,7 @@ export default function ContraEntryForm({ mode = "create", contraId, onAfterSubm
           openingBalance: Number(v.lines[1].openingBalance || 0),
           debitAmount:    0,
           creditAmount:   crAmt,
+          bankTxnId:      txns[1]?.id ?? "",
         },
       ],
     };
@@ -229,6 +274,9 @@ export default function ContraEntryForm({ mode = "create", contraId, onAfterSubm
 
   const drAccountId = Number(line0.accountId || 0);
   const crAccountId = Number(line1.accountId || 0);
+
+  const accOf = (idx) => bankCashOpts.find((a) => Number(a.id) === Number((idx === 0 ? line0 : line1).accountId));
+  const accType = (idx) => (accOf(idx)?.type || "").toUpperCase();
 
   const ROWS = [
     { idx: 0, drCr: "Dr", isDebitRow: true,  excludeId: crAccountId },
@@ -328,7 +376,10 @@ export default function ContraEntryForm({ mode = "create", contraId, onAfterSubm
                                 options={excludeId ? bankCashOpts.filter((a) => Number(a.id) !== excludeId) : bankCashOpts}
                                 value={f.value ? String(f.value) : ""}
                                 disabled={disabled}
-                                onChange={(v) => f.onChange(v ? Number(v) : null)}
+                                onChange={(v) => {
+                                  f.onChange(v ? Number(v) : null);
+                                  if (txns[idx] && Number(txns[idx].bankAccountId) !== Number(v)) setTxn(idx, null);
+                                }}
                                 placeholder="Select account…"
                                 labelKey="displayLabel"
                                 valueKey="id"
@@ -433,6 +484,54 @@ export default function ContraEntryForm({ mode = "create", contraId, onAfterSubm
               </div>
             )}
           </div>
+
+          {/* Bank statement lines — one per BANK row */}
+          {ROWS.some(({ idx }) => accType(idx) === "BANK") && (
+            <div className="border border-gray-300 rounded-sm overflow-hidden">
+              <div className={`${ACC.tableHead} px-3 py-[5px] flex items-center gap-1.5`}>
+                <Landmark className="w-3.5 h-3.5" />
+                <span className={ACC.sectionTitle}>Bank Statement</span>
+                <span className="text-[11px] font-normal opacity-80">— map the transfer to the imported statement line(s); reconciled on save</span>
+              </div>
+              <div className="grid gap-2 p-2 md:grid-cols-2">
+                {ROWS.map(({ idx, drCr }) => {
+                  if (accType(idx) !== "BANK") return null;
+                  const acc = accOf(idx);
+                  const side = drCr === "Dr" ? "CR" : "DR";
+                  return (
+                    <div key={idx} className="space-y-1">
+                      <div className="text-[11.5px] text-gray-600">
+                        <b className={drCr === "Dr" ? "text-[#c0392b]" : "text-[#1a7a3c]"}>{drCr}</b> {acc?.bankCode} —{" "}
+                        {side} line ({side === "CR" ? "money in" : "money out"})
+                      </div>
+                      {txns[idx] ? (
+                        <BankTxnChip txn={txns[idx]} total={line0.debitAmount} docType="contra" docId={contraId}
+                          onRemove={disabled ? undefined : () => setTxn(idx, null)} />
+                      ) : (
+                        <button type="button" disabled={disabled} onClick={() => setPicker(idx)}
+                          className="h-7 px-2 rounded border border-[#9cc3e0] bg-[#f0f7fd] text-[#144664] text-[12px] hover:bg-[#e1effa] disabled:opacity-50">
+                          Pick {acc?.bankCode} {side} line…
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {picker !== null && (
+            <BankTxnPicker projectCode={projectCode} bankCashId={accOf(picker)?.id} bankLabel={accOf(picker)?.bankCode}
+              docType="contra" side={picker === 0 ? "CR" : "DR"} docId={mode === "create" ? undefined : contraId}
+              selectedId={txns[picker]?.id} onClose={() => setPicker(null)}
+              onSelect={(t) => {
+                setTxn(picker, t);
+                if (!Number(line0.debitAmount)) {
+                  setValue("lines.0.debitAmount", txnAvailable(t), { shouldDirty: true });
+                  setValue("lines.1.creditAmount", txnAvailable(t), { shouldDirty: true });
+                }
+                setPicker(null);
+              }} />
+          )}
 
           {/* Action Buttons */}
           {!isViewMode && (

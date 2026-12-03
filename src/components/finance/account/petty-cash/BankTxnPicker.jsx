@@ -15,9 +15,15 @@ const DOC = {
   docket:  { side: "DR", noun: "docket",  total: "Docket total",   dir: "outgoing" },
   payment: { side: "DR", noun: "payment", total: "Payment amount", dir: "outgoing" },
   receipt: { side: "CR", noun: "receipt", total: "Receipt amount", dir: "incoming" },
+  contra:  { side: null, noun: "contra",  total: "Contra amount",  dir: "" },   // side comes from the contra row
+};
+const docSpec = (docType, side) => {
+  const d = DOC[docType] || DOC.docket;
+  const s = side || d.side || "DR";
+  return { ...d, side: s, dir: s === "CR" ? "incoming" : "outgoing" };
 };
 
-const DOC_LABEL = { docket: "Docket", receipt: "Receipt", payment: "Payment" };
+const DOC_LABEL = { docket: "Docket", receipt: "Receipt", payment: "Payment", contra: "Contra" };
 
 /** What this document may still take from the line (its own share counted back in). */
 export const txnAvailable = (t) => Number(t?.available ?? t?.remaining ?? t?.amount ?? 0);
@@ -26,7 +32,7 @@ export const txnOver = (total, t) => !!t && Math.round(Number(total || 0) * 100)
 
 /** Compact view of the mapped bank line inside the docket / receipt / payment form. */
 export function BankTxnChip({ txn, total, onRemove, docType = "docket", docId }) {
-  const d = DOC[docType] || DOC.docket;
+  const d = docSpec(docType, txn?.type);
   const side = txn.type || d.side;
   const avail = txnAvailable(txn);
   const mismatch = txnOver(total, txn);
@@ -76,8 +82,8 @@ export function BankTxnChip({ txn, total, onRemove, docType = "docket", docId })
  * docId (or legacy docketId) = record being edited, so its own line stays visible.
  */
 export default function BankTxnPicker({ projectCode, bankCashId, bankLabel, kind = "all", docType = "docket",
-  docId, docketId, selectedId, onClose, onSelect }) {
-  const d = DOC[docType] || DOC.docket;
+  docId, docketId, selectedId, onClose, onSelect, side }) {
+  const d = docSpec(docType, side);
   const isCr = d.side === "CR";
   const editingId = docId ?? docketId;
   const [list,    setList]    = useState([]);
@@ -92,6 +98,7 @@ export default function BankTxnPicker({ projectCode, bankCashId, bankLabel, kind
     setError("");
     const q = new URLSearchParams({ projectCode, bankCashId, kind: showAll ? "all" : kind });
     if (editingId) q.set(docType === "docket" ? "docketId" : "docId", editingId);
+    if (docType === "contra") q.set("type", d.side);
     if (search) q.set("search", search);
     if (range.fromDate) q.set("fromDate", range.fromDate);
     if (range.toDate) q.set("toDate", range.toDate);
