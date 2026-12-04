@@ -92,6 +92,7 @@ export default function DataTable({
   // carry `createdTs` (sent by every list API); pass false to hide it on a table where it does not fit.
   showCreatedOn = true,
   onRowClick,
+  clickAnyCell = false, // true = a click on any cell (not only the 2nd column) calls onRowClick
   storageKey,          // optional override; defaults to current pathname
   pendingDeleteIds,    // Set<number> — rows with pending delete requests get an orange dot
   summaryRow,          // { [accessor]: true } — columns to sum in a footer row; omit or {} = no footer
@@ -743,7 +744,7 @@ export default function DataTable({
                               : { row: rowIndex, col: colIndex, page: currentPage }
                           );
                           // EXISTING: colIndex 1 triggers row navigation
-                          if (colIndex === 1 && onRowClick) {
+                          if ((colIndex === 1 || clickAnyCell) && onRowClick) {
                             onRowClick(row);
                           }
                         }}

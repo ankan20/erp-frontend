@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { CircleCheck, CircleOff, Loader2, MapPin, MessageCircle, Phone, Plus, User, Users, X } from "lucide-react";
+import { CircleCheck, CircleOff, Loader2, MapPin, MessageCircle, Phone, Plus, Trash2, User, Users, X } from "lucide-react";
 import { initials, tradeCase } from "./shared";
 
 // neutral, shadcn-style inputs
@@ -32,7 +32,7 @@ function IconInput({ icon: Icon, className = "", ...props }) {
 
 /** Add / edit a gang member. `children` renders below the form (the "start a conversation" block). */
 export default function MemberFormModal({
-  open, onClose, isEdit, form, setForm, saving, onSave, skills, saveLabel, wide = false, children,
+  open, onClose, isEdit, form, setForm, saving, onSave, onDelete, skills, saveLabel, wide = false, children,
 }) {
   useEffect(() => {
     if (!open) return;
@@ -140,6 +140,12 @@ export default function MemberFormModal({
         </div>
 
         <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-zinc-100 bg-zinc-50/60">
+          {onDelete && (
+            <button type="button" onClick={onDelete}
+              className="mr-auto h-9 px-3 rounded-lg text-[13px] font-medium text-rose-600 hover:bg-rose-50 transition inline-flex items-center gap-1.5">
+              <Trash2 className="w-3.5 h-3.5" />Delete
+            </button>
+          )}
           <button onClick={onClose} className="h-9 px-4 rounded-lg text-[13px] font-medium text-zinc-600 border border-zinc-200 bg-white hover:bg-zinc-50 transition">Cancel</button>
           <button onClick={onSave} disabled={saving || !name}
             className="h-9 px-4 rounded-lg text-[13px] font-medium text-white bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 transition flex items-center gap-2">

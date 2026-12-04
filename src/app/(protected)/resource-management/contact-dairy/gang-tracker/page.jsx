@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CircleAlert, ClipboardList, Download, HardHat, Loader2, MapPin, MessageCircle, MessageSquare, MessageSquarePlus, Pencil, Phone, Plus, Trash2, Truck, Upload, UserCheck, Users, X } from "lucide-react";
+import { AlertTriangle, CircleAlert, Download, HardHat, Loader2, MapPin, MessageCircle, MessageSquare, MessageSquarePlus, Phone, Plus, Truck, Upload, UserCheck, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import DataTable from "@/components/common/DataTable";
@@ -18,7 +18,6 @@ import ConversationsPanel, { NewConversationDrawer, StepForm, emptyStep, stepPay
 import MobilizationPanel from "@/components/gang-tracker/MobilizationPanel";
 import GangFormModal, { EMPTY_GANG, gangToForm } from "@/components/gang-tracker/GangFormModal";
 import GangBulkUpload from "@/components/gang-tracker/GangBulkUpload";
-import ActionMenu from "@/components/common/ActionMenu";
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 function todayStr() {
@@ -84,6 +83,16 @@ function StatusBadge({ status }) {
       <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${STATUS_DOT[status] || "bg-gray-400"}`} />
       {status}
     </span>
+  );
+}
+
+// small borderless icon button for table rows
+function IconBtn({ icon: Icon, title, onClick }) {
+  return (
+    <button type="button" title={title} aria-label={title} onClick={onClick}
+      className="w-7 h-7 rounded-md inline-flex items-center justify-center text-gray-400 hover:text-blue-700 hover:bg-blue-50 transition-colors">
+      <Icon className="w-4 h-4" />
+    </button>
   );
 }
 
@@ -470,7 +479,7 @@ export default function GangTrackerPage() {
     contactText: m.mobile || "",
   })), [sorted]);
   const memberCols = [
-    { header: "Gang leader", accessor: "name", render: (m) => (
+    { header: "Gang leader", accessor: "name", width: "230px", render: (m) => (
       <span className="inline-flex items-center gap-2 min-w-0">
         <span className={`w-6 h-6 rounded-full ${avatarBg(m.name)} text-white flex items-center justify-center text-[10px] font-bold flex-shrink-0`}>{getInitials(m.name)}</span>
         <span className="truncate">{m.name}{m.location && <span className="text-gray-400"> · {m.location}</span>}</span>
@@ -491,16 +500,6 @@ export default function GangTrackerPage() {
       </span>
     ) : <span className="text-gray-300">No number</span> },
     { header: "Follow-up", accessor: "followup", render: (m) => <FollowupChip date={m.followup}/> },
-    { header: "", accessor: "_act", sortable: false, filterable: false, render: (m) => (
-      <span onClick={(e) => e.stopPropagation()}>
-        <ActionMenu label={`Actions for ${m.name}`} items={[
-          { label: "Conversations", icon: MessageSquare, onClick: () => showConversationsOf(m) },
-          { label: "View & follow-up", icon: ClipboardList, onClick: () => openDetail(m.id) },
-          { label: "Edit", icon: Pencil, onClick: () => openEdit(m) },
-          { label: "Delete", icon: Trash2, tone: "danger", onClick: () => deleteMember(m.id, m.name) },
-        ]} />
-      </span>
-    ) },
   ];
 
   // ── Active Gang Members table: contact status Active, with linked + communication status ──
@@ -528,14 +527,12 @@ export default function GangTrackerPage() {
     { header: "Talks & last note", accessor: "talkText", render: (m) => <TalkCell talks={m.talks} lastLog={m.last_log} onClick={() => showConversationsOf(m)}/> },
     { header: "Current", accessor: "currentText", render: (m) => <CurrentCell m={m} onOpenMob={() => setTab("mobilization")}/> },
     contactCol,
-    { header: "", accessor: "_act", sortable: false, filterable: false, render: (m) => (
-      <span onClick={(e) => e.stopPropagation()}>
-        <ActionMenu label={`Actions for ${m.name}`} items={[
-          { label: "Start conversation", icon: MessageSquarePlus, onClick: () => setStartConv({ key: Date.now(), person: { id: m.id, name: m.name }, topic: m.commStatus && m.commStatus !== TALK_SCHEDULED ? m.commStatus : "" }) },
-          { label: "Conversations", icon: MessageSquare, onClick: () => showConversationsOf(m) },
-          { label: "Gang details", icon: HardHat, onClick: () => openGangDetails(m) },
-          { label: "Edit", icon: Pencil, onClick: () => openEdit(m) },
-        ]} />
+    { header: "", accessor: "_act", width: "112px", sortable: false, filterable: false, render: (m) => (
+      <span className="flex items-center justify-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+        <IconBtn icon={MessageSquarePlus} title={`Start a conversation with ${m.name}`}
+          onClick={() => setStartConv({ key: Date.now(), person: { id: m.id, name: m.name }, topic: m.commStatus && m.commStatus !== TALK_SCHEDULED ? m.commStatus : "" })} />
+        <IconBtn icon={MessageSquare} title="Conversations" onClick={() => showConversationsOf(m)} />
+        <IconBtn icon={HardHat} title="Gang details" onClick={() => openGangDetails(m)} />
       </span>
     ) },
   ];
@@ -590,7 +587,7 @@ export default function GangTrackerPage() {
               <span className="ml-auto text-[11px] text-gray-400">Set Contact status to Active in the Gang List to add someone here</span>
             </div>
             <div className="p-3">
-              <DataTable columns={activeCols} data={activeRows} storageKey="gang-tracker-active" onRowClick={openEdit} loading={loading} />
+              <DataTable columns={activeCols} data={activeRows} storageKey="gang-tracker-active" onRowClick={openEdit} clickAnyCell loading={loading} />
             </div>
           </div>
         </>)}
@@ -662,7 +659,7 @@ export default function GangTrackerPage() {
             </div>
           ) : (
             <div className="p-3">
-              <DataTable columns={memberCols} data={memberRows} storageKey="gang-tracker-members" onRowClick={openEdit} loading={loading} />
+              <DataTable columns={memberCols} data={memberRows} storageKey="gang-tracker-members" onRowClick={openEdit} clickAnyCell loading={loading} />
             </div>
           )}
         </div>
@@ -672,6 +669,7 @@ export default function GangTrackerPage() {
       {/* Add / Edit modal */}
       <MemberFormModal open={memberModal} onClose={() => setMemberModal(false)} isEdit={!!editId}
         form={form} setForm={setForm} saving={saving} onSave={saveMember} skills={formTrades}
+        onDelete={editId ? () => { setMemberModal(false); deleteMember(editId, form.name); } : undefined}
         wide={!editId && withConv} saveLabel={editId ? "Save changes" : withConv ? "Save & start conversation" : "Save member"}>
         {!editId && (
           <div className={`rounded-lg border transition-colors ${withConv ? "border-zinc-300 bg-zinc-50/70" : "border-zinc-200 bg-white hover:bg-zinc-50/60"}`}>
