@@ -12,7 +12,7 @@ import { getPageActions } from "@/components/common/PageActionButtons";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import MemberFormModal from "@/components/gang-tracker/MemberFormModal";
-import { mergeTrades } from "@/components/gang-tracker/shared";
+import { mergeTrades, sameTrade } from "@/components/gang-tracker/shared";
 import ProjectPicker, { refreshGangProjects } from "@/components/gang-tracker/ProjectPicker";
 import ConversationsPanel, { NewConversationDrawer, StepForm, emptyStep, stepPayload } from "@/components/gang-tracker/ConversationsPanel";
 import MobilizationPanel from "@/components/gang-tracker/MobilizationPanel";
@@ -338,14 +338,16 @@ export default function GangTrackerPage() {
     if (!form.name.trim()) return toast.error("Name is required.");
     const startConv = !editId && withConv;
     if (startConv && !convHead.topic.trim()) return toast.error("Enter the conversation topic / agenda.");
+    // a trade typed in another spelling of one already in the list → use the listed one
+    const payload = { ...form, skill: sameTrade(form.skill, formTrades) || form.skill };
     setSaving(true);
     try {
       if (editId) {
-        await apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.UPDATE + editId, method: "PUT", data: form });
+        await apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.UPDATE + editId, method: "PUT", data: payload });
       } else {
         // member + first talk are saved together (the backend links the talk to the new member)
         const { person: _unused, ...step } = stepPayload(convStep);
-        const data = startConv ? { ...form, conversation: { ...convHead, ...step } } : form;
+        const data = startConv ? { ...payload, conversation: { ...convHead, ...step } } : payload;
         const r = await apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.CREATE, method: "POST", data });
         toast.success(r?.message || "Member created");
         if (startConv) { setConvReload((n) => n + 1); refreshGangProjects(); }

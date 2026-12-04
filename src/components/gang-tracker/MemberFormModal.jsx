@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { CircleCheck, CircleOff, Loader2, MapPin, MessageCircle, Phone, Plus, Trash2, User, Users, X } from "lucide-react";
-import { initials, tradeCase } from "./shared";
+import { initials, sameTrade, tradeCase, tradeKey } from "./shared";
 
 // neutral, shadcn-style inputs
 const field =
@@ -49,6 +49,9 @@ export default function MemberFormModal({
   const presets = skills.filter((s) => s !== "Other");
   const isOther = !presets.includes(form.skill);
   const otherText = isOther && form.skill !== "Other" ? form.skill || "" : "";
+  // a typed trade that is already in the list (another spelling) is not added again — the existing one is used
+  const dupOf = otherText ? sameTrade(otherText, presets) : undefined;
+  const onChip = (s) => tradeKey(form.skill) === tradeKey(s);
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-zinc-950/40 backdrop-blur-[2px] p-4"
@@ -79,18 +82,26 @@ export default function MemberFormModal({
             <Label>Trade</Label>
             <div className="flex flex-wrap gap-1.5">
               {presets.map((s) => (
-                <button key={s} type="button" onClick={() => set("skill")(s)} className={chip(form.skill === s)}>{s}</button>
+                <button key={s} type="button" onClick={() => set("skill")(s)} className={chip(onChip(s))}>{s}</button>
               ))}
-              <button type="button" onClick={() => set("skill")(otherText || "Other")} className={chip(isOther)}>
+              <button type="button" onClick={() => set("skill")(otherText || "Other")} className={chip(isOther && !dupOf)}>
                 <Plus className="w-3 h-3" />Add trade
               </button>
             </div>
             {isOther && (
               <>
                 <input autoFocus value={otherText} onChange={(e) => set("skill")(tradeCase(e.target.value) || "Other")} maxLength={100}
-                  onBlur={() => set("skill")(tradeCase(otherText).trim() || "Other")}
-                  placeholder="New trade — e.g. Tile fixer, Crane operator" className={`${field} px-2.5 mt-2`} />
-                <p className="mt-1 text-[11px] text-zinc-400">Saved as typed with the first letter capital, and offered as a chip next time.</p>
+                  onBlur={() => set("skill")(dupOf || tradeCase(otherText).trim() || "Other")}
+                  onKeyDown={(e) => { if (e.key === "Enter" && dupOf) { e.preventDefault(); set("skill")(dupOf); } }}
+                  placeholder="New trade — e.g. Tile fixer, Crane operator"
+                  className={`${field} px-2.5 mt-2 ${dupOf ? "border-amber-300 focus:border-amber-400 focus:ring-amber-500/15" : ""}`} />
+                {dupOf ? (
+                  <p className="mt-1 text-[11px] text-amber-700">
+                    Already in the list as <b>{dupOf}</b> — that one is used, a second copy is not added.
+                  </p>
+                ) : (
+                  <p className="mt-1 text-[11px] text-zinc-400">Saved as typed with the first letter capital, and offered as a chip next time.</p>
+                )}
               </>
             )}
           </div>
