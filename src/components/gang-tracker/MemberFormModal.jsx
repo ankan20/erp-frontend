@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { CalendarDays, HardHat, Loader2, MapPin, MessageCircle, Phone, User, X } from "lucide-react";
+import { CalendarDays, CircleCheck, CircleOff, HardHat, Loader2, MapPin, MessageCircle, Phone, User, Users, X } from "lucide-react";
 import { addDays, initials, todayStr } from "./shared";
 
 // how the talk with this person stands; mobilising / deployed comes from Gang Mobilization
@@ -21,7 +21,7 @@ const chip = (on) =>
 
 function Label({ children, required, aside }) {
   return (
-    <div className="flex items-center gap-1 mb-1">
+    <div className="flex items-center gap-1 mb-1 h-4">
       <label className="text-[11px] font-medium text-zinc-500">{children}{required && <span className="text-rose-500"> *</span>}</label>
       {aside && <span className="ml-auto">{aside}</span>}
     </div>
@@ -117,6 +117,29 @@ export default function MemberFormModal({
                   <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />{s.v}
                 </button>
               ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label aside={form.gangActive && <span className="text-[10px] text-emerald-600">shows in Active Gangs</span>}>Gang</Label>
+              <div className="inline-flex w-full h-9 p-0.5 rounded-lg border border-zinc-200 bg-zinc-50">
+                {[[true, "Active", CircleCheck, "text-emerald-600"], [false, "Inactive", CircleOff, "text-zinc-500"]].map(([v, l, Icon, tint]) => {
+                  const on = !!form.gangActive === v;
+                  return (
+                    <button key={l} type="button" onClick={() => setForm((f) => ({ ...f, gangActive: v }))}
+                      className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-md text-xs font-medium transition ${
+                        on ? "bg-white shadow-sm ring-1 ring-zinc-200 text-zinc-900" : "text-zinc-500 hover:text-zinc-800"}`}>
+                      <Icon className={`w-3.5 h-3.5 ${on ? tint : ""}`} />{l}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div>
+              <Label>No. of people can provide</Label>
+              <IconInput icon={Users} type="number" min={0} step={1} inputMode="numeric"
+                value={form.capacity ?? ""} onChange={set("capacity")} placeholder="e.g. 25" />
             </div>
           </div>
 

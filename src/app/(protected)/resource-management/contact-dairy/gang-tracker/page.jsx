@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, CircleAlert, ClipboardList, Download, HardHat, Loader2, MapPin, MessageCircle, MessageSquare, Pencil, Phone, Plus, Trash2, Truck, Upload, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
+import DataTable from "@/components/common/DataTable";
 import HeaderWrapper from "@/components/layout/HeaderWrapper";
 import PageHeader from "@/components/layout/PageHeader";
 import { getPageActions } from "@/components/common/PageActionButtons";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
-import { createdOnText } from "@/lib/createdOn";
 import MemberFormModal from "@/components/gang-tracker/MemberFormModal";
 import ProjectPicker, { refreshGangProjects } from "@/components/gang-tracker/ProjectPicker";
 import ConversationsPanel, { StepForm, emptyStep, stepPayload } from "@/components/gang-tracker/ConversationsPanel";
@@ -66,7 +66,7 @@ function currentOf(m) {
 }
 
 const STATIC_SKILLS = ["Electrician","Plumber","Welder","Mason","Carpenter","Painter","Helper","Supervisor","Driver","Fitter","Scaffolder","Other"];
-const EMPTY_FORM = { name:"", skill:"Electrician", mobile:"", whatsapp:"", location:"", status:"Interested", site:"", followup:"", notes:"" };
+const EMPTY_FORM = { name:"", skill:"Electrician", mobile:"", whatsapp:"", location:"", status:"Interested", site:"", followup:"", notes:"", gangActive:false, capacity:"" };
 
 // ─── sub-components ──────────────────────────────────────────────────────────
 function StatusBadge({ status }) {
@@ -200,8 +200,6 @@ export default function GangTrackerPage() {
   const [filterStatus, setFilterStatus] = useState("");
   const [filterSkill, setFilterSkill]   = useState("");
   const [filterCurrent, setFilterCurrent] = useState("");
-  const [sortKey, setSortKey]           = useState("name");
-  const [sortAsc, setSortAsc]           = useState(true);
 
   const [memberModal, setMemberModal] = useState(false);
   const [editId, setEditId]           = useState(null);
@@ -270,29 +268,16 @@ export default function GangTrackerPage() {
   }, []);
 
   // ── derived ────────────────────────────────────────────────────────────────
-  const sorted = useMemo(() => {
-    return members.filter((m) => !filterCurrent || currentOf(m) === filterCurrent).sort((a, b) => {
-      if (sortKey === "current") {
-        const d = CURRENT_ORDER.indexOf(currentOf(a)) - CURRENT_ORDER.indexOf(currentOf(b));
-        return sortAsc ? d : -d;
-      }
-      const va = sortKey === "followup" ? (a.followup || "zzz") : (a[sortKey] ?? "");
-      const vb = sortKey === "followup" ? (b.followup || "zzz") : (b[sortKey] ?? "");
-      if (va < vb) return sortAsc ? -1 : 1;
-      if (va > vb) return sortAsc ? 1 : -1;
-      return 0;
-    });
-  }, [members, sortKey, sortAsc, filterCurrent]);
+  // filters above the table; sorting is done by the DataTable itself
+  const sorted = useMemo(
+    () => members.filter((m) => !filterCurrent || currentOf(m) === filterCurrent),
+    [members, filterCurrent],
+  );
 
   const today  = todayStr();
   const counts  = useMemo(() => members.reduce((a, m) => { a[m.status] = (a[m.status]||0)+1; return a; }, {}), [members]);
   const overdue = useMemo(() => members.filter((m) => m.followup && m.followup < today && m.status !== "Inactive").length, [members, today]);
   const currentCounts = useMemo(() => members.reduce((a, m) => { const c = currentOf(m); a[c] = (a[c] || 0) + 1; return a; }, {}), [members]);
-
-  function toggleSort(key) {
-    if (sortKey === key) setSortAsc((v) => !v);
-    else { setSortKey(key); setSortAsc(true); }
-  }
 
   // ── add/edit ───────────────────────────────────────────────────────────────
   function openAdd() {
@@ -303,7 +288,8 @@ export default function GangTrackerPage() {
   function openEdit(m) {
     setEditId(m.id);
     setForm({ name: m.name, skill: m.skill||"Electrician", mobile: m.mobile, whatsapp: m.whatsapp||"",
-      location: m.location||"", status: m.status, site: m.site||"", followup: m.followup||"", notes: m.notes||"" });
+      location: m.location||"", status: m.status, site: m.site||"", followup: m.followup||"", notes: m.notes||"",
+      gangActive: !!m.gangActive, capacity: m.capacity ?? "" });
     setMemberModal(true);
   }
 
@@ -326,6 +312,7 @@ export default function GangTrackerPage() {
       setMemberModal(false);
       fetchMembers();
       fetchPeople();
+      setMobReload((n) => n + 1);   // Active Gangs follows the member's Active switch
     } catch (e) {
       toast.error(e.message);
     }
@@ -392,12 +379,50 @@ export default function GangTrackerPage() {
   const detailMember = members.find((m) => m.id === detailId) || (extraMember?.id === detailId ? extraMember : undefined);
   const actions = getPageActions({ router });
 
-  const SortTh = ({ label, col }) => (
-    <th onClick={() => toggleSort(col)}
-      className="px-4 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap cursor-pointer select-none hover:text-gray-700 transition-colors">
-      {label} {sortKey === col ? (sortAsc ? "↑" : "↓") : ""}
-    </th>
-  );
+
+  // ── Gang List table (common DataTable: sort, column filters, paging, Created On) ──
+  const memberRows = useMemo(() => sorted.map((m) => ({
+    ...m,
+    gangText: m.gangActive ? "Active" : "Inactive",
+    currentText: currentOf(m),
+    contactText: m.mobile || "",
+    talkText: m.talks?.open ? `${m.talks.status} · ${m.talks.topic}` : (m.last_log?.note || ""),
+  })), [sorted]);
+  const memberCols = [
+    { header: "Gang leader", accessor: "name", render: (m) => (
+      <span className="inline-flex items-center gap-2 min-w-0">
+        <span className={`w-6 h-6 rounded-full ${avatarBg(m.name)} text-white flex items-center justify-center text-[10px] font-bold flex-shrink-0`}>{getInitials(m.name)}</span>
+        <span className="truncate">{m.name}{m.location && <span className="text-gray-400"> · {m.location}</span>}</span>
+      </span>
+    ) },
+    { header: "Skill", accessor: "skill" },
+    { header: "Gang", accessor: "gangText", render: (m) => (
+      <span className={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border font-medium ${m.gangActive ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-gray-50 text-gray-500 border-gray-200"}`}>
+        <span className={`w-1.5 h-1.5 rounded-full ${m.gangActive ? "bg-emerald-500" : "bg-gray-400"}`}/>{m.gangText}
+      </span>
+    ) },
+    { header: "No. of people", accessor: "capacity", align: "right" },
+    { header: "Status", accessor: "status", render: (m) => <StatusBadge status={m.status}/> },
+    { header: "Current", accessor: "currentText", render: (m) => <CurrentCell m={m} onOpenMob={() => setTab("mobilization")}/> },
+    { header: "Contact", accessor: "contactText", render: (m) => m.mobile ? (
+      <span className="inline-flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+        <a href={`tel:${m.mobile}`} className="text-blue-600 hover:underline inline-flex items-center gap-1"><Phone className="w-3 h-3"/>{m.mobile}</a>
+        <a href={`https://wa.me/${(m.whatsapp||m.mobile).replace(/\D/g,"")}`} target="_blank" rel="noreferrer" title="WhatsApp" className="text-emerald-600 hover:text-emerald-800"><MessageCircle className="w-3.5 h-3.5"/></a>
+      </span>
+    ) : <span className="text-gray-300">No number</span> },
+    { header: "Follow-up", accessor: "followup", render: (m) => <FollowupChip date={m.followup}/> },
+    { header: "Talks & last note", accessor: "talkText", render: (m) => <TalkCell talks={m.talks} lastLog={m.last_log} onClick={() => showConversationsOf(m)}/> },
+    { header: "", accessor: "_act", sortable: false, filterable: false, render: (m) => (
+      <span onClick={(e) => e.stopPropagation()}>
+        <ActionMenu label={`Actions for ${m.name}`} items={[
+          { label: "Conversations", icon: MessageSquare, onClick: () => showConversationsOf(m) },
+          { label: "View & follow-up", icon: ClipboardList, onClick: () => openDetail(m.id) },
+          { label: "Edit", icon: Pencil, onClick: () => openEdit(m) },
+          { label: "Delete", icon: Trash2, tone: "danger", onClick: () => deleteMember(m.id, m.name) },
+        ]} />
+      </span>
+    ) },
+  ];
 
   return (
     <HeaderWrapper>
@@ -497,90 +522,14 @@ export default function GangTrackerPage() {
             <span className="text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full font-medium">{sorted.length}</span>
           </div>
 
-          {loading ? (
+          {loading && !members.length ? (
             <div className="flex items-center justify-center py-20 text-gray-400 gap-2">
               <Loader2 className="animate-spin w-5 h-5"/> Loading…
             </div>
-          ) : sorted.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 text-gray-400 gap-2">
-              <Users className="w-10 h-10 text-gray-300" strokeWidth={1.5}/>
-              <p className="text-sm font-medium">No gang leaders found</p>
-              <p className="text-xs text-gray-300">Try adjusting your filters or add a new member</p>
-            </div>
           ) : (
-            <>
-            <div className="overflow-auto max-h-[calc(100vh-390px)] min-h-[220px]">
-              <table className="w-full text-sm">
-                <thead className="sticky top-0 z-10 bg-gray-50 shadow-[0_1px_0_#f3f4f6]">
-                  <tr className="bg-gray-50 border-b border-gray-100 text-left">
-                    <SortTh label="Gang leader" col="name"/>
-                    <SortTh label="Skill"     col="skill"/>
-                    <SortTh label="Status"    col="status"/>
-                    <SortTh label="Current"   col="current"/>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wide">Contact</th>
-                    <SortTh label="Follow-up" col="followup"/>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wide">Talks &amp; last note</th>
-                    <SortTh label="Created On" col="createdTs"/>
-                    <th className="px-4 py-3"/>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {sorted.map((m) => {
-                    const lastLog = m.last_log;
-                    return (
-                      <tr key={m.id} className="hover:bg-blue-50/60 transition-colors group">
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-3">
-                            <div className={`w-9 h-9 rounded-full ${avatarBg(m.name)} text-white flex items-center justify-center text-xs font-bold flex-shrink-0`}>
-                              {getInitials(m.name)}
-                            </div>
-                            <div>
-                              <p className="font-semibold text-gray-800 text-xs group-hover:text-blue-700 transition-colors">{m.name}</p>
-                              <p className="text-[11px] text-gray-400">{m.location || "—"}</p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-medium">{m.skill || "—"}</span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <StatusBadge status={m.status}/>
-                          {m.site && <p className="text-[10px] text-gray-400 mt-1 inline-flex items-center gap-0.5"><MapPin className="w-2.5 h-2.5"/>{m.site}</p>}
-                        </td>
-                        <td className="px-4 py-3"><CurrentCell m={m} onOpenMob={() => setTab("mobilization")}/></td>
-                        <td className="px-4 py-3">
-                          {m.mobile
-                            ? <a href={`tel:${m.mobile}`} className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1"><Phone className="w-3 h-3"/>{m.mobile}</a>
-                            : <span className="text-xs text-gray-300">No number</span>}
-                          {(m.whatsapp || m.mobile) && (
-                            <a href={`https://wa.me/${(m.whatsapp||m.mobile).replace(/\D/g,"")}`} target="_blank" rel="noreferrer"
-                              className="text-xs text-emerald-600 hover:text-emerald-800 flex items-center gap-1"><MessageCircle className="w-3 h-3"/>WhatsApp</a>
-                          )}
-                        </td>
-                        <td className="px-4 py-3"><FollowupChip date={m.followup}/></td>
-                        <td className="px-4 py-3"><TalkCell talks={m.talks} lastLog={lastLog} onClick={() => showConversationsOf(m)}/></td>
-                        <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{createdOnText(m)}</td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-1.5 justify-end">
-                            <ActionMenu label={`Actions for ${m.name}`} items={[
-                              { label: "Conversations", icon: MessageSquare, onClick: () => showConversationsOf(m) },
-                              { label: "View & follow-up", icon: ClipboardList, onClick: () => openDetail(m.id) },
-                              { label: "Edit", icon: Pencil, onClick: () => openEdit(m) },
-                              { label: "Delete", icon: Trash2, tone: "danger", onClick: () => deleteMember(m.id, m.name) },
-                            ]} />
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="p-3">
+              <DataTable columns={memberCols} data={memberRows} storageKey="gang-tracker-members" onRowClick={openEdit} loading={loading} />
             </div>
-            <div className="px-4 py-2 border-t border-gray-100 bg-gray-50 text-xs text-gray-400">
-              Showing {sorted.length} gang leader{sorted.length !== 1 ? "s" : ""}
-              {(search || filterStatus || filterSkill || filterCurrent) && " (filtered)"}
-            </div>
-            </>
           )}
         </div>
         </>)}

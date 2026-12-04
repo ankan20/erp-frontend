@@ -34,7 +34,7 @@ export default function GangListPanel({ reloadKey = 0, onOpenMobilization, onCha
     setLoading(true);
     try {
       const r = await apiRequest({ url: EP.GANGS });
-      setRows((r?.data || []).filter((g) => g.mobilizations > 0));
+      setRows((r?.data || []).filter((g) => g.mobilizations > 0 || g.memberActive));
       setError("");
     } catch (e) {
       setError(e?.message || "The gang list could not be loaded.");
@@ -167,7 +167,7 @@ export default function GangListPanel({ reloadKey = 0, onOpenMobilization, onCha
           <div className="bg-white rounded-xl border border-gray-200 flex flex-col items-center justify-center py-20 text-gray-400 gap-2">
             <HardHat className="w-10 h-10 text-gray-300" strokeWidth={1.5} />
             <p className="text-sm font-medium">No active gangs</p>
-            <p className="text-xs text-gray-400">A gang appears here once it is mobilised against a requirement.</p>
+            <p className="text-xs text-gray-400">A gang appears here once it is mobilised, or marked Active in the Gang List.</p>
           </div>
         ) : (<>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2">

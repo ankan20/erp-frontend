@@ -100,8 +100,9 @@ export default function Page() {
     { header: "Sl. no",     accessor: "sl",             width: "60px"  },
     { header: "Voucher No", accessor: "voucherNo",      width: "130px" },
     { header: "Date",       accessor: "date",           width: "110px" },
-    { header: "Debit From", accessor: "debitFrom",      width: "200px" },
-    { header: "Credit To",  accessor: "creditTo",       width: "200px" },
+    // money moves from the Cr account to the Dr account
+    { header: "From (Cr)", accessor: "creditTo",       width: "200px" },
+    { header: "To (Dr)",   accessor: "debitFrom",      width: "200px" },
     { header: "Amount",     accessor: "amount",         width: "120px", align: "right" },
     { header: "Status",     accessor: "workflowStatus", width: "120px" },
   ];

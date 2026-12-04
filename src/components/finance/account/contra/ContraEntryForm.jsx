@@ -165,6 +165,7 @@ export default function ContraEntryForm({ mode = "create", contraId, onAfterSubm
         setValue("lines.1.creditAmount", amount, { shouldDirty: true });
         if (t.desc) setValue("remarks", t.desc);
         setTxns(own === 0 ? [t, null] : [null, t]);
+        if (t.date) setEntryDate(t.date);      // contra is dated on the bank line
         toast.info(`Bank ${t.type} line of ${formatAmount(t.amount)} attached — it is reconciled when you save`);
       })
       .catch((e) => toast.error(e?.message || "Could not load the bank line"));
@@ -305,7 +306,7 @@ export default function ContraEntryForm({ mode = "create", contraId, onAfterSubm
               <PMInput value={erpVoucherNo || "[Auto]"} disabled readOnly />
             </PMFormRow>
             <PMFormRow label="Entry Date" labelWidth="sm:w-[130px] sm:min-w-[130px]">
-              <PMInput value={entryDate || "[Auto - Today]"} disabled readOnly />
+              <PMInput value={entryDate || "[Auto - Today / bank line date]"} disabled readOnly title="Taken from the linked bank statement line; today when none is linked" />
             </PMFormRow>
           </PMSection>
 
@@ -525,6 +526,9 @@ export default function ContraEntryForm({ mode = "create", contraId, onAfterSubm
               selectedId={txns[picker]?.id} onClose={() => setPicker(null)}
               onSelect={(t) => {
                 setTxn(picker, t);
+                const other = txns[1 - picker];
+                const d = [t.date, other?.date].filter(Boolean).sort()[0];
+                if (d) setEntryDate(d);           // earliest bank line date
                 if (!Number(line0.debitAmount)) {
                   setValue("lines.0.debitAmount", txnAvailable(t), { shouldDirty: true });
                   setValue("lines.1.creditAmount", txnAvailable(t), { shouldDirty: true });
