@@ -34,7 +34,7 @@ async function downloadTemplate() {
     ["Name", "Required. The gang leader's name."],
     ["Mobile / WhatsApp", "Optional, 10 digits (spaces and +91 are fine)."],
     ["Skill / Location / Notes", "Optional."],
-    ["Status", "Interested, Talking or Inactive. Blank = Interested."],
+    ["Status", "Linked status: Interested or Not interested. Blank = Interested."],
     ["Duplicates", "A name or mobile already in the gang list is skipped, not added twice."],
   ]), "Instructions");
   XLSX.writeFile(wb, "Gang_List_Upload_Template.xlsx");

@@ -496,7 +496,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
                 </p>
               )}
             </div>
-            {onOpenGangs && <button onClick={onOpenGangs} className={ghostBtn} title="Active Gangs"><HardHat className="w-3.5 h-3.5" /><span className="hidden xl:inline">Active Gangs</span></button>}
+            {onOpenGangs && <button onClick={onOpenGangs} className={ghostBtn} title="Active Gang Members"><HardHat className="w-3.5 h-3.5" /><span className="hidden xl:inline">Active Gang Members</span></button>}
             <button onClick={exportCSV} disabled={!view.length} className={ghostBtn} title="Export CSV"><Download className="w-3.5 h-3.5" /><span className="hidden xl:inline">Export</span></button>
             <button onClick={() => window.print()} className={ghostBtn} title="Print"><Printer className="w-3.5 h-3.5" /></button>
             <button onClick={() => openAssign()} className={ghostBtn}><Truck className="w-3.5 h-3.5" /> Mobilize Gang</button>

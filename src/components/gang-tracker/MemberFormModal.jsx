@@ -1,15 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { CalendarDays, CircleCheck, CircleOff, Loader2, MapPin, MessageCircle, Phone, Plus, User, Users, X } from "lucide-react";
-import { addDays, initials, todayStr, tradeCase } from "./shared";
-
-// how the talk with this person stands; mobilising / deployed comes from Gang Mobilization
-const STATUSES = [
-  { v: "Interested", dot: "bg-emerald-500" },
-  { v: "Talking",    dot: "bg-amber-500" },
-  { v: "Inactive",   dot: "bg-zinc-400" },
-];
+import { CircleCheck, CircleOff, Loader2, MapPin, MessageCircle, Phone, Plus, User, Users, X } from "lucide-react";
+import { initials, tradeCase } from "./shared";
 
 // neutral, shadcn-style inputs
 const field =
@@ -69,7 +62,7 @@ export default function MemberFormModal({
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-semibold text-zinc-900 truncate">{isEdit ? "Edit member" : "Add gang member"}</h2>
-            <p className="text-[11px] text-zinc-500 truncate">{[name, form.skill, form.status].filter(Boolean).join(" · ") || "Only the name is required"}</p>
+            <p className="text-[11px] text-zinc-500 truncate">{[name, form.skill, form.gangActive ? "Active" : "Inactive"].filter(Boolean).join(" · ") || "Only the name is required"}</p>
           </div>
           <button onClick={onClose} className="w-7 h-7 rounded-md flex items-center justify-center text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 transition" title="Close (Esc)">
             <X className="w-4 h-4" />
@@ -115,20 +108,9 @@ export default function MemberFormModal({
             </div>
           </div>
 
-          <div>
-            <Label>Status</Label>
-            <div className="flex flex-wrap gap-1.5">
-              {STATUSES.map((s) => (
-                <button key={s.v} type="button" onClick={() => set("status")(s.v)} className={chip(form.status === s.v)}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />{s.v}
-                </button>
-              ))}
-            </div>
-          </div>
-
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label aside={form.gangActive && <span className="text-[10px] text-emerald-600">shows in Active Gangs</span>}>Gang</Label>
+              <Label aside={form.gangActive && <span className="text-[10px] text-emerald-600">goes to Active Gang Members</span>}>Contact status</Label>
               <div className="inline-flex w-full h-9 p-0.5 rounded-lg border border-zinc-200 bg-zinc-50">
                 {[[true, "Active", CircleCheck, "text-emerald-600"], [false, "Inactive", CircleOff, "text-zinc-500"]].map(([v, l, Icon, tint]) => {
                   const on = !!form.gangActive === v;
@@ -149,23 +131,9 @@ export default function MemberFormModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label>Location</Label>
-              <IconInput icon={MapPin} value={form.location || ""} onChange={set("location")} placeholder="Town" />
-            </div>
-            <div>
-              <Label aside={
-                <span className="flex gap-1.5 text-[10px]">
-                  {[["today", 0], ["+3d", 3], ["+7d", 7]].map(([l, n]) => {
-                    const d = n ? addDays(n) : todayStr();
-                    return <button key={l} type="button" onClick={() => set("followup")(d)}
-                      className={form.followup === d ? "text-zinc-900 font-semibold" : "text-zinc-400 hover:text-zinc-700"}>{l}</button>;
-                  })}
-                </span>
-              }>Follow-up</Label>
-              <IconInput icon={CalendarDays} type="date" value={form.followup || ""} onChange={set("followup")} className="pr-1.5" />
-            </div>
+          <div>
+            <Label>Location</Label>
+            <IconInput icon={MapPin} value={form.location || ""} onChange={set("location")} placeholder="Town" />
           </div>
 
           {children}

@@ -177,6 +177,52 @@ export function StepForm({ step, setStep, people, personLabel = "Talked to *", h
   );
 }
 
+/**
+ * "Start a conversation" side drawer. Mount it to open it (use a `key` to start fresh);
+ * `person` / `topic` pre-fill it, `onStarted(thread)` runs after it is saved.
+ */
+export function NewConversationDrawer({ people, onClose, onStarted, person = null, topic = "", title = "Start a conversation", subtitle }) {
+  const [head, setHead] = useState({ topic, project: "" });
+  const [step, setStep] = useState(() => emptyStep(person));
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    if (!head.topic.trim()) return toast.error("Enter the topic / agenda.");
+    if (!step.person) return toast.error("Who did you talk to?");
+    setSaving(true);
+    try {
+      const r = await apiRequest({ url: GT.THREADS, method: "POST", data: { ...head, ...stepPayload(step) } });
+      toast.success("Conversation started");
+      refreshGangProjects();
+      onStarted?.(r.data);
+    } catch (e) { toast.error(e.message); }
+    setSaving(false);
+  }
+
+  return (
+    <Shell open onClose={onClose}
+      title={<h2 className="text-sm font-bold text-gray-800">{title}</h2>}
+      subtitle={<p className="text-[11px] text-gray-400 mt-0.5">{subtitle || "One topic — it can move between people; every talk is kept in its history."}</p>}
+      footer={<>
+        <button onClick={onClose} className={btnGhost}>Cancel</button>
+        <button onClick={save} disabled={saving} className={btnPrimary}>{saving && <Loader2 className="animate-spin w-3 h-3" />} Start</button>
+      </>}>
+      <div className="space-y-3">
+        <div className="grid grid-cols-3 gap-3">
+          <Field label="Topic / Agenda *" className="col-span-2">
+            <input autoFocus value={head.topic} onChange={(e) => setHead((h) => ({ ...h, topic: e.target.value }))}
+              className={inputCls} maxLength={300} placeholder="e.g. Need 10 masons for Block C slab" />
+          </Field>
+          <Field label="Project">
+            <ProjectPicker value={head.project} onChange={(v) => setHead((h) => ({ ...h, project: v }))} buttonClassName="h-[34px] rounded-lg border-gray-300 px-3 text-xs" />
+          </Field>
+        </div>
+        <div className="border-t border-gray-200 pt-3"><StepForm step={step} setStep={setStep} people={people} /></div>
+      </div>
+    </Shell>
+  );
+}
+
 function Shell({ open, onClose, title, subtitle, children, footer, wide = false }) {
   if (!open) return null;
   return (
@@ -208,8 +254,6 @@ export default function ConversationsPanel({ people, refreshPeople, memberFilter
 
   // new conversation
   const [newOpen, setNewOpen] = useState(false);
-  const [newHead, setNewHead] = useState({ topic: "", project: "" });
-  const [newStep, setNewStep] = useState(emptyStep());
 
   // detail
   const [detail, setDetail] = useState(null);
@@ -295,25 +339,13 @@ export default function ConversationsPanel({ people, refreshPeople, memberFilter
     setDetailLoading(false);
   }
 
-  function openNew() {
-    setNewHead({ topic: "", project: "" });
-    setNewStep(emptyStep(memberFilter?.id ? { id: memberFilter.id, name: memberFilter.name } : null));
-    setNewOpen(true);
-  }
+  function openNew() { setNewOpen(true); }
 
-  async function saveNew() {
-    if (!newHead.topic.trim()) return toast.error("Enter the topic / agenda.");
-    if (!newStep.person) return toast.error("Who did you talk to?");
-    setSaving(true);
-    try {
-      const r = await apiRequest({ url: GT.THREADS, method: "POST", data: { ...newHead, ...stepPayload(newStep) } });
-      toast.success("Conversation started");
-      setNewOpen(false);
-      fetchThreads(); refreshPeople(); refreshGangProjects();
-      setDetail(r.data);
-      setStep(emptyStep(r.data.nextMember ? { id: r.data.nextMember.id, name: r.data.nextMember.name } : null));
-    } catch (e) { toast.error(e.message); }
-    setSaving(false);
+  function onNewStarted(thread) {
+    setNewOpen(false);
+    fetchThreads(); refreshPeople();
+    setDetail(thread);
+    setStep(emptyStep(thread.nextMember ? { id: thread.nextMember.id, name: thread.nextMember.name } : null));
   }
 
   async function saveStep() {
@@ -455,26 +487,10 @@ export default function ConversationsPanel({ people, refreshPeople, memberFilter
       </div>
 
       {/* new conversation */}
-      <Shell open={newOpen} onClose={() => setNewOpen(false)}
-        title={<h2 className="text-sm font-bold text-gray-800">Start a conversation</h2>}
-        subtitle={<p className="text-[11px] text-gray-400 mt-0.5">One topic — it can move between people; every talk is kept in its history.</p>}
-        footer={<>
-          <button onClick={() => setNewOpen(false)} className={btnGhost}>Cancel</button>
-          <button onClick={saveNew} disabled={saving} className={btnPrimary}>{saving && <Loader2 className="animate-spin w-3 h-3" />} Start</button>
-        </>}>
-        <div className="space-y-3">
-          <div className="grid grid-cols-3 gap-3">
-            <Field label="Topic / Agenda *" className="col-span-2">
-              <input autoFocus value={newHead.topic} onChange={(e) => setNewHead((h) => ({ ...h, topic: e.target.value }))}
-                className={inputCls} maxLength={300} placeholder="e.g. Need 10 masons for Block C slab" />
-            </Field>
-            <Field label="Project">
-              <ProjectPicker value={newHead.project} onChange={(v) => setNewHead((h) => ({ ...h, project: v }))} buttonClassName="h-[34px] rounded-lg border-gray-300 px-3 text-xs" />
-            </Field>
-          </div>
-          <div className="border-t border-gray-200 pt-3"><StepForm step={newStep} setStep={setNewStep} people={people} /></div>
-        </div>
-      </Shell>
+      {newOpen && (
+        <NewConversationDrawer people={people} onClose={() => setNewOpen(false)} onStarted={onNewStarted}
+          person={memberFilter?.id ? { id: memberFilter.id, name: memberFilter.name } : null} />
+      )}
 
       {/* detail */}
       <Shell open={!!detail || detailLoading} wide onClose={() => { setDetail(null); setDetailLoading(false); }}
