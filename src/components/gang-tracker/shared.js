@@ -39,3 +39,34 @@ export const isClosed = (s) => s === "Done" || s === "Dropped";
 
 export const inputCls =
   "border border-gray-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent w-full bg-white";
+
+// trades are saved in one case: first letter capital, the rest small ("tile FIXER" → "Tile fixer")
+export const tradeCase = (v) => {
+  const s = String(v || "").trimStart().replace(/\s+/g, " ");
+  return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+};
+
+// same-trade key (as the backend's trade_key): case, spaces/punctuation, doubled letters and a
+// plural "s" do not count — "Unskil" / "UNSKILL" / "un-skills" are one trade, "Painter" / "Pointer" are not
+export function tradeKey(v) {
+  let s = String(v || "").toLowerCase().replace(/[^0-9a-z]/g, "").replace(/(.)\1+/g, "$1");
+  if (s.length > 3 && s.endsWith("s")) s = s.slice(0, -1);
+  return s;
+}
+
+// the existing trade a typed one is the same as (or undefined)
+export const sameTrade = (typed, list) => {
+  const k = tradeKey(typed);
+  return k ? list.find((t) => t !== "Other" && tradeKey(t) === k) : undefined;
+};
+
+// fixed trades first, then every trade already saved on someone (one per trade key), "Other" last
+export function mergeTrades(fixed, saved = []) {
+  const out = [], seen = new Set();
+  for (const t of [...fixed, ...[...saved].sort()]) {
+    const v = tradeCase(t).trim(), k = tradeKey(v);
+    if (!v || v === "Other" || seen.has(k)) continue;
+    seen.add(k); out.push(v);
+  }
+  return [...out, "Other"];
+}

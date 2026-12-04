@@ -1,15 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { CalendarDays, HardHat, Loader2, MapPin, MessageCircle, Phone, User, X } from "lucide-react";
-import { addDays, initials, todayStr } from "./shared";
-
-// how the talk with this person stands; mobilising / deployed comes from Gang Mobilization
-const STATUSES = [
-  { v: "Interested", dot: "bg-emerald-500" },
-  { v: "Talking",    dot: "bg-amber-500" },
-  { v: "Inactive",   dot: "bg-zinc-400" },
-];
+import { CircleCheck, CircleOff, Loader2, MapPin, MessageCircle, Phone, Plus, Trash2, User, Users, X } from "lucide-react";
+import { initials, sameTrade, tradeCase, tradeKey } from "./shared";
 
 // neutral, shadcn-style inputs
 const field =
@@ -21,7 +14,7 @@ const chip = (on) =>
 
 function Label({ children, required, aside }) {
   return (
-    <div className="flex items-center gap-1 mb-1">
+    <div className="flex items-center gap-1 mb-1 h-4">
       <label className="text-[11px] font-medium text-zinc-500">{children}{required && <span className="text-rose-500"> *</span>}</label>
       {aside && <span className="ml-auto">{aside}</span>}
     </div>
@@ -39,7 +32,7 @@ function IconInput({ icon: Icon, className = "", ...props }) {
 
 /** Add / edit a gang member. `children` renders below the form (the "start a conversation" block). */
 export default function MemberFormModal({
-  open, onClose, isEdit, form, setForm, saving, onSave, skills, saveLabel, wide = false, children,
+  open, onClose, isEdit, form, setForm, saving, onSave, onDelete, skills, saveLabel, wide = false, children,
 }) {
   useEffect(() => {
     if (!open) return;
@@ -56,6 +49,9 @@ export default function MemberFormModal({
   const presets = skills.filter((s) => s !== "Other");
   const isOther = !presets.includes(form.skill);
   const otherText = isOther && form.skill !== "Other" ? form.skill || "" : "";
+  // a typed trade that is already in the list (another spelling) is not added again — the existing one is used
+  const dupOf = otherText ? sameTrade(otherText, presets) : undefined;
+  const onChip = (s) => tradeKey(form.skill) === tradeKey(s);
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-zinc-950/40 backdrop-blur-[2px] p-4"
@@ -69,7 +65,7 @@ export default function MemberFormModal({
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-semibold text-zinc-900 truncate">{isEdit ? "Edit member" : "Add gang member"}</h2>
-            <p className="text-[11px] text-zinc-500 truncate">{[name, form.skill, form.status].filter(Boolean).join(" · ") || "Only the name is required"}</p>
+            <p className="text-[11px] text-zinc-500 truncate">{[name, form.skill, form.gangActive ? "Active" : "Inactive"].filter(Boolean).join(" · ") || "Only the name is required"}</p>
           </div>
           <button onClick={onClose} className="w-7 h-7 rounded-md flex items-center justify-center text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 transition" title="Close (Esc)">
             <X className="w-4 h-4" />
@@ -86,13 +82,27 @@ export default function MemberFormModal({
             <Label>Trade</Label>
             <div className="flex flex-wrap gap-1.5">
               {presets.map((s) => (
-                <button key={s} type="button" onClick={() => set("skill")(s)} className={chip(form.skill === s)}>{s}</button>
+                <button key={s} type="button" onClick={() => set("skill")(s)} className={chip(onChip(s))}>{s}</button>
               ))}
-              <button type="button" onClick={() => set("skill")(otherText || "Other")} className={chip(isOther)}>Other</button>
+              <button type="button" onClick={() => set("skill")(otherText || "Other")} className={chip(isOther && !dupOf)}>
+                <Plus className="w-3 h-3" />Add trade
+              </button>
             </div>
             {isOther && (
-              <input value={otherText} onChange={(e) => set("skill")(e.target.value.trimStart() || "Other")} maxLength={100}
-                placeholder="Which trade? (optional) — e.g. Tile fixer, Crane operator" className={`${field} px-2.5 mt-2`} />
+              <>
+                <input autoFocus value={otherText} onChange={(e) => set("skill")(tradeCase(e.target.value) || "Other")} maxLength={100}
+                  onBlur={() => set("skill")(dupOf || tradeCase(otherText).trim() || "Other")}
+                  onKeyDown={(e) => { if (e.key === "Enter" && dupOf) { e.preventDefault(); set("skill")(dupOf); } }}
+                  placeholder="New trade — e.g. Tile fixer, Crane operator"
+                  className={`${field} px-2.5 mt-2 ${dupOf ? "border-amber-300 focus:border-amber-400 focus:ring-amber-500/15" : ""}`} />
+                {dupOf ? (
+                  <p className="mt-1 text-[11px] text-amber-700">
+                    Already in the list as <b>{dupOf}</b> — that one is used, a second copy is not added.
+                  </p>
+                ) : (
+                  <p className="mt-1 text-[11px] text-zinc-400">Saved as typed with the first letter capital, and offered as a chip next time.</p>
+                )}
+              </>
             )}
           </div>
 
@@ -109,50 +119,44 @@ export default function MemberFormModal({
             </div>
           </div>
 
-          <div>
-            <Label>Status</Label>
-            <div className="flex flex-wrap gap-1.5">
-              {STATUSES.map((s) => (
-                <button key={s.v} type="button" onClick={() => set("status")(s.v)} className={chip(form.status === s.v)}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />{s.v}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Location</Label>
-              <IconInput icon={MapPin} value={form.location || ""} onChange={set("location")} placeholder="Town" />
-            </div>
-            <div>
-              <Label>Current site</Label>
-              <IconInput icon={HardHat} value={form.site || ""} onChange={set("site")} placeholder="Site" />
+              <Label aside={form.gangActive && <span className="text-[10px] text-emerald-600">goes to Active Gang Members</span>}>Contact status</Label>
+              <div className="inline-flex w-full h-9 p-0.5 rounded-lg border border-zinc-200 bg-zinc-50">
+                {[[true, "Active", CircleCheck, "text-emerald-600"], [false, "Inactive", CircleOff, "text-zinc-500"]].map(([v, l, Icon, tint]) => {
+                  const on = !!form.gangActive === v;
+                  return (
+                    <button key={l} type="button" onClick={() => setForm((f) => ({ ...f, gangActive: v }))}
+                      className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-md text-xs font-medium transition ${
+                        on ? "bg-white shadow-sm ring-1 ring-zinc-200 text-zinc-900" : "text-zinc-500 hover:text-zinc-800"}`}>
+                      <Icon className={`w-3.5 h-3.5 ${on ? tint : ""}`} />{l}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             <div>
-              <Label aside={
-                <span className="flex gap-1.5 text-[10px]">
-                  {[["today", 0], ["+3d", 3], ["+7d", 7]].map(([l, n]) => {
-                    const d = n ? addDays(n) : todayStr();
-                    return <button key={l} type="button" onClick={() => set("followup")(d)}
-                      className={form.followup === d ? "text-zinc-900 font-semibold" : "text-zinc-400 hover:text-zinc-700"}>{l}</button>;
-                  })}
-                </span>
-              }>Follow-up</Label>
-              <IconInput icon={CalendarDays} type="date" value={form.followup || ""} onChange={set("followup")} className="pr-1.5" />
+              <Label>No. of people can provide</Label>
+              <IconInput icon={Users} type="number" min={0} step={1} inputMode="numeric"
+                value={form.capacity ?? ""} onChange={set("capacity")} placeholder="e.g. 25" />
             </div>
           </div>
 
           <div>
-            <Label>Notes</Label>
-            <textarea value={form.notes || ""} onChange={set("notes")} rows={2} placeholder="Anything worth remembering…"
-              className={`${field} h-auto px-2.5 py-2 resize-y min-h-[56px]`} />
+            <Label>Location</Label>
+            <IconInput icon={MapPin} value={form.location || ""} onChange={set("location")} placeholder="Town" />
           </div>
 
           {children}
         </div>
 
         <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-zinc-100 bg-zinc-50/60">
+          {onDelete && (
+            <button type="button" onClick={onDelete}
+              className="mr-auto h-9 px-3 rounded-lg text-[13px] font-medium text-rose-600 hover:bg-rose-50 transition inline-flex items-center gap-1.5">
+              <Trash2 className="w-3.5 h-3.5" />Delete
+            </button>
+          )}
           <button onClick={onClose} className="h-9 px-4 rounded-lg text-[13px] font-medium text-zinc-600 border border-zinc-200 bg-white hover:bg-zinc-50 transition">Cancel</button>
           <button onClick={onSave} disabled={saving || !name}
             className="h-9 px-4 rounded-lg text-[13px] font-medium text-white bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 transition flex items-center gap-2">

@@ -596,6 +596,12 @@ export const sidebarConfig = [
             permissionKey: "bank_statement",
           },
           {
+            title: "Bank Payouts",
+            path: "/finance-management/account/bank-payouts",
+            activePaths: ["/finance-management/account/bank-payouts"],
+            permissionKey: "bank_payout",
+          },
+          {
             title: "Fund Heads",
             path: "/finance-management/account/fund-heads",
             activePaths: ["/finance-management/account/fund-heads"],

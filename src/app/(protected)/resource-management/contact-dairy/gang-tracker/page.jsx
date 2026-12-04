@@ -2,22 +2,22 @@
 
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CircleAlert, ClipboardList, Download, HardHat, Loader2, MapPin, MessageCircle, MessageSquare, Pencil, Phone, Plus, Trash2, Truck, Upload, Users, X } from "lucide-react";
+import { AlertTriangle, CircleAlert, Download, HardHat, Loader2, MapPin, MessageCircle, MessageSquare, MessageSquarePlus, Phone, Plus, Truck, Upload, UserCheck, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
+import DataTable from "@/components/common/DataTable";
 import HeaderWrapper from "@/components/layout/HeaderWrapper";
 import PageHeader from "@/components/layout/PageHeader";
 import { getPageActions } from "@/components/common/PageActionButtons";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
-import { createdOnText } from "@/lib/createdOn";
 import MemberFormModal from "@/components/gang-tracker/MemberFormModal";
+import { mergeTrades, sameTrade } from "@/components/gang-tracker/shared";
 import ProjectPicker, { refreshGangProjects } from "@/components/gang-tracker/ProjectPicker";
-import ConversationsPanel, { StepForm, emptyStep, stepPayload } from "@/components/gang-tracker/ConversationsPanel";
+import ConversationsPanel, { NewConversationDrawer, StepForm, emptyStep, stepPayload } from "@/components/gang-tracker/ConversationsPanel";
 import MobilizationPanel from "@/components/gang-tracker/MobilizationPanel";
-import GangListPanel from "@/components/gang-tracker/GangListPanel";
+import GangFormModal, { EMPTY_GANG, gangToForm } from "@/components/gang-tracker/GangFormModal";
 import GangBulkUpload from "@/components/gang-tracker/GangBulkUpload";
-import ActionMenu from "@/components/common/ActionMenu";
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 function todayStr() {
@@ -30,17 +30,25 @@ const AVATAR_BG = ["bg-blue-700","bg-indigo-600","bg-violet-600","bg-emerald-600
 function avatarBg(name = "") { return AVATAR_BG[(name.charCodeAt(0) || 0) % AVATAR_BG.length]; }
 
 // ─── status styles ───────────────────────────────────────────────────────────
-// Status = how the talk with the person stands (set by hand)
-const MEMBER_STATUSES = ["Interested", "Talking", "Inactive"];
+// Linked status = is the gang leader interested in working with us (set on Active Gang Members)
+const MEMBER_STATUSES = ["Interested", "Not interested"];
 const STATUS_STYLE = {
-  Interested: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  Talking:    "bg-amber-100  text-amber-700  border-amber-200",
-  Inactive:   "bg-gray-100   text-gray-500   border-gray-200",
+  Interested:       "bg-emerald-100 text-emerald-700 border-emerald-200",
+  "Not interested": "bg-gray-100   text-gray-500   border-gray-200",
 };
 const STATUS_DOT = {
-  Interested: "bg-emerald-500",
-  Talking:    "bg-amber-500",
-  Inactive:   "bg-gray-400",
+  Interested:       "bg-emerald-500",
+  "Not interested": "bg-gray-400",
+};
+// Communication status = where the talk with an active gang leader stands.
+// Picking anything but "Talk scheduled" opens a new conversation with them.
+const TALK_SCHEDULED = "Talk scheduled";
+const COMM_STATUSES = [TALK_SCHEDULED, "Yet to be confirmed", "Plan for site visit", "Plan for office discussion"];
+const COMM_STYLE = {
+  [TALK_SCHEDULED]:             "bg-blue-50 text-blue-700 border-blue-200",
+  "Yet to be confirmed":        "bg-amber-50 text-amber-700 border-amber-200",
+  "Plan for site visit":        "bg-violet-50 text-violet-700 border-violet-200",
+  "Plan for office discussion": "bg-teal-50 text-teal-700 border-teal-200",
 };
 
 // Current = where their gang actually is, worked out from Gang Mobilization and conversations
@@ -50,7 +58,7 @@ const CURRENT = {
   Mobilising:        { cls: "bg-violet-50 text-violet-700 border-violet-200", dot: "bg-violet-500",  hint: "On a requirement, nobody on site yet" },
   Talking:           { cls: "bg-amber-50 text-amber-700 border-amber-200",    dot: "bg-amber-500",   hint: "An open conversation" },
   Available:         { cls: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: "bg-emerald-500", hint: "Interested, nothing in progress" },
-  Inactive:          { cls: "bg-gray-100 text-gray-500 border-gray-200",      dot: "bg-gray-400",    hint: "Marked inactive" },
+  Inactive:          { cls: "bg-gray-100 text-gray-500 border-gray-200",      dot: "bg-gray-400",    hint: "Contact status inactive, or not interested" },
 };
 const CURRENT_ORDER = Object.keys(CURRENT);
 function currentOf(m) {
@@ -60,13 +68,13 @@ function currentOf(m) {
     if (mob.deployed) return "Partly deployed";
     return "Mobilising";
   }
-  if (m.status === "Inactive") return "Inactive";
-  if (m.talks?.open || m.status === "Talking") return "Talking";
+  if (!m.gangActive || m.status === "Not interested") return "Inactive";
+  if (m.talks?.open) return "Talking";
   return "Available";
 }
 
 const STATIC_SKILLS = ["Electrician","Plumber","Welder","Mason","Carpenter","Painter","Helper","Supervisor","Driver","Fitter","Scaffolder","Other"];
-const EMPTY_FORM = { name:"", skill:"Electrician", mobile:"", whatsapp:"", location:"", status:"Interested", site:"", followup:"", notes:"" };
+const EMPTY_FORM = { name:"", skill:"Electrician", mobile:"", whatsapp:"", location:"", status:"Interested", site:"", followup:"", notes:"", gangActive:false, capacity:"" };
 
 // ─── sub-components ──────────────────────────────────────────────────────────
 function StatusBadge({ status }) {
@@ -75,6 +83,28 @@ function StatusBadge({ status }) {
       <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${STATUS_DOT[status] || "bg-gray-400"}`} />
       {status}
     </span>
+  );
+}
+
+// small borderless icon button for table rows
+function IconBtn({ icon: Icon, title, onClick }) {
+  return (
+    <button type="button" title={title} aria-label={title} onClick={onClick}
+      className="w-7 h-7 rounded-md inline-flex items-center justify-center text-gray-400 hover:text-blue-700 hover:bg-blue-50 transition-colors">
+      <Icon className="w-4 h-4" />
+    </button>
+  );
+}
+
+// a pill that is a <select>: change a status right in the table row
+function PillSelect({ value, options, styles, placeholder, onChange, title }) {
+  return (
+    <select value={value || ""} title={title} onClick={(e) => e.stopPropagation()} onChange={(e) => onChange(e.target.value)}
+      className={`text-[11px] font-medium rounded-full border pl-2.5 pr-6 py-0.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/30 max-w-[190px] ${
+        styles[value] || "bg-white text-gray-400 border-dashed border-gray-300"}`}>
+      {placeholder && <option value="">{placeholder}</option>}
+      {options.map((o) => <option key={o} value={o}>{o}</option>)}
+    </select>
   );
 }
 
@@ -197,11 +227,9 @@ export default function GangTrackerPage() {
   const [saving, setSaving]       = useState(false);
 
   const [search, setSearch]           = useState("");
-  const [filterStatus, setFilterStatus] = useState("");
+  const [filterContact, setFilterContact] = useState("");   // Active / Inactive
   const [filterSkill, setFilterSkill]   = useState("");
   const [filterCurrent, setFilterCurrent] = useState("");
-  const [sortKey, setSortKey]           = useState("name");
-  const [sortAsc, setSortAsc]           = useState(true);
 
   const [memberModal, setMemberModal] = useState(false);
   const [editId, setEditId]           = useState(null);
@@ -253,46 +281,44 @@ export default function GangTrackerPage() {
     setLoading(true);
     const params = {};
     if (search)       params.search = search;
-    if (filterStatus) params.status = filterStatus;
     if (filterSkill)  params.skill  = filterSkill;
     try {
       const res = await apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.LIST, method: "GET", params });
       if (res?.data) setMembers(res.data);
     } catch { /* 403 etc. — apiClient already shows the toast */ }
     setLoading(false);
-  }, [search, filterStatus, filterSkill]);
+  }, [search, filterSkill]);
 
   useEffect(() => { fetchMembers(); }, [fetchMembers]);
 
-  useEffect(() => {
+  const fetchSkills = useCallback(() => {
     apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.SKILLS, method: "GET" })
       .then((r) => r?.data?.length && setSkills(r.data)).catch(() => {});
   }, []);
+  useEffect(() => { fetchSkills(); }, [fetchSkills]);
+  // the form's trade chips: the fixed list + every trade someone was saved with
+  const formTrades = useMemo(() => mergeTrades(STATIC_SKILLS, skills), [skills]);
 
   // ── derived ────────────────────────────────────────────────────────────────
-  const sorted = useMemo(() => {
-    return members.filter((m) => !filterCurrent || currentOf(m) === filterCurrent).sort((a, b) => {
-      if (sortKey === "current") {
-        const d = CURRENT_ORDER.indexOf(currentOf(a)) - CURRENT_ORDER.indexOf(currentOf(b));
-        return sortAsc ? d : -d;
-      }
-      const va = sortKey === "followup" ? (a.followup || "zzz") : (a[sortKey] ?? "");
-      const vb = sortKey === "followup" ? (b.followup || "zzz") : (b[sortKey] ?? "");
-      if (va < vb) return sortAsc ? -1 : 1;
-      if (va > vb) return sortAsc ? 1 : -1;
-      return 0;
-    });
-  }, [members, sortKey, sortAsc, filterCurrent]);
+  // filters above the table; sorting is done by the DataTable itself
+  const sorted = useMemo(
+    () => members.filter((m) =>
+      (!filterCurrent || currentOf(m) === filterCurrent) &&
+      (!filterContact || (filterContact === "Active") === !!m.gangActive)),
+    [members, filterCurrent, filterContact],
+  );
+  const activeMembers = useMemo(() => members.filter((m) => m.gangActive), [members]);
 
   const today  = todayStr();
-  const counts  = useMemo(() => members.reduce((a, m) => { a[m.status] = (a[m.status]||0)+1; return a; }, {}), [members]);
-  const overdue = useMemo(() => members.filter((m) => m.followup && m.followup < today && m.status !== "Inactive").length, [members, today]);
+  const activeCount = activeMembers.length;
+  const overdue = useMemo(() => members.filter((m) => m.followup && m.followup < today && m.gangActive).length, [members, today]);
+  const activeKpi = useMemo(() => ({
+    interested: activeMembers.filter((m) => m.status === "Interested").length,
+    notInterested: activeMembers.filter((m) => m.status === "Not interested").length,
+    people: activeMembers.reduce((s, m) => s + (m.capacity || 0), 0),
+    talks: activeMembers.filter((m) => m.talks?.open).length,
+  }), [activeMembers]);
   const currentCounts = useMemo(() => members.reduce((a, m) => { const c = currentOf(m); a[c] = (a[c] || 0) + 1; return a; }, {}), [members]);
-
-  function toggleSort(key) {
-    if (sortKey === key) setSortAsc((v) => !v);
-    else { setSortKey(key); setSortAsc(true); }
-  }
 
   // ── add/edit ───────────────────────────────────────────────────────────────
   function openAdd() {
@@ -303,7 +329,8 @@ export default function GangTrackerPage() {
   function openEdit(m) {
     setEditId(m.id);
     setForm({ name: m.name, skill: m.skill||"Electrician", mobile: m.mobile, whatsapp: m.whatsapp||"",
-      location: m.location||"", status: m.status, site: m.site||"", followup: m.followup||"", notes: m.notes||"" });
+      location: m.location||"", status: m.status, site: m.site||"", followup: m.followup||"", notes: m.notes||"",
+      gangActive: !!m.gangActive, capacity: m.capacity ?? "" });
     setMemberModal(true);
   }
 
@@ -311,14 +338,16 @@ export default function GangTrackerPage() {
     if (!form.name.trim()) return toast.error("Name is required.");
     const startConv = !editId && withConv;
     if (startConv && !convHead.topic.trim()) return toast.error("Enter the conversation topic / agenda.");
+    // a trade typed in another spelling of one already in the list → use the listed one
+    const payload = { ...form, skill: sameTrade(form.skill, formTrades) || form.skill };
     setSaving(true);
     try {
       if (editId) {
-        await apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.UPDATE + editId, method: "PUT", data: form });
+        await apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.UPDATE + editId, method: "PUT", data: payload });
       } else {
         // member + first talk are saved together (the backend links the talk to the new member)
         const { person: _unused, ...step } = stepPayload(convStep);
-        const data = startConv ? { ...form, conversation: { ...convHead, ...step } } : form;
+        const data = startConv ? { ...payload, conversation: { ...convHead, ...step } } : payload;
         const r = await apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.CREATE, method: "POST", data });
         toast.success(r?.message || "Member created");
         if (startConv) { setConvReload((n) => n + 1); refreshGangProjects(); }
@@ -326,10 +355,61 @@ export default function GangTrackerPage() {
       setMemberModal(false);
       fetchMembers();
       fetchPeople();
+      fetchSkills();                 // a newly typed trade becomes a chip next time
+      setMobReload((n) => n + 1);   // Active Gangs follows the member's Active switch
     } catch (e) {
       toast.error(e.message);
     }
     setSaving(false);
+  }
+
+  // gang record of an active member (contractor, origin, strength…) — the old Active Gangs edit form
+  const [gangEdit, setGangEdit] = useState(null);       // { id, history }
+  const [gangForm, setGangForm] = useState(EMPTY_GANG);
+  const [gangOptions, setGangOptions] = useState({});
+  async function openGangDetails(m) {
+    try {
+      const gangs = (await apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.GANGS }))?.data || [];
+      const g = gangs.find((x) => x.memberId === m.id);
+      if (!g) return toast.error(`${m.name} has no gang yet — save them as Active first.`);
+      const uniq = (k) => [...new Set(gangs.map((x) => x[k]).filter(Boolean))].sort();
+      setGangOptions({ trades: uniq("trade"), contractors: uniq("contractor"), states: uniq("originState") });
+      setGangForm(gangToForm(g));
+      setGangEdit({ id: g.id, history: null });
+      const d = await apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.GANG + g.id });
+      setGangEdit((cur) => (cur?.id === g.id ? { ...cur, history: d?.data?.history || [] } : cur));
+    } catch (e) { toast.error(e.message); }
+  }
+  async function saveGangDetails() {
+    setSaving(true);
+    try {
+      await apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.GANG + gangEdit.id, method: "PUT", data: gangForm });
+      toast.success("Gang updated");
+      setGangEdit(null);
+      setMobReload((n) => n + 1);
+      fetchMembers();
+    } catch (e) { toast.error(e.message); }
+    setSaving(false);
+  }
+
+  // Active Gang Members: change linked / communication status right in the row
+  const [startConv, setStartConv] = useState(null);   // { key, person, topic } → NewConversationDrawer
+  async function patchMember(m, patch) {
+    setMembers((ms) => ms.map((x) => (x.id === m.id ? { ...x, ...patch } : x)));
+    try {
+      await apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.UPDATE + m.id, method: "PUT", data: patch });
+      return true;
+    } catch (e) {
+      toast.error(e.message);
+      fetchMembers();
+      return false;
+    }
+  }
+  async function changeComm(m, v) {
+    if (!(await patchMember(m, { commStatus: v }))) return;
+    if (v && v !== TALK_SCHEDULED) {
+      setStartConv({ key: Date.now(), person: { id: m.id, name: m.name }, topic: v });
+    } else toast.success(v ? `${m.name}: ${v}` : "Communication status cleared");
   }
 
   function deleteMember(id, name) {
@@ -379,10 +459,10 @@ export default function GangTrackerPage() {
 
   // ── export CSV ─────────────────────────────────────────────────────────────
   function exportCSV() {
-    const cols = ["Gang leader","Skill","Mobile","WhatsApp","Location","Status","Current","Site","Follow-up","Notes"];
+    const cols = ["Gang leader","Skill","Mobile","WhatsApp","Location","Contact status","No. of people","Linked status","Communication status","Current","Follow-up"];
     const rows = members.map((m) =>
-      [m.name,m.skill,m.mobile,m.whatsapp,m.location,m.status,currentOf(m),m.site,m.followup,m.notes]
-        .map((v) => `"${(v||"").replace(/"/g,'""')}"`).join(",")
+      [m.name,m.skill,m.mobile,m.whatsapp,m.location,m.gangActive ? "Active" : "Inactive",m.capacity,m.status,m.commStatus,currentOf(m),m.followup]
+        .map((v) => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")
     );
     const url = URL.createObjectURL(new Blob([[cols.join(","),...rows].join("\n")], {type:"text/csv"}));
     Object.assign(document.createElement("a"), {href:url, download:"gang_contacts.csv"}).click();
@@ -392,12 +472,72 @@ export default function GangTrackerPage() {
   const detailMember = members.find((m) => m.id === detailId) || (extraMember?.id === detailId ? extraMember : undefined);
   const actions = getPageActions({ router });
 
-  const SortTh = ({ label, col }) => (
-    <th onClick={() => toggleSort(col)}
-      className="px-4 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap cursor-pointer select-none hover:text-gray-700 transition-colors">
-      {label} {sortKey === col ? (sortAsc ? "↑" : "↓") : ""}
-    </th>
-  );
+
+  // ── Gang List table (common DataTable: sort, column filters, paging, Created On) ──
+  const memberRows = useMemo(() => sorted.map((m) => ({
+    ...m,
+    gangText: m.gangActive ? "Active" : "Inactive",
+    currentText: currentOf(m),
+    contactText: m.mobile || "",
+  })), [sorted]);
+  const memberCols = [
+    { header: "Gang leader", accessor: "name", width: "230px", render: (m) => (
+      <span className="inline-flex items-center gap-2 min-w-0">
+        <span className={`w-6 h-6 rounded-full ${avatarBg(m.name)} text-white flex items-center justify-center text-[10px] font-bold flex-shrink-0`}>{getInitials(m.name)}</span>
+        <span className="truncate">{m.name}{m.location && <span className="text-gray-400"> · {m.location}</span>}</span>
+      </span>
+    ) },
+    { header: "Skill", accessor: "skill" },
+    { header: "Contact status", accessor: "gangText", render: (m) => (
+      <span className={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border font-medium ${m.gangActive ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-gray-50 text-gray-500 border-gray-200"}`}>
+        <span className={`w-1.5 h-1.5 rounded-full ${m.gangActive ? "bg-emerald-500" : "bg-gray-400"}`}/>{m.gangText}
+      </span>
+    ) },
+    { header: "No. of people", accessor: "capacity", align: "right" },
+    { header: "Current", accessor: "currentText", render: (m) => <CurrentCell m={m} onOpenMob={() => setTab("mobilization")}/> },
+    { header: "Contact", accessor: "contactText", render: (m) => m.mobile ? (
+      <span className="inline-flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+        <a href={`tel:${m.mobile}`} className="text-blue-600 hover:underline inline-flex items-center gap-1"><Phone className="w-3 h-3"/>{m.mobile}</a>
+        <a href={`https://wa.me/${(m.whatsapp||m.mobile).replace(/\D/g,"")}`} target="_blank" rel="noreferrer" title="WhatsApp" className="text-emerald-600 hover:text-emerald-800"><MessageCircle className="w-3.5 h-3.5"/></a>
+      </span>
+    ) : <span className="text-gray-300">No number</span> },
+    { header: "Follow-up", accessor: "followup", render: (m) => <FollowupChip date={m.followup}/> },
+  ];
+
+  // ── Active Gang Members table: contact status Active, with linked + communication status ──
+  const activeRows = useMemo(() => activeMembers.map((m) => ({
+    ...m,
+    linkedText: m.status || "",
+    commText: m.commStatus || "",
+    currentText: currentOf(m),
+    contactText: m.mobile || "",
+    talkText: m.talks?.open ? `${m.talks.status} · ${m.talks.topic}` : (m.last_log?.note || ""),
+  })), [activeMembers]);
+  const contactCol = memberCols.find((c) => c.accessor === "contactText");
+  const activeCols = [
+    memberCols[0],
+    { header: "Skill", accessor: "skill" },
+    { header: "No. of people", accessor: "capacity", align: "right" },
+    { header: "Linked status", accessor: "linkedText", render: (m) => (
+      <PillSelect value={m.status} options={MEMBER_STATUSES} styles={STATUS_STYLE} title="Linked status"
+        onChange={(v) => v && patchMember(m, { status: v })} />
+    ) },
+    { header: "Communication status", accessor: "commText", render: (m) => (
+      <PillSelect value={m.commStatus} options={COMM_STATUSES} styles={COMM_STYLE} placeholder="Set status…"
+        title="Anything but Talk scheduled opens a new conversation" onChange={(v) => changeComm(m, v)} />
+    ) },
+    { header: "Talks & last note", accessor: "talkText", render: (m) => <TalkCell talks={m.talks} lastLog={m.last_log} onClick={() => showConversationsOf(m)}/> },
+    { header: "Current", accessor: "currentText", render: (m) => <CurrentCell m={m} onOpenMob={() => setTab("mobilization")}/> },
+    contactCol,
+    { header: "", accessor: "_act", width: "112px", sortable: false, filterable: false, render: (m) => (
+      <span className="flex items-center justify-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+        <IconBtn icon={MessageSquarePlus} title={`Start a conversation with ${m.name}`}
+          onClick={() => setStartConv({ key: Date.now(), person: { id: m.id, name: m.name }, topic: m.commStatus && m.commStatus !== TALK_SCHEDULED ? m.commStatus : "" })} />
+        <IconBtn icon={MessageSquare} title="Conversations" onClick={() => showConversationsOf(m)} />
+        <IconBtn icon={HardHat} title="Gang details" onClick={() => openGangDetails(m)} />
+      </span>
+    ) },
+  ];
 
   return (
     <HeaderWrapper>
@@ -407,9 +547,9 @@ export default function GangTrackerPage() {
 
         {/* tabs */}
         <div className="inline-flex bg-white rounded-xl border border-gray-200 p-1 gap-1">
-          {[["mobilization", Truck, "Gang Mobilization"], ["members", Users, "Gang List", members.length],
-            ["conv", MessageSquare, "Conversations", convCounts.open], ["gangs", HardHat, "Active Gangs"]].map(([k, Icon, l, n]) => (
-            <button key={k} onClick={() => { setTab(k); if (k === "members") fetchMembers(); }}
+          {[["mobilization", Truck, "Gang Mobilization"], ["conv", MessageSquare, "Conversations", convCounts.open],
+            ["gangs", UserCheck, "Active Gang Members", activeCount], ["members", Users, "Gang List", members.length]].map(([k, Icon, l, n]) => (
+            <button key={k} onClick={() => { setTab(k); if (k === "members" || k === "gangs") fetchMembers(); }}
               className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-2 ${tab === k ? "bg-blue-600 text-white" : "text-gray-600 hover:bg-gray-50"}`}>
               <Icon className="w-3.5 h-3.5" />{l}{n != null && <span className={`text-[10px] px-1.5 rounded-full ${tab === k ? "bg-white/20" : "bg-gray-100 text-gray-500"}`}>{n}</span>}
             </button>
@@ -432,21 +572,38 @@ export default function GangTrackerPage() {
         {tab === "mobilization" && (
           <MobilizationPanel reloadKey={mobReload} onOpenGangs={() => setTab("gangs")} onChanged={fetchMembers} />
         )}
-        {tab === "gangs" && (
-          <GangListPanel reloadKey={mobReload} onOpenMobilization={() => setTab("mobilization")} onChanged={() => { fetchMembers(); fetchPeople(); }} />
-        )}
+        {tab === "gangs" && (<>
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+            {[
+              { label: "Active members",  value: activeCount,             color: "text-blue-700",    bg: "bg-blue-50 border-blue-100",       sub: "Contact status Active in the Gang List" },
+              { label: "Interested",      value: activeKpi.interested,    color: "text-emerald-600", bg: "bg-emerald-50 border-emerald-100", sub: "Linked status: interested" },
+              { label: "Not interested",  value: activeKpi.notInterested, color: "text-gray-500",    bg: "bg-gray-50 border-gray-200",       sub: "Linked status: not interested" },
+              { label: "In talks",        value: activeKpi.talks,         color: "text-amber-600",   bg: "bg-amber-50 border-amber-100",     sub: "With an open conversation" },
+              { label: "People can provide", value: activeKpi.people,     color: "text-violet-600",  bg: "bg-violet-50 border-violet-100",   sub: "Total of No. of people" },
+            ].map((k) => <Kpi key={k.label} {...k} />)}
+          </div>
+          <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+            <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-100">
+              <span className="text-sm font-semibold text-gray-700 inline-flex items-center gap-1.5"><UserCheck className="w-4 h-4 text-gray-500"/> Active Gang Members</span>
+              <span className="text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full font-medium">{activeCount}</span>
+              <span className="ml-auto text-[11px] text-gray-400">Set Contact status to Active in the Gang List to add someone here</span>
+            </div>
+            <div className="p-3">
+              <DataTable columns={activeCols} data={activeRows} storageKey="gang-tracker-active" onRowClick={openEdit} clickAnyCell loading={loading} />
+            </div>
+          </div>
+        </>)}
 
         {tab === "members" && (<>
         {/* KPI row */}
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
           {[
             { label:"Gang leaders", value:members.length,                    color:"text-blue-700",    bg:"bg-blue-50 border-blue-100",       sub:"In the gang list" },
-            { label:"Interested",   value:counts["Interested"]||0,           color:"text-emerald-600", bg:"bg-emerald-50 border-emerald-100", sub:"Status: interested" },
-            { label:"Talking",      value:counts["Talking"]||0,              color:"text-amber-600",   bg:"bg-amber-50 border-amber-100",     sub:"Status: talking" },
+            { label:"Active",       value:activeCount,                       color:"text-emerald-600", bg:"bg-emerald-50 border-emerald-100", sub:"Contact status: active" },
             { label:"Mobilising",   value:currentCounts["Mobilising"]||0,    color:"text-violet-600",  bg:"bg-violet-50 border-violet-100",   sub:"On a requirement, not on site yet" },
             { label:"Deployed",     value:(currentCounts["Deployed"]||0)+(currentCounts["Partly deployed"]||0), color:"text-blue-600", bg:"bg-blue-50 border-blue-100", sub:"Gang (fully or partly) on site" },
-            { label:"Overdue",      value:overdue,                           color:"text-red-600",     bg:"bg-red-50 border-red-100",         sub:"Past follow-up" },
-            { label:"Inactive",     value:counts["Inactive"]||0,             color:"text-gray-500",    bg:"bg-gray-50 border-gray-200",       sub:"Status: inactive" },
+            { label:"Overdue",      value:overdue,                           color:"text-red-600",     bg:"bg-red-50 border-red-100",         sub:"Active, past follow-up" },
+            { label:"Inactive",     value:members.length - activeCount,      color:"text-gray-500",    bg:"bg-gray-50 border-gray-200",       sub:"Contact status: inactive" },
           ].map((k) => <Kpi key={k.label} {...k} />)}
         </div>
 
@@ -459,10 +616,11 @@ export default function GangTrackerPage() {
             <input type="text" placeholder="Search name, skill, location…" value={search} onChange={(e) => setSearch(e.target.value)}
               className="border border-gray-300 rounded-lg pl-8 pr-3 py-1.5 text-xs w-full focus:outline-none focus:ring-2 focus:ring-blue-500"/>
           </div>
-          <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}
+          <select value={filterContact} onChange={(e) => setFilterContact(e.target.value)}
             className="border border-gray-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
-            <option value="">All Status</option>
-            {MEMBER_STATUSES.map((s) => <option key={s}>{s}</option>)}
+            <option value="">All Contact Status</option>
+            <option>Active</option>
+            <option>Inactive</option>
           </select>
           <select value={filterCurrent} onChange={(e) => setFilterCurrent(e.target.value)}
             className="border border-gray-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
@@ -497,90 +655,14 @@ export default function GangTrackerPage() {
             <span className="text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full font-medium">{sorted.length}</span>
           </div>
 
-          {loading ? (
+          {loading && !members.length ? (
             <div className="flex items-center justify-center py-20 text-gray-400 gap-2">
               <Loader2 className="animate-spin w-5 h-5"/> Loading…
             </div>
-          ) : sorted.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 text-gray-400 gap-2">
-              <Users className="w-10 h-10 text-gray-300" strokeWidth={1.5}/>
-              <p className="text-sm font-medium">No gang leaders found</p>
-              <p className="text-xs text-gray-300">Try adjusting your filters or add a new member</p>
-            </div>
           ) : (
-            <>
-            <div className="overflow-auto max-h-[calc(100vh-390px)] min-h-[220px]">
-              <table className="w-full text-sm">
-                <thead className="sticky top-0 z-10 bg-gray-50 shadow-[0_1px_0_#f3f4f6]">
-                  <tr className="bg-gray-50 border-b border-gray-100 text-left">
-                    <SortTh label="Gang leader" col="name"/>
-                    <SortTh label="Skill"     col="skill"/>
-                    <SortTh label="Status"    col="status"/>
-                    <SortTh label="Current"   col="current"/>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wide">Contact</th>
-                    <SortTh label="Follow-up" col="followup"/>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wide">Talks &amp; last note</th>
-                    <SortTh label="Created On" col="createdTs"/>
-                    <th className="px-4 py-3"/>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {sorted.map((m) => {
-                    const lastLog = m.last_log;
-                    return (
-                      <tr key={m.id} className="hover:bg-blue-50/60 transition-colors group">
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-3">
-                            <div className={`w-9 h-9 rounded-full ${avatarBg(m.name)} text-white flex items-center justify-center text-xs font-bold flex-shrink-0`}>
-                              {getInitials(m.name)}
-                            </div>
-                            <div>
-                              <p className="font-semibold text-gray-800 text-xs group-hover:text-blue-700 transition-colors">{m.name}</p>
-                              <p className="text-[11px] text-gray-400">{m.location || "—"}</p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-medium">{m.skill || "—"}</span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <StatusBadge status={m.status}/>
-                          {m.site && <p className="text-[10px] text-gray-400 mt-1 inline-flex items-center gap-0.5"><MapPin className="w-2.5 h-2.5"/>{m.site}</p>}
-                        </td>
-                        <td className="px-4 py-3"><CurrentCell m={m} onOpenMob={() => setTab("mobilization")}/></td>
-                        <td className="px-4 py-3">
-                          {m.mobile
-                            ? <a href={`tel:${m.mobile}`} className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1"><Phone className="w-3 h-3"/>{m.mobile}</a>
-                            : <span className="text-xs text-gray-300">No number</span>}
-                          {(m.whatsapp || m.mobile) && (
-                            <a href={`https://wa.me/${(m.whatsapp||m.mobile).replace(/\D/g,"")}`} target="_blank" rel="noreferrer"
-                              className="text-xs text-emerald-600 hover:text-emerald-800 flex items-center gap-1"><MessageCircle className="w-3 h-3"/>WhatsApp</a>
-                          )}
-                        </td>
-                        <td className="px-4 py-3"><FollowupChip date={m.followup}/></td>
-                        <td className="px-4 py-3"><TalkCell talks={m.talks} lastLog={lastLog} onClick={() => showConversationsOf(m)}/></td>
-                        <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{createdOnText(m)}</td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-1.5 justify-end">
-                            <ActionMenu label={`Actions for ${m.name}`} items={[
-                              { label: "Conversations", icon: MessageSquare, onClick: () => showConversationsOf(m) },
-                              { label: "View & follow-up", icon: ClipboardList, onClick: () => openDetail(m.id) },
-                              { label: "Edit", icon: Pencil, onClick: () => openEdit(m) },
-                              { label: "Delete", icon: Trash2, tone: "danger", onClick: () => deleteMember(m.id, m.name) },
-                            ]} />
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="p-3">
+              <DataTable columns={memberCols} data={memberRows} storageKey="gang-tracker-members" onRowClick={openEdit} clickAnyCell loading={loading} />
             </div>
-            <div className="px-4 py-2 border-t border-gray-100 bg-gray-50 text-xs text-gray-400">
-              Showing {sorted.length} gang leader{sorted.length !== 1 ? "s" : ""}
-              {(search || filterStatus || filterSkill || filterCurrent) && " (filtered)"}
-            </div>
-            </>
           )}
         </div>
         </>)}
@@ -588,7 +670,8 @@ export default function GangTrackerPage() {
 
       {/* Add / Edit modal */}
       <MemberFormModal open={memberModal} onClose={() => setMemberModal(false)} isEdit={!!editId}
-        form={form} setForm={setForm} saving={saving} onSave={saveMember} skills={STATIC_SKILLS}
+        form={form} setForm={setForm} saving={saving} onSave={saveMember} skills={formTrades}
+        onDelete={editId ? () => { setMemberModal(false); deleteMember(editId, form.name); } : undefined}
         wide={!editId && withConv} saveLabel={editId ? "Save changes" : withConv ? "Save & start conversation" : "Save member"}>
         {!editId && (
           <div className={`rounded-lg border transition-colors ${withConv ? "border-zinc-300 bg-zinc-50/70" : "border-zinc-200 bg-white hover:bg-zinc-50/60"}`}>
@@ -689,7 +772,7 @@ export default function GangTrackerPage() {
               <textarea value={followupNote} onChange={(e) => setFollowupNote(e.target.value)} placeholder="Enter your follow-up note…" rows={2} className={inputCls} style={{resize:"vertical"}}/>
             </Field>
             <FormRow>
-              <Field label="Update Status">
+              <Field label="Linked Status">
                 <select value={followupStatus} onChange={(e) => setFollowupStatus(e.target.value)} className={selectCls}>
                   <option value="">— Keep Current —</option>
                   {MEMBER_STATUSES.map((s) => <option key={s}>{s}</option>)}
@@ -702,6 +785,15 @@ export default function GangTrackerPage() {
           </div>
         </Modal>
       )}
+      {startConv && (
+        <NewConversationDrawer key={startConv.key} people={people} person={startConv.person} topic={startConv.topic}
+          title={`Start a conversation with ${startConv.person.name}`}
+          subtitle={startConv.topic ? `Communication status set to "${startConv.topic}". Note what was discussed and the next step.` : undefined}
+          onClose={() => setStartConv(null)}
+          onStarted={() => { setStartConv(null); setConvReload((n) => n + 1); fetchMembers(); fetchPeople(); }} />
+      )}
+      <GangFormModal open={!!gangEdit} onClose={() => setGangEdit(null)} isEdit form={gangForm} setForm={setGangForm}
+        saving={saving} onSave={saveGangDetails} options={gangOptions} history={gangEdit?.history} />
       <GangBulkUpload open={bulkOpen} onClose={() => setBulkOpen(false)} onDone={() => { fetchMembers(); fetchPeople(); }} />
       <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
     </HeaderWrapper>

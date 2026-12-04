@@ -15,6 +15,7 @@ import { createdOnText } from "@/lib/createdOn";
 import { useRouter }     from "next/navigation";
 import DataTable         from "@/components/common/DataTable";
 import { getLocalStorage } from "@/lib/localStorage";
+import IciciStatementFetch from "@/components/finance/account/bank-payout/IciciStatementFetch";
 import { COLUMNS, downloadStatementTemplate, downloadStatementErrors, parseStatementFile } from "./bankStatementFile";
 
 const EP = API_ENDPOINTS.FINANCE.BANK_STATEMENT;
@@ -177,6 +178,7 @@ function UploadTab({ account, canImport }) {
   if (!result) {
     return (
       <div className="max-w-4xl space-y-3">
+        {canImport && <IciciStatementFetch account={account} />}
         <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-white p-3">
           <span className="text-[12.5px] text-gray-700 mr-auto">Template with this account&apos;s sites:</span>
           <button type="button" onClick={() => getTemplate("xlsx")} disabled={busy === "template"}

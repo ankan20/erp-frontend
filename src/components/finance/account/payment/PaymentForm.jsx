@@ -28,6 +28,7 @@ import PaymentBreakdownTable    from "@/components/finance/account/payment/Payme
 import BillPaymentsPopup        from "@/components/finance/account/payment/BillPaymentsPopup";
 import AdvanceAdjustModal       from "@/components/finance/account/payment/AdvanceAdjustModal";
 import AdvanceAdjustmentsTable  from "@/components/finance/account/payment/AdvanceAdjustmentsTable";
+import BankPayoutPanel          from "@/components/finance/account/bank-payout/BankPayoutPanel";
 
 import { apiRequest }      from "@/lib/apiClient";
 import { API_ENDPOINTS }   from "@/config/api.config";
@@ -1862,6 +1863,11 @@ export default function PaymentForm({
               </div>
               <AdvanceAdjustmentsTable adjustments={advanceInfo.adjustments} onChanged={() => setReloadKey((k) => k + 1)} />
             </div>
+          )}
+
+          {/* ICICI Corporate API: send an approved Bank payment to the vendor */}
+          {mode !== "create" && !isCopy && paymentId && (
+            <BankPayoutPanel paymentId={paymentId} onChanged={() => setReloadKey((k) => k + 1)} />
           )}
 
           {/* Action buttons */}

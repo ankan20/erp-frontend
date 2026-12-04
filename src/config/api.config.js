@@ -887,6 +887,15 @@ export const API_ENDPOINTS = {
       AVAILABLE:     "/finance/bank-statement/available-for-docket", // GET ?projectCode&bankCashId&kind=bank|upi|all&docketId
       AVAILABLE_FOR: "/finance/bank-statement/available/",           // + receipt|payment — GET ?projectCode&bankCashId&kind&docId
     },
+    // ICICI Corporate API (CIB): vendor payouts from approved Bill Payments + statement fetch
+    BANK_API: {
+      RELEASE_CHECK: "/finance/bank-api/payouts/release-check/",   // /<receiptId> GET ?txnType — problems[], suggested mode, attempts
+      RELEASE:       "/finance/bank-api/payouts/release/",         // /<receiptId> POST { txnType }
+      PAYOUTS:       "/finance/bank-api/payouts",                  // GET ?status=A,B&projectCode&needsAttention=1
+      PAYOUT:        "/finance/bank-api/payouts/",                 // /<id> GET (with call log) · /<id>/check-status POST · /<id>/resend POST
+      STATEMENT_FETCH: "/finance/bank-api/statement/fetch",        // POST { bankCashId, fromDate, toDate } DD-MM-YYYY
+      BALANCE:       "/finance/bank-api/balance/",                 // /<bankCashId> GET
+    },
     PETTY_CASH: {
       LEDGER: {
         PROJECT_ACCOUNTS: "/finance/petty-cash/ledger/project-accounts", // GET ?projectCode
