@@ -32,6 +32,8 @@ const schema = z.object({
   branchManagerName:      z.string().optional(),
   branchManagerContact:   z.string().optional(),
   branchManagerMailId:    z.string().optional(),
+  cibEnabled:             z.boolean().optional(),
+  cibWorkflowReqd:        z.boolean().optional(),
 });
 
 const defaultValues = {
@@ -47,6 +49,8 @@ const defaultValues = {
   branchManagerName:      "",
   branchManagerContact:   "",
   branchManagerMailId:    "",
+  cibEnabled:             false,
+  cibWorkflowReqd:        true,
 };
 
 const label =
@@ -228,6 +232,8 @@ export default function BankCashForm({ mode = "create", disabled = false, record
         branchManagerName:    initialData.branchManagerName  || "",
         branchManagerContact: initialData.branchManagerContact || "",
         branchManagerMailId:  initialData.branchManagerMailId || "",
+        cibEnabled:           !!initialData.cibEnabled,
+        cibWorkflowReqd:      initialData.cibWorkflowReqd !== false,
       });
       setLinkedProjectIds((initialData.projects || []).map((p) => p.id));
       setBsGroupId(initialData.groupId ? String(initialData.groupId) : "");
@@ -250,6 +256,8 @@ export default function BankCashForm({ mode = "create", disabled = false, record
         branchManagerName:    initialData.branchManagerName  || "",
         branchManagerContact: initialData.branchManagerContact || "",
         branchManagerMailId:  initialData.branchManagerMailId || "",
+        cibEnabled:           !!initialData.cibEnabled,
+        cibWorkflowReqd:      initialData.cibWorkflowReqd !== false,
       });
       setLinkedProjectIds((initialData.projects || []).map((p) => p.id));
       setBsGroupId(initialData.groupId ? String(initialData.groupId) : "");
@@ -276,6 +284,8 @@ export default function BankCashForm({ mode = "create", disabled = false, record
         branchManagerName:    v.branchManagerName    || undefined,
         branchManagerContact: v.branchManagerContact || undefined,
         branchManagerMailId:  v.branchManagerMailId  || undefined,
+        cibEnabled:           isCash ? false : !!v.cibEnabled,
+        cibWorkflowReqd:      v.cibWorkflowReqd !== false,
         groupId:    bsGroupId ? Number(bsGroupId) : null,
         subGroupId: bsSubGroupPath.length ? bsSubGroupPath[bsSubGroupPath.length - 1] : null,
         projectIds: linkedProjectIds,
@@ -382,6 +392,24 @@ export default function BankCashForm({ mode = "create", disabled = false, record
               <Input {...register("customerId")} disabled={fieldDisabled} placeholder="Text"
                 className={`flex-1 h-[30px] text-[13px] ${getInputClass(false, fieldDisabled)}`} />
             </div>
+
+            {/* ICICI Corporate API (CIB): vendor payouts + statement fetch */}
+            <div className="flex gap-2 items-center">
+              <div className={label}>Pay through ICICI API</div>
+              <label className="flex items-center gap-2 text-[12px] text-gray-700">
+                <input type="checkbox" {...register("cibEnabled")} disabled={fieldDisabled} className="h-4 w-4" />
+                Release approved payments and fetch the statement through ICICI Corporate API
+              </label>
+            </div>
+            {watch("cibEnabled") && (
+              <div className="flex gap-2 items-center">
+                <div className={label}>Needs approval in ICICI CIB</div>
+                <label className="flex items-center gap-2 text-[12px] text-gray-700">
+                  <input type="checkbox" {...register("cibWorkflowReqd")} disabled={fieldDisabled} className="h-4 w-4" />
+                  A checker must also approve each payment in the ICICI CIB portal (recommended)
+                </label>
+              </div>
+            )}
           </>
         )}
       </div>

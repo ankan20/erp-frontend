@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { CalendarDays, CircleCheck, CircleOff, HardHat, Loader2, MapPin, MessageCircle, Phone, User, Users, X } from "lucide-react";
+import { CalendarDays, CircleCheck, CircleOff, Loader2, MapPin, MessageCircle, Phone, User, Users, X } from "lucide-react";
 import { addDays, initials, todayStr } from "./shared";
 
 // how the talk with this person stands; mobilising / deployed comes from Gang Mobilization
@@ -143,14 +143,10 @@ export default function MemberFormModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3">
             <div>
               <Label>Location</Label>
               <IconInput icon={MapPin} value={form.location || ""} onChange={set("location")} placeholder="Town" />
-            </div>
-            <div>
-              <Label>Current site</Label>
-              <IconInput icon={HardHat} value={form.site || ""} onChange={set("site")} placeholder="Site" />
             </div>
             <div>
               <Label aside={
@@ -164,12 +160,6 @@ export default function MemberFormModal({
               }>Follow-up</Label>
               <IconInput icon={CalendarDays} type="date" value={form.followup || ""} onChange={set("followup")} className="pr-1.5" />
             </div>
-          </div>
-
-          <div>
-            <Label>Notes</Label>
-            <textarea value={form.notes || ""} onChange={set("notes")} rows={2} placeholder="Anything worth remembering…"
-              className={`${field} h-auto px-2.5 py-2 resize-y min-h-[56px]`} />
           </div>
 
           {children}

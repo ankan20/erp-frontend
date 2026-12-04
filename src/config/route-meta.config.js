@@ -900,6 +900,11 @@ export const routeMetaConfig = [
     basePath: "/issue-tracker",
     breadcrumbs: ["Issues & Requests", "Issues & Feature Requests"],
   },
+  // Finance Management — Bank Payouts (ICICI Corporate API)
+  {
+    basePath: "/finance-management/account/bank-payouts",
+    breadcrumbs: ["Finance Management", "Accounts", "Bank Payouts"],
+  },
   // Finance Management — Fund Heads
   {
     basePath: "/finance-management/account/fund-heads",
