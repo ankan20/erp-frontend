@@ -39,3 +39,20 @@ export const isClosed = (s) => s === "Done" || s === "Dropped";
 
 export const inputCls =
   "border border-gray-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent w-full bg-white";
+
+// trades are saved in one case: first letter capital, the rest small ("tile FIXER" → "Tile fixer")
+export const tradeCase = (v) => {
+  const s = String(v || "").trimStart().replace(/\s+/g, " ");
+  return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+};
+
+// fixed trades first, then every trade already saved on someone (case-insensitive, no repeats), "Other" last
+export function mergeTrades(fixed, saved = []) {
+  const out = [], seen = new Set();
+  for (const t of [...fixed, ...[...saved].sort()]) {
+    const v = tradeCase(t).trim();
+    if (!v || v === "Other" || seen.has(v.toLowerCase())) continue;
+    seen.add(v.toLowerCase()); out.push(v);
+  }
+  return [...out, "Other"];
+}

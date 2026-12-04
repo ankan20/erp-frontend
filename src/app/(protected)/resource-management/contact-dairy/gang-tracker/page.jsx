@@ -12,6 +12,7 @@ import { getPageActions } from "@/components/common/PageActionButtons";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import MemberFormModal from "@/components/gang-tracker/MemberFormModal";
+import { mergeTrades } from "@/components/gang-tracker/shared";
 import ProjectPicker, { refreshGangProjects } from "@/components/gang-tracker/ProjectPicker";
 import ConversationsPanel, { StepForm, emptyStep, stepPayload } from "@/components/gang-tracker/ConversationsPanel";
 import MobilizationPanel from "@/components/gang-tracker/MobilizationPanel";
@@ -262,10 +263,13 @@ export default function GangTrackerPage() {
 
   useEffect(() => { fetchMembers(); }, [fetchMembers]);
 
-  useEffect(() => {
+  const fetchSkills = useCallback(() => {
     apiRequest({ url: API_ENDPOINTS.HR.GANG_TRACKER.SKILLS, method: "GET" })
       .then((r) => r?.data?.length && setSkills(r.data)).catch(() => {});
   }, []);
+  useEffect(() => { fetchSkills(); }, [fetchSkills]);
+  // the form's trade chips: the fixed list + every trade someone was saved with
+  const formTrades = useMemo(() => mergeTrades(STATIC_SKILLS, skills), [skills]);
 
   // ── derived ────────────────────────────────────────────────────────────────
   // filters above the table; sorting is done by the DataTable itself
@@ -312,6 +316,7 @@ export default function GangTrackerPage() {
       setMemberModal(false);
       fetchMembers();
       fetchPeople();
+      fetchSkills();                 // a newly typed trade becomes a chip next time
       setMobReload((n) => n + 1);   // Active Gangs follows the member's Active switch
     } catch (e) {
       toast.error(e.message);
@@ -537,7 +542,7 @@ export default function GangTrackerPage() {
 
       {/* Add / Edit modal */}
       <MemberFormModal open={memberModal} onClose={() => setMemberModal(false)} isEdit={!!editId}
-        form={form} setForm={setForm} saving={saving} onSave={saveMember} skills={STATIC_SKILLS}
+        form={form} setForm={setForm} saving={saving} onSave={saveMember} skills={formTrades}
         wide={!editId && withConv} saveLabel={editId ? "Save changes" : withConv ? "Save & start conversation" : "Save member"}>
         {!editId && (
           <div className={`rounded-lg border transition-colors ${withConv ? "border-zinc-300 bg-zinc-50/70" : "border-zinc-200 bg-white hover:bg-zinc-50/60"}`}>

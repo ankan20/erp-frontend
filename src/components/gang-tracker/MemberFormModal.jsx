@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { CalendarDays, CircleCheck, CircleOff, Loader2, MapPin, MessageCircle, Phone, User, Users, X } from "lucide-react";
-import { addDays, initials, todayStr } from "./shared";
+import { CalendarDays, CircleCheck, CircleOff, Loader2, MapPin, MessageCircle, Phone, Plus, User, Users, X } from "lucide-react";
+import { addDays, initials, todayStr, tradeCase } from "./shared";
 
 // how the talk with this person stands; mobilising / deployed comes from Gang Mobilization
 const STATUSES = [
@@ -88,11 +88,17 @@ export default function MemberFormModal({
               {presets.map((s) => (
                 <button key={s} type="button" onClick={() => set("skill")(s)} className={chip(form.skill === s)}>{s}</button>
               ))}
-              <button type="button" onClick={() => set("skill")(otherText || "Other")} className={chip(isOther)}>Other</button>
+              <button type="button" onClick={() => set("skill")(otherText || "Other")} className={chip(isOther)}>
+                <Plus className="w-3 h-3" />Add trade
+              </button>
             </div>
             {isOther && (
-              <input value={otherText} onChange={(e) => set("skill")(e.target.value.trimStart() || "Other")} maxLength={100}
-                placeholder="Which trade? (optional) — e.g. Tile fixer, Crane operator" className={`${field} px-2.5 mt-2`} />
+              <>
+                <input autoFocus value={otherText} onChange={(e) => set("skill")(tradeCase(e.target.value) || "Other")} maxLength={100}
+                  onBlur={() => set("skill")(tradeCase(otherText).trim() || "Other")}
+                  placeholder="New trade — e.g. Tile fixer, Crane operator" className={`${field} px-2.5 mt-2`} />
+                <p className="mt-1 text-[11px] text-zinc-400">Saved as typed with the first letter capital, and offered as a chip next time.</p>
+              </>
             )}
           </div>
 
