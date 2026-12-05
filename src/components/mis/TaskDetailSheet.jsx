@@ -11,6 +11,7 @@ import {
 } from "@/lib/misTasks";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import TaskTimer, { useTick } from "./TaskTimer";
+import TeamTaskPanel, { TEAM_ACTION_TEXT } from "./TeamTaskPanel";
 import { GuideHint } from "@/components/mis/guide/Guide";
 import { HINTS } from "@/config/guideContent";
 
@@ -38,6 +39,7 @@ function Row({ icon: Icon, label, children }) {
 }
 
 function activityLine(a) {
+  if (TEAM_ACTION_TEXT[a.action]) return TEAM_ACTION_TEXT[a.action](a);
   if (a.action === "STATUS") return <>moved <b>{a.oldValue}</b> → <b>{a.newValue}</b></>;
   if (a.action === "ASSIGNED") return a.oldValue
     ? <>reassigned <b>{a.oldValue}</b> → <b>{a.newValue}</b></>
@@ -210,8 +212,12 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
                 )}
               </div>
 
+              {task.isTeam && (
+                <TeamTaskPanel task={task} busy={busy} run={run} confirm={setConfirm} />
+              )}
+
               {/* ── work time + actions ── */}
-              <div className={`rounded-lg border p-3 space-y-2.5 ${task.isRunning ? "border-blue-200 bg-blue-50/50" : "border-gray-200 bg-gray-50"}`}>
+              {!task.isTeam && <div className={`rounded-lg border p-3 space-y-2.5 ${task.isRunning ? "border-blue-200 bg-blue-50/50" : "border-gray-200 bg-gray-50"}`}>
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[11px] font-semibold text-gray-600 uppercase tracking-wide">Work time</p>
                   <TaskTimer task={task} now={now} />
@@ -251,7 +257,7 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
                 {task.status === "To Do" && <GuideHint>{task.canStart ? HINTS.startFirst : HINTS.cannotStart}</GuideHint>}
                 {!locked && task.status !== "To Do" && !canEdit && <GuideHint>{HINTS.cannotEdit}</GuideHint>}
                 {!locked && canEdit && task.estimatedHours == null && <GuideHint>{HINTS.noEstimate}</GuideHint>}
-              </div>
+              </div>}
 
               {/* ── locked: reopen request / decision ── */}
               {locked && (
@@ -303,9 +309,15 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
               )}
 
               <div className="space-y-2">
-                <Row icon={User} label="Assigned to">{task.ownerName}{task.ownerEmpCode ? ` (${task.ownerEmpCode})` : ""}</Row>
-                <Row icon={User} label="Assigned by">{task.createdByName}</Row>
-                <Row icon={User} label="Handover to">{task.handoverName || "—"}</Row>
+                {task.isTeam ? (
+                  <Row icon={User} label="Created by">{task.createdByName}</Row>
+                ) : (
+                  <>
+                    <Row icon={User} label="Assigned to">{task.ownerName}{task.ownerEmpCode ? ` (${task.ownerEmpCode})` : ""}</Row>
+                    <Row icon={User} label="Assigned by">{task.createdByName}</Row>
+                    <Row icon={User} label="Handover to">{task.handoverName || "—"}</Row>
+                  </>
+                )}
                 <Row icon={FolderKanban} label="Project">{task.projectCode ? `${task.projectCode} : ${task.projectName || ""}` : "Company"}</Row>
                 <Row icon={Calendar} label="Start">{fmtDateTimeParts(task.startDate, task.startTime)}</Row>
                 <Row icon={Calendar} label="Due"><span className={task.isOverdue ? "text-red-600 font-semibold" : ""}>{fmtDateTimeParts(task.dueDate, task.dueTime)}</span></Row>
@@ -318,7 +330,9 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
             </div>
 
             <div className="border-t border-gray-100 p-4 space-y-3">
-              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide">Comments &amp; history</p>
+              <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide">
+                {task.isTeam ? "Follow-up chain — who did what" : "Comments & history"}
+              </p>
               {!locked && (
                 <div className="flex gap-2">
                   <textarea rows={2} value={comment} onChange={(e) => setComment(e.target.value)}
@@ -331,9 +345,11 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
                 </div>
               )}
               <ol className="relative border-l border-gray-200 ml-1.5 space-y-3">
-                {(task.activity || []).map((a) => (
+                {(task.isTeam ? [...(task.activity || [])].reverse() : task.activity || []).map((a) => (
                   <li key={a.id} className="ml-4">
-                    <span className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full border-2 border-white ${a.action === "COMMENT" ? "bg-blue-500" : "bg-gray-300"}`} />
+                    <span className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full border-2 border-white ${
+                      a.action === "COMMENT" ? "bg-blue-500" : a.action === "PART_DONE" ? "bg-emerald-500"
+                        : a.action === "PART_SENT_BACK" ? "bg-purple-500" : a.action === "PART_STARTED" ? "bg-sky-400" : "bg-gray-300"}`} />
                     <p className="text-xs text-gray-700"><b>{a.userName || "System"}</b> {activityLine(a)}</p>
                     {a.comment && <p className="text-sm text-gray-800 mt-1 bg-blue-50/60 border border-blue-100 rounded-md px-2.5 py-1.5 whitespace-pre-wrap">{a.comment}</p>}
                     <p className="text-[10px] text-gray-400 mt-0.5">{fmtDateTime(a.createdAt)}</p>

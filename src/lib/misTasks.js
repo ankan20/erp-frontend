@@ -95,7 +95,27 @@ export const misTaskApi = {
   reopenRequests: (scope = "decide") => apiRequest({ url: `${T.LIST}/reopen-requests`, params: { scope } }),
   decideReopen: (rid, approve, note) =>
     mutate({ url: `${T.LIST}/reopen-requests/${rid}/decide`, method: "POST", data: clean({ approve, note }) }),
+  // team tasks: members[] = [{ userId, part }]; each member moves only their own part
+  addMembers: (id, members) => mutate({ url: `${T.ONE}${id}/members`, method: "POST", data: { members } }),
+  editPart: (id, mid, part) => mutate({ url: `${T.ONE}${id}/members/${mid}`, method: "PUT", data: { part } }),
+  removeMember: (id, mid) => mutate({ url: `${T.ONE}${id}/members/${mid}`, method: "DELETE" }),
+  startPart: (id, mid) => mutate({ url: `${T.ONE}${id}/members/${mid}/start`, method: "POST" }),
+  finishPart: (id, mid, note) => mutate({ url: `${T.ONE}${id}/members/${mid}/done`, method: "POST", data: { note } }),
+  sendBackPart: (id, mid, reason) =>
+    mutate({ url: `${T.ONE}${id}/members/${mid}/send-back`, method: "POST", data: { reason } }),
 };
+
+export const PART_STYLE = {
+  Pending: "bg-gray-100 text-gray-700 border-gray-200",
+  "In Progress": "bg-blue-100 text-blue-700 border-blue-200",
+  Done: "bg-emerald-100 text-emerald-700 border-emerald-200",
+  Closed: "bg-gray-50 text-gray-500 border-gray-200",
+};
+
+/** Everyone in the company, for team members. */
+export const loadTeamUsers = () => misTaskApi.assignable(undefined, "team").then((r) => (r?.data || []).map((u) => ({
+  value: String(u.id), label: u.empCode ? `${u.name} (${u.empCode})` : u.name,
+})));
 
 // ── work timer helpers ──
 /** Seconds worked, ticking live while the clock runs (pass `now` from a ticking state). */
