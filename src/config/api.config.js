@@ -495,6 +495,60 @@ export const API_ENDPOINTS = {
       HISTORY:            "/project-mgmt/contract/budget/history",                 // /:id GET
       MY_APPROVAL_STATUS: "/project-mgmt/contract/budget/my-approval-status",      // /:id GET
     },
+    // Planning (see erp_backend/PLANNING_PLAN.md). Workflow urls without trailing
+    // slash: ApprovalActionModal / HistoryTimelineSheet / useMyApprovalStatus add `/${id}`.
+    PLANNING: {
+      L1: {
+        SALE_ORDERS:        "/project-mgmt/planning/l1/sale-orders",          // GET ?projectCode
+        SO_ITEMS:           "/project-mgmt/planning/l1/so-items/",            // /:soId GET
+        LIST:               "/project-mgmt/planning/l1/list",                 // GET ?projectCode
+        CURRENT:            "/project-mgmt/planning/l1/current",              // GET ?projectCode — live activities
+        CREATE:             "/project-mgmt/planning/l1/create",               // POST
+        GET_BY_ID:          "/project-mgmt/planning/l1/",                     // /:id GET
+        UPDATE:             "/project-mgmt/planning/l1/edit/",                // /:id PUT
+        DELETE:             "/project-mgmt/planning/l1/delete/",              // /:id DELETE (never-submitted Draft)
+        REVISE:             "/project-mgmt/planning/l1/revise/",              // /:id POST
+        SUBMIT:             "/project-mgmt/planning/l1/submit/",              // /:id POST
+        APPROVE:            "/project-mgmt/planning/l1/approve",
+        REBACK:             "/project-mgmt/planning/l1/reback",
+        REJECT:             "/project-mgmt/planning/l1/reject",
+        HISTORY:            "/project-mgmt/planning/l1/history",
+        MY_APPROVAL_STATUS: "/project-mgmt/planning/l1/my-approval-status",
+      },
+      MONTHLY: {
+        PREFILL:            "/project-mgmt/planning/monthly/prefill",         // GET ?projectCode&month=YYYY-MM
+        LIST:               "/project-mgmt/planning/monthly/list",
+        CREATE:             "/project-mgmt/planning/monthly/create",
+        GET_BY_ID:          "/project-mgmt/planning/monthly/",
+        UPDATE:             "/project-mgmt/planning/monthly/edit/",
+        DELETE:             "/project-mgmt/planning/monthly/delete/",
+        REVISE:             "/project-mgmt/planning/monthly/revise/",
+        SUBMIT:             "/project-mgmt/planning/monthly/submit/",
+        APPROVE:            "/project-mgmt/planning/monthly/approve",
+        REBACK:             "/project-mgmt/planning/monthly/reback",
+        REJECT:             "/project-mgmt/planning/monthly/reject",
+        HISTORY:            "/project-mgmt/planning/monthly/history",
+        MY_APPROVAL_STATUS: "/project-mgmt/planning/monthly/my-approval-status",
+      },
+      MICRO: {
+        BY_MONTH:           "/project-mgmt/planning/micro/by-month",          // GET ?projectCode&month
+        SAVE:               "/project-mgmt/planning/micro/",                  // /:monthlyId PUT {rows}
+      },
+      ACHIEVEMENT: {
+        DAY_SHEET:          "/project-mgmt/planning/achievement/day-sheet",   // GET ?projectCode&date
+        SUMMARY:            "/project-mgmt/planning/achievement/summary",     // GET ?projectCode&month
+        ENTRIES:            "/project-mgmt/planning/achievement/entries",     // GET list · POST batch · /:id PUT/DELETE
+      },
+      PROMISE: {
+        LIST:               "/project-mgmt/planning/promise/list",
+        CREATE:             "/project-mgmt/planning/promise/create",
+        GET_BY_ID:          "/project-mgmt/planning/promise/",
+        UPDATE:             "/project-mgmt/planning/promise/edit/",
+        REVISE_DATE:        "/project-mgmt/planning/promise/revise-date/",
+        ACHIEVE:            "/project-mgmt/planning/promise/achieve/",
+        DELETE:             "/project-mgmt/planning/promise/delete/",
+      },
+    },
     SALE_CLAIM_BILL: {
       LIST:               "/project-mgmt/billing/list",                             // GET ?projectCode&mode=sale_order_bill
       CREATE:             "/project-mgmt/billing/create",                           // POST
@@ -1031,7 +1085,7 @@ export const API_ENDPOINTS = {
 
   MIS: {
     TASKS: {
-      LIST:       "/mis/tasks",                  // GET ?scope=mine|assigned_by_me|team|all &status &priority &ownerUserId &projectCode &fromDate &toDate &overdue &search &page &perPage
+      LIST:       "/mis/tasks",                  // GET ?scope=my_all|self|team_task|mine|assigned_by_me|team|all &status &priority &ownerUserId &projectCode &fromDate &toDate &overdue &search &page &perPage
       CREATE:     "/mis/tasks",                  // POST
       STATS:      "/mis/tasks/stats",            // GET ?scope &projectCode
       ACCESS:     "/mis/tasks/access",           // GET → { isSuperAdmin, canViewOthers, canEditOthers }

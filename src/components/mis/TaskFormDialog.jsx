@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, X } from "lucide-react";
+import { Loader2, Plus, Trash2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import SearchableSelect from "@/components/common/SearchableSelect";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import {
-  misTaskApi, TASK_PRIORITIES, currentProject,
+  misTaskApi, TASK_PRIORITIES, currentProject, loadTeamUsers,
 } from "@/lib/misTasks";
 import { GuideHint } from "@/components/mis/guide/Guide";
 import { HINTS } from "@/config/guideContent";
@@ -32,14 +32,21 @@ function Field({ label, required, children, className = "" }) {
   );
 }
 
+const NEW_MEMBER = () => ({ key: Math.random().toString(36).slice(2), userId: "", part: "" });
+
 /**
  * Create / edit a task.
  *   task      — existing task to edit (null = create)
  *   access    — { isSuperAdmin, canEditOthers } from /mis/tasks/access
  *   defaults  — prefill for create (e.g. { ownerUserId })
+ *   team      — create a Team Task: pick any users, each with their own part
+ *               (members of an existing team task are managed in the detail panel)
  */
-export default function TaskFormDialog({ open, onClose, task = null, access = {}, defaults = {}, onSaved }) {
+export default function TaskFormDialog({ open, onClose, task = null, access = {}, defaults = {}, onSaved, team = false }) {
   const isEdit = !!task;
+  const isTeam = isEdit ? !!task.isTeam : team;
+  const [members, setMembers] = useState([NEW_MEMBER()]);
+  const [teamUsers, setTeamUsers] = useState([]);
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
   const [users, setUsers] = useState([]);
@@ -47,7 +54,15 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
   const [projects, setProjects] = useState([]);
   const [handoverUsers, setHandoverUsers] = useState([]);
 
-  const canAssign = !!(access.isSuperAdmin || access.canEditOthers);
+  const canAssign = !!(access.isSuperAdmin || access.canEditOthers) && !isTeam;
+
+  // team members: anyone in the company
+  useEffect(() => {
+    if (!open || !isTeam || isEdit) return;
+    setMembers([NEW_MEMBER()]);
+    loadTeamUsers().then(setTeamUsers).catch(() => setTeamUsers([]));
+  }, [open, isTeam, isEdit]);
+  const setMember = (key, k, v) => setMembers((ms) => ms.map((m) => (m.key === key ? { ...m, [k]: v } : m)));
 
   // reset whenever the dialog opens
   useEffect(() => {
@@ -151,10 +166,18 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
       handoverUserId: form.handoverUserId ? Number(form.handoverUserId) : null,
     };
     if (canAssign && form.ownerUserId) payload.ownerUserId = Number(form.ownerUserId);
+    if (isTeam) delete payload.handoverUserId;
+    if (isTeam && !isEdit) {
+      const picked = members.filter((m) => m.userId);
+      if (!picked.length) return toast.error("Add at least one team member");
+      if (new Set(picked.map((m) => m.userId)).size !== picked.length) return toast.error("A member is added twice");
+      payload.isTeam = true;
+      payload.members = picked.map((m) => ({ userId: Number(m.userId), part: m.part.trim() || null }));
+    }
     setSaving(true);
     try {
       const r = isEdit ? await misTaskApi.update(task.id, payload) : await misTaskApi.create(payload);
-      toast.success(isEdit ? "Task updated" : "Task created");
+      toast.success(isEdit ? "Task updated" : isTeam ? "Team task created — members are told" : "Task created");
       onSaved?.(r?.data);
       onClose?.();
     } catch (err) {
@@ -179,7 +202,7 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
       >
         <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
           <h2 className="text-sm font-bold text-gray-800">
-            {isEdit ? `Edit Task · ${task.taskCode}` : "New Task"}
+            {isEdit ? `Edit ${isTeam ? "Team Task" : "Task"} · ${task.taskCode}` : isTeam ? "New Team Task" : "New Task"}
           </h2>
           <button type="button" onClick={onClose} aria-label="Close"
             className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600">
@@ -217,11 +240,44 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
                 onChange={(v) => setForm((f) => ({ ...f, ownerUserId: v ?? "" }))} placeholder="Myself" />
             </Field>
           ) : <div className="hidden sm:block" />}
-          <Field label="Handover to">
-            <SearchableSelect options={handoverUsers} value={form.handoverUserId} clearLabel="No one"
-              onChange={(v) => setForm((f) => ({ ...f, handoverUserId: v ?? "" }))} placeholder="Who gets the finished work?" />
-          </Field>
-          <div className="hidden sm:block" />
+          {!isTeam && (
+            <>
+              <Field label="Handover to">
+                <SearchableSelect options={handoverUsers} value={form.handoverUserId} clearLabel="No one"
+                  onChange={(v) => setForm((f) => ({ ...f, handoverUserId: v ?? "" }))} placeholder="Who gets the finished work?" />
+              </Field>
+              <div className="hidden sm:block" />
+            </>
+          )}
+
+          {isTeam && !isEdit && (
+            <div className="sm:col-span-2 rounded-lg border border-indigo-200 bg-indigo-50/40 p-3 space-y-2">
+              <p className="text-[11px] font-semibold text-indigo-800 uppercase tracking-wide inline-flex items-center gap-1.5">
+                <Users size={13} /> Team members <span className="text-red-500">*</span>
+              </p>
+              {members.map((m, i) => (
+                <div key={m.key} className="flex flex-wrap sm:flex-nowrap gap-2 items-start">
+                  <div className="w-full sm:w-60 shrink-0">
+                    <SearchableSelect options={teamUsers} value={m.userId} placeholder={`Member ${i + 1}`}
+                      onChange={(v) => setMember(m.key, "userId", v ?? "")} />
+                  </div>
+                  <input value={m.part} onChange={(e) => setMember(m.key, "part", e.target.value)} maxLength={2000}
+                    className={inputCls} placeholder="Their part — what this person does" aria-label={`Part for member ${i + 1}`} />
+                  <button type="button" onClick={() => setMembers((ms) => (ms.length > 1 ? ms.filter((x) => x.key !== m.key) : ms))}
+                    disabled={members.length === 1} aria-label={`Remove member ${i + 1}`}
+                    className="h-9 w-9 shrink-0 rounded-md border border-gray-300 bg-white text-gray-500 hover:text-red-600 disabled:opacity-40 flex items-center justify-center">
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
+              <button type="button" onClick={() => setMembers((ms) => [...ms, NEW_MEMBER()])}
+                className="inline-flex items-center gap-1 text-sm text-indigo-700 hover:underline"><Plus size={14} /> Add member</button>
+              <p className="text-[11px] text-gray-500">
+                Each member starts and finishes their own part with a note. The task is Done when every part is done
+                (or you close it). Every step is kept in the follow-up chain.
+              </p>
+            </div>
+          )}
 
           <Field label="Start date & time">
             <div className="flex gap-2">

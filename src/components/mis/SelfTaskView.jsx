@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Plus, LayoutGrid, List as ListIcon, Loader2, Search, RefreshCw, ChevronLeft, ChevronRight, Play, Check, Lock, Hourglass,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { getCookie } from "@/lib/cookies";
@@ -17,7 +18,7 @@ import ReopenRequestsDialog from "./ReopenRequestsDialog";
 import { GuideHelpButton, GuideTour } from "@/components/mis/guide/Guide";
 import { HINTS } from "@/config/guideContent";
 import {
-  misTaskApi, TASK_STATUSES, TASK_PRIORITIES, STATUS_STYLE, PRIORITY_STYLE, TASKS_CHANGED,
+  misTaskApi, TASK_STATUSES, TASK_PRIORITIES, STATUS_STYLE, PRIORITY_STYLE, PART_STYLE, TASKS_CHANGED,
   currentProject, fmtDateTimeParts, stampFetched,
 } from "@/lib/misTasks";
 
@@ -25,10 +26,10 @@ const PER_PAGE = 50;
 const BOARD_LIMIT = 200;
 
 const SCOPES = [
-  { id: "mine", label: "My Tasks" },
-  { id: "assigned_by_me", label: "Assigned by Me" },
-  { id: "my_all", label: "All Tasks" },               // my tasks + tasks I gave to others
-  { id: "team", label: "Team Tasks", needsView: true },
+  { id: "my_all", label: "All Tasks" },               // everything I am in: mine, given by me, my team tasks
+  { id: "self", label: "Self Task" },                 // only tasks I created (not team tasks)
+  { id: "team_task", label: "Team Task" },            // team tasks I created or am a member of
+  { id: "team", label: "Staff Tasks", needsView: true }, // managers: tasks of the people they manage
 ];
 
 // list columns — drag a header to reorder (order saved per user), drag its edge to resize
@@ -59,7 +60,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
   const myId = Number(getCookie("userId")) || null;
 
   const [access, setAccess] = useState({ isSuperAdmin: false, canViewOthers: false, canEditOthers: false });
-  const [scope, setScope] = useState(lockScope || "mine");
+  const [scope, setScope] = useState(lockScope || "my_all");
   const [view, setView] = useState("list");
   const [filters, setFilters] = useState({ search: "", status: "", priority: "", ownerUserId: "", projectCode: "", overdue: false });
   const [searchText, setSearchText] = useState("");
@@ -71,6 +72,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [teamForm, setTeamForm] = useState(false);
   const [openId, setOpenId] = useState(null);
 
   // remembered list/board choice (per tab session)
@@ -142,8 +144,9 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
     return () => window.removeEventListener(TASKS_CHANGED, h);
   }, [load]);
 
+  // a team task's status follows its members' parts — never moved from the list / board
   const canEditTask = useCallback(
-    (t) => access.isSuperAdmin || access.canEditOthers || t.ownerUserId === myId || t.createdBy === myId,
+    (t) => !t.isTeam && (access.isSuperAdmin || access.canEditOthers || t.ownerUserId === myId || t.createdBy === myId),
     [access, myId],
   );
 
@@ -165,7 +168,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
   const now = useTick(data.items.some((t) => t.isRunning));
   const [reqOpen, setReqOpen] = useState(false);
 
-  const openCreate = () => { setEditing(null); setFormOpen(true); };
+  const openCreate = (team = scope === "team_task") => { setEditing(null); setTeamForm(team); setFormOpen(true); };
   const openEdit = (t) => { setOpenId(null); setEditing(t); setFormOpen(true); };
 
   const cp = currentProject();
@@ -191,7 +194,16 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
         </td>
       );
       case "assignedBy": return <td key={id} className={`${td} text-gray-700 whitespace-nowrap`}>{t.createdByName || "—"}</td>;
-      case "assignedTo": return <td key={id} className={`${td} text-gray-700 whitespace-nowrap`}>{t.ownerName || "—"}</td>;
+      case "assignedTo": return t.isTeam ? (
+        <td key={id} className={`${td} text-gray-700`} title={(t.teamNames || []).join(", ")}>
+          <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border border-indigo-200 bg-indigo-50 text-indigo-700 font-medium whitespace-nowrap">
+            <Users size={11} /> Team · {t.teamDone ?? 0}/{t.teamSize ?? 0} done
+          </span>
+          {t.myPartStatus && (
+            <span className={`ml-1.5 text-[10px] px-1.5 py-0.5 rounded border whitespace-nowrap ${PART_STYLE[t.myPartStatus] || ""}`}>my part: {t.myPartStatus}</span>
+          )}
+        </td>
+      ) : <td key={id} className={`${td} text-gray-700 whitespace-nowrap`}>{t.ownerName || "—"}</td>;
       case "handoverTo": return <td key={id} className={`${td} text-gray-700 whitespace-nowrap`}>{t.handoverName || "—"}</td>;
       case "project": return <td key={id} className={`${td} text-gray-600 whitespace-nowrap`}>{t.projectCode || "Company"}</td>;
       case "priority": return <td key={id} className={td}><span className={`text-[11px] px-2 py-0.5 rounded border font-medium ${PRIORITY_STYLE[t.priority] || "bg-gray-50 text-gray-600 border-gray-200"}`}>{t.priority}</span></td>;
@@ -263,7 +275,11 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
             <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
           </button>
           <GuideHelpButton screen="tasks" />
-          <button data-shortcut="create" onClick={openCreate}
+          <button onClick={() => openCreate(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-md border border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100">
+            <Users size={15} /> New Team Task
+          </button>
+          <button data-shortcut="create" onClick={() => openCreate(false)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-md bg-blue-600 text-white hover:bg-blue-700">
             <Plus size={15} /> New Task
           </button>
@@ -314,7 +330,9 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
       ) : data.items.length === 0 ? (
         <div className="bg-white rounded-xl border border-dashed border-gray-300 py-14 text-center">
           <p className="text-sm text-gray-600">{HINTS.emptyTasks}</p>
-          <button onClick={openCreate} className="mt-3 text-sm text-blue-600 hover:underline">+ Create a task</button>
+          <button onClick={() => openCreate()} className="mt-3 text-sm text-blue-600 hover:underline">
+            {scope === "team_task" ? "+ Create a team task" : "+ Create a task"}
+          </button>
         </div>
       ) : view === "board" ? (
         <>
@@ -376,7 +394,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
       )}
 
       <ReopenRequestsDialog open={reqOpen} onClose={() => setReqOpen(false)} onOpenTask={(id) => { setReqOpen(false); setOpenId(id); }} onChanged={load} />
-      <TaskFormDialog open={formOpen} onClose={() => setFormOpen(false)} task={editing} access={access} onSaved={load} />
+      <TaskFormDialog open={formOpen} onClose={() => setFormOpen(false)} task={editing} access={access} onSaved={load} team={teamForm} />
       <TaskDetailSheet
         open={!!openId}
         taskId={openId}
