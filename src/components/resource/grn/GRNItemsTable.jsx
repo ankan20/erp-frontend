@@ -166,7 +166,7 @@ export default function GRNItemsTable({
               </TH>
 
               <TH w="140px" center>
-                Store Location
+                Store Location <span className="text-red-500">*</span>
               </TH>
 
             </tr>

@@ -116,7 +116,8 @@ const INSTRUCTIONS = [
   ["Qty",            "Yes", "Received qty, greater than 0."],
   ["Rate",           "Backfill", "Required when the PO is backfilled. With an ERP PO No the PO's rate is used."],
   ["GST %",          "No",  "0 to 100. Blank = 0. Used for the backfilled PO."],
-  ["Use Location / Store Location / Note", "No", ""],
+  ["Use Location / Note",   "No",  ""],
+  ["Store Location",         "Yes", "Store / godown where the material is received. Must match a store location in the project."],
   [""],
   ["AFTER UPLOAD"],
   ["• You will see every GRN with its items: the ones that are ready, and the ones that need correction (with the exact reason). Fix them on screen."],
@@ -278,7 +279,7 @@ export async function parseGrnFile(file) {
   }
 
   const g = readSheet(XLSX, wb.Sheets[gName], GRN_COLUMNS, GRN_ALIASES, ["grnRef", "grnDate", "receivedCategory", "itemCategory"], gName);
-  const i = readSheet(XLSX, wb.Sheets[iName], ITEM_COLUMNS, ITEM_ALIASES, ["grnRef", "itemCode", "qty"], iName);
+  const i = readSheet(XLSX, wb.Sheets[iName], ITEM_COLUMNS, ITEM_ALIASES, ["grnRef", "itemCode", "qty", "storeLocation"], iName);
 
   if (!g.rows.length) {
     throw new Error(g.skipped
