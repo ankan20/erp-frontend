@@ -546,14 +546,13 @@ export default function SaleReceiptBillingForm({
       .catch(() => toast.error("Failed to load billing details"));
   }, [copyFromId, billingId, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const totalDr = basicTotal + gstTotal;
-
   // ── Journal entries (DR rows; CR = debtor) ──────────────────────
   // In sale receipt: DR = Bank/Cash account (payment in), CR = Debtor
+  // Use totalInvoice (includes discount + round-off), not raw basic+GST
   const journalEntries = useMemo(() => {
     if (!paymentAcCode) return [];
-    return [{ ccCode: paymentAcCode, ccName: paymentAcName || paymentAcCode, amount: totalDr, isSelected: true, toggleable: false }];
-  }, [paymentAcName, paymentAcCode, totalDr]);
+    return [{ ccCode: paymentAcCode, ccName: paymentAcName || paymentAcCode, amount: totalInvoice, isSelected: true, toggleable: false }];
+  }, [paymentAcName, paymentAcCode, totalInvoice]);
 
   // ── Save Draft ──────────────────────────────────────────────────
   const onSave = async (v) => {
@@ -756,8 +755,8 @@ export default function SaleReceiptBillingForm({
           <AccountingJournalTable
             debtorName={debtorName || "—"}
             entries={journalEntries}
-            totalDr={totalDr}
-            totalCr={totalDr}
+            totalDr={totalInvoice}
+            totalCr={totalInvoice}
             disabled={disabled}
             creditorMode={true}
             emptyText="Select an invoice to generate accounting entries"
