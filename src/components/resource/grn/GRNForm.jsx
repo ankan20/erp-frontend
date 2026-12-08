@@ -282,6 +282,13 @@ export default function GRNForm({ mode = "create", grnId, onUuid, onAfterSubmit 
       toast.error("One or more items exceed the balance quantity");
       return false;
     }
+    const missingStore = items.some(
+      (it) => Number(it.currentReceivedQty) > 0 && !it.storeLocation,
+    );
+    if (missingStore) {
+      toast.error("Store Location is required for all items with received quantity");
+      return false;
+    }
     return true;
   };
 
