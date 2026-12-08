@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {  Search } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
@@ -19,17 +19,24 @@ import ProfitLossCombinedTable from "@/components/finance/report/accounting/Prof
 import AccountingTreeTable from "@/components/finance/report/accounting/AccountingTreeTable";
 import ReconciliationModal from "@/components/finance/report/accounting/ReconciliationModal";
 import { exportPDF, exportExcel } from "@/components/finance/report/accounting/exportAccounting";
+import HideZeroToggle from "@/components/finance/report/accounting/HideZeroToggle";
+import { pruneZeroGroups } from "@/components/finance/report/accounting/pruneZeroRows";
 
 export default function AccountingProfitLossPage() {
   const access = getPageAccess({ pageCode: "accounting_profit_loss", pageType: "LIST" });
   const router = useRouter();
   const {
     projectCode, setProjectCode, fromDate, setFromDate, toDate, setToDate,
-    data, loading, fetched, projectList, handleFetch, handleReset,
+    data: rawData, loading, fetched, projectList, handleFetch, handleReset,
   } = useAccountingFetch(API_ENDPOINTS.FINANCE.ACCOUNTING.PROFIT_LOSS);
 
   const [reconcile, setReconcile] = useState(null);
   const [viewMode, setViewMode] = useState("combined"); // "combined" | "sideBySide"
+  const [hideZero, setHideZero] = useState(false);
+  const data = useMemo(
+    () => (hideZero && rawData ? { ...rawData, income: pruneZeroGroups(rawData.income), expense: pruneZeroGroups(rawData.expense) } : rawData),
+    [rawData, hideZero],
+  );
 
   const onReconcile = useCallback((accountType, accountId, accountName) => {
     setReconcile({ accountType, accountId, accountName });
@@ -191,6 +198,8 @@ export default function AccountingProfitLossPage() {
                   Total Income ({formatAmount(totalIncome)}) − Total Expenses ({formatAmount(totalExpense)})
                 </div>
               </div>
+
+              <HideZeroToggle checked={hideZero} onChange={setHideZero} />
 
               {/* View toggle */}
               <div className="flex items-center gap-0 border border-[#d1d5db] rounded overflow-hidden shrink-0 self-start mt-0.5">

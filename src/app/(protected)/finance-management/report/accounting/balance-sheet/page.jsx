@@ -19,6 +19,8 @@ import AccountingTreeTable from "@/components/finance/report/accounting/Accounti
 import BalanceSheetCombinedTable from "@/components/finance/report/accounting/BalanceSheetCombinedTable";
 import ReconciliationModal from "@/components/finance/report/accounting/ReconciliationModal";
 import { exportPDF, exportExcel } from "@/components/finance/report/accounting/exportAccounting";
+import HideZeroToggle from "@/components/finance/report/accounting/HideZeroToggle";
+import { pruneZeroGroups } from "@/components/finance/report/accounting/pruneZeroRows";
 
 function buildExtraRows(data, side, onReconcile) {
   if (!data) return [];
@@ -109,11 +111,16 @@ export default function AccountingBalanceSheetPage() {
   const router = useRouter();
   const {
     projectCode, setProjectCode, fromDate, setFromDate, toDate, setToDate,
-    data, loading, fetched, projectList, handleFetch, handleReset,
+    data: rawData, loading, fetched, projectList, handleFetch, handleReset,
   } = useAccountingFetch(API_ENDPOINTS.FINANCE.ACCOUNTING.BALANCE_SHEET);
 
   const [reconcile, setReconcile] = useState(null);
   const [viewMode, setViewMode] = useState("sideBySide"); // "combined" | "sideBySide"
+  const [hideZero, setHideZero] = useState(false);
+  const data = useMemo(
+    () => (hideZero && rawData ? { ...rawData, assetGroups: pruneZeroGroups(rawData.assetGroups), liabilityGroups: pruneZeroGroups(rawData.liabilityGroups) } : rawData),
+    [rawData, hideZero],
+  );
 
   const onReconcile = useCallback((accountType, accountId, accountName) => {
     setReconcile({ accountType, accountId, accountName });
@@ -273,6 +280,8 @@ export default function AccountingBalanceSheetPage() {
                   </div>
                 </div>
               )}
+
+              <HideZeroToggle checked={hideZero} onChange={setHideZero} />
 
               {/* View toggle */}
               <div className="flex items-center gap-0 border border-[#d1d5db] rounded overflow-hidden shrink-0 self-start mt-0.5">
