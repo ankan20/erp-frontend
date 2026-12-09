@@ -65,7 +65,11 @@ export default function SRNItemSelectionModal({ open, onClose, form, brrId, init
                   (ex) => String(ex.srnItemId) === String(item.srnItemId)
                 );
                 const effectiveAvailableQty = existing
-                  ? Number(item.availableQty ?? 0) + Number(existing.billingQty ?? 0)
+                  // A line already on this bill keeps its cap (received − billed by OTHER bills).
+                  // Adding its qty back to availableQty overstates it when the line is not saved yet.
+                  ? (existing.effectiveAvailableQty != null
+                      ? Number(existing.effectiveAvailableQty)
+                      : Number(item.availableQty ?? 0) + Number(existing.billingQty ?? 0))
                   : Number(item.availableQty ?? 0);
                 return {
                   ...item,
@@ -109,7 +113,7 @@ export default function SRNItemSelectionModal({ open, onClose, form, brrId, init
         items: g.items.map((item) => ({
           ...item,
           selected:   checked,
-          billingQty: checked ? item.effectiveAvailableQty : "",
+          billingQty: checked ? (item.selected ? item.billingQty : item.effectiveAvailableQty) : "",
         })),
       }
     ));
@@ -120,7 +124,7 @@ export default function SRNItemSelectionModal({ open, onClose, form, brrId, init
       items: g.items.map((item) => ({
         ...item,
         selected:   checked,
-        billingQty: checked ? item.effectiveAvailableQty : "",
+        billingQty: checked ? (item.selected ? item.billingQty : item.effectiveAvailableQty) : "",
       })),
     })));
 

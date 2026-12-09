@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Check, Search } from "lucide-react";
+import { Check, Pencil, Search } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { toast } from "sonner";
 import {
@@ -20,8 +20,25 @@ const inr = (n) =>
     ? Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     : "";
 
+// Round to the 4 decimals brb_items.billing_qty stores, dropping float noise.
+const round4 = (n) => Math.round(Number(n || 0) * 10000) / 10000;
+
+// Qty this row bills: the typed qty once selected, else the full remaining qty.
+const rowQty = (item) =>
+  item.selected ? Number(item.billingQty || 0) : Number(item.effectiveAvailableQty ?? 0);
+
+function qtyError(item) {
+  if (!item.selected) return "";
+  const raw = String(item.billingQty ?? "").trim();
+  const qty = Number(raw);
+  if (raw === "" || !Number.isFinite(qty) || qty <= 0) return "Enter qty > 0";
+  if (/\.\d{5,}$/.test(raw)) return "Max 4 decimals";
+  if (qty > round4(item.effectiveAvailableQty)) return `Max ${round4(item.effectiveAvailableQty)}`;
+  return "";
+}
+
 function itemAmounts(item) {
-  const amount   = Number(item.rate ?? 0) * Number(item.receivedQty ?? 0);
+  const amount   = Number(item.rate ?? 0) * rowQty(item);
   const gstAmt   = amount * Number(item.gstPercent ?? 0) / 100;
   const totalAmt = amount + gstAmt;
   return { amount, gstAmt, totalAmt };
@@ -64,9 +81,13 @@ export default function GRNItemSelectionModal({ open, onClose, form, brrId, init
                 const existing = existingItems.find(
                   (ex) => String(ex.grnItemId) === String(item.grnItemId)
                 );
-                const effectiveAvailableQty = existing
-                  ? Number(item.availableQty ?? 0) + Number(existing.billingQty ?? 0)
-                  : Number(item.availableQty ?? 0);
+                const effectiveAvailableQty = round4(existing
+                  // A line already on this bill keeps its cap (received − billed by OTHER bills).
+                  // Adding its qty back to availableQty overstates it when the line is not saved yet.
+                  ? (existing.effectiveAvailableQty != null
+                      ? Number(existing.effectiveAvailableQty)
+                      : Number(item.availableQty ?? 0) + Number(existing.billingQty ?? 0))
+                  : Number(item.availableQty ?? 0));
                 return {
                   ...item,
                   grnId:  grn.grnId,
@@ -104,7 +125,7 @@ export default function GRNItemSelectionModal({ open, onClose, form, brrId, init
     updateItem(grnId, grnItemId, {
       selected:   checked,
       billingQty: checked
-        ? groups.find((g) => g.grnId === grnId)?.items.find((i) => String(i.grnItemId) === String(grnItemId))?.effectiveAvailableQty ?? ""
+        ? round4(groups.find((g) => g.grnId === grnId)?.items.find((i) => String(i.grnItemId) === String(grnItemId))?.effectiveAvailableQty ?? 0)
         : "",
     });
 
@@ -115,7 +136,7 @@ export default function GRNItemSelectionModal({ open, onClose, form, brrId, init
         items: g.items.map((item) => ({
           ...item,
           selected:   checked,
-          billingQty: checked ? item.effectiveAvailableQty : "",
+          billingQty: checked ? (item.selected ? item.billingQty : round4(item.effectiveAvailableQty)) : "",
         })),
       }
     ));
@@ -126,7 +147,7 @@ export default function GRNItemSelectionModal({ open, onClose, form, brrId, init
       items: g.items.map((item) => ({
         ...item,
         selected:   checked,
-        billingQty: checked ? item.effectiveAvailableQty : "",
+        billingQty: checked ? (item.selected ? item.billingQty : round4(item.effectiveAvailableQty)) : "",
       })),
     })));
 
@@ -172,12 +193,8 @@ export default function GRNItemSelectionModal({ open, onClose, form, brrId, init
     const allItems = groups.flatMap((g) => g.items);
     const selected = allItems.filter((r) => r.selected);
     for (const row of selected) {
-      const qty = Number(row.billingQty);
-      if (!qty || qty <= 0) { toast.error(`${row.itemName}: billing qty must be > 0`); return; }
-      if (qty > row.effectiveAvailableQty) {
-        toast.error(`${row.itemName}: billing qty exceeds available (${row.effectiveAvailableQty})`);
-        return;
-      }
+      const err = qtyError(row);
+      if (err) { toast.error(`${row.grnl || row.itemName}: bill qty — ${err}`); return; }
     }
     const formatted = selected.map((row) => ({
       grnItemId:            row.grnItemId,
@@ -193,7 +210,7 @@ export default function GRNItemSelectionModal({ open, onClose, form, brrId, init
       alreadyBilled:        Number(row.alreadyBilled ?? 0),
       availableQty:         Number(row.availableQty ?? 0),
       effectiveAvailableQty: row.effectiveAvailableQty,
-      billingQty:           row.billingQty,
+      billingQty:           round4(row.billingQty),
       rate:                 Number(row.rate ?? 0),
       gstPercent:           Number(row.gstPercent ?? 0),
       useLocation:          row.useLocation || "",
@@ -261,6 +278,13 @@ export default function GRNItemSelectionModal({ open, onClose, form, brrId, init
                   <th className="border border-[#bbb] p-2 min-w-[150px] text-left font-semibold">Note</th>
                   <th className="border border-[#bbb] p-2 min-w-[65px]  text-center font-semibold">Unit</th>
                   <th className="border border-[#bbb] p-2 min-w-[85px]  text-center font-semibold">Rcvd Qty</th>
+                  <th className="border border-[#bbb] p-2 min-w-[85px]  text-center font-semibold">Prev. Billed</th>
+                  <th className="border border-[#bbb] p-2 min-w-[85px]  text-center font-semibold">Remaining</th>
+                  <th className="border border-[#bbb] p-2 min-w-[110px] text-center font-semibold bg-amber-100">
+                    <span className="inline-flex items-center gap-1">
+                      Bill Qty <Pencil className="w-3 h-3 text-blue-600" />
+                    </span>
+                  </th>
                   <th className="border border-[#bbb] p-2 min-w-[110px]  text-center font-semibold">Rate</th>
                   <th className="border border-[#bbb] p-2 min-w-[120px]  text-center font-semibold">Amount</th>
                   <th className="border border-[#bbb] p-2 min-w-[65px]  text-center font-semibold">GST %</th>
@@ -289,7 +313,7 @@ export default function GRNItemSelectionModal({ open, onClose, form, brrId, init
                             </div>
                           </div>
                         </td>
-                        <td colSpan={13} className="border border-[#bbb] px-3 py-[6px]">
+                        <td colSpan={16} className="border border-[#bbb] px-3 py-[6px]">
                           <div className="flex items-center gap-6 flex-wrap">
                             <span className="font-bold text-[13px] text-gray-800">
                               GRN No:&nbsp;
@@ -338,6 +362,33 @@ export default function GRNItemSelectionModal({ open, onClose, form, brrId, init
                             </td>
                             <td className="border border-[#ddd] p-2 text-center">{item.itemUnit}</td>
                             <td className="border border-[#ddd] p-2 text-center font-medium">{item.receivedQty}</td>
+                            <td className="border border-[#ddd] p-2 text-center text-gray-600">
+                              {round4(Number(item.receivedQty ?? 0) - Number(item.effectiveAvailableQty ?? 0)) || ""}
+                            </td>
+                            <td className="border border-[#ddd] p-2 text-center font-medium text-green-700">
+                              {item.effectiveAvailableQty}
+                            </td>
+                            <td className="border border-[#ddd] p-1 text-center bg-amber-50/60">
+                              <Input
+                                type="number"
+                                inputMode="decimal"
+                                min="0"
+                                step="any"
+                                max={item.effectiveAvailableQty}
+                                value={item.selected ? item.billingQty : ""}
+                                placeholder={String(item.effectiveAvailableQty)}
+                                disabled={!item.selected}
+                                title={qtyError(item) || `Up to ${item.effectiveAvailableQty}`}
+                                onWheel={(e) => e.currentTarget.blur()}
+                                onChange={(e) => updateItem(grn.grnId, item.grnItemId, { billingQty: e.target.value })}
+                                className={`h-7 w-[95px] mx-auto text-center text-[12px] px-1 ${
+                                  qtyError(item) ? "border-red-500 focus-visible:ring-red-400" : ""
+                                }`}
+                              />
+                              {qtyError(item) && (
+                                <div className="text-[10px] text-red-600 leading-tight mt-0.5">{qtyError(item)}</div>
+                              )}
+                            </td>
                             <td className="border border-[#ddd] p-2 text-center">{item.rate}</td>
                             <td className="border border-[#ddd] p-2 text-center font-medium">
                               {inr(amount)}
@@ -378,7 +429,11 @@ export default function GRNItemSelectionModal({ open, onClose, form, brrId, init
           ) : <div />}
           <div className="flex gap-3">
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="button" onClick={handleSubmit} disabled={totalSelected === 0}>
+            <Button
+              type="button"
+              onClick={handleSubmit}
+              disabled={totalSelected === 0 || groups.some((g) => g.items.some((i) => qtyError(i)))}
+            >
               <Check className="w-4 h-4 mr-1" />
               Add {totalSelected > 0 ? `${totalSelected} ` : ""}Selected
             </Button>

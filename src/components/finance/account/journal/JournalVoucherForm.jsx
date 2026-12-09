@@ -598,6 +598,7 @@ export default function JournalVoucherForm({ mode = "create", voucherId, onUuid,
     const fd = new FormData();
     fd.append("projectCode", projectCode);
     fd.append("fundSource",  fundSource);
+    fd.append("voucherDate", date);
     fd.append("lines",       JSON.stringify(buildLines()));
     return fd;
   };

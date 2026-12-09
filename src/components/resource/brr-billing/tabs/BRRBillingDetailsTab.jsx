@@ -58,6 +58,35 @@ const FTD = ({ children, align = "left", colSpan }) => (
   </td>
 );
 
+// Inline bill-qty editor (GRN partial billing). Limit = remaining qty incl. this bill's own share.
+function BillQtyCell({ item, disabled, onChange }) {
+  const max = Number(item.effectiveAvailableQty ?? item.availableQty ?? 0);
+  const raw = String(item.billingQty ?? "").trim();
+  const qty = Number(raw);
+  const err = raw === "" || !Number.isFinite(qty) || qty <= 0 ? "Enter qty > 0"
+    : /\.\d{5,}$/.test(raw) ? "Max 4 decimals"
+    : qty > max + 1e-9 ? `Max ${max}`
+    : "";
+  if (disabled) return <ReadCell value={item.billingQty} />;
+  return (
+    <div>
+      <input
+        type="number"
+        inputMode="decimal"
+        min="0"
+        step="any"
+        max={max}
+        value={item.billingQty ?? ""}
+        title={err || `Up to ${max}`}
+        onWheel={(e) => e.currentTarget.blur()}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${getInputClass(false, false)} h-[28px] w-full px-2 text-center text-[12px] ${err ? "border-red-500" : ""}`}
+      />
+      {err && <div className="text-[10px] text-red-600 leading-tight text-center">{err}</div>}
+    </div>
+  );
+}
+
 export default function BRRBillingDetailsTab({
   form,
   disabled,
@@ -124,6 +153,11 @@ export default function BRRBillingDetailsTab({
                   <TH w="130px">Note</TH>
                   <TH w="55px"  center>Unit</TH>
                   <TH w="85px"  center>Rcvd Qty</TH>
+                  <TH w="95px"  center>
+                    <span className="inline-flex items-center gap-1">
+                      Bill Qty {!disabled && <Pencil className="w-3 h-3 text-blue-600" />}
+                    </span>
+                  </TH>
                   <TH w="75px"  center>Rate</TH>
                   <TH w="90px"  center>Amount</TH>
                   <TH w="60px"  center>GST %</TH>
@@ -159,6 +193,17 @@ export default function BRRBillingDetailsTab({
                       </TD>
                       <TD center><ReadCell value={item.itemUnit} /></TD>
                       <TD center><ReadCell value={item.receivedQty} /></TD>
+                      <TD center className="bg-amber-50">
+                        <BillQtyCell
+                          item={item}
+                          disabled={disabled}
+                          onChange={(v) => {
+                            const next = [...items];
+                            next[index] = { ...item, billingQty: v };
+                            form.setValue("items", next, { shouldDirty: true });
+                          }}
+                        />
+                      </TD>
                       <TD center><ReadCell value={item.rate} /></TD>
                       <TD center><ReadCell value={amount} /></TD>
                       <TD center><ReadCell value={item.gstPercent} /></TD>
@@ -183,7 +228,7 @@ export default function BRRBillingDetailsTab({
               </tbody>
               <tfoot>
                 <tr>
-                  <FTD colSpan={10} align="right">Total</FTD>
+                  <FTD colSpan={11} align="right">Total</FTD>
                   <FTD>{fmt(totals.amount)}</FTD>
                   <FTD />
                   <FTD>{fmt(totals.gst)}</FTD>
