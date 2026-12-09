@@ -323,19 +323,6 @@ export default function AccountingBalanceSheetPage() {
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 <AccountingTreeTable
-                  title="Assets"
-                  headerBg="#1e3a5f"
-                  groups={data?.assetGroups || []}
-                  columns={["net"]}
-                  columnLabels={{ net: "Balance" }}
-                  grandTotal={data?.totalAssets}
-                  grandTotalLabel="Total Assets"
-                  onReconcile={onReconcile}
-                  extraRows={assetExtras}
-                  zeroDisplay="zero"
-                />
-
-                <AccountingTreeTable
                   title="Equity & Liabilities"
                   headerBg="#6b2121"
                   groups={data?.liabilityGroups || []}
@@ -345,6 +332,19 @@ export default function AccountingBalanceSheetPage() {
                   grandTotalLabel="Total Equity & Liabilities"
                   onReconcile={onReconcile}
                   extraRows={liabilityExtras}
+                  zeroDisplay="zero"
+                />
+
+                <AccountingTreeTable
+                  title="Assets"
+                  headerBg="#1e3a5f"
+                  groups={data?.assetGroups || []}
+                  columns={["net"]}
+                  columnLabels={{ net: "Balance" }}
+                  grandTotal={data?.totalAssets}
+                  grandTotalLabel="Total Assets"
+                  onReconcile={onReconcile}
+                  extraRows={assetExtras}
                   zeroDisplay="zero"
                 />
               </div>

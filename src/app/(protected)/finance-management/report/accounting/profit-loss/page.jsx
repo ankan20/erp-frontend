@@ -238,20 +238,20 @@ export default function AccountingProfitLossPage() {
             ) : (
               <div className="grid grid-cols-2 gap-3">
                 <AccountingTreeTable
-                  groups={data?.income || []}
-                  title="Income / Revenue"
-                  headerBg="#14532d"
-                  grandTotal={totalIncome}
-                  grandTotalLabel="Total Income"
-                  onReconcile={onReconcile}
-                  showPercent
-                />
-                <AccountingTreeTable
                   groups={data?.expense || []}
                   title="Expenses"
                   headerBg="#7f1d1d"
                   grandTotal={totalExpense}
                   grandTotalLabel="Total Expenses"
+                  onReconcile={onReconcile}
+                  showPercent
+                />
+                <AccountingTreeTable
+                  groups={data?.income || []}
+                  title="Income / Revenue"
+                  headerBg="#14532d"
+                  grandTotal={totalIncome}
+                  grandTotalLabel="Total Income"
                   onReconcile={onReconcile}
                   showPercent
                 />
