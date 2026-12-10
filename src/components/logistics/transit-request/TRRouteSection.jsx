@@ -92,8 +92,8 @@ export default function TRRouteSection({
     try {
       const r = await apiRequest({ url: `${TR.GET_ORDER_ITEMS}/${val}` });
       onOrderItemsFetched?.(r.data?.items || r.data || []);
-    } catch {
-      toast.error("Failed to load order items");
+    } catch (err) {
+      toast.error(err?.message || "Failed to load order items");
       onOrderItemsFetched?.(null);
     }
   };

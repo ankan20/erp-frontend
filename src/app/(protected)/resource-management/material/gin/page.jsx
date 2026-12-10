@@ -60,8 +60,8 @@ export default function Page() {
 
         setData(formatted);
         setFilteredData(formatted);
-      } catch {
-        toast.error("Failed to fetch GIN list");
+      } catch (err) {
+        toast.error(err?.message || "Failed to fetch GIN list");
       } finally {
         setLoading(false);
       }

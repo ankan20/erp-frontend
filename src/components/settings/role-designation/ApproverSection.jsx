@@ -290,8 +290,8 @@ export default function ApproverSection({ projectCode, projectData, refetchKey =
         });
 
         setSelectedUsers(restored);
-      } catch {
-        toast.error("Failed to load approval data");
+      } catch (err) {
+        toast.error(err?.message || "Failed to load approval data");
       } finally {
         setLoading(false);
       }

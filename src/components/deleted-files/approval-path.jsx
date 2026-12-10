@@ -287,7 +287,7 @@ export default function ApprovalPathPage() {
     } catch (err) {
       console.error("Failed to load projects", err);
 
-      toast.error("Failed to load projects");
+      toast.error(err?.message || "Failed to load projects");
     } finally {
       setLoading(false);
     }
@@ -387,7 +387,7 @@ export default function ApprovalPathPage() {
     } catch (error) {
       console.error("Failed to load creator users", error);
 
-      toast.error("Failed to load creator users");
+      toast.error(error?.message || "Failed to load creator users");
     }
   };
 
@@ -717,7 +717,7 @@ export default function ApprovalPathPage() {
       toast.success("Approval path saved successfully", { id: toastId });
     } catch (err) {
       console.error("Save failed", err);
-      toast.error("Failed to save approval path", { id: toastId });
+      toast.error(err?.message || "Failed to save approval path", { id: toastId });
     } finally {
       setSaving(false);
     }

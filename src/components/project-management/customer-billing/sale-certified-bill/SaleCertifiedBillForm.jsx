@@ -298,8 +298,8 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
       } catch {
         setPrevCertBillOpts([]);
       }
-    } catch {
-      toast.error("Failed to load claim bill details");
+    } catch (err) {
+      toast.error(err?.message || "Failed to load claim bill details");
     } finally {
       setLookupLoading(false);
     }

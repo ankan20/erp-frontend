@@ -137,8 +137,8 @@ export default function GRNLeftPanel({
           url: `${API_ENDPOINTS.MASTER.GET_ALL_LEDGER}?type=creditor`,
         });
         setLedgerList((res.data || []).slice().sort((a, b) => (a.ledgerName || "").localeCompare(b.ledgerName || "")));
-      } catch {
-        toast.error("Failed to load vendors");
+      } catch (err) {
+        toast.error(err?.message || "Failed to load vendors");
       }
     };
     fetch();

@@ -242,8 +242,8 @@ export default function SaleClaimBillForm({ mode = "create", billId, onAfterSubm
         ...(d.items    || []).map((it) => mapOrderItem(it, "non-boq")),
       ];
       if (items.length) setValue("items", items, { shouldDirty: true });
-    } catch {
-      toast.error("Failed to load order details");
+    } catch (err) {
+      toast.error(err?.message || "Failed to load order details");
     } finally {
       setLookupLoading(false);
     }

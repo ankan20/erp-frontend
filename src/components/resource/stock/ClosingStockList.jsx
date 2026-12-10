@@ -23,8 +23,8 @@ function ClosingStockDetailModal({ closingStockId, onClose }) {
           method: "GET",
         });
         setData(res.data);
-      } catch {
-        toast.error("Failed to fetch closing stock detail");
+      } catch (err) {
+        toast.error(err?.message || "Failed to fetch closing stock detail");
       } finally {
         setLoading(false);
       }
@@ -186,8 +186,8 @@ export default function ClosingStockList({ projectCode }) {
         method: "GET",
       });
       setRecords(res.data || []);
-    } catch {
-      toast.error("Failed to fetch closing stock list");
+    } catch (err) {
+      toast.error(err?.message || "Failed to fetch closing stock list");
     } finally {
       setLoading(false);
     }
@@ -210,8 +210,8 @@ export default function ClosingStockList({ projectCode }) {
       });
       toast.success("Closing stock finalized");
       fetchList();
-    } catch {
-      toast.error("Failed to finalize");
+    } catch (err) {
+      toast.error(err?.message || "Failed to finalize");
     }
   };
 
@@ -224,8 +224,8 @@ export default function ClosingStockList({ projectCode }) {
       });
       toast.success("Closing stock deleted");
       fetchList();
-    } catch {
-      toast.error("Failed to delete");
+    } catch (err) {
+      toast.error(err?.message || "Failed to delete");
     }
   };
 

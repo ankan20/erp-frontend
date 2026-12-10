@@ -169,7 +169,7 @@ export default function IndentForm({
         });
       }
     } catch (err) {
-      toast.error("Failed to fetch items");
+      toast.error(err?.message || "Failed to fetch items");
     }
   };
 

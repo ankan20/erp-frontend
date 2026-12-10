@@ -78,8 +78,8 @@ export default function ServiceDataPage({ canAdd = false }) {
         }));
         setHistoryData(formatted);
         setHistoryFiltered(formatted);
-      } catch {
-        toast.error("Failed to load Service History");
+      } catch (err) {
+        toast.error(err?.message || "Failed to load Service History");
       } finally {
         setHistoryLoading(false);
       }
@@ -103,8 +103,8 @@ export default function ServiceDataPage({ canAdd = false }) {
         }));
         setScheduleData(formatted);
         setScheduleFiltered(formatted);
-      } catch {
-        toast.error("Failed to load Service Schedule");
+      } catch (err) {
+        toast.error(err?.message || "Failed to load Service Schedule");
       } finally {
         setScheduleLoading(false);
       }

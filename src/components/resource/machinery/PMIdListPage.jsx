@@ -52,8 +52,8 @@ export default function PMIdListPage({ canAdd = false }) {
         }));
         setData(formatted);
         setFiltered(formatted);
-      } catch {
-        toast.error("Failed to load P&M ID list");
+      } catch (err) {
+        toast.error(err?.message || "Failed to load P&M ID list");
       } finally {
         setLoading(false);
       }

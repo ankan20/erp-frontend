@@ -104,8 +104,8 @@ export default function ServiceOrderBasicSection({
             : v.ledgerName,
         }));
         setLedgerList(list.slice().sort((a, b) => (a.ledgerName || "").localeCompare(b.ledgerName || "")));
-      } catch {
-        toast.error("Failed to load vendors");
+      } catch (err) {
+        toast.error(err?.message || "Failed to load vendors");
       }
     };
     fetchLedgers();
@@ -132,8 +132,8 @@ export default function ServiceOrderBasicSection({
         setShippingOptions(shipping);
         if (billing.length === 1 && !watch("billingAddress")) setValue("billingAddress", billing[0]);
         if (shipping.length === 1 && !watch("shippingAddress")) setValue("shippingAddress", shipping[0]);
-      } catch {
-        toast.error("Failed to load project details");
+      } catch (err) {
+        toast.error(err?.message || "Failed to load project details");
       }
     };
     fetchProject();

@@ -159,8 +159,8 @@ export default function GINLeftPanel({
           url: API_ENDPOINTS.MASTER.GET_ALL_LEDGER,
         });
         setLedgerList((res.data || []).slice().sort((a, b) => (a.ledgerName || "").localeCompare(b.ledgerName || "")));
-      } catch {
-        toast.error("Failed to load vendor list");
+      } catch (err) {
+        toast.error(err?.message || "Failed to load vendor list");
       }
     };
     fetch();
@@ -183,8 +183,8 @@ export default function GINLeftPanel({
           d.billingAddress,
         ].filter(Boolean);
         setDespatchOptions(despatch);
-      } catch {
-        toast.error("Failed to load project addresses");
+      } catch (err) {
+        toast.error(err?.message || "Failed to load project addresses");
       }
     };
     fetch();

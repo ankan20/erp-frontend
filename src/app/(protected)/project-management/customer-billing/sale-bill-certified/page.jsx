@@ -64,8 +64,8 @@ export default function Page() {
 
         setData(list);
         setFilteredData(list);
-      } catch {
-        toast.error("Failed to fetch Certified Bill list");
+      } catch (err) {
+        toast.error(err?.message || "Failed to fetch Certified Bill list");
       } finally {
         setLoading(false);
       }

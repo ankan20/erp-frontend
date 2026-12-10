@@ -33,8 +33,8 @@ export default function CreateClosingStockModal({ projectCode, onClose, onCreate
             setClosingDate(current.endDate || current.end_date);
           }
         }
-      } catch {
-        toast.error("Failed to fetch financial years");
+      } catch (err) {
+        toast.error(err?.message || "Failed to fetch financial years");
       } finally {
         setFyLoading(false);
       }

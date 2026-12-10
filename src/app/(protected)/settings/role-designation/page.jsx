@@ -125,9 +125,9 @@ export default function ProjectRolePage() {
       });
       setHoTeam(grouped[1]?.list || []);
       setSiteTeam(grouped[2]?.list || []);
-    } catch {
+    } catch (err) {
       setProjectData(null); setSiteTeam([]); setHoTeam([]); setSearchSuccess(false);
-      toast.error("Project not found");
+      toast.error(err?.message || "Project not found");
     } finally {
       setSearching(false);
     }
@@ -431,7 +431,7 @@ export default function ProjectRolePage() {
       setLoading(false);
       setApproverRefetchKey((k) => k + 1);
     } catch (err) {
-      toast.error("Failed", { id: toastId });
+      toast.error(err?.message || "Failed", { id: toastId });
       setLoading(false);
     }
   };

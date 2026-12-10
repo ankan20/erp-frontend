@@ -55,8 +55,8 @@ export default function Page() {
         method: "GET",
       });
       setBillings(mapBillings(res.data?.billings));
-    } catch {
-      toast.error("Failed to load billings");
+    } catch (err) {
+      toast.error(err?.message || "Failed to load billings");
     } finally {
       setBillingsLoading(false);
     }

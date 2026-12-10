@@ -98,8 +98,8 @@ export default function Page() {
       // standard list shape: data = rows, pagination = { page, limit, total, totalPages }
       setList(Array.isArray(res?.data) ? res.data : []);
       setPagination(res?.pagination || null);
-    } catch {
-      toast.error("Failed to fetch Bulk Docket list");
+    } catch (err) {
+      toast.error(err?.message || "Failed to fetch Bulk Docket list");
     } finally {
       setLoading(false);
     }

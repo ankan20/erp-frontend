@@ -65,8 +65,8 @@ export default function Page() {
 
         setData(merged);
         setFilteredData(merged);
-      } catch {
-        toast.error("Failed to fetch Purchases list");
+      } catch (err) {
+        toast.error(err?.message || "Failed to fetch Purchases list");
       } finally {
         setLoading(false);
       }

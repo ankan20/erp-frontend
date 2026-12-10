@@ -64,8 +64,8 @@ export default function Page() {
 
         setData(list);
         setFilteredData(list);
-      } catch {
-        toast.error("Failed to fetch Sale Invoice list");
+      } catch (err) {
+        toast.error(err?.message || "Failed to fetch Sale Invoice list");
       } finally {
         setLoading(false);
       }

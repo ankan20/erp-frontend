@@ -287,9 +287,9 @@ export default function PurchaseBillForm({ mode = "create", billId, onAfterSubmi
         setValue("gstLines", mapApiGstLines(d.gstLines, { defaults: INPUT_GST_DEFAULTS }), { shouldDirty: true });
         setActualGstTotal(igstEquivalent(d.gstLines));
         setAllowSubmit(false);
-      } catch {
+      } catch (err) {
         setActualGstTotal(null);
-        toast.error("Failed to load BRR items");
+        toast.error(err?.message || "Failed to load BRR items");
       } finally {
         setItemsLoading(false);
       }

@@ -57,8 +57,8 @@ export default function Page() {
         }));
         setData(formatted);
         setFilteredData(formatted);
-      } catch {
-        toast.error("Failed to load GRN list");
+      } catch (err) {
+        toast.error(err?.message || "Failed to load GRN list");
       } finally {
         setLoading(false);
       }

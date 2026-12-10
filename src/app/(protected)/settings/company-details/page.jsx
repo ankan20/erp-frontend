@@ -141,7 +141,7 @@ export default function CompanyDetailsPage() {
         setPanUrl(data.panUrl);
         setGstUrl(data.gstnUrl);
       } catch (err) {
-        toast.error("Failed to fetch company data");
+        toast.error(err?.message || "Failed to fetch company data");
       } finally {
         setLoadingData(false);
       }

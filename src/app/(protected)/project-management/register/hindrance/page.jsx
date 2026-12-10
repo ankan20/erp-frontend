@@ -58,8 +58,8 @@ export default function Page() {
 
         setData(formatted);
         setFilteredData(formatted);
-      } catch {
-        toast.error("Failed to fetch Hindrance Register list");
+      } catch (err) {
+        toast.error(err?.message || "Failed to fetch Hindrance Register list");
       } finally {
         setLoading(false);
       }

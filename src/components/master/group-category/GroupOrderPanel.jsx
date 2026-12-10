@@ -244,8 +244,8 @@ export default function GroupOrderPanel() {
       });
       setExpanded(initExpanded);
       setDirty(false);
-    } catch {
-      toast.error("Failed to load group order data");
+    } catch (err) {
+      toast.error(err?.message || "Failed to load group order data");
     } finally {
       setLoading(false);
     }
@@ -282,8 +282,8 @@ export default function GroupOrderPanel() {
 
       toast.success("Order saved", { id: toastId });
       setDirty(false);
-    } catch {
-      toast.error("Failed to save order", { id: toastId });
+    } catch (err) {
+      toast.error(err?.message || "Failed to save order", { id: toastId });
     } finally {
       setSaving(false);
     }

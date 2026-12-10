@@ -52,8 +52,8 @@ export default function PMInventoryPage() {
         });
         setRawData(res.data?.data || []);
         setPagination(res.data?.pagination || null);
-      } catch {
-        toast.error("Failed to fetch PM inventory data");
+      } catch (err) {
+        toast.error(err?.message || "Failed to fetch PM inventory data");
       } finally {
         setLoading(false);
         setTableLoading(false);

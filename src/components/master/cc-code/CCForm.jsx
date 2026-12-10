@@ -188,8 +188,8 @@ export default function CCForm({
   //             categoryId: String(d.ccCategoryId),
   //           });
 
-  //         } catch {
-  //           toast.error("Failed to fetch");
+  //         } catch (err) {
+  //           toast.error(err?.message || "Failed to fetch");
   //         } finally {
   //           setLoading(false);
   //         }

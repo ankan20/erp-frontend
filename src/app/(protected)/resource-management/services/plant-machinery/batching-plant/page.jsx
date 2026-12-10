@@ -70,8 +70,8 @@ export default function Page() {
         }));
         setData(formatted);
         setFiltered(formatted);
-      } catch {
-        toast.error("Failed to load Batching Plant list");
+      } catch (err) {
+        toast.error(err?.message || "Failed to load Batching Plant list");
       } finally {
         setLoading(false);
       }

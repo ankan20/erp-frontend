@@ -47,7 +47,7 @@ export default function Page() {
         setData(formatted);
         setFilteredData(formatted);
       } catch (err) {
-        toast.error("Failed to fetch users");
+        toast.error(err?.message || "Failed to fetch users");
       } finally {
         setLoading(false);
       }

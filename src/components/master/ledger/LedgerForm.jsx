@@ -205,8 +205,8 @@ export default function LedgerForm({
         setIsEditing(false);
         toast.success("Updated", { id: toastId });
       }
-    } catch {
-      toast.error("Failed", { id: toastId });
+    } catch (err) {
+      toast.error(err?.message || "Failed", { id: toastId });
     }
   };
 

@@ -60,8 +60,8 @@ export default function StockItemDetailModal({ item, projectCode, onClose }) {
       if (to)   url += `&to_date=${to}`;
       const res = await apiRequest({ url, method: "GET" });
       setDetail(res.data);
-    } catch {
-      toast.error("Failed to fetch item detail");
+    } catch (err) {
+      toast.error(err?.message || "Failed to fetch item detail");
     } finally {
       setLoading(false);
       setLedgerLoading(false);

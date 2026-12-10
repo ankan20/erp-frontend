@@ -58,8 +58,8 @@ export default function Page() {
 
         setData(formatted);
         setFilteredData(formatted);
-      } catch {
-        toast.error("Failed to fetch BBS Register list");
+      } catch (err) {
+        toast.error(err?.message || "Failed to fetch BBS Register list");
       } finally {
         setLoading(false);
       }

@@ -51,10 +51,10 @@ export default function SubGroupCascade({
           levels.push(await fetchSubGroups({ parentId: id }));
         }
         if (myId === requestId.current) setOptions(levels);
-      } catch {
+      } catch (err) {
         if (myId === requestId.current) {
           setOptions([]);
-          toast.error("Failed to load sub groups");
+          toast.error(err?.message || "Failed to load sub groups");
         }
       } finally {
         if (myId === requestId.current) setLoading(false);

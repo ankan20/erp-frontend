@@ -65,8 +65,8 @@ function MovementsModal({ projectCode, itemCode, locationId, onClose }) {
       if (toDate) url += `&to_date=${toDate}`;
       const res = await apiRequest({ url, method: "GET" });
       setData(res.data);
-    } catch {
-      toast.error("Failed to fetch stock movements");
+    } catch (err) {
+      toast.error(err?.message || "Failed to fetch stock movements");
     } finally {
       setLoading(false);
     }
@@ -577,8 +577,8 @@ export default function StockLedgerSummary({ projectCode }) {
       if (asOfDate) url += `&as_of_date=${asOfDate}`;
       const res = await apiRequest({ url, method: "GET" });
       setData(res.data || []);
-    } catch {
-      toast.error("Failed to fetch stock ledger summary");
+    } catch (err) {
+      toast.error(err?.message || "Failed to fetch stock ledger summary");
     } finally {
       setLoading(false);
     }

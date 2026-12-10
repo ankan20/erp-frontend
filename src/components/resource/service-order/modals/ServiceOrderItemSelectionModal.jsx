@@ -82,8 +82,8 @@ export default function ServiceOrderItemSelectionModal({ open, onClose, form }) 
         });
 
         setTempRows(merged);
-      } catch {
-        toast.error("Failed to load items");
+      } catch (err) {
+        toast.error(err?.message || "Failed to load items");
       } finally {
         setLoading(false);
       }

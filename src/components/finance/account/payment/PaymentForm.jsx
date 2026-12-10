@@ -876,8 +876,8 @@ export default function PaymentForm({
       })));
 
       setAllowSubmit(false);
-    } catch {
-      toast.error("Failed to load bill items");
+    } catch (err) {
+      toast.error(err?.message || "Failed to load bill items");
     } finally {
       setItemsLoading(false);
     }
@@ -945,8 +945,8 @@ export default function PaymentForm({
       })));
       replaceGst([]);
       setAllowSubmit(false);
-    } catch {
-      toast.error("Failed to load voucher items");
+    } catch (err) {
+      toast.error(err?.message || "Failed to load voucher items");
     } finally {
       setItemsLoading(false);
     }

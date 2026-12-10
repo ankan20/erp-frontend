@@ -93,8 +93,8 @@ export default function StockReportPage() {
         });
         setRawData(res.data?.data || []);
         setPagination(res.data?.pagination || null);
-      } catch {
-        toast.error("Failed to fetch stock data");
+      } catch (err) {
+        toast.error(err?.message || "Failed to fetch stock data");
       } finally {
         setLoading(false);
         setTableLoading(false);

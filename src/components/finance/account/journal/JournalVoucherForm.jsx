@@ -462,8 +462,8 @@ export default function JournalVoucherForm({ mode = "create", voucherId, onUuid,
       if (source === "Bank/UPI" && preDocket) {
         setSelectedDocket(preDocket);
       }
-    } catch {
-      toast.error("Failed to fetch available dockets");
+    } catch (err) {
+      toast.error(err?.message || "Failed to fetch available dockets");
     } finally {
       setFetchLoading(false);
     }

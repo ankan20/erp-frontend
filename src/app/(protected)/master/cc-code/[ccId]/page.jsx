@@ -51,8 +51,8 @@ export default function Page() {
             plSubGroupPath: (d.plSubGroupLevels || []).map((l) => l.subGroupId),
           };
           setData(respdata);
-        } catch {
-          toast.error("Failed to fetch");
+        } catch (err) {
+          toast.error(err?.message || "Failed to fetch");
         } finally {
           setLoading(false);
         }

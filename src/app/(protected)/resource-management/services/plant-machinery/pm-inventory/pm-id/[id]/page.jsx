@@ -31,8 +31,8 @@ export default function Page() {
           method: "GET",
         });
         setData(res.data);
-      } catch {
-        toast.error("Failed to load P&M ID details");
+      } catch (err) {
+        toast.error(err?.message || "Failed to load P&M ID details");
       } finally {
         setLoading(false);
       }

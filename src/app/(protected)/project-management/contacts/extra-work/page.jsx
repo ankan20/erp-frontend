@@ -63,8 +63,8 @@ export default function Page() {
 
         setData(list);
         setFilteredData(list);
-      } catch {
-        toast.error("Failed to fetch Extra Work list");
+      } catch (err) {
+        toast.error(err?.message || "Failed to fetch Extra Work list");
       } finally {
         setLoading(false);
       }

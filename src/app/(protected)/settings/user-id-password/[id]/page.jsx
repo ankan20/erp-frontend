@@ -36,7 +36,7 @@ const Page = () => {
 
         setUserData(data);
       } catch (err) {
-        toast.error("Failed to fetch user details");
+        toast.error(err?.message || "Failed to fetch user details");
       } finally {
         setLoading(false);
       }

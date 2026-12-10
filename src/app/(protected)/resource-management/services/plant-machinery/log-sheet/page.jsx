@@ -62,8 +62,8 @@ export default function Page() {
 
         setData(formatted);
         setFilteredData(formatted);
-      } catch {
-        toast.error("Failed to fetch Log Sheet list");
+      } catch (err) {
+        toast.error(err?.message || "Failed to fetch Log Sheet list");
       } finally {
         setLoading(false);
       }

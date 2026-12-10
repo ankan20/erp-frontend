@@ -37,7 +37,7 @@ const Page = () => {
 
         setProjectData(formData);
       } catch (err) {
-        toast.error("Failed to fetch project details");
+        toast.error(err?.message || "Failed to fetch project details");
       } finally {
         setLoading(false);
       }

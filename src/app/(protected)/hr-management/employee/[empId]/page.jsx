@@ -280,8 +280,8 @@ export default function EmployeeDetailPage() {
       } else {
         toast.error(json?.message || "Upload failed");
       }
-    } catch {
-      toast.error("Upload failed");
+    } catch (err) {
+      toast.error(err?.message || "Upload failed");
     }
     setUploading((u) => ({ ...u, [docType]: false }));
   };

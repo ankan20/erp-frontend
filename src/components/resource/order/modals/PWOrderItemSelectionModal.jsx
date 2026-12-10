@@ -80,8 +80,8 @@ export default function PWOrderItemSelectionModal({ open, onClose, form }) {
 
         setItems(merged);
         setTempRows(merged);
-      } catch {
-        toast.error("Failed to load items");
+      } catch (err) {
+        toast.error(err?.message || "Failed to load items");
       } finally {
         setLoading(false);
       }

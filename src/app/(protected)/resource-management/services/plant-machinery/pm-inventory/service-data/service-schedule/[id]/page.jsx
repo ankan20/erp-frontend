@@ -31,8 +31,8 @@ export default function Page() {
           method: "GET",
         });
         setData(res.data);
-      } catch {
-        toast.error("Failed to load Service Schedule details");
+      } catch (err) {
+        toast.error(err?.message || "Failed to load Service Schedule details");
       } finally {
         setLoading(false);
       }

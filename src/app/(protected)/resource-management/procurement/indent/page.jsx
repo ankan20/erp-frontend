@@ -79,7 +79,7 @@ export default function Page() {
         setData(formatted);
         setFilteredData(formatted);
       } catch (err) {
-        toast.error("Failed to fetch indents");
+        toast.error(err?.message || "Failed to fetch indents");
       } finally {
         setLoading(false);
       }

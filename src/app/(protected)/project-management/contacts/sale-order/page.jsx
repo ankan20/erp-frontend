@@ -67,8 +67,8 @@ export default function Page() {
 
         setData(list);
         setFilteredData(list);
-      } catch {
-        toast.error("Failed to fetch Sale Order list");
+      } catch (err) {
+        toast.error(err?.message || "Failed to fetch Sale Order list");
       } finally {
         setLoading(false);
       }

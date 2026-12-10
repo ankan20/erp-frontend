@@ -98,8 +98,8 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
           displayLabel: [o.orderNo, o.erpDocNumber].filter(Boolean).join(" | "),
         })),
       );
-    } catch {
-      toast.error("Failed to load sale orders");
+    } catch (err) {
+      toast.error(err?.message || "Failed to load sale orders");
     } finally {
       setLookupLoading(false);
     }
@@ -150,8 +150,8 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
         remarks:                         l.remarks || "",
       }));
       setLines(loadedLines);
-    } catch {
-      toast.error("Failed to load details");
+    } catch (err) {
+      toast.error(err?.message || "Failed to load details");
     } finally {
       setIsLoading(false);
     }
@@ -184,8 +184,8 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
         ...b,
         displayLabel: [b.billingNo, b.erpNo].filter(Boolean).join(" - "),
       })));
-    } catch {
-      toast.error("Failed to load certified bills");
+    } catch (err) {
+      toast.error(err?.message || "Failed to load certified bills");
     } finally {
       setBillsLoading(false);
     }
@@ -237,8 +237,8 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
         remarks:                        "",
       }));
       setLines(newRows);
-    } catch {
-      toast.error("Failed to load certified bill items");
+    } catch (err) {
+      toast.error(err?.message || "Failed to load certified bill items");
     } finally {
       setItemsLoading(false);
     }

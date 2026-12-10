@@ -54,8 +54,8 @@ export default function GroupCategorySection({
       setLoading(true);
       const res = await apiRequest({ url: listApi, method: "GET" });
       setData(res.data || []);
-    } catch {
-      toast.error("Failed to load");
+    } catch (err) {
+      toast.error(err?.message || "Failed to load");
     } finally {
       setLoading(false);
     }
@@ -148,8 +148,8 @@ export default function GroupCategorySection({
       setOpen(false);
       fetchList();
 
-    } catch {
-      toast.error("Failed", { id: toastId });
+    } catch (err) {
+      toast.error(err?.message || "Failed", { id: toastId });
     } finally {
       setSaving(false);
     }
