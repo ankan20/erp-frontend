@@ -17,6 +17,8 @@ export const API_ENDPOINTS = {
     GET_ALL_USERS: "/setting/users",
     GET_USER_BY_ID: "/setting/user", //get /put
     CREATE_USER: "/setting/create-user", //used for update also,
+    EMPLOYEE_OPTIONS: "/setting/employee-options", // GET employees with no login yet (?search)
+    USER_EMPLOYEE_SYNC: "/setting/user-employee-sync", // GET preview, POST apply
     GET_ALL_PROJECTS: "/setting/project-list",
     CREATE_PROJECT: "/setting/create-project",
     GET_PROJECT_BY_ID: "/setting/project", //get and put for update
@@ -1004,6 +1006,8 @@ export const API_ENDPOINTS = {
       ME:          "/hr/employee/me",          // GET own profile (safe fields, no HR permission)
       SUMMARY:     "/hr/employee/summary",     // GET head-count figures
       NEXT_CODE:   "/hr/employee/next-code",   // GET next EMP-0001 code
+      LOGIN_OPTIONS: "/hr/employee/login-options", // GET ERP logins with no employee yet
+      LOGIN:       "/hr/employee/",            // /:id/login PUT {user_id | null}
     },
     LETTERS: {
       LIST:    "/hr/letters",          // GET ?type=offer|appointment|relieving|experience&status

@@ -12,6 +12,7 @@ import { roleMap } from "@/config/role.config";
 import PageHeader from "@/components/layout/PageHeader";
 import { getPageActions } from "@/components/common/PageActionButtons";
 import HeaderWrapper from "@/components/layout/HeaderWrapper";
+import UserEmployeeSync from "@/components/user-id-password/UserEmployeeSync";
 
 export default function Page() {
   const router = useRouter();
@@ -19,6 +20,8 @@ export default function Page() {
   const [data, setData] = useState([]);
   const [filteredData, setFilteredData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -42,6 +45,9 @@ export default function Page() {
           mobile: item.mobile,
           whatsapp: item.whatsapp,
           status: item.status ? "ACTIVE" : "SUSPENDED",
+          employee: item.employee
+            ? `${item.employee.empCode} — ${item.employee.name}`
+            : item.employeeOptOut ? "No employee record" : "Not linked",
         }));
 
         setData(formatted);
@@ -54,7 +60,7 @@ export default function Page() {
     };
 
     fetchUsers();
-  }, []);
+  }, [reloadKey]);
 
   // SEARCH HANDLER
   const handleSearch = ({ search }) => {
@@ -86,6 +92,7 @@ export default function Page() {
     { header: "Email", accessor: "email" },
     { header: "Mobile", accessor: "mobile" },
     { header: "WhatsApp", accessor: "whatsapp" },
+    { header: "Employee", accessor: "employee" },
     { header: "Status", accessor: "status", width: "85px" },
   ];
 
@@ -110,6 +117,10 @@ export default function Page() {
                 label: "+ Add User",
                 onClick: () => router.push("/settings/user-id-password/new"),
               },
+              {
+                label: "Sync with Employees",
+                onClick: () => setSyncOpen(true),
+              },
             ]}
           />
 
@@ -122,6 +133,12 @@ export default function Page() {
             }}
           />
         </div>
+        {syncOpen && (
+          <UserEmployeeSync
+            onClose={() => setSyncOpen(false)}
+            onApplied={() => setReloadKey((k) => k + 1)}
+          />
+        )}
       </HeaderWrapper>
     </>
   );

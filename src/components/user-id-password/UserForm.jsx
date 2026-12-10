@@ -47,6 +47,20 @@ export default function UserForm({ mode = "create", data }) {
   const [previewPhoto, setPreviewPhoto] = useState("");
   const photoRef = useRef(null);
 
+  // Employee record: new | existing (from the employee directory) | none | keep (edit only)
+  const [empLink, setEmpLink] = useState(mode === "create" ? "new" : "keep");
+  const [empId, setEmpId] = useState("");
+  const [empOptions, setEmpOptions] = useState([]);
+  const linkedEmp = data?.employee || null;
+
+  useEffect(() => {
+    let alive = true;
+    apiRequest({ url: API_ENDPOINTS.SETTINGS.EMPLOYEE_OPTIONS, method: "GET" })
+      .then((r) => { if (alive) setEmpOptions(r?.data || []); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
   // Delete flags — sent on save when the user removes an existing file
   const [removeSignature, setRemoveSignature] = useState(false);
   const [removePhoto, setRemovePhoto] = useState(false);
@@ -174,6 +188,10 @@ export default function UserForm({ mode = "create", data }) {
         toast.error("Password is required");
         return;
       }
+      if (empLink === "existing" && !empId) {
+        toast.error("Pick the employee from the employee directory");
+        return;
+      }
       toastId = toast.loading("Saving...");
       values.status = values.status === "true";
       const formData = new FormData();
@@ -183,6 +201,11 @@ export default function UserForm({ mode = "create", data }) {
         if (k === "password" && mode === "edit" && !v) return;
         formData.append(k, v);
       });
+
+      if (empLink !== "keep") {
+        formData.append("employeeLink", empLink);
+        if (empLink === "existing") formData.append("employeeId", empId);
+      }
 
       const file = signatureRef.current?.files?.[0];
       if (file) formData.append("signature", file);
@@ -212,6 +235,8 @@ export default function UserForm({ mode = "create", data }) {
       setPhotoName("");
       setRemoveSignature(false);
       setRemovePhoto(false);
+      setEmpLink(mode === "create" ? "new" : "keep");
+      setEmpId("");
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("erp:profile-updated"));
       }
@@ -254,6 +279,8 @@ export default function UserForm({ mode = "create", data }) {
       }
       setRemoveSignature(false);
       setRemovePhoto(false);
+      setEmpLink("keep");
+      setEmpId("");
     }
     setIsEditing((prev) => !prev);
   };
@@ -324,7 +351,7 @@ export default function UserForm({ mode = "create", data }) {
 
               {(() => {
                 // Employee code is locked once saved (backend rejects changes too).
-                const locked = key === "employeeCode" && mode === "edit" && !!data?.employeeCode;
+                const locked = key === "employeeCode" && ((mode === "edit" && !!data?.employeeCode) || (mode === "create" && empLink === "existing" && !!empId));
                 const off = !isEditing || isSubmitting || locked;
                 return (
                   <Input
@@ -360,6 +387,67 @@ export default function UserForm({ mode = "create", data }) {
         </div>
 
         {/* <p className={errorText}>{errors.status?.message}</p> */}
+      </div>
+
+      {/* EMPLOYEE RECORD (link with HR > Employee Management) */}
+      <div className="mt-3 max-w-[640px]">
+        <div className="md:flex md:items-start">
+          <div className={labelClass}>Employee Record</div>
+          <div className="flex-1 border border-[#8f8f8f] rounded-sm bg-white px-2 py-1.5 -ml-px text-[13px] space-y-1">
+            {mode === "edit" && (
+              <div className="pb-1 border-b border-[#e3e3e3]">
+                {linkedEmp ? (
+                  <span>Linked to <b>{linkedEmp.empCode}</b> {linkedEmp.name}
+                    {linkedEmp.department ? ` · ${linkedEmp.department}` : ""}
+                    {linkedEmp.status && linkedEmp.status !== "Active" ? ` (${linkedEmp.status})` : ""}</span>
+                ) : data?.employeeOptOut
+                  ? <span className="text-gray-600">No employee record (this login is used without one)</span>
+                  : <span className="text-[#9c2b27]">Not linked to an employee</span>}
+              </div>
+            )}
+            {[
+              mode === "edit" && ["keep", "Leave as it is"],
+              !(mode === "edit" && linkedEmp) && ["new", "Create a new employee from this login (same name, code, e-mail, mobile)"],
+              ["existing", mode === "edit" && linkedEmp ? "Link to a different employee from the employee directory" : "Pick from the employee directory (employees who have no login yet)"],
+              ["none", mode === "edit" && linkedEmp ? "Remove the link (both the login and the employee stay)" : "No employee record (outside staff, test or system login)"],
+            ].filter(Boolean).map(([v, label]) => (
+              <label key={v} className={`flex items-start gap-2 ${isEditing ? "cursor-pointer" : "opacity-70"}`}>
+                <input type="radio" className="mt-[3px]" name="employeeLink" value={v} checked={empLink === v}
+                  disabled={!isEditing || isSubmitting} onChange={() => { setEmpLink(v); setEmpId(""); }} />
+                <span>{label}</span>
+              </label>
+            ))}
+            {empLink === "existing" && (
+              <div className="pl-5 pt-1">
+                <select
+                  value={empId}
+                  disabled={!isEditing || isSubmitting}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setEmpId(id);
+                    const emp = empOptions.find((o) => String(o.id) === id);
+                    if (emp && mode === "create") {
+                      setValue("employeeCode", emp.emp_code, { shouldValidate: true });
+                      if (!getValues("username")) setValue("username", emp.full_name, { shouldValidate: true });
+                      if (!getValues("email") && (emp.work_email || emp.personal_email)) setValue("email", emp.work_email || emp.personal_email, { shouldValidate: true });
+                      if (!getValues("mobile") && emp.mobile) setValue("mobile", emp.mobile, { shouldValidate: true });
+                      if (!getValues("whatsapp") && emp.mobile) setValue("whatsapp", emp.mobile, { shouldValidate: true });
+                    }
+                  }}
+                  className="h-[28px] w-full border border-[#8f8f8f] rounded-sm px-1 bg-white text-[13px]"
+                >
+                  <option value="">Select employee ({empOptions.length} without a login)</option>
+                  {empOptions.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.emp_code} — {o.full_name}{o.designation ? `, ${o.designation}` : ""}{o.department ? ` (${o.department})` : ""}{o.employee_status && o.employee_status !== "Active" ? ` [${o.employee_status}]` : ""}
+                    </option>
+                  ))}
+                </select>
+                {mode === "create" && <p className="text-[11px] text-gray-600 mt-0.5">The login takes the employee&apos;s code; empty fields are filled from the employee.</p>}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* SIGNATURE */}
