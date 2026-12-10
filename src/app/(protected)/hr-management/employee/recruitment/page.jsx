@@ -8,9 +8,10 @@ import { toast } from "sonner";
 import { createdOnText } from "@/lib/createdOn";
 import {
   PIPELINE_STAGES, PARKED_STAGES, CLOSED_STAGES, STAGE_BAR, STAGE_HELP,
-  StageBadge, MatchScore, Avatar, Modal, call, inputCls, labelCls,
-  isClosed, needsReason, fmtDate, daysSince,
+  StageBadge, MatchScore, Modal, call, inputCls, labelCls,
+  needsReason, fmtDate, daysSince,
 } from "@/components/hr/recruitment/shared";
+import { Btn, Tabs, FigureStrip, Section, GridTable, Notice, Pill, PageLoader, today } from "@/components/hr/common/HrKit";
 import CandidateFormModal from "@/components/hr/recruitment/CandidateFormModal";
 import CandidateDrawer from "@/components/hr/recruitment/CandidateDrawer";
 import MoveStageModal from "@/components/hr/recruitment/MoveStageModal";
@@ -109,7 +110,7 @@ export default function RecruitmentPage() {
   const viewDef = VIEWS.find((v) => v.key === view) || VIEWS[0];
   const listed = scoped.filter(viewDef.match);
   const pipeline = stats.pipeline || {};
-  const pendingFeedback = interviews.filter((i) => i.status === "Scheduled" && i.scheduled_date && i.scheduled_date < new Date().toISOString().slice(0, 10));
+  const pendingFeedback = interviews.filter((i) => i.status === "Scheduled" && i.scheduled_date && i.scheduled_date < today());
 
   /* ── vacancy actions ── */
   const saveJob = async () => {
@@ -132,293 +133,257 @@ export default function RecruitmentPage() {
     setMove({ candidate, stage });
   };
 
+  const todayStr = today();
+  const ivScoped = interviews.filter((i) => !jobFilter || candidates.find((c) => c.id === i.candidate_id)?.job_opening_id === Number(jobFilter));
+  const IV_FILTERS = [
+    { key: "Scheduled", label: "Upcoming", match: (i) => i.status === "Scheduled" && (!i.scheduled_date || i.scheduled_date >= todayStr) },
+    { key: "pending", label: "Result pending", match: (i) => i.status === "Scheduled" && i.scheduled_date && i.scheduled_date < todayStr },
+    { key: "Completed", label: "Completed", match: (i) => i.status === "Completed" },
+    { key: "other", label: "Cancelled / No show", match: (i) => ["Cancelled", "No Show"].includes(i.status) },
+    { key: "all", label: "All", match: () => true },
+  ];
+  const ivRows = ivScoped.filter((IV_FILTERS.find((x) => x.key === ivFilter) || IV_FILTERS[0]).match);
+  const link = "text-[#1f5f8b] underline cursor-pointer";
+
   return (
     <HeaderWrapper>
       <PageHeader />
-      <div className="p-4 space-y-4">
-        {/* Tab nav */}
-        <div className="flex items-center gap-0 border-b border-gray-200 bg-white -mx-4 px-4">
-          {TABS.map((t) => (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-                tab === t.key ? "border-blue-700 text-blue-700 font-semibold" : "border-transparent text-gray-500 hover:text-gray-700"
-              }`}
-            >
-              {t.label}
-              {t.key === "vacancies" && <span className="ml-1.5 text-xs bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded-full">{jobs.filter((j) => j.status === "Open").length}</span>}
-              {t.key === "candidates" && <span className="ml-1.5 text-xs bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded-full">{stats.active ?? 0}</span>}
-              {t.key === "interviews" && <span className="ml-1.5 text-xs bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded-full">{interviews.filter((i) => i.status === "Scheduled").length}</span>}
-            </button>
-          ))}
-          <div className="ml-auto flex items-center gap-2 py-2">
-            <select value={jobFilter} onChange={(e) => setJobFilter(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-xs" title="Show one vacancy only">
-              <option value="">All vacancies</option>
-              {jobs.map((j) => <option key={j.id} value={j.id}>{j.title}{j.status !== "Open" ? ` (${j.status})` : ""}</option>)}
-            </select>
-            <button onClick={() => setCandModal({ jobId: jobFilter || undefined })} className="px-3 py-1.5 text-xs rounded-lg bg-blue-700 text-white hover:bg-blue-800 font-medium">
-              + Add Candidate (from CV)
-            </button>
+      <div className="p-3 text-[13px]">
+        {/* Toolbar */}
+        <div className="flex flex-wrap items-center gap-2 mb-2">
+          <span className="text-[13px] font-semibold">Vacancy</span>
+          <select value={jobFilter} onChange={(e) => setJobFilter(e.target.value)} className={`${inputCls} !w-64`} title="Show one vacancy only">
+            <option value="">All vacancies</option>
+            {jobs.map((j) => <option key={j.id} value={j.id}>{j.title}{j.status !== "Open" ? ` (${j.status})` : ""}</option>)}
+          </select>
+          <div className="ml-auto flex gap-2">
+            <Btn kind="plain" onClick={() => setJobModal({ form: { ...EMPTY_JOB } })}>Post Vacancy</Btn>
+            <Btn kind="plain" onClick={() => setSchedule({})}>Schedule Interview</Btn>
+            <Btn onClick={() => setCandModal({ jobId: jobFilter || undefined })}>Add Candidate</Btn>
           </div>
         </div>
 
-        {loading ? (
-          <div className="flex items-center justify-center py-20 text-gray-500">Loading...</div>
-        ) : (
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { value: "overview", label: "Overview" },
+            { value: "vacancies", label: "Vacancies", count: jobs.filter((j) => j.status === "Open").length },
+            { value: "candidates", label: "Candidates", count: stats.active ?? 0 },
+            { value: "interviews", label: "Interviews", count: interviews.filter((i) => i.status === "Scheduled").length },
+          ]}
+        />
+
+        {loading ? <PageLoader /> : (
           <>
             {/* ══ OVERVIEW ══ */}
             {tab === "overview" && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-                  {[
-                    { label: "Open Seats", value: stats.open_seats ?? 0, color: "text-blue-700", sub: `${stats.open_positions ?? 0} open vacancies`, go: () => setTab("vacancies") },
-                    { label: "In Pipeline", value: stats.active ?? 0, color: "text-violet-700", sub: `${pipeline.Interview ?? 0} in interview · ${pipeline.Offer ?? 0} offered`, go: () => openCandidates(jobFilter, "active") },
-                    { label: "On Hold / Waitlist", value: stats.parked ?? 0, color: "text-orange-600", sub: `${(stats.follow_ups || []).length} follow-up(s) due`, go: () => openCandidates(jobFilter, "On Hold") },
-                    { label: "Joined", value: pipeline.Joined ?? 0, color: "text-emerald-600", sub: `${pipeline["Offer Declined"] ?? 0} declined offer`, go: () => openCandidates(jobFilter, "Joined") },
-                    { label: "Rejected / Dropped", value: stats.closed ?? 0, color: "text-red-600", sub: `${pipeline.Rejected ?? 0} rejected · ${pipeline.Withdrawn ?? 0} withdrew`, go: () => openCandidates(jobFilter, "Rejected") },
-                  ].map((k) => (
-                    <button key={k.label} onClick={k.go} className="text-left bg-white rounded-xl border border-gray-200 p-4 hover:border-blue-300">
-                      <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{k.label}</p>
-                      <p className={`text-3xl font-bold mt-1 ${k.color}`}>{k.value}</p>
-                      <p className="text-xs text-gray-400 mt-1">{k.sub}</p>
-                    </button>
-                  ))}
-                </div>
+              <div className="space-y-3">
+                <FigureStrip items={[
+                  { label: "Open seats", value: stats.open_seats ?? 0, sub: `${stats.open_positions ?? 0} open vacancies`, onClick: () => setTab("vacancies") },
+                  { label: "In pipeline", value: stats.active ?? 0, sub: `${pipeline.Interview ?? 0} in interview, ${pipeline.Offer ?? 0} offered`, onClick: () => openCandidates(jobFilter, "active") },
+                  { label: "On hold / waitlist", value: stats.parked ?? 0, sub: `${(stats.follow_ups || []).length} follow-up(s) due`, tone: stats.parked ? "text-[#7a5b00]" : undefined, onClick: () => openCandidates(jobFilter, "On Hold") },
+                  { label: "Joined", value: pipeline.Joined ?? 0, sub: `${pipeline["Offer Declined"] ?? 0} declined offer`, tone: "text-[#2f6b1f]", onClick: () => openCandidates(jobFilter, "Joined") },
+                  { label: "Rejected / dropped", value: stats.closed ?? 0, sub: `${pipeline.Rejected ?? 0} rejected, ${pipeline.Withdrawn ?? 0} withdrew`, tone: stats.closed ? "text-[#9c2b27]" : undefined, onClick: () => openCandidates(jobFilter, "Rejected") },
+                ]} />
 
                 {pendingFeedback.length > 0 && (
-                  <button onClick={() => { setIvFilter("pending"); setTab("interviews"); }} className="w-full text-left text-sm rounded-lg border border-amber-200 bg-amber-50 text-amber-800 px-4 py-2.5">
-                    ⏰ {pendingFeedback.length} interview{pendingFeedback.length === 1 ? "" : "s"} done but result not recorded — candidates are stuck at Interview. Record results →
-                  </button>
+                  <Notice tone="warn">
+                    {pendingFeedback.length} interview{pendingFeedback.length === 1 ? " is" : "s are"} over but the result is not recorded, so the candidate is stuck at Interview.{" "}
+                    <span className={link} onClick={() => { setIvFilter("pending"); setTab("interviews"); }}>Record results</span>
+                  </Notice>
                 )}
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  {/* Funnel: how many reached each stage */}
-                  <div className="bg-white rounded-xl border border-gray-200 p-5">
-                    <div className="flex items-baseline justify-between mb-1">
-                      <h3 className="text-sm font-semibold text-gray-700">Hiring Funnel</h3>
-                      <span className="text-[11px] text-gray-400">bar = reached the stage · number = there now</span>
-                    </div>
-                    <div className="space-y-2.5 mt-3">
-                      {PIPELINE_STAGES.map((s) => {
-                        const reached = stats.reached?.[s] || 0;
-                        const top = stats.reached?.Applied || 0;
-                        const pct = top ? (reached / top) * 100 : 0;
-                        return (
-                          <button key={s} onClick={() => { setView(s === "Joined" ? "Joined" : "active"); setTab("candidates"); }} className="w-full flex items-center gap-3 group" title={STAGE_HELP[s]}>
-                            <span className="text-xs text-gray-500 w-20 text-left flex-shrink-0 group-hover:text-blue-700">{s}</span>
-                            <div className="flex-1 h-6 bg-gray-100 rounded overflow-hidden">
-                              {reached > 0 && (
-                                <div className={`h-full rounded ${STAGE_BAR[s]} flex items-center px-2 text-[11px] font-semibold text-white`} style={{ width: `${Math.max(pct, 4)}%` }}>
-                                  {pct >= 12 ? `${reached}` : ""}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  <Section title="Hiring funnel" right={<span className="text-[11px] text-gray-600 normal-case">bar = reached the stage, last column = there now</span>}>
+                    <table className="w-full border-collapse">
+                      <thead className="bg-[#d9d9d9]">
+                        <tr>
+                          <th className="border border-[#b5b5b5] px-2 py-1 text-left w-[110px]">Stage</th>
+                          <th className="border border-[#b5b5b5] px-2 py-1 text-left">Reached</th>
+                          <th className="border border-[#b5b5b5] px-2 py-1 text-right w-[60px]">%</th>
+                          <th className="border border-[#b5b5b5] px-2 py-1 text-right w-[70px]">Now</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {PIPELINE_STAGES.map((s) => {
+                          const reached = stats.reached?.[s] || 0;
+                          const top = stats.reached?.Applied || 0;
+                          const pct = top ? (reached / top) * 100 : 0;
+                          return (
+                            <tr key={s} className="cursor-pointer hover:bg-[#f2f8fb]" title={STAGE_HELP[s]} onClick={() => { setView(s === "Joined" ? "Joined" : "active"); setTab("candidates"); }}>
+                              <td className="border border-[#b5b5b5] px-2 py-1">{s}</td>
+                              <td className="border border-[#b5b5b5] px-2 py-1">
+                                <div className="flex items-center gap-2">
+                                  <div className="flex-1 h-3 bg-[#f2f2f2] border border-[#d0d0d0]">
+                                    {reached > 0 && <div className={`h-full ${STAGE_BAR[s]}`} style={{ width: `${Math.max(pct, 3)}%` }} />}
+                                  </div>
+                                  <span className="w-6 text-right">{reached}</span>
                                 </div>
-                              )}
-                            </div>
-                            <span className="text-[11px] text-gray-400 w-10 text-right">{top ? `${Math.round(pct)}%` : "—"}</span>
-                            <span className="text-xs font-bold text-gray-700 w-6 text-right">{pipeline[s] ?? 0}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                              </td>
+                              <td className="border border-[#b5b5b5] px-2 py-1 text-right">{top ? `${Math.round(pct)}%` : "-"}</td>
+                              <td className="border border-[#b5b5b5] px-2 py-1 text-right font-semibold">{pipeline[s] ?? 0}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </Section>
 
-                  {/* Drop-off: where & why */}
-                  <div className="bg-white rounded-xl border border-gray-200 p-5">
-                    <h3 className="text-sm font-semibold text-gray-700 mb-3">Why candidates leave the pipeline</h3>
+                  <Section title="Why candidates leave the pipeline">
                     {(stats.reasons || []).length === 0 ? (
-                      <p className="text-xs text-gray-400 py-6 text-center">Nobody is on hold, waitlisted or rejected yet.</p>
+                      <p className="text-gray-500 py-4 text-center">Nobody is on hold, waitlisted or rejected yet.</p>
                     ) : (
                       <>
-                        <div className="flex flex-wrap gap-2 mb-3">
+                        <div className="flex flex-wrap gap-3 mb-2">
                           {[...PARKED_STAGES, ...CLOSED_STAGES].filter((s) => pipeline[s]).map((s) => {
                             const at = (stats.exit_at || []).filter((e) => e.stage === s).sort((a, b) => b.count - a.count);
                             return (
-                              <div key={s} className="text-xs rounded-lg border border-gray-200 px-2.5 py-1.5">
-                                <StageBadge stage={s} /> <b className="ml-1">{pipeline[s]}</b>
-                                <span className="text-gray-400 ml-1">— at {at.map((e) => `${e.at_stage} ${e.count}`).join(", ")}</span>
-                              </div>
+                              <span key={s} className="text-[12px]">
+                                <StageBadge stage={s} /> <b>{pipeline[s]}</b>
+                                <span className="text-gray-600"> (at {at.map((e) => `${e.at_stage} ${e.count}`).join(", ")})</span>
+                              </span>
                             );
                           })}
                         </div>
-                        <table className="w-full text-xs">
-                          <tbody className="divide-y divide-gray-100">
-                            {(stats.reasons || []).slice(0, 8).map((r) => (
-                              <tr key={`${r.stage}-${r.reason}`} className="hover:bg-gray-50 cursor-pointer" onClick={() => { setCandSearch(r.reason === "—" ? "" : r.reason); openCandidates(jobFilter, r.stage); }}>
-                                <td className="py-1.5 pr-2"><StageBadge stage={r.stage} /></td>
-                                <td className="py-1.5 text-gray-700">{r.reason}</td>
-                                <td className="py-1.5 text-right font-bold text-gray-700">{r.count}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                        <GridTable
+                          rowKey="_k"
+                          rows={(stats.reasons || []).slice(0, 8).map((r) => ({ ...r, _k: `${r.stage}-${r.reason}` }))}
+                          onRowClick={(r) => { setCandSearch(r.reason === "—" ? "" : r.reason); openCandidates(jobFilter, r.stage); }}
+                          columns={[
+                            { key: "stage", header: "Status", width: 140, render: (r) => <StageBadge stage={r.stage} /> },
+                            { key: "reason", header: "Reason" },
+                            { key: "count", header: "Count", width: 70, align: "right" },
+                          ]}
+                        />
                       </>
                     )}
-                  </div>
+                  </Section>
 
-                  {/* Upcoming interviews */}
-                  <div className="bg-white rounded-xl border border-gray-200 p-4">
-                    <div className="flex items-center justify-between mb-3">
-                      <h3 className="text-sm font-semibold text-gray-700">Interviews — next 7 days</h3>
-                      <button onClick={() => { setIvFilter("Scheduled"); setTab("interviews"); }} className="text-xs text-blue-600 hover:underline">View all →</button>
-                    </div>
-                    {(stats.upcoming_interviews || []).length === 0 ? (
-                      <p className="text-xs text-gray-400 py-4 text-center">No interviews scheduled</p>
-                    ) : stats.upcoming_interviews.map((iv) => (
-                      <button key={iv.id} onClick={() => setDrawerId(iv.candidate_id)} className="w-full text-left flex items-center gap-3 py-2 border-b border-gray-100 last:border-0">
-                        <div className="w-16 text-[11px] text-gray-500">{fmtDate(iv.scheduled_date)}<br />{iv.scheduled_time || ""}</div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-semibold text-gray-800 truncate">{iv.candidate_name}</p>
-                          <p className="text-xs text-gray-400 truncate">{iv.round_name || "Interview"} · {iv.job_title}</p>
-                        </div>
-                        <span className="text-xs text-gray-500">{iv.mode}</span>
-                      </button>
-                    ))}
-                  </div>
+                  <Section title="Interviews in the next 7 days" right={<span className={`${link} text-[12px] normal-case font-normal`} onClick={() => { setIvFilter("Scheduled"); setTab("interviews"); }}>View all</span>}>
+                    <GridTable
+                      empty="No interviews scheduled"
+                      rows={stats.upcoming_interviews || []}
+                      onRowClick={(iv) => setDrawerId(iv.candidate_id)}
+                      columns={[
+                        { key: "d", header: "Date", width: 120, render: (iv) => <>{fmtDate(iv.scheduled_date)} {iv.scheduled_time || ""}</> },
+                        { key: "candidate_name", header: "Candidate" },
+                        { key: "r", header: "Round / Role", render: (iv) => `${iv.round_name || "Interview"} - ${iv.job_title || "-"}` },
+                        { key: "mode", header: "Mode", width: 90 },
+                      ]}
+                    />
+                  </Section>
 
-                  {/* Follow-ups */}
-                  <div className="bg-white rounded-xl border border-gray-200 p-4">
-                    <div className="flex items-center justify-between mb-3">
-                      <h3 className="text-sm font-semibold text-gray-700">Follow-ups due (on hold / waitlisted)</h3>
-                      <button onClick={() => openCandidates(jobFilter, "On Hold")} className="text-xs text-blue-600 hover:underline">View all →</button>
-                    </div>
-                    {(stats.follow_ups || []).length === 0 ? (
-                      <p className="text-xs text-gray-400 py-4 text-center">No follow-ups in the next 7 days</p>
-                    ) : stats.follow_ups.map((c) => (
-                      <button key={c.id} onClick={() => setDrawerId(c.id)} className="w-full text-left flex items-center gap-3 py-2 border-b border-gray-100 last:border-0">
-                        <Avatar name={c.name} className="bg-orange-500" />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-semibold text-gray-800 truncate">{c.name} <span className="font-normal text-gray-400">· {c.job_title}</span></p>
-                          <p className="text-xs text-gray-500 truncate">{c.status_reason}</p>
-                        </div>
-                        <StageBadge stage={c.stage} before={c.stage_before_exit} />
-                        <span className={`text-xs font-semibold ${c.follow_up_date <= new Date().toISOString().slice(0, 10) ? "text-red-600" : "text-orange-600"}`}>{fmtDate(c.follow_up_date)}</span>
-                      </button>
-                    ))}
-                  </div>
+                  <Section title="Follow-ups due (on hold / waitlisted)" right={<span className={`${link} text-[12px] normal-case font-normal`} onClick={() => openCandidates(jobFilter, "On Hold")}>View all</span>}>
+                    <GridTable
+                      empty="No follow-ups in the next 7 days"
+                      rows={stats.follow_ups || []}
+                      onRowClick={(c) => setDrawerId(c.id)}
+                      columns={[
+                        { key: "name", header: "Candidate", render: (c) => <>{c.name} <span className="text-gray-600">({c.job_title})</span></> },
+                        { key: "status_reason", header: "Reason" },
+                        { key: "stage", header: "Status", width: 150, render: (c) => <StageBadge stage={c.stage} before={c.stage_before_exit} /> },
+                        { key: "f", header: "Follow up", width: 100, render: (c) => <span className={c.follow_up_date <= todayStr ? "text-[#9c2b27] font-semibold" : ""}>{fmtDate(c.follow_up_date)}</span> },
+                      ]}
+                    />
+                  </Section>
                 </div>
               </div>
             )}
 
             {/* ══ VACANCIES ══ */}
             {tab === "vacancies" && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div className="flex gap-3 flex-wrap">
-                    <input type="text" placeholder="Search role..." value={jobSearch} onChange={(e) => setJobSearch(e.target.value)} className={`${inputCls} w-52`} />
-                    <select value={jobStatus} onChange={(e) => setJobStatus(e.target.value)} className={`${inputCls} w-36`}>
-                      <option value="">All Status</option>
+              <Section
+                title="Vacancies"
+                right={
+                  <>
+                    <input type="text" placeholder="Search role" value={jobSearch} onChange={(e) => setJobSearch(e.target.value)} className={`${inputCls} !w-48`} />
+                    <select value={jobStatus} onChange={(e) => setJobStatus(e.target.value)} className={`${inputCls} !w-32`}>
+                      <option value="">All status</option>
                       <option>Open</option><option>On Hold</option><option>Closed</option>
                     </select>
-                  </div>
-                  <button onClick={() => setJobModal({ form: { ...EMPTY_JOB } })} className="px-4 py-2 text-sm rounded-lg bg-blue-700 text-white hover:bg-blue-800 font-medium">+ Post Vacancy</button>
-                </div>
-
-                {visibleJobs.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-16 text-gray-400 gap-2">
-                    <p>No vacancies found</p>
-                    <button onClick={() => setJobModal({ form: { ...EMPTY_JOB } })} className="text-sm text-blue-600 hover:underline">Post your first vacancy →</button>
-                  </div>
-                ) : (
-                  <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="bg-gray-50 border-b border-gray-200 text-left">
-                          {["Role", "Department", "Seats", "Applied", "In Pipeline", "Joined", "Salary Band", "Deadline", "Status", "Created On", ""].map((h) => (
-                            <th key={h} className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap">{h}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100">
-                        {visibleJobs.map((j) => (
-                          <tr key={j.id} className="hover:bg-gray-50">
-                            <td className="px-4 py-3">
-                              <button onClick={() => openCandidates(j.id)} className="font-semibold text-gray-800 hover:text-blue-700 text-left">{j.title}</button>
-                              <p className="text-xs text-gray-400">{[j.experience_required, j.job_type, j.location].filter(Boolean).join(" · ")}</p>
-                            </td>
-                            <td className="px-4 py-3 text-gray-600">{j.department || "—"}</td>
-                            <td className="px-4 py-3 text-center">
-                              <span className="font-bold text-gray-700">{j.remaining_count}</span><span className="text-xs text-gray-400"> / {j.openings_count} open</span>
-                            </td>
-                            <td className="px-4 py-3 text-center font-semibold text-blue-700">{j.applied_count ?? 0}</td>
-                            <td className="px-4 py-3 text-center font-semibold text-violet-600">{j.in_progress_count ?? 0}</td>
-                            <td className="px-4 py-3 text-center font-semibold text-emerald-600">{j.joined_count ?? 0}</td>
-                            <td className="px-4 py-3 text-xs text-gray-500">{j.salary_band || "—"}</td>
-                            <td className="px-4 py-3 text-xs text-gray-500">{fmtDate(j.deadline)}</td>
-                            <td className="px-4 py-3">
-                              <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${j.status === "Open" ? "bg-emerald-100 text-emerald-700" : j.status === "On Hold" ? "bg-yellow-100 text-yellow-700" : "bg-red-100 text-red-600"}`}>{j.status}</span>
-                            </td>
-                            <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{createdOnText(j)}</td>
-                            <td className="px-4 py-3 whitespace-nowrap space-x-1.5">
-                              {j.status !== "Closed" && <button onClick={() => setCandModal({ jobId: j.id })} className="text-xs px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 hover:bg-blue-100 font-medium">+ Candidate</button>}
-                              <button onClick={() => setJobModal({ id: j.id, form: Object.fromEntries(Object.keys(EMPTY_JOB).map((k) => [k, j[k] ?? ""])) })} className="text-xs px-2.5 py-1 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50">Edit</button>
-                              {j.status === "Open" && <button onClick={() => setJobState(j.id, "On Hold")} className="text-xs px-2.5 py-1 rounded-md bg-yellow-50 text-yellow-700 hover:bg-yellow-100">Hold</button>}
-                              {j.status !== "Closed"
-                                ? <button onClick={() => setJobState(j.id, "Closed")} className="text-xs px-2.5 py-1 rounded-md bg-red-50 text-red-600 hover:bg-red-100">Close</button>
-                                : null}
-                              {j.status !== "Open" && <button onClick={() => setJobState(j.id, "Open")} className="text-xs px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-600 hover:bg-emerald-100">Reopen</button>}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
+                  </>
+                }
+              >
+                <GridTable
+                  empty="No vacancies found. Use Post Vacancy to add one."
+                  rows={visibleJobs}
+                  columns={[
+                    { key: "title", header: "Role", render: (j) => (
+                      <>
+                        <span className={link} onClick={() => openCandidates(j.id)}>{j.title}</span>
+                        <div className="text-[11px] text-gray-600">{[j.experience_required, j.job_type, j.location].filter(Boolean).join(", ")}</div>
+                      </>
+                    ) },
+                    { key: "department", header: "Department", render: (j) => j.department || "-" },
+                    { key: "seats", header: "Open / Seats", align: "center", width: 100, render: (j) => `${j.remaining_count} / ${j.openings_count}` },
+                    { key: "applied_count", header: "Applied", align: "right", width: 70, render: (j) => j.applied_count ?? 0 },
+                    { key: "in_progress_count", header: "In pipeline", align: "right", width: 85, render: (j) => j.in_progress_count ?? 0 },
+                    { key: "joined_count", header: "Joined", align: "right", width: 65, render: (j) => j.joined_count ?? 0 },
+                    { key: "salary_band", header: "Salary band", render: (j) => j.salary_band || "-" },
+                    { key: "deadline", header: "Deadline", width: 105, render: (j) => fmtDate(j.deadline) },
+                    { key: "status", header: "Status", width: 85, render: (j) => <Pill value={j.status} /> },
+                    { key: "created", header: "Created On", width: 140, render: (j) => createdOnText(j) },
+                    { key: "act", header: "", width: 230, render: (j) => (
+                      <div className="flex gap-1 flex-wrap">
+                        {j.status !== "Closed" && <Btn size="sm" onClick={() => setCandModal({ jobId: j.id })}>Candidate</Btn>}
+                        <Btn size="sm" kind="plain" onClick={() => setJobModal({ id: j.id, form: Object.fromEntries(Object.keys(EMPTY_JOB).map((k) => [k, j[k] ?? ""])) })}>Edit</Btn>
+                        {j.status === "Open" && <Btn size="sm" kind="draft" onClick={() => setJobState(j.id, "On Hold")}>Hold</Btn>}
+                        {j.status !== "Closed" && <Btn size="sm" kind="danger" onClick={() => setJobState(j.id, "Closed")}>Close</Btn>}
+                        {j.status !== "Open" && <Btn size="sm" kind="approve" onClick={() => setJobState(j.id, "Open")}>Reopen</Btn>}
+                      </div>
+                    ) },
+                  ]}
+                />
+              </Section>
             )}
 
             {/* ══ CANDIDATES ══ */}
             {tab === "candidates" && (
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 flex-wrap">
-                  {VIEWS.map((v) => {
-                    const n = scoped.filter(v.match).length;
-                    return (
-                      <button key={v.key} onClick={() => setView(v.key)}
-                        className={`text-xs px-3 py-1.5 rounded-full border font-medium ${view === v.key ? "bg-blue-700 text-white border-blue-700" : "border-gray-300 text-gray-600 hover:bg-gray-100"}`}>
-                        {v.label} <span className="opacity-75">{n}</span>
-                      </button>
-                    );
-                  })}
-                  <input type="text" placeholder="Search name, mobile, skill, reason…" value={candSearch} onChange={(e) => setCandSearch(e.target.value)} className={`${inputCls} w-64 ml-auto`} />
+              <div>
+                <div className="flex items-center gap-2 flex-wrap mb-2">
+                  {VIEWS.map((v) => (
+                    <label key={v.key} className="flex items-center gap-1 cursor-pointer">
+                      <input type="radio" name="cand-view" checked={view === v.key} onChange={() => setView(v.key)} />
+                      {v.label} ({scoped.filter(v.match).length})
+                    </label>
+                  ))}
+                  <input type="text" placeholder="Search name, mobile, skill, reason" value={candSearch} onChange={(e) => setCandSearch(e.target.value)} className={`${inputCls} !w-64 ml-auto`} />
                   {view === "active" && (
-                    <div className="flex rounded-md border border-gray-300 overflow-hidden text-xs">
+                    <div className="flex">
                       {["board", "list"].map((l) => (
-                        <button key={l} onClick={() => setLayout(l)} className={`px-3 py-2 capitalize ${layout === l ? "bg-gray-800 text-white" : "bg-white text-gray-600"}`}>{l}</button>
+                        <button key={l} onClick={() => setLayout(l)} className={`h-[30px] px-3 border text-[12px] capitalize ${layout === l ? "bg-[#7fc3d4] border-[#4d8ea3]" : "bg-[#f2f2f2] border-[#b5b5b5]"}`}>{l}</button>
                       ))}
                     </div>
                   )}
                 </div>
 
                 {view === "active" && layout === "board" ? (
-                  <div className="flex gap-3 overflow-x-auto pb-2">
+                  <div className="flex gap-2 overflow-x-auto pb-2">
                     {BOARD_STAGES.filter((s) => s !== "Joined").map((s) => {
                       const col = listed.filter((c) => c.stage === s);
                       return (
-                        <div key={s} className="w-64 flex-shrink-0 bg-gray-100 rounded-xl p-2">
-                          <div className="flex items-center justify-between px-1.5 py-1 mb-1">
-                            <span className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
-                              <span className={`w-2 h-2 rounded-full ${STAGE_BAR[s]}`} />{s}
-                            </span>
-                            <span className="text-xs text-gray-500">{col.length}</span>
+                        <div key={s} className="flex-1 min-w-[170px] border border-[#b5b5b5] bg-[#f7f7f7]">
+                          <div className="bg-[#d9d9d9] border-b border-[#b5b5b5] px-2 py-1 flex justify-between font-semibold" title={STAGE_HELP[s]}>
+                            <span>{s}</span><span>{col.length}</span>
                           </div>
-                          <p className="text-[10px] text-gray-400 px-1.5 mb-2">{STAGE_HELP[s]}</p>
-                          <div className="space-y-2 min-h-[60px]">
+                          <div className="p-1.5 space-y-1.5 min-h-[60px]">
                             {col.map((c) => {
                               const days = daysSince(c.stage_changed_at);
                               return (
-                                <button key={c.id} onClick={() => setDrawerId(c.id)} className="w-full text-left bg-white rounded-lg border border-gray-200 p-2.5 hover:border-blue-400 hover:shadow-sm">
+                                <button key={c.id} onClick={() => setDrawerId(c.id)} className="w-full text-left bg-white border border-[#c8c8c8] px-2 py-1.5 hover:border-[#4d8ea3]">
                                   <div className="flex items-start justify-between gap-1">
-                                    <p className="text-sm font-semibold text-gray-800 leading-tight">{c.name}</p>
+                                    <span className="font-semibold leading-tight">{c.name}</span>
                                     <MatchScore score={c.match_score} />
                                   </div>
-                                  <p className="text-xs text-gray-500 truncate">{c.job_title}</p>
-                                  <p className="text-[11px] text-gray-400 truncate mt-0.5">
-                                    {[c.total_experience, c.current_company].filter(Boolean).join(" · ") || c.source || ""}
-                                  </p>
-                                  <div className="flex items-center gap-2 mt-1.5 text-[10px] text-gray-400">
-                                    {days !== null && <span className={days > 7 ? "text-orange-600 font-semibold" : ""}>{days}d here</span>}
-                                    {c.interview_count > 0 && <span>· {c.interview_count} interview{c.interview_count > 1 ? "s" : ""}</span>}
-                                    {c.resume_url && <span>· CV</span>}
+                                  <div className="text-[12px] text-gray-700 truncate">{c.job_title}</div>
+                                  <div className="text-[11px] text-gray-600 truncate">
+                                    {[c.total_experience, c.current_company].filter(Boolean).join(", ") || c.source || ""}
+                                  </div>
+                                  <div className="text-[11px] text-gray-600">
+                                    {days !== null && <span className={days > 7 ? "text-[#9c2b27] font-semibold" : ""}>{days} day{days === 1 ? "" : "s"} here</span>}
+                                    {c.interview_count > 0 && <span>, {c.interview_count} interview{c.interview_count > 1 ? "s" : ""}</span>}
+                                    {c.resume_url && <span>, CV</span>}
                                   </div>
                                 </button>
                               );
@@ -428,132 +393,78 @@ export default function RecruitmentPage() {
                       );
                     })}
                   </div>
-                ) : listed.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-16 text-gray-400 gap-2">
-                    <p>No candidates here</p>
-                    <button onClick={() => setCandModal({ jobId: jobFilter || undefined })} className="text-sm text-blue-600 hover:underline">Add a candidate from a CV →</button>
-                  </div>
                 ) : (
-                  <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="bg-gray-50 border-b border-gray-200 text-left">
-                          {["Candidate", "Applied For", "Experience", "Stage", needsReason(view) || view === "all" ? "Reason / Remarks" : "CTC (Curr / Exp)", PARKED_STAGES.includes(view) ? "Follow Up" : "Notice", "In stage", "Created On"].map((h) => (
-                            <th key={h} className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap">{h}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100">
-                        {listed.map((c) => (
-                          <tr key={c.id} className="hover:bg-gray-50 cursor-pointer" onClick={() => setDrawerId(c.id)}>
-                            <td className="px-4 py-3">
-                              <div className="flex items-center gap-2">
-                                <Avatar name={c.name} className={isClosed(c.stage) ? "bg-gray-400" : "bg-blue-700"} />
-                                <div>
-                                  <p className="font-semibold text-gray-800 flex items-center gap-1.5">{c.name} <MatchScore score={c.match_score} /></p>
-                                  <p className="text-xs text-gray-400">{[c.mobile, c.email].filter(Boolean).join(" · ")}</p>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 text-gray-600 text-xs">{c.job_title || "—"}<br /><span className="text-gray-400">{c.source || ""}</span></td>
-                            <td className="px-4 py-3 text-xs text-gray-600">{c.total_experience || "—"}<br /><span className="text-gray-400">{c.current_company || ""}</span></td>
-                            <td className="px-4 py-3"><StageBadge stage={c.stage} before={c.stage_before_exit} /></td>
-                            <td className="px-4 py-3 text-xs max-w-xs">
-                              {needsReason(view) || view === "all" ? (
-                                c.status_reason ? <><span className="text-gray-800">{c.status_reason}</span>{c.status_remarks && <p className="text-gray-400 truncate">{c.status_remarks}</p>}</> : <span className="text-gray-400">—</span>
-                              ) : (
-                                <span className="text-gray-600">{c.current_ctc || "—"} / <span className="text-blue-600">{c.expected_ctc || "—"}</span></span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 text-xs text-gray-500">{PARKED_STAGES.includes(view) ? fmtDate(c.follow_up_date) : c.notice_period || "—"}</td>
-                            <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{daysSince(c.stage_changed_at) ?? "—"}d</td>
-                            <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{createdOnText(c)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <GridTable
+                    empty="No candidates here"
+                    rows={listed}
+                    onRowClick={(c) => setDrawerId(c.id)}
+                    columns={[
+                      { key: "name", header: "Candidate", render: (c) => (
+                        <>
+                          <span className="font-semibold">{c.name}</span> <MatchScore score={c.match_score} />
+                          <div className="text-[11px] text-gray-600">{[c.mobile, c.email].filter(Boolean).join(", ")}</div>
+                        </>
+                      ) },
+                      { key: "job_title", header: "Applied for", render: (c) => <>{c.job_title || "-"}<div className="text-[11px] text-gray-600">{c.source || ""}</div></> },
+                      { key: "exp", header: "Experience", render: (c) => <>{c.total_experience || "-"}<div className="text-[11px] text-gray-600">{c.current_company || ""}</div></> },
+                      { key: "stage", header: "Stage", width: 160, render: (c) => <StageBadge stage={c.stage} before={c.stage_before_exit} /> },
+                      needsReason(view) || view === "all"
+                        ? { key: "reason", header: "Reason / remarks", render: (c) => c.status_reason ? <>{c.status_reason}{c.status_remarks && <div className="text-[11px] text-gray-600 truncate max-w-xs">{c.status_remarks}</div>}</> : "-" }
+                        : { key: "ctc", header: "CTC (current / expected)", render: (c) => `${c.current_ctc || "-"} / ${c.expected_ctc || "-"}` },
+                      PARKED_STAGES.includes(view)
+                        ? { key: "follow", header: "Follow up", width: 105, render: (c) => fmtDate(c.follow_up_date) }
+                        : { key: "notice", header: "Notice", width: 90, render: (c) => c.notice_period || "-" },
+                      { key: "days", header: "Days in stage", width: 95, align: "right", render: (c) => daysSince(c.stage_changed_at) ?? "-" },
+                      { key: "created", header: "Created On", width: 140, render: (c) => createdOnText(c) },
+                    ]}
+                  />
                 )}
               </div>
             )}
 
             {/* ══ INTERVIEWS ══ */}
-            {tab === "interviews" && (() => {
-              const today = new Date().toISOString().slice(0, 10);
-              const ivScoped = interviews.filter((i) => !jobFilter || candidates.find((c) => c.id === i.candidate_id)?.job_opening_id === Number(jobFilter));
-              const filters = [
-                { key: "Scheduled", label: "Upcoming", match: (i) => i.status === "Scheduled" && (!i.scheduled_date || i.scheduled_date >= today) },
-                { key: "pending", label: "Result pending", match: (i) => i.status === "Scheduled" && i.scheduled_date && i.scheduled_date < today },
-                { key: "Completed", label: "Completed", match: (i) => i.status === "Completed" },
-                { key: "other", label: "Cancelled / No show", match: (i) => ["Cancelled", "No Show"].includes(i.status) },
-                { key: "all", label: "All", match: () => true },
-              ];
-              const f = filters.find((x) => x.key === ivFilter) || filters[0];
-              const rows = ivScoped.filter(f.match);
-              return (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {filters.map((x) => (
-                      <button key={x.key} onClick={() => setIvFilter(x.key)}
-                        className={`text-xs px-3 py-1.5 rounded-full border font-medium ${ivFilter === x.key ? "bg-blue-700 text-white border-blue-700" : x.key === "pending" && ivScoped.filter(x.match).length ? "border-amber-300 text-amber-800 bg-amber-50" : "border-gray-300 text-gray-600 hover:bg-gray-100"}`}>
-                        {x.label} <span className="opacity-75">{ivScoped.filter(x.match).length}</span>
-                      </button>
-                    ))}
-                    <button onClick={() => setSchedule({})} className="ml-auto px-4 py-2 text-xs rounded-lg bg-blue-700 text-white hover:bg-blue-800 font-medium">+ Schedule Interview</button>
-                  </div>
-                  <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
-                    {rows.length === 0 ? (
-                      <div className="py-16 text-center text-gray-400 text-sm">Nothing here</div>
-                    ) : (
-                      <table className="w-full text-sm">
-                        <thead>
-                          <tr className="bg-gray-50 border-b border-gray-200 text-left">
-                            {["Date & Time", "Candidate", "Role", "Round", "Mode", "Interviewer", "Status", "Score / Decision", "Created On", ""].map((h) => (
-                              <th key={h} className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap">{h}</th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-100">
-                          {rows.map((iv) => (
-                            <tr key={iv.id} className="hover:bg-gray-50">
-                              <td className="px-4 py-3">
-                                <p className="font-semibold text-gray-800 text-xs">{fmtDate(iv.scheduled_date)}</p>
-                                <p className="text-xs text-gray-400">{iv.scheduled_time || "—"}</p>
-                              </td>
-                              <td className="px-4 py-3">
-                                <button onClick={() => setDrawerId(iv.candidate_id)} className="font-medium text-gray-800 hover:text-blue-700">{iv.candidate_name}</button>
-                                <div className="mt-0.5"><StageBadge stage={iv.candidate_stage} /></div>
-                              </td>
-                              <td className="px-4 py-3 text-xs text-gray-600">{iv.job_title || "—"}</td>
-                              <td className="px-4 py-3"><span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium">{iv.round_name || "—"}</span></td>
-                              <td className="px-4 py-3 text-xs text-gray-600">{iv.mode}</td>
-                              <td className="px-4 py-3 text-xs text-gray-500">{iv.interviewer || "—"}</td>
-                              <td className="px-4 py-3">
-                                <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${iv.status === "Completed" ? "bg-emerald-100 text-emerald-700" : iv.status === "Scheduled" ? "bg-yellow-100 text-yellow-700" : "bg-red-100 text-red-600"}`}>{iv.status}</span>
-                              </td>
-                              <td className="px-4 py-3 text-xs">
-                                {iv.score !== null && iv.score !== undefined ? <span className={`font-bold ${iv.score >= 75 ? "text-emerald-600" : iv.score >= 50 ? "text-yellow-600" : "text-red-500"}`}>{iv.score}%</span> : <span className="text-gray-400">—</span>}
-                                {iv.decision && <span className={`ml-2 px-1.5 py-0.5 rounded text-xs font-medium ${iv.decision === "Select" || iv.decision === "Advance" ? "bg-emerald-100 text-emerald-700" : iv.decision === "Reject" ? "bg-red-100 text-red-600" : "bg-orange-100 text-orange-700"}`}>{iv.decision}</span>}
-                                {iv.feedback && <p className="text-gray-400 truncate max-w-[180px]" title={iv.feedback}>{iv.feedback}</p>}
-                              </td>
-                              <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{createdOnText(iv)}</td>
-                              <td className="px-4 py-3 whitespace-nowrap space-x-1.5">
-                                {iv.status === "Scheduled" && (
-                                  <>
-                                    <button onClick={() => setResult(iv)} className="text-xs px-2.5 py-1 rounded-md bg-blue-700 text-white hover:bg-blue-800">Record result</button>
-                                    <button onClick={() => setSchedule({ interview: iv })} className="text-xs px-2.5 py-1 rounded-md border border-gray-300 text-gray-600 hover:bg-gray-50">Reschedule</button>
-                                  </>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    )}
-                  </div>
+            {tab === "interviews" && (
+              <div>
+                <div className="flex items-center gap-3 flex-wrap mb-2">
+                  {IV_FILTERS.map((x) => {
+                    const n = ivScoped.filter(x.match).length;
+                    return (
+                      <label key={x.key} className={`flex items-center gap-1 cursor-pointer ${x.key === "pending" && n ? "text-[#9c2b27] font-semibold" : ""}`}>
+                        <input type="radio" name="iv-filter" checked={ivFilter === x.key} onChange={() => setIvFilter(x.key)} />
+                        {x.label} ({n})
+                      </label>
+                    );
+                  })}
                 </div>
-              );
-            })()}
+                <GridTable
+                  empty="Nothing here"
+                  rows={ivRows}
+                  columns={[
+                    { key: "d", header: "Date & time", width: 120, render: (iv) => <>{fmtDate(iv.scheduled_date)}<div className="text-[11px] text-gray-600">{iv.scheduled_time || "-"}</div></> },
+                    { key: "c", header: "Candidate", render: (iv) => <><span className={link} onClick={() => setDrawerId(iv.candidate_id)}>{iv.candidate_name}</span><div className="mt-0.5"><StageBadge stage={iv.candidate_stage} /></div></> },
+                    { key: "job_title", header: "Role", render: (iv) => iv.job_title || "-" },
+                    { key: "round_name", header: "Round", render: (iv) => iv.round_name || "-" },
+                    { key: "mode", header: "Mode", width: 85 },
+                    { key: "interviewer", header: "Interviewer", render: (iv) => iv.interviewer || "-" },
+                    { key: "status", header: "Status", width: 95, render: (iv) => <Pill value={iv.status} /> },
+                    { key: "score", header: "Score / decision", render: (iv) => (
+                      <>
+                        {iv.score !== null && iv.score !== undefined ? <b>{iv.score}%</b> : "-"}
+                        {iv.decision && <span> - {iv.decision}</span>}
+                        {iv.feedback && <div className="text-[11px] text-gray-600 truncate max-w-[180px]" title={iv.feedback}>{iv.feedback}</div>}
+                      </>
+                    ) },
+                    { key: "created", header: "Created On", width: 140, render: (iv) => createdOnText(iv) },
+                    { key: "act", header: "", width: 170, render: (iv) => iv.status === "Scheduled" && (
+                      <div className="flex gap-1">
+                        <Btn size="sm" onClick={() => setResult(iv)}>Record result</Btn>
+                        <Btn size="sm" kind="plain" onClick={() => setSchedule({ interview: iv })}>Reschedule</Btn>
+                      </div>
+                    ) },
+                  ]}
+                />
+              </div>
+            )}
           </>
         )}
       </div>
@@ -566,8 +477,8 @@ export default function RecruitmentPage() {
           width="max-w-xl"
           footer={
             <>
-              <button onClick={() => setJobModal(null)} className="px-4 py-2 text-sm rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50">Cancel</button>
-              <button data-shortcut="submit" onClick={saveJob} className="px-4 py-2 text-sm rounded-lg bg-blue-700 text-white hover:bg-blue-800">{jobModal.id ? "Save" : "Post Vacancy"}</button>
+              <Btn kind="plain" onClick={() => setJobModal(null)}>Cancel</Btn>
+              <Btn data-shortcut="submit" kind="submit" onClick={saveJob}>{jobModal.id ? "Save" : "Post Vacancy"}</Btn>
             </>
           }
         >
@@ -589,7 +500,7 @@ export default function RecruitmentPage() {
               </select>
             </div>
             <div className="col-span-2">
-              <label className={labelCls}>Job Description <span className="text-gray-400">(the CV reader scores candidates against it)</span></label>
+              <label className={labelCls}>Job Description <span className="font-normal text-gray-600">(CVs are scored against this)</span></label>
               <textarea rows={4} value={jobModal.form.description ?? ""} onChange={(e) => setJobModal((m) => ({ ...m, form: { ...m.form, description: e.target.value } }))} className={`${inputCls} resize-none`} />
             </div>
           </div>

@@ -39,8 +39,8 @@ export function ScheduleInterviewModal({ candidates, meta, candidate, interview,
       width="max-w-md"
       footer={
         <>
-          <button onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50">Cancel</button>
-          <button data-shortcut="submit" disabled={saving} onClick={save} className="px-4 py-2 text-sm rounded-lg bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-60">
+          <button onClick={onClose} className="px-4 py-2 text-sm rounded-sm border border-[#8f8f8f] bg-white text-black hover:bg-gray-50">Cancel</button>
+          <button data-shortcut="submit" disabled={saving} onClick={save} className="px-4 py-2 text-sm rounded-sm bg-[#7fc3d4] border border-[#4d8ea3] text-black hover:bg-[#6bb3c6] disabled:opacity-60">
             {saving ? "Saving…" : editing ? "Save" : "Schedule"}
           </button>
         </>
@@ -87,10 +87,10 @@ export function ScheduleInterviewModal({ candidates, meta, candidate, interview,
 }
 
 const DECISIONS = [
-  { key: "Advance", label: "Next round", help: "Stays at Interview — schedule the next round", cls: "border-blue-500 bg-blue-50 text-blue-800" },
-  { key: "Select", label: "Select", help: "Moves to Selected — ready for offer", cls: "border-emerald-500 bg-emerald-50 text-emerald-800" },
-  { key: "Hold", label: "Hold", help: "Moves to On Hold — needs a reason", cls: "border-orange-500 bg-orange-50 text-orange-800" },
-  { key: "Reject", label: "Reject", help: "Moves to Rejected — needs a reason", cls: "border-red-500 bg-red-50 text-red-800" },
+  { key: "Advance", label: "Next round", help: "Stays at Interview — schedule the next round", cls: "border-[#4d8ea3] bg-[#eef5fb]" },
+  { key: "Select", label: "Select", help: "Moves to Selected — ready for offer", cls: "border-[#6a9a4b] bg-[#eef6e9]" },
+  { key: "Hold", label: "Hold", help: "Moves to On Hold — needs a reason", cls: "border-[#b38f2a] bg-[#fdf6e3]" },
+  { key: "Reject", label: "Reject", help: "Moves to Rejected — needs a reason", cls: "border-[#c0504d] bg-[#fbeaea]" },
 ];
 
 export function InterviewResultModal({ interview, meta, onClose, onDone }) {
@@ -133,8 +133,8 @@ export function InterviewResultModal({ interview, meta, onClose, onDone }) {
       width="max-w-lg"
       footer={
         <>
-          <button onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50">Cancel</button>
-          <button data-shortcut="submit" disabled={saving} onClick={save} className="px-4 py-2 text-sm rounded-lg bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-60">
+          <button onClick={onClose} className="px-4 py-2 text-sm rounded-sm border border-[#8f8f8f] bg-white text-black hover:bg-gray-50">Cancel</button>
+          <button data-shortcut="submit" disabled={saving} onClick={save} className="px-4 py-2 text-sm rounded-sm bg-[#7fc3d4] border border-[#4d8ea3] text-black hover:bg-[#6bb3c6] disabled:opacity-60">
             {saving ? "Saving…" : "Save Result"}
           </button>
         </>
@@ -147,7 +147,7 @@ export function InterviewResultModal({ interview, meta, onClose, onDone }) {
         <div className="flex gap-2">
           {["Completed", "No Show", "Cancelled"].map((s) => (
             <button key={s} onClick={() => set("status", s)}
-              className={`text-xs px-3 py-1.5 rounded-full border ${f.status === s ? "bg-gray-800 text-white border-gray-800" : "border-gray-300 text-gray-600 hover:bg-gray-50"}`}>
+              className={`text-xs px-3 py-1.5 rounded-sm border ${f.status === s ? "bg-[#7fc3d4] border-[#4d8ea3] text-black" : "border-[#8f8f8f] bg-white text-black hover:bg-gray-50"}`}>
               {s}
             </button>
           ))}
@@ -158,7 +158,7 @@ export function InterviewResultModal({ interview, meta, onClose, onDone }) {
             <div className="grid grid-cols-2 gap-2">
               {DECISIONS.map((d) => (
                 <button key={d.key} onClick={() => setF((p) => ({ ...p, decision: d.key, reason: "" }))}
-                  className={`text-left rounded-lg border-2 p-2.5 ${f.decision === d.key ? d.cls : "border-gray-200 hover:bg-gray-50"}`}>
+                  className={`text-left rounded-sm border-2 p-2.5 ${f.decision === d.key ? d.cls : "border-gray-200 hover:bg-gray-50"}`}>
                   <p className="text-sm font-semibold">{d.label}</p>
                   <p className="text-[11px] opacity-75">{d.help}</p>
                 </button>

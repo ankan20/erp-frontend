@@ -17,20 +17,20 @@ function Stepper({ c }) {
       {PIPELINE_STAGES.map((s, i) => {
         const done = i < idx || (i === idx && !parkedOrClosed && s === "Joined");
         const current = i === idx;
-        let dot = "bg-gray-200 text-gray-400";
-        if (done) dot = "bg-emerald-500 text-white";
-        if (current && !parkedOrClosed && s !== "Joined") dot = "bg-blue-600 text-white ring-4 ring-blue-100";
-        if (current && isParked(c.stage)) dot = "bg-orange-400 text-white ring-4 ring-orange-100";
-        if (current && isClosed(c.stage)) dot = "bg-red-500 text-white ring-4 ring-red-100";
+        let dot = "bg-white border-[#c8c8c8] text-gray-500";
+        if (done) dot = "bg-[#e8f0df] border-[#a9c18e] text-[#2f6b1f]";
+        if (current && !parkedOrClosed && s !== "Joined") dot = "bg-[#7fc3d4] border-[#4d8ea3] text-black";
+        if (current && isParked(c.stage)) dot = "bg-[#f4d47c] border-[#b38f2a] text-black";
+        if (current && isClosed(c.stage)) dot = "bg-[#f2b8b5] border-[#c0504d] text-black";
         return (
           <div key={s} className="flex items-center flex-1 last:flex-none">
             <div className="flex flex-col items-center gap-1 w-14" title={STAGE_HELP[s]}>
-              <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${dot}`}>
-                {current && isClosed(c.stage) ? "✕" : current && isParked(c.stage) ? "❚❚" : done ? "✓" : i + 1}
+              <div className={`w-6 h-6 rounded-sm border flex items-center justify-center text-[10px] font-bold ${dot}`}>
+                {current && isClosed(c.stage) ? "X" : current && isParked(c.stage) ? "II" : i + 1}
               </div>
               <span className={`text-[10px] leading-tight text-center ${current ? "font-semibold text-gray-800" : "text-gray-400"}`}>{s}</span>
             </div>
-            {i < PIPELINE_STAGES.length - 1 && <div className={`h-0.5 flex-1 -mt-4 ${i < idx ? "bg-emerald-400" : "bg-gray-200"}`} />}
+            {i < PIPELINE_STAGES.length - 1 && <div className={`h-0.5 flex-1 -mt-4 ${i < idx ? "bg-[#a9c18e]" : "bg-[#c8c8c8]"}`} />}
           </div>
         );
       })}
@@ -50,15 +50,15 @@ function StatusBanner({ c }) {
   }
   const closed = isClosed(c.stage);
   return (
-    <div className={`rounded-lg border p-3 text-sm ${closed ? "border-red-200 bg-red-50" : "border-orange-200 bg-orange-50"}`}>
-      <p className={`font-semibold ${closed ? "text-red-800" : "text-orange-800"}`}>
+    <div className={`border-l-4 px-3 py-1.5 text-[13px] ${closed ? "border-[#c0504d] bg-[#fbeaea]" : "border-[#d9a441] bg-[#fdf6e3]"}`}>
+      <p className="font-semibold">
         {c.stage}{c.stage_before_exit ? ` at ${c.stage_before_exit} stage` : ""}
       </p>
       <p className="text-gray-700 mt-0.5"><span className="text-gray-500">Reason:</span> {c.status_reason || "—"}</p>
       {c.status_remarks && <p className="text-gray-600 text-xs mt-0.5">“{c.status_remarks}”</p>}
       <p className="text-[11px] text-gray-500 mt-1">
         Since {fmtDateTime(c.stage_changed_at)}
-        {c.follow_up_date && <> · <b className="text-orange-700">Follow up {fmtDate(c.follow_up_date)}</b></>}
+        {c.follow_up_date && <> · <b>Follow up {fmtDate(c.follow_up_date)}</b></>}
       </p>
     </div>
   );
@@ -67,8 +67,8 @@ function StatusBanner({ c }) {
 function Field({ label, value }) {
   return (
     <div>
-      <p className="text-[11px] uppercase tracking-wide text-gray-400">{label}</p>
-      <p className="text-sm text-gray-800">{value || "—"}</p>
+      <p className="text-[11px] text-gray-600">{label}</p>
+      <p className="text-[13px] text-black border-b border-[#e3e3e3] pb-0.5">{value || "-"}</p>
     </div>
   );
 }
@@ -118,7 +118,11 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
   }
 
   const next = nextStage(c.stage);
-  const joinedLocked = c.stage === "Offer" && (!c.offer_letter_generated || !c.appointment_letter_generated);
+  const offerLetter = (c.letters || []).find((l) => l.letter_type === "offer");
+  const apptLetter = (c.letters || []).find((l) => l.letter_type === "appointment");
+  const offerOk = offerLetter ? offerLetter.status === "Accepted" : c.offer_letter_generated;
+  const apptOk = apptLetter ? ["Issued", "Accepted"].includes(apptLetter.status) : c.appointment_letter_generated;
+  const joinedLocked = c.stage === "Offer" && (!offerOk || !apptOk);
   const atForExit = needsReason(c.stage) ? c.stage_before_exit : c.stage;
   const canDecline = ["Selected", "Offer"].includes(atForExit) && !isClosed(c.stage);
 
@@ -140,11 +144,11 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
   ].filter(Boolean);
 
   const btn = {
-    "On Hold": "border-orange-300 text-orange-700 hover:bg-orange-50",
-    Waitlisted: "border-yellow-300 text-yellow-800 hover:bg-yellow-50",
-    Rejected: "border-red-300 text-red-700 hover:bg-red-50",
-    Withdrawn: "border-gray-300 text-gray-600 hover:bg-gray-50",
-    "Offer Declined": "border-rose-300 text-rose-700 hover:bg-rose-50",
+    "On Hold": "border-[#b38f2a] bg-[#fdf6e3] hover:brightness-95",
+    Waitlisted: "border-[#b38f2a] bg-[#fdf6e3] hover:brightness-95",
+    Rejected: "border-[#c0504d] bg-[#fbeaea] hover:brightness-95",
+    Withdrawn: "border-[#8f8f8f] bg-white hover:bg-gray-50",
+    "Offer Declined": "border-[#c0504d] bg-[#fbeaea] hover:brightness-95",
   };
 
   const skills = (c.skills || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -156,15 +160,15 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
         data-state="open"
         aria-label={c.name}
         onMouseDown={(e) => e.stopPropagation()}
-        className="absolute right-0 top-0 h-full w-full max-w-2xl bg-gray-50 shadow-2xl flex flex-col"
+        className="absolute right-0 top-0 h-full w-full max-w-2xl bg-white border-l border-[#6f7f8f] shadow-lg flex flex-col"
       >
         {/* Header */}
-        <div className="bg-white border-b border-gray-200 p-5">
+        <div className="bg-[#f7f7f7] border-b border-[#b5b5b5] p-3">
           <div className="flex items-start gap-3">
-            <Avatar name={c.name} className="w-11 h-11 text-base bg-blue-700" />
+            <Avatar name={c.name} className="w-9 h-9 text-sm" />
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-lg font-bold text-gray-900">{c.name}</h2>
+                <h2 className="text-[16px] font-semibold text-black">{c.name}</h2>
                 <StageBadge stage={c.stage} before={c.stage_before_exit} />
                 <MatchScore score={c.match_score} />
               </div>
@@ -185,28 +189,28 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
               {primary && (
                 <button
                   onClick={() => {
-                    if (primary.locked) return toast.error("Generate the Offer Letter and Appointment Letter first");
+                    if (primary.locked) return toast.error(!offerOk ? "Record the candidate's acceptance on the offer letter first" : "Issue the appointment letter first");
                     if (primary.schedule) return onSchedule(c);
                     onMove(c, primary.stage);
                   }}
-                  className={`px-3 py-1.5 text-sm rounded-lg font-medium text-white ${primary.locked ? "bg-gray-400" : "bg-blue-700 hover:bg-blue-800"}`}
-                  title={primary.locked ? "Generate both letters first" : ""}
+                  className={`h-[30px] px-3 text-[13px] rounded-sm border text-black ${primary.locked ? "bg-[#e3e3e3] border-[#b5b5b5] text-gray-600" : "bg-[#7fc3d4] border-[#4d8ea3] hover:bg-[#6bb3c6]"}`}
+                  title={primary.locked ? "Letters are not complete yet" : ""}
                 >
-                  {primary.locked ? "🔒 " : ""}{primary.label}
+                  {primary.label}{primary.locked ? " (letters pending)" : ""}
                 </button>
               )}
               {c.stage === "Interview" && (
-                <button onClick={() => onMove(c, "Selected")} className="px-3 py-1.5 text-sm rounded-lg border border-indigo-300 text-indigo-700 hover:bg-indigo-50">Mark Selected</button>
+                <button onClick={() => onMove(c, "Selected")} className="h-[30px] px-3 text-[13px] rounded-sm border border-[#6a9a4b] bg-[#a9d18e] hover:brightness-95">Mark Selected</button>
               )}
               {secondary.map((s) => (
-                <button key={s} onClick={() => onMove(c, s)} className={`px-3 py-1.5 text-sm rounded-lg border ${btn[s]}`}>
+                <button key={s} onClick={() => onMove(c, s)} className={`h-[30px] px-3 text-[13px] rounded-sm border text-black ${btn[s]}`}>
                   {s === "Rejected" ? "Reject" : s === "Withdrawn" ? "Withdrew" : s === "Waitlisted" ? "Waitlist" : s === "On Hold" ? "Hold" : s}
                 </button>
               ))}
               <div className="relative ml-auto">
-                <button onClick={() => setMoreOpen((v) => !v)} className="px-2.5 py-1.5 text-sm rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50">Move to… ▾</button>
+                <button onClick={() => setMoreOpen((v) => !v)} className="px-2.5 py-1.5 text-sm rounded-sm border border-[#8f8f8f] bg-white text-black hover:bg-gray-50">Move to… ▾</button>
                 {moreOpen && (
-                  <div className="absolute right-0 mt-1 w-44 bg-white border border-gray-200 rounded-lg shadow-lg z-10 py-1">
+                  <div className="absolute right-0 mt-1 w-44 bg-white border border-gray-200 rounded-sm  z-10 py-1">
                     {PIPELINE_STAGES.filter((s) => s !== c.stage).map((s) => (
                       <button key={s} onClick={() => { setMoreOpen(false); onMove(c, s); }} className="block w-full text-left text-sm px-3 py-1.5 hover:bg-gray-50">
                         {s}
@@ -219,36 +223,60 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
           )}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto p-3 space-y-3">
           {/* Letters (offer stage) */}
           {["Selected", "Offer", "Joined"].includes(c.stage) && (
-            <div className="grid grid-cols-2 gap-3">
-              {[["Offer Letter", c.offer_letter_generated], ["Appointment Letter", c.appointment_letter_generated]].map(([l, ok]) => (
-                <div key={l} className={`rounded-lg p-3 border text-xs ${ok ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-orange-200 bg-orange-50 text-orange-700"}`}>
-                  <p className="font-semibold">{ok ? "✅" : "🔒"} {l}</p>
-                  <p>{ok ? "Generated" : "Not generated yet"}</p>
+            <section className="border border-[#b5b5b5]">
+              <div className="bg-[#e8f0df] px-2 py-1 border-b border-[#b5b5b5] font-bold text-[13px] uppercase tracking-wide">Letters</div>
+              <table className="w-full border-collapse text-[13px]">
+                <tbody>
+                  {[
+                    ["offer", "Offer letter", offerLetter, offerOk, "/hr-management/employee/offer-letter"],
+                    ["appointment", "Appointment letter", apptLetter, apptOk, "/hr-management/employee/appointment-letter"],
+                  ].map(([k, label, l, ok, base]) => (
+                    <tr key={k}>
+                      <td className="border-b border-[#e3e3e3] px-2 py-1 w-[160px]">{label}</td>
+                      <td className="border-b border-[#e3e3e3] px-2 py-1">
+                        {l ? <>{l.ref_no} · <b>{l.status}</b></> : ok ? "Marked generated (old record)" : "Not made yet"}
+                      </td>
+                      <td className="border-b border-[#e3e3e3] px-2 py-1 text-right">
+                        <a
+                          href={l ? `${base}/${l.id}` : `${base}/new?candidate=${c.id}`}
+                          className="text-[#1f5f8b] underline"
+                        >
+                          {l ? "Open" : k === "appointment" && !offerOk ? "" : "Prepare"}
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {c.stage === "Joined" && c.employee_id && (
+                <div className="px-2 py-1 text-[12px]">
+                  Employee record: <a className="text-[#1f5f8b] underline" href={`/hr-management/employee/${c.employee_id}`}>open</a> ·
+                  {" "}<a className="text-[#1f5f8b] underline" href={`/hr-management/employee/onboarding/${c.employee_id}`}>onboarding checklist</a>
                 </div>
-              ))}
-            </div>
+              )}
+            </section>
           )}
 
           {/* Profile */}
-          <section className="bg-white rounded-xl border border-gray-200 p-4">
+          <section className="bg-white rounded-sm border border-[#b5b5b5] p-3">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-gray-700">Profile</h3>
+              <h3 className="text-[13px] font-bold uppercase tracking-wide text-[#1f4e79]">Profile</h3>
               <div className="flex items-center gap-2">
                 {c.resume_url && (
-                  <a href={c.resume_url} target="_blank" rel="noreferrer" className="text-xs px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 hover:bg-blue-100">📄 View CV</a>
+                  <a href={c.resume_url} target="_blank" rel="noreferrer" className="text-xs px-2.5 py-1 rounded-sm border border-[#8f8f8f] bg-white text-black hover:bg-gray-50">View CV</a>
                 )}
                 <input ref={fileRef} type="file" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp" className="hidden"
                   onChange={(e) => { uploadCv(e.target.files?.[0]); e.target.value = ""; }} />
-                <button disabled={uploading} onClick={() => fileRef.current?.click()} className="text-xs px-2.5 py-1 rounded-md border border-gray-300 text-gray-600 hover:bg-gray-50 disabled:opacity-60">
+                <button disabled={uploading} onClick={() => fileRef.current?.click()} className="text-xs px-2.5 py-1 rounded-sm border border-[#8f8f8f] bg-white text-black hover:bg-gray-50 disabled:opacity-60">
                   {uploading ? "Reading CV…" : c.resume_url ? "Replace CV" : "Upload CV"}
                 </button>
-                <button onClick={() => onEdit(c)} className="text-xs px-2.5 py-1 rounded-md border border-gray-300 text-gray-600 hover:bg-gray-50">Edit</button>
+                <button onClick={() => onEdit(c)} className="text-xs px-2.5 py-1 rounded-sm border border-[#8f8f8f] bg-white text-black hover:bg-gray-50">Edit</button>
               </div>
             </div>
-            {c.cv_summary && <p className="text-sm text-gray-700 bg-blue-50/50 rounded-md p-2 mb-3">{c.cv_summary}</p>}
+            {c.cv_summary && <p className="text-[13px] text-gray-800 border-l-4 border-[#6d9dc5] bg-[#eef5fb] px-2 py-1 mb-3">{c.cv_summary}</p>}
             {c.match_notes && <p className="text-xs text-gray-500 mb-3"><b>Fit:</b> {c.match_notes}</p>}
             <div className="grid grid-cols-3 gap-3">
               <Field label="Experience" value={c.total_experience} />
@@ -263,7 +291,7 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
             </div>
             {skills.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-1.5">
-                {skills.map((s) => <span key={s} className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">{s}</span>)}
+                {skills.map((s) => <span key={s} className="text-[11px] px-1.5 py-px rounded-sm border border-[#6d9dc5] bg-[#e8f2ff] text-[#144664]">{s}</span>)}
               </div>
             )}
             {c.education && <p className="text-xs text-gray-600 mt-3"><b>Education:</b> {c.education}</p>}
@@ -281,11 +309,11 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
           </section>
 
           {/* Interviews */}
-          <section className="bg-white rounded-xl border border-gray-200 p-4">
+          <section className="bg-white rounded-sm border border-[#b5b5b5] p-3">
             <div className="flex items-center justify-between mb-2">
-              <h3 className="text-sm font-semibold text-gray-700">Interviews</h3>
+              <h3 className="text-[13px] font-bold uppercase tracking-wide text-[#1f4e79]">Interviews</h3>
               {!["Offer", "Joined"].includes(c.stage) && !needsReason(c.stage) && (
-                <button onClick={() => onSchedule(c)} className="text-xs text-blue-600 hover:underline">+ Schedule</button>
+                <button onClick={() => onSchedule(c)} className="text-xs text-[#1f5f8b] underline">+ Schedule</button>
               )}
             </div>
             {c.interviews?.length ? c.interviews.map((iv) => (
@@ -297,21 +325,21 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
                 </div>
                 {iv.score !== null && iv.score !== undefined && <span className="text-xs font-bold text-gray-700">{iv.score}%</span>}
                 {iv.decision && <span className="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-700">{iv.decision}</span>}
-                <span className={`text-xs px-2 py-0.5 rounded-full ${iv.status === "Completed" ? "bg-emerald-100 text-emerald-700" : iv.status === "Scheduled" ? "bg-yellow-100 text-yellow-800" : "bg-red-100 text-red-600"}`}>{iv.status}</span>
+                <span className={`text-[11px] px-1.5 py-px rounded-sm border ${iv.status === "Completed" ? "border-[#6a9a4b] bg-[#eef6e9]" : iv.status === "Scheduled" ? "border-[#d9a441] bg-[#fdf6e3]" : "border-[#c0504d] bg-[#fbeaea]"}`}>{iv.status}</span>
                 {iv.status === "Scheduled" && (
-                  <button onClick={() => onResult({ ...iv, candidate_stage: c.stage })} className="text-xs text-blue-600 hover:underline whitespace-nowrap">Result</button>
+                  <button onClick={() => onResult({ ...iv, candidate_stage: c.stage })} className="text-xs text-[#1f5f8b] underline whitespace-nowrap">Result</button>
                 )}
               </div>
             )) : <p className="text-xs text-gray-400 py-2">No interviews yet.</p>}
           </section>
 
           {/* Timeline */}
-          <section className="bg-white rounded-xl border border-gray-200 p-4">
-            <h3 className="text-sm font-semibold text-gray-700 mb-3">Stage history</h3>
+          <section className="bg-white rounded-sm border border-[#b5b5b5] p-3">
+            <h3 className="text-[13px] font-bold uppercase tracking-wide text-[#1f4e79] mb-3">Stage history</h3>
             <ol className="relative border-l-2 border-gray-200 ml-2 space-y-4">
               {[...(c.history || [])].reverse().map((h) => (
                 <li key={h.id} className="ml-4">
-                  <span className={`absolute -left-[7px] mt-1 w-3 h-3 rounded-full ${isClosed(h.to_stage) ? "bg-red-500" : isParked(h.to_stage) ? "bg-orange-400" : h.to_stage === "Joined" ? "bg-emerald-500" : "bg-blue-500"}`} />
+                  <span className={`absolute -left-[7px] mt-1 w-3 h-3 rounded-sm border border-white ${isClosed(h.to_stage) ? "bg-[#c0504d]" : isParked(h.to_stage) ? "bg-[#d9a441]" : h.to_stage === "Joined" ? "bg-[#6a9a4b]" : "bg-[#6d9dc5]"}`} />
                   <div className="flex items-center gap-2 flex-wrap text-sm">
                     {h.from_stage ? <><StageBadge stage={h.from_stage} /><span className="text-gray-400">→</span></> : <span className="text-xs text-gray-500">Added at</span>}
                     <StageBadge stage={h.to_stage} />

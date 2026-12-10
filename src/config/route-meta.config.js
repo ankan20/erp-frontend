@@ -967,7 +967,7 @@ export const routeMetaConfig = [
   // HR Management — Employee
   {
     basePath: "/hr-management/employee",
-    breadcrumbs: ["HR Management", "Employee", "Employee List"],
+    breadcrumbs: ["HR Management", "Employee", "Employee Master"],
   },
   {
     basePath: "/hr-management/employee/[empId]",
@@ -980,6 +980,46 @@ export const routeMetaConfig = [
   {
     basePath: "/hr-management/employee/appointment-letter",
     breadcrumbs: ["HR Management", "Employee", "Appointment Letter"],
+  },
+  {
+    basePath: "/hr-management/employee/offer-letter/new",
+    breadcrumbs: ["HR Management", "Employee", "Offer Letter", "New"],
+  },
+  {
+    basePath: "/hr-management/employee/offer-letter/[letterId]",
+    breadcrumbs: ["HR Management", "Employee", "Offer Letter", "Details"],
+  },
+  {
+    basePath: "/hr-management/employee/appointment-letter/new",
+    breadcrumbs: ["HR Management", "Employee", "Appointment Letter", "New"],
+  },
+  {
+    basePath: "/hr-management/employee/appointment-letter/[letterId]",
+    breadcrumbs: ["HR Management", "Employee", "Appointment Letter", "Details"],
+  },
+  {
+    basePath: "/hr-management/employee/new",
+    breadcrumbs: ["HR Management", "Employee", "Employee Master", "New"],
+  },
+  {
+    basePath: "/hr-management/employee/fnf",
+    breadcrumbs: ["HR Management", "Employee", "Employee F&F"],
+  },
+  {
+    basePath: "/hr-management/employee/fnf/new",
+    breadcrumbs: ["HR Management", "Employee", "Employee F&F", "New Exit"],
+  },
+  {
+    basePath: "/hr-management/employee/fnf/[exitId]",
+    breadcrumbs: ["HR Management", "Employee", "Employee F&F", "Details"],
+  },
+  {
+    basePath: "/hr-management/employee/fnf/letter/new",
+    breadcrumbs: ["HR Management", "Employee", "Employee F&F", "New Letter"],
+  },
+  {
+    basePath: "/hr-management/employee/fnf/letter/[letterId]",
+    breadcrumbs: ["HR Management", "Employee", "Employee F&F", "Letter"],
   },
   // HR Management — Payroll
   {

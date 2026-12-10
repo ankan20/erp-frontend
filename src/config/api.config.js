@@ -1002,6 +1002,24 @@ export const API_ENDPOINTS = {
       UPLOAD_DOC:  "/hr/employee/",        // /:id/upload-doc POST multipart
       DEPARTMENTS: "/hr/employee/departments", // GET
       ME:          "/hr/employee/me",          // GET own profile (safe fields, no HR permission)
+      SUMMARY:     "/hr/employee/summary",     // GET head-count figures
+      NEXT_CODE:   "/hr/employee/next-code",   // GET next EMP-0001 code
+    },
+    LETTERS: {
+      LIST:    "/hr/letters",          // GET ?type=offer|appointment|relieving|experience&status
+      SOURCES: "/hr/letters/sources",  // GET ?type — who a new letter can be made for
+      PREFILL: "/hr/letters/prefill",  // GET ?type&candidate_id|employee_id
+      BASE:    "/hr/letters/",         // /:id GET, PUT · /:id/issue · /:id/respond · /:id/cancel POST
+      CREATE:  "/hr/letters",          // POST
+      PRINT:   "/hr/letters/print/",   // /:uuid GET (public)
+    },
+    EXIT: {
+      LIST:      "/hr/exit",             // GET ?status&search
+      EMPLOYEES: "/hr/exit/employees",   // GET employees without an open exit
+      COMPUTE:   "/hr/exit/compute",     // POST suggested settlement lines
+      CREATE:    "/hr/exit",             // POST
+      BASE:      "/hr/exit/",            // /:id GET, PUT · /:id/submit|approve|send-back|paid|cancel POST
+      PRINT:     "/hr/exit/print/",      // /:uuid GET (public)
     },
     RECRUITMENT: {
       JOBS_LIST:   "/hr/recruitment/jobs",           // GET ?search&status&department
@@ -1053,7 +1071,8 @@ export const API_ENDPOINTS = {
       GET_BY_EMP:  "/hr/onboarding/",             // /:empId GET
       INIT:        "/hr/onboarding/",             // /:empId/init POST
       ADD_TASK:    "/hr/onboarding/",             // /:empId/tasks POST
-      UPDATE_TASK: "/hr/onboarding/task/",        // /:taskId PUT
+      UPDATE_TASK: "/hr/onboarding/task/",        // /:taskId PUT, DELETE
+      PENDING_START: "/hr/onboarding/pending-start", // GET employees without a checklist
     },
     GANG_TRACKER: {
       LIST:     "/hr/gang-tracker",          // GET ?search&status&skill

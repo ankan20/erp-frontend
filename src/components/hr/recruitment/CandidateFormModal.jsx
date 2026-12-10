@@ -140,8 +140,8 @@ export default function CandidateFormModal({ jobs, meta, candidate, defaultJobId
               Add anyway (re-application for the same vacancy)
             </label>
           )}
-          <button onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50">Cancel</button>
-          <button data-shortcut="submit" disabled={saving || reading} onClick={save} className="px-4 py-2 text-sm rounded-lg bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-60">
+          <button onClick={onClose} className="px-4 py-2 text-sm rounded-sm border border-[#8f8f8f] bg-white text-black hover:bg-gray-50">Cancel</button>
+          <button data-shortcut="submit" disabled={saving || reading} onClick={save} className="px-4 py-2 text-sm rounded-sm bg-[#7fc3d4] border border-[#4d8ea3] text-black hover:bg-[#6bb3c6] disabled:opacity-60">
             {saving ? "Saving…" : editing ? "Save Changes" : "Add Candidate"}
           </button>
         </>
@@ -173,39 +173,39 @@ export default function CandidateFormModal({ jobs, meta, candidate, defaultJobId
             onDragLeave={() => setDragOver(false)}
             onDrop={(e) => { e.preventDefault(); setDragOver(false); readCv(e.dataTransfer.files?.[0]); }}
             onClick={() => !reading && fileRef.current?.click()}
-            className={`rounded-lg border-2 border-dashed p-4 text-center cursor-pointer transition-colors ${
-              dragOver ? "border-blue-500 bg-blue-50" : cv ? "border-emerald-300 bg-emerald-50/50" : "border-gray-300 hover:bg-gray-50"
+            className={`rounded-sm border-2 border-dashed p-4 text-center cursor-pointer transition-colors ${
+              dragOver ? "border-[#4d8ea3] bg-[#eef5fb]" : cv ? "border-[#6a9a4b] bg-[#eef6e9]" : "border-[#8f8f8f] hover:bg-[#f7f7f7]"
             }`}
           >
             <input ref={fileRef} type="file" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp" className="hidden"
               onChange={(e) => { readCv(e.target.files?.[0]); e.target.value = ""; }} />
             {reading ? (
-              <div className="flex items-center justify-center gap-2 text-sm text-blue-700">
-                <span className="w-4 h-4 border-2 border-blue-700 border-t-transparent rounded-full animate-spin" />
+              <div className="flex items-center justify-center gap-2 text-sm text-[#144664]">
+                <span className="w-4 h-4 border-2 border-[#4d8ea3] border-t-transparent rounded-full animate-spin" />
                 Reading the CV…
               </div>
             ) : cv ? (
               <div className="text-sm">
-                <p className="font-semibold text-emerald-700">📄 {cv.file_name}</p>
+                <p className="font-semibold text-[#2f6b1f]">{cv.file_name}</p>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  {cv.method === "ai" ? "Read by AI" : "Basic read (AI not available) — check every field"} · click or drop to use another CV
+                  {cv.method === "ai" ? "Details read from the CV" : "Basic read only — please check every field"} · click or drop to use another CV
                 </p>
               </div>
             ) : (
               <div className="text-sm text-gray-500">
-                <p className="font-medium text-gray-700">📄 Drop the CV here or click to upload</p>
+                <p className="font-medium text-gray-700">Drop the CV here or click to upload</p>
                 <p className="text-xs mt-0.5">PDF, DOCX, TXT or a photo · up to 10 MB · name, contact, experience, skills, education are filled in</p>
               </div>
             )}
           </div>
         )}
 
-        {cv?.warning && <p className="text-xs bg-amber-50 text-amber-800 rounded-md p-2">{cv.warning}</p>}
+        {cv?.warning && <p className="text-xs border-l-4 border-[#d9a441] bg-[#fdf6e3] px-2 py-1">{cv.warning}</p>}
 
         {cv?.fields && (cv.fields.summary || cv.fields.match_score !== null) && (
-          <div className="rounded-lg bg-blue-50/60 border border-blue-100 p-3 text-xs space-y-1">
+          <div className="border-l-4 border-[#6d9dc5] bg-[#eef5fb] px-2 py-1.5 text-xs space-y-1">
             <div className="flex items-center gap-2">
-              <span className="font-semibold text-blue-800">CV summary</span>
+              <span className="font-semibold text-[#144664]">CV summary</span>
               <MatchScore score={cv.fields.match_score} />
             </div>
             {cv.fields.summary && <p className="text-gray-700">{cv.fields.summary}</p>}
@@ -219,8 +219,8 @@ export default function CandidateFormModal({ jobs, meta, candidate, defaultJobId
         )}
 
         {dups.length > 0 && (
-          <div className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-xs">
-            <p className="font-semibold text-orange-800 mb-1">⚠ Applied before with the same email / mobile</p>
+          <div className="border-l-4 border-[#d9a441] bg-[#fdf6e3] px-2 py-1.5 text-xs">
+            <p className="font-semibold mb-1">Applied before with the same email / mobile</p>
             {dups.map((d) => (
               <div key={d.id} className="flex items-center gap-2 py-0.5 text-gray-700">
                 <span className="font-medium">{d.name}</span>

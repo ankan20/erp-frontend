@@ -1,184 +1,249 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { X } from "lucide-react";
 import HeaderWrapper from "@/components/layout/HeaderWrapper";
 import PageHeader from "@/components/layout/PageHeader";
-import { apiRequest } from "@/lib/apiClient";
+import { getPageActions } from "@/components/common/PageActionButtons";
+import PageNotAvailable from "@/components/common/PageNotAvailable";
+import { getPageAccess } from "@/helper/getPageAccess";
 import { API_ENDPOINTS } from "@/config/api.config";
-import { toast } from "sonner";
+import {
+  Btn, Field, HrDialog, Notice, PageLoader, Pill, ReadValue, Section, SelectInput, TextArea, TextInput,
+  fmtDate, fmtDateTime, hrCall,
+} from "@/components/hr/common/HrKit";
 
-const STATUS_STYLES = {
-  Done: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  Pending: "bg-gray-100 text-gray-500 border-gray-200",
-  NA: "bg-yellow-50 text-yellow-600 border-yellow-200",
-};
+const O = API_ENDPOINTS.HR.ONBOARDING;
+const CATEGORIES = ["Documentation", "IT Setup", "HR Formalities", "Induction", "Training", "General"];
+const STATUS_OPTS = [
+  { value: "Pending", label: "Pending" },
+  { value: "Done", label: "Done" },
+  { value: "NA", label: "Not applicable" },
+];
+const cell = "h-[26px] w-full text-[13px] border border-[#8f8f8f] rounded-sm px-1.5 bg-white outline-none disabled:bg-[#edf8ed] disabled:border-[#7fa37f]";
 
-const STATUSES = ["Pending", "Done", "NA"];
-
-function TaskRow({ task, onUpdate }) {
-  const [updating, setUpdating] = useState(false);
-
-  const cycle = async () => {
-    const next = STATUSES[(STATUSES.indexOf(task.status) + 1) % STATUSES.length];
-    setUpdating(true);
-    const res = await apiRequest({
-      url: `${API_ENDPOINTS.HR.ONBOARDING.UPDATE_TASK}${task.id}`,
-      method: "PUT",
-      data: { status: next },
-    });
-    setUpdating(false);
-    if (res?.data) onUpdate(task.id, res.data);
-  };
-
-  return (
-    <div className="flex items-center justify-between px-4 py-3 hover:bg-gray-50 border-b border-gray-100 last:border-0">
-      <div className="flex items-center gap-3">
-        <button
-          onClick={cycle}
-          disabled={updating}
-          className={`w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
-            task.status === "Done"
-              ? "bg-emerald-500 border-emerald-500"
-              : task.status === "NA"
-              ? "bg-yellow-300 border-yellow-300"
-              : "border-gray-300"
-          }`}
-        >
-          {task.status === "Done" && (
-            <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 12 12">
-              <path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          )}
-          {task.status === "NA" && <span className="text-white text-[8px] font-bold">N</span>}
-        </button>
-        <span className={`text-sm ${task.status === "Done" ? "line-through text-gray-400" : "text-gray-700"}`}>
-          {task.task_name}
-        </span>
-      </div>
-      <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${STATUS_STYLES[task.status]}`}>
-        {task.status}
-      </span>
-    </div>
-  );
-}
-
-export default function OnboardingChecklistPage() {
+export default function OnboardingChecklist() {
   const { empId } = useParams();
   const router = useRouter();
+  const access = getPageAccess({ pageCode: "onboarding", pageType: "EDIT" });
+  const pageActions = getPageActions({ router });
+  const canEdit = access.allowed && !access.disabled;
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(null);
+  const [filter, setFilter] = useState("all");
+  const [naTask, setNaTask] = useState(null);
+  const [naNote, setNaNote] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [newTask, setNewTask] = useState({ category: "General", task_name: "", owner: "", due_date: "" });
 
-  const fetchData = async () => {
-    setLoading(true);
-    const res = await apiRequest({
-      url: `${API_ENDPOINTS.HR.ONBOARDING.GET_BY_EMP}${empId}`,
-      method: "GET",
-    });
-    if (res?.data) setData(res.data);
+  const load = useCallback(async () => {
+    const r = await hrCall({ url: `${O.GET_BY_EMP}${empId}`, method: "GET" });
+    if (r?.data) setData(r.data);
     setLoading(false);
+  }, [empId]);
+
+  useEffect(() => {
+    if (!access.allowed) return;
+     
+    load();
+  }, [access.allowed, load]);
+
+  const update = async (task, patch) => {
+    setSaving(task.id);
+    const r = await hrCall({ url: `${O.UPDATE_TASK}${task.id}`, method: "PUT", data: patch });
+    setSaving(null);
+    if (r) load();
+    return r;
   };
 
-  useEffect(() => { fetchData(); }, [empId]);
-
-  const handleTaskUpdate = (taskId, updated) => {
-    setData((prev) => {
-      if (!prev) return prev;
-      const categories = { ...prev.categories };
-      for (const cat in categories) {
-        categories[cat] = categories[cat].map((t) =>
-          t.id === taskId ? { ...t, ...updated } : t
-        );
-      }
-      const allTasks = Object.values(categories).flat();
-      const done = allTasks.filter((t) => t.status === "Done").length;
-      return {
-        ...prev,
-        categories,
-        summary: {
-          ...prev.summary,
-          done,
-          progress_pct: Math.round((done / prev.summary.total) * 100),
-        },
-      };
-    });
+  const onStatus = (task, status) => {
+    if (status === "NA" && !task.notes) {
+      setNaTask(task);
+      setNaNote("");
+      return;
+    }
+    update(task, { status });
   };
 
-  if (loading || !data) {
-    return (
-      <HeaderWrapper>
-        <PageHeader />
-        <div className="flex items-center justify-center py-24 text-gray-500">Loading...</div>
-      </HeaderWrapper>
-    );
-  }
+  const remove = async (task) => {
+    const r = await hrCall({ url: `${O.UPDATE_TASK}${task.id}`, method: "DELETE" }, { success: "Task removed" });
+    if (r) load();
+  };
 
-  const { employee, categories, summary } = data;
-  const progressColor =
-    summary.progress_pct === 100
-      ? "bg-emerald-500"
-      : summary.progress_pct >= 50
-      ? "bg-blue-600"
-      : "bg-yellow-400";
+  const addTask = async () => {
+    setAdding(true);
+    const r = await hrCall({ url: `${O.ADD_TASK}${empId}/tasks`, method: "POST", data: newTask }, { success: "Task added" });
+    setAdding(false);
+    if (r) {
+      setNewTask({ category: newTask.category, task_name: "", owner: "", due_date: "" });
+      load();
+    }
+  };
+
+  const groups = useMemo(() => {
+    const out = {};
+    (data?.tasks || [])
+      .filter((t) => filter === "all" || (filter === "open" ? t.status === "Pending" : filter === "overdue" ? t.overdue : true))
+      .forEach((t) => (out[t.category || "General"] ||= []).push(t));
+    return out;
+  }, [data, filter]);
+
+  if (!access.allowed) return <PageNotAvailable />;
+  if (loading) return <PageLoader />;
+  if (!data) return <HeaderWrapper header={<PageHeader actions={pageActions} />}><div className="p-3 text-sm">Checklist not found.</div></HeaderWrapper>;
+
+  const { employee: e, summary: s } = data;
 
   return (
-    <HeaderWrapper>
-      <PageHeader />
-      <div className="p-4 space-y-4">
-        {/* Employee header */}
-        <div className="bg-white rounded-xl border border-gray-200 p-5 flex items-start gap-5">
-          <div className="w-14 h-14 rounded-full bg-blue-700 text-white flex items-center justify-center text-xl font-bold flex-shrink-0">
-            {employee.full_name?.charAt(0)}
-          </div>
-          <div className="flex-1 min-w-0">
-            <h2 className="text-lg font-semibold text-gray-900">{employee.full_name}</h2>
-            <p className="text-sm text-gray-500">{employee.designation} · {employee.department}</p>
-            <p className="text-xs text-gray-400 mt-0.5">{employee.emp_code} · Joined {employee.date_of_joining || "—"}</p>
-          </div>
-          <div className="text-right flex-shrink-0">
-            <p className="text-2xl font-bold text-blue-700">{summary.progress_pct}%</p>
-            <p className="text-xs text-gray-500">{summary.done}/{summary.total} tasks done</p>
-          </div>
+    <HeaderWrapper header={<PageHeader actions={pageActions} />}>
+      <div className="p-3 space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-x-4 gap-y-0.5">
+          <Field label="Employee"><ReadValue>{e.full_name} ({e.emp_code})</ReadValue></Field>
+          <Field label="Designation"><ReadValue>{[e.designation, e.department].filter(Boolean).join(" · ")}</ReadValue></Field>
+          <Field label="Date of joining"><ReadValue>{fmtDate(e.date_of_joining)}</ReadValue></Field>
+          <Field label="Reporting manager"><ReadValue>{e.reporting_manager}</ReadValue></Field>
+          <Field label="Work location"><ReadValue>{e.work_location}</ReadValue></Field>
+          <Field label="Status">
+            <div className="flex items-center gap-2 px-1">
+              <Pill value={s.onboarding_status} />
+              <span className="text-[13px]">{s.done_tasks} of {s.total_tasks} done ({s.progress_pct}%)</span>
+            </div>
+          </Field>
         </div>
 
-        {/* Overall progress bar */}
-        <div className="bg-white rounded-xl border border-gray-200 p-4">
-          <div className="flex justify-between text-sm text-gray-600 mb-2">
-            <span className="font-medium">Overall Onboarding Progress</span>
-            <span>{summary.progress_pct}% complete</span>
-          </div>
-          <div className="h-3 bg-gray-100 rounded-full overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all ${progressColor}`}
-              style={{ width: `${summary.progress_pct}%` }}
-            />
-          </div>
+        {s.overdue_tasks > 0 && <Notice tone="error">{s.overdue_tasks} task(s) are past their due date.</Notice>}
+        {s.onboarding_status === "Completed" && <Notice tone="ok">All tasks are done — onboarding is complete.</Notice>}
+
+        <div className="flex items-center gap-2 text-[13px]">
+          <span className="text-gray-600">Show:</span>
+          {[["all", "All tasks"], ["open", `Pending (${s.pending_tasks})`], ["overdue", `Overdue (${s.overdue_tasks})`]].map(([k, l]) => (
+            <label key={k} className="flex items-center gap-1 cursor-pointer">
+              <input type="radio" name="f" checked={filter === k} onChange={() => setFilter(k)} className="accent-[#3b6ea5]" />
+              {l}
+            </label>
+          ))}
+          <button type="button" className="ml-auto text-[#1f5f8b] underline" onClick={() => router.push(`/hr-management/employee/${e.id}`)}>
+            Open employee record
+          </button>
         </div>
 
-        {/* Checklist by category */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {Object.entries(categories).map(([category, tasks]) => {
-            const catDone = tasks.filter((t) => t.status === "Done").length;
-            return (
-              <div key={category} className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-                <div className="flex items-center justify-between px-4 py-3 bg-gray-50 border-b border-gray-200">
-                  <span className="text-sm font-semibold text-gray-700">{category}</span>
-                  <span className="text-xs text-gray-500">{catDone}/{tasks.length}</span>
-                </div>
-                <div>
-                  {tasks.map((task) => (
-                    <TaskRow key={task.id} task={task} onUpdate={handleTaskUpdate} />
+        {Object.keys(groups).length === 0 && <div className="text-[13px] text-gray-500">No task matches this filter.</div>}
+
+        {Object.entries(groups).map(([cat, tasks]) => {
+          const done = tasks.filter((t) => t.status !== "Pending").length;
+          return (
+            <Section key={cat} title={cat} right={<span className="text-[12px] font-normal">{done}/{tasks.length} done</span>} bodyClass="overflow-auto">
+              <table className="w-full border-collapse text-sm table-fixed min-w-[1000px]">
+                <thead className="bg-[#d9d9d9]">
+                  <tr>
+                    {[["Sl", 40], ["Task"], ["Owner", 150], ["Due date", 140], ["Status", 140], ["Done by", 160], ["Remarks", 240], ["", 32]].map(([h, w], i) => (
+                      <th key={i} style={w ? { width: w } : undefined} className="border border-[#b5b5b5] px-2 py-1 text-[13px] font-semibold text-left">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {tasks.map((t, i) => (
+                    <tr key={t.id} className={t.overdue ? "bg-[#fdf0ef]" : t.status !== "Pending" ? "bg-[#f4f9f1]" : ""}>
+                      <td className="border border-[#b5b5b5] px-2 py-1 w-[40px] text-center">{i + 1}</td>
+                      <td className={`border border-[#b5b5b5] px-2 py-1 ${t.status === "NA" ? "line-through text-gray-500" : ""}`}>{t.task_name}</td>
+                      <td className="border border-[#b5b5b5] px-1 py-0.5 w-[150px]">
+                        <input
+                          key={`${t.id}-${t.owner}`}
+                          defaultValue={t.owner || ""}
+                          disabled={!canEdit}
+                          onBlur={(ev) => ev.target.value !== (t.owner || "") && update(t, { owner: ev.target.value })}
+                          className={cell}
+                        />
+                      </td>
+                      <td className="border border-[#b5b5b5] px-1 py-0.5 w-[140px]">
+                        <input
+                          type="date"
+                          value={t.due_date || ""}
+                          disabled={!canEdit}
+                          onChange={(ev) => update(t, { due_date: ev.target.value })}
+                          className={`${cell} ${t.overdue ? "border-red-500 text-red-700" : ""}`}
+                        />
+                      </td>
+                      <td className="border border-[#b5b5b5] px-1 py-0.5 w-[140px]">
+                        <select value={t.status} disabled={!canEdit || saving === t.id} onChange={(ev) => onStatus(t, ev.target.value)} className={cell}>
+                          {STATUS_OPTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                        </select>
+                      </td>
+                      <td className="border border-[#b5b5b5] px-2 py-1 w-[170px] text-[12px]">
+                        {t.status !== "Pending" ? <>{t.done_by || "-"}<div className="text-gray-500">{fmtDateTime(t.completedTs || t.completed_at)}</div></> : "-"}
+                      </td>
+                      <td className="border border-[#b5b5b5] px-1 py-0.5">
+                        <input
+                          key={`${t.id}-${t.notes}`}
+                          defaultValue={t.notes || ""}
+                          disabled={!canEdit}
+                          placeholder="Add remark"
+                          onBlur={(ev) => ev.target.value !== (t.notes || "") && update(t, { notes: ev.target.value })}
+                          className={cell}
+                        />
+                      </td>
+                      <td className="border border-[#b5b5b5] px-1 py-0.5 w-[32px] text-center">
+                        {canEdit && t.status === "Pending" && (
+                          <button type="button" title="Remove task" onClick={() => remove(t)} className="p-0.5 text-gray-500 hover:text-red-600">
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
                   ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                </tbody>
+              </table>
+            </Section>
+          );
+        })}
 
-        <p className="text-xs text-gray-400 text-center">
-          Click on a task's checkbox to cycle: Pending → Done → NA
-        </p>
+        {canEdit && (
+          <Section title="Add a task">
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="w-[170px]">
+                <SelectInput value={newTask.category} onChange={(v) => setNewTask((n) => ({ ...n, category: v }))} options={CATEGORIES} placeholder="Category" />
+              </div>
+              <div className="flex-1 min-w-[220px]">
+                <TextInput placeholder="Task, e.g. Issue safety shoes" value={newTask.task_name} onChange={(v) => setNewTask((n) => ({ ...n, task_name: v }))} />
+              </div>
+              <div className="w-[160px]">
+                <TextInput placeholder="Owner" value={newTask.owner} onChange={(v) => setNewTask((n) => ({ ...n, owner: v }))} />
+              </div>
+              <div className="w-[150px]">
+                <TextInput type="date" value={newTask.due_date} onChange={(v) => setNewTask((n) => ({ ...n, due_date: v }))} />
+              </div>
+              <Btn loading={adding} disabled={!newTask.task_name.trim()} onClick={addTask}>Add Task</Btn>
+            </div>
+          </Section>
+        )}
       </div>
+
+      <HrDialog
+        open={!!naTask}
+        onClose={() => setNaTask(null)}
+        title="Mark as not applicable"
+        footer={
+          <>
+            <Btn kind="plain" onClick={() => setNaTask(null)}>Close</Btn>
+            <Btn
+              kind="submit"
+              disabled={!naNote.trim()}
+              data-shortcut="submit"
+              onClick={async () => { if (await update(naTask, { status: "NA", notes: naNote })) setNaTask(null); }}
+            >
+              Save
+            </Btn>
+          </>
+        }
+      >
+        <p className="text-[13px]">{naTask?.task_name}</p>
+        <Field label="Why not applicable" required>
+          <TextArea value={naNote} onChange={setNaNote} placeholder="e.g. Site staff — no laptop issued" />
+        </Field>
+      </HrDialog>
     </HeaderWrapper>
   );
 }

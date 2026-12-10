@@ -24,35 +24,28 @@ export const STAGE_HELP = {
   "Offer Declined": "Candidate refused the offer / did not join",
 };
 
+// Same muted chips as the rest of the ERP: blue for the pipeline, amber when parked,
+// red when closed, green when joined.
+const PIPE = "bg-[#e8f2ff] text-[#144664] border-[#6d9dc5]";
 export const STAGE_STYLE = {
-  Applied: "bg-slate-100 text-slate-700",
-  Screening: "bg-sky-100 text-sky-700",
-  Shortlisted: "bg-cyan-100 text-cyan-800",
-  Interview: "bg-violet-100 text-violet-700",
-  Selected: "bg-indigo-100 text-indigo-700",
-  Offer: "bg-amber-100 text-amber-800",
-  Joined: "bg-emerald-100 text-emerald-700",
-  "On Hold": "bg-orange-100 text-orange-700",
-  Waitlisted: "bg-yellow-100 text-yellow-800",
-  Rejected: "bg-red-100 text-red-700",
-  Withdrawn: "bg-gray-200 text-gray-700",
-  "Offer Declined": "bg-rose-100 text-rose-700",
+  Applied: PIPE,
+  Screening: PIPE,
+  Shortlisted: PIPE,
+  Interview: PIPE,
+  Selected: PIPE,
+  Offer: "bg-[#fdf6e3] text-[#7a5b00] border-[#d9a441]",
+  Joined: "bg-[#eef6e9] text-[#2f6b1f] border-[#6a9a4b]",
+  "On Hold": "bg-[#fdf6e3] text-[#7a5b00] border-[#d9a441]",
+  Waitlisted: "bg-[#fdf6e3] text-[#7a5b00] border-[#d9a441]",
+  Rejected: "bg-[#fbeaea] text-[#9c2b27] border-[#c0504d]",
+  Withdrawn: "bg-[#f2f2f2] text-[#555] border-[#b5b5b5]",
+  "Offer Declined": "bg-[#fbeaea] text-[#9c2b27] border-[#c0504d]",
 };
 
-export const STAGE_BAR = {
-  Applied: "bg-slate-500",
-  Screening: "bg-sky-500",
-  Shortlisted: "bg-cyan-600",
-  Interview: "bg-violet-500",
-  Selected: "bg-indigo-500",
-  Offer: "bg-amber-500",
-  Joined: "bg-emerald-500",
-  "On Hold": "bg-orange-400",
-  Waitlisted: "bg-yellow-400",
-  Rejected: "bg-red-500",
-  Withdrawn: "bg-gray-400",
-  "Offer Declined": "bg-rose-500",
-};
+export const STAGE_BAR = Object.fromEntries(
+  ["Applied", "Screening", "Shortlisted", "Interview", "Selected", "Offer", "Joined", "On Hold", "Waitlisted", "Rejected", "Withdrawn", "Offer Declined"]
+    .map((s) => [s, s === "Joined" ? "bg-[#a9d18e]" : ["Rejected", "Offer Declined"].includes(s) ? "bg-[#f2b8b5]" : ["On Hold", "Waitlisted"].includes(s) ? "bg-[#f4d47c]" : "bg-[#7fc3d4]"]),
+);
 
 export const isParked = (s) => PARKED_STAGES.includes(s);
 export const isClosed = (s) => CLOSED_STAGES.includes(s);
@@ -66,8 +59,8 @@ export function nextStage(stage) {
 }
 
 export const inputCls =
-  "w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-50";
-export const labelCls = "text-xs text-gray-500 mb-1 block";
+  "w-full min-h-[30px] border border-[#8f8f8f] rounded-sm px-2 py-1 text-sm bg-white outline-none focus:border-[#3b6ea5] disabled:bg-[#edf8ed] disabled:border-[#7fa37f]";
+export const labelCls = "text-[12px] font-semibold text-gray-700 mb-0.5 block";
 
 /** apiRequest that toasts the server's message on failure and returns null. */
 export async function call(opts, { quiet = false } = {}) {
@@ -80,9 +73,9 @@ export async function call(opts, { quiet = false } = {}) {
 }
 
 export function StageBadge({ stage, before, size = "sm" }) {
-  const pad = size === "lg" ? "text-sm px-3 py-1" : "text-xs px-2 py-0.5";
+  const pad = size === "lg" ? "text-[13px] px-2.5 py-0.5" : "text-[11px] px-1.5 py-px";
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full font-semibold whitespace-nowrap ${pad} ${STAGE_STYLE[stage] || "bg-gray-100 text-gray-500"}`}>
+    <span className={`inline-flex items-center gap-1 rounded-sm border font-medium whitespace-nowrap ${pad} ${STAGE_STYLE[stage] || "bg-[#f2f2f2] text-gray-600 border-[#b5b5b5]"}`}>
       {stage}
       {before && needsReason(stage) && <span className="font-normal opacity-75">· at {before}</span>}
     </span>
@@ -91,17 +84,17 @@ export function StageBadge({ stage, before, size = "sm" }) {
 
 export function MatchScore({ score }) {
   if (score === null || score === undefined) return null;
-  const cls = score >= 75 ? "bg-emerald-100 text-emerald-700" : score >= 50 ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-700";
+  const cls = score >= 75 ? "text-[#2f6b1f]" : score >= 50 ? "text-[#7a5b00]" : "text-[#9c2b27]";
   return (
-    <span title="CV fit against the vacancy (read by AI)" className={`text-xs px-1.5 py-0.5 rounded font-semibold ${cls}`}>
+    <span title="CV fit against the vacancy" className={`text-[11px] font-semibold whitespace-nowrap ${cls}`}>
       {score}% fit
     </span>
   );
 }
 
-export function Avatar({ name, className = "bg-blue-700" }) {
+export function Avatar({ name, className = "" }) {
   return (
-    <div className={`w-8 h-8 rounded-full text-white flex items-center justify-center text-xs font-bold flex-shrink-0 ${className}`}>
+    <div className={`w-7 h-7 rounded-sm border border-[#6d9dc5] bg-[#d6e6f2] text-[#144664] flex items-center justify-center text-xs font-bold flex-shrink-0 ${className}`}>
       {(name || "?").trim().charAt(0).toUpperCase()}
     </div>
   );
@@ -109,23 +102,23 @@ export function Avatar({ name, className = "bg-blue-700" }) {
 
 export function Modal({ title, subtitle, onClose, children, footer, width = "max-w-lg" }) {
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/30 p-4" onMouseDown={onClose}>
       <div
         role="dialog"
         data-state="open"
         aria-label={title}
-        className={`bg-white rounded-xl shadow-xl w-full ${width} max-h-[92vh] flex flex-col`}
+        className={`bg-white border border-[#6f7f8f] rounded-sm shadow-lg w-full ${width} max-h-[92vh] flex flex-col`}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between px-5 pt-5 pb-3 border-b border-gray-100">
+        <div className="flex items-start justify-between px-3 py-1.5 bg-[#d6e6f2] border-b border-[#6f7f8f]">
           <div>
-            <h2 className="text-base font-semibold text-gray-900">{title}</h2>
-            {subtitle && <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>}
+            <h2 className="text-[14px] font-semibold text-black">{title}</h2>
+            {subtitle && <p className="text-[12px] text-gray-700">{subtitle}</p>}
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-lg leading-none" aria-label="Close">✕</button>
+          <button onClick={onClose} className="p-0.5 hover:bg-white/60 rounded-sm text-[14px] leading-none" aria-label="Close">✕</button>
         </div>
-        <div className="px-5 py-4 overflow-y-auto flex-1">{children}</div>
-        {footer && <div className="flex justify-end gap-2 px-5 py-3 border-t border-gray-100">{footer}</div>}
+        <div className="px-3 py-3 overflow-y-auto flex-1">{children}</div>
+        {footer && <div className="flex justify-end gap-2 px-3 py-2 border-t border-[#b5b5b5] bg-[#f7f7f7]">{footer}</div>}
       </div>
     </div>
   );

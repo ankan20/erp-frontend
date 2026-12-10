@@ -52,12 +52,12 @@ export default function MoveStageModal({ candidate, toStage, reasons, onClose, o
       width="max-w-md"
       footer={
         <>
-          <button onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50">Cancel</button>
+          <button onClick={onClose} className="px-4 py-2 text-sm rounded-sm border border-[#8f8f8f] bg-white text-black hover:bg-gray-50">Cancel</button>
           <button
             data-shortcut="submit"
             disabled={saving}
             onClick={save}
-            className={`px-4 py-2 text-sm rounded-lg text-white disabled:opacity-60 ${danger ? "bg-red-600 hover:bg-red-700" : "bg-blue-700 hover:bg-blue-800"}`}
+            className={`px-4 py-2 text-sm rounded-sm border text-black disabled:opacity-60 ${danger ? "bg-[#f2b8b5] border-[#c0504d] hover:brightness-95" : "bg-[#7fc3d4] border-[#4d8ea3] hover:bg-[#6bb3c6]"}`}
           >
             {saving ? "Saving…" : `Move to ${toStage}`}
           </button>
@@ -77,7 +77,7 @@ export default function MoveStageModal({ candidate, toStage, reasons, onClose, o
             <label className={labelCls}>Reason *</label>
             <div className="grid grid-cols-1 gap-1.5">
               {list.map((r) => (
-                <label key={r} className={`flex items-center gap-2 text-sm px-3 py-2 rounded-md border cursor-pointer ${reason === r ? "border-blue-500 bg-blue-50" : "border-gray-200 hover:bg-gray-50"}`}>
+                <label key={r} className={`flex items-center gap-2 text-sm px-3 py-2 rounded-sm border cursor-pointer ${reason === r ? "border-[#4d8ea3] bg-[#eef5fb]" : "border-[#c8c8c8] hover:bg-[#f7f7f7]"}`}>
                   <input type="radio" name="reason" checked={reason === r} onChange={() => setReason(r)} />
                   {r}
                 </label>
@@ -104,12 +104,12 @@ export default function MoveStageModal({ candidate, toStage, reasons, onClose, o
         </div>
 
         {toStage === "Joined" && (
-          <p className="text-xs bg-emerald-50 text-emerald-700 rounded-md p-2">
+          <p className="text-xs border-l-4 border-[#6a9a4b] bg-[#eef6e9] px-2 py-1">
             An employee record and the onboarding checklist will be created automatically.
           </p>
         )}
         {isClosed(toStage) && (
-          <p className="text-xs bg-red-50 text-red-700 rounded-md p-2">Scheduled interviews of this candidate will be cancelled.</p>
+          <p className="text-xs bg-red-50 text-red-700 rounded-sm p-2">Scheduled interviews of this candidate will be cancelled.</p>
         )}
       </div>
     </Modal>
