@@ -1,0 +1,221 @@
+# PRAX ERP — Accounting Fixes (December 2026)
+
+What was wrong in the posting rules and reports, what changed, and why.
+Everything below was checked against the live database (read-only) before
+and after the change. Supersedes `ERP_ACCOUNTING_FLOW.md` (perpetual model,
+revenue at claim).
+
+---
+
+## 1. What the live data showed
+
+| Finding | Live figure | Effect on reports |
+|---|---|---|
+| 470 approved GRNs vs **1 GIN** | ₹1.55 Cr debited to Stock-in-Hand (STIH) | Perpetual model expensed material only on GIN → **P&L had almost no material cost**; BS showed ₹1.55 Cr "stock" that is mostly already used at site |
+| Hire / Work-order bills (SRN) posted **Dr GRN Clearing** | ₹8.64 L | Service cost never reached P&L; sat on GRNC |
+| Claim bills credited revenue only where the claim row had a CC — 441 of 446 rows had none | Revenue CCs credited ₹46 k of ₹1.44 Cr claimed | Claim value parked on UWIP; invoices then credited UWIP |
+| UWIP / SAMD / SNBQ / SUSW / SFWN are **P&L-linked to Revenue** | UWIP net Cr ₹1.27 Cr | P&L "revenue" was really UWIP under "Uncertified Sale"; held amounts reduced revenue |
+| Every CC (incl. expenses & sales) also sits in a BS group | — | BS listed expenses as negative "Sundry Creditors" and sales as negative "Trade Receivables" |
+| Sale invoice round-off sign reversed | 2 invoices never posted | Missing receivables / GST |
+| Auto round-off line saved without CC id | — | Line invisible to TB / P&L / BS |
+| PO-based GIN valued at master item id, GRN stocks under order item id | GIN value ₹0 | Consumption never costed |
+| Custom P&L template codes (IR*, IO*, CR*, CRIN) no longer exist in COA | 40 of 51 rows dead | Sales "Actual" always blank; most overheads blank |
+| Balance Sheet applied `from_date` | — | Dropped every balance before the period |
+| Trial Balance footer = turnover, rows = closing | — | Footer never matched the columns |
+| 2 Purchase Bills + some GRNs dated year **0026** | PB 226, 227 | Fall outside every period filter |
+| No financial years defined | 0 rows | FY not stamped on postings; periods cannot be locked |
+| `DRLC Service Work Charges` not P&L-linked | — | Service work charged there never reaches P&L |
+
+---
+
+## 2. Posting rules now
+
+Debit / credit per document. "CC" = cost-code account.
+
+### Purchase cycle
+
+| Document | Posting | P&L? |
+|---|---|---|
+| **GRN** (Purchases_Order / Without PO) | Dr item material CC (DRMC, DRFD, DRMH, DRMS, DRUS…; fixed-asset item CCs → capitalised) / Cr **GRNC** at order rate × received qty | **Yes — cost to the project on receipt** |
+| GRN (Site transfer / Customer supply / Returnable / Loan return) | none (stock ledger only) — no purchase cost, no vendor bill | No |
+| **Purchase Bill — material** | Dr GRNC (exact GRN value billed: BRB billing qty × order rate) ± price variance on the bill's CCs + Dr GST input / Cr Vendor | Variance only |
+| Purchase Bill — material, no posted GRN traced | Dr bill row CCs + GST / Cr Vendor | Yes |
+| **Purchase Bill — service** (Work / Hire / Job Contract) | Dr bill row CCs (DRMR, DRLC, DRLS…) + GST / Cr Vendor | **Yes** |
+| Purchase Bill — Proforma | none (not a tax invoice; payment against it = advance) | No |
+| GIN Project consumption | none (stock ledger only — cost already booked at receipt) | No |
+| GIN Return / Chargeable to vendor | none (stock ledger only) — the vendor's **Debit Note** settles it in money (Dr Vendor / Cr cost + GST reversal); posting both would reduce the payable twice | via the Debit Note |
+| Bill Payment | Dr Vendor / Cr Bank (discount → DSCR, round-off ROFE/ROFI) | No |
+| Advance Payment | Dr CAAV / Cr Bank | No |
+| Advance Adjustment | Dr Vendor / Cr CAAV | No |
+| Debit Note | Dr Vendor / Cr chosen CC + GST input | Per CC |
+
+**Why cost on receipt** — this is a construction ERP: material is delivered to a
+project site to be used there, and sites do not record every issue (1 GIN for 470
+GRNs). Charging the project when material arrives gives a true project cost;
+GRNC holds the provision for goods received but not yet billed, and the bill
+clears it — so expense is never missed and never doubled.
+Unused material at a period end is brought back by a **closing-stock journal**
+(see §5). The perpetual model is still available
+(`perpetual_inventory_config.MATERIAL_COSTING = "on_issue"`) for stores that
+record every issue on a GIN.
+
+**Example — ₹10 L bought, ₹5 L used:** GRN Dr DRMC 10 L / Cr GRNC 10 L → PB
+Dr GRNC 10 L / Cr Vendor → closing stock Dr STIH 5 L / Cr DRMC 5 L.
+P&L material = 5 L, BS stock = 5 L, GRNC = 0, Vendor = 10 L (+GST).
+
+**Services** are expensed by the bill. Services received but not yet billed are
+listed (memo) on *Accounting Health → Purchase pipeline → services_unbilled*;
+no extra account is needed. If SRN-time accrual is wanted later it needs one
+system account (see §6).
+
+### Sales cycle — revenue at the Sale Invoice
+
+| Document | Posting | Revenue? |
+|---|---|---|
+| Sale Order | none | No — contract value |
+| Claim Bill | none | No — a claim can still change |
+| Certified Bill | none | No — approval step |
+| Uncertified Statement | none | No — memo of held amounts |
+| **Sale Invoice** | Dr Customer / Cr revenue CCs on the invoice rows (SRCW, OPMT, SMCR…) + Cr GST output; discount Dr DSCA; round-off +ROFI / −ROFE | **Yes — once** |
+| Sale Invoice — Proforma | none (request for payment) | No |
+| Receipt (SRB) | Dr Bank / Cr Customer (discount DSCA, round-off) | No — settlement only |
+| Credit Note | Dr revenue CC + GST output / Cr Customer | Reduces |
+
+Retention / TDS withheld by the customer stays in the customer balance
+(receivable) until received or adjusted — never revenue twice, never lost.
+Claimed / certified / held amounts are shown as a pipeline memo (custom P&L
+"Work Done" column, Accounting Health sales pipeline), never as revenue.
+
+Safety for old data: an invoice raised on a claim that **was** posted under the
+old rule clears UWIP instead of crediting revenue again (no double count). After
+the planned delete-and-re-post no claim has a posting, so every invoice books
+its revenue directly.
+
+### Other
+
+Petty cash docket Dr expense / Cr DCLR → Bulk docket JE Dr DCLR / Cr staff →
+payment Dr staff / Cr Bank. Journal / Contra unchanged. Every voucher must
+balance; differences up to ₹1 become ROFE/ROFI (now with the CC id).
+
+---
+
+## 2a. Double-count guards
+
+| Pair that records one event | Guard |
+|---|---|
+| GRN cost + its Purchase Bill | Bill clears GRNC by the billed GRN value; a GRN counts as accrued if it is posted **or** an approved purchase receipt, so posting order cannot matter. Historical Posting also posts GRN/GIN before bills. *Found live: the first re-post had GRN after bills → 282 bills double-counted (≈ ₹1.23 Cr). Re-post again after this fix.* |
+| GIN return to vendor + Debit Note | GIN posts nothing; Debit Note posts |
+| Claim / Certified / Uncertified + Sale Invoice | Only the invoice posts |
+| Petty-cash docket + Bulk Docket JE | Docket books expense; the bulk-docket journal clears DCLR only. A Bulk Docket can be journalised **once** (create blocks a second journal). Accounting Health reconciles DCLR = approved dockets − dockets reimbursed through journalised Bulk Dockets (live: ₹5,59,678 = ₹5,59,678). Reimburse dockets only this way — a normal journal for the same expense books it twice. |
+| Advance payment + Advance adjustment | Payment → CAAV; adjustment moves CAAV to the vendor |
+| Same document posted twice | One active posting per document (unique index) |
+
+*Accounting Health → "No material cost counted twice"* lists any bill that still has both.
+
+## 3. Reports now
+
+| Report | Change |
+|---|---|
+| **P&L** (accounting) | Unchanged logic (pl_linked CC → its P&L group). Correct once the ledger is re-posted. |
+| **Balance Sheet** | Cumulative to the as-of date. Lists only real (non P&L-linked) accounts + vendors + banks. P&L accounts enter **once** as *Equity → Profit & Loss A/c* (brought forward + current period), **counted** in the total → Assets = Liabilities + Equity by construction. |
+| **Trial Balance** | Rows are closing balances (opening + period); new opening / period columns in the API; footer = sum of the closing columns. |
+| **Balance Sheet (main report, `/report/balance-sheet`)** | Its backend had been switched (27 Nov) to the central-ledger function, which returns a different structure, so the approved-format page had no values and ignored its filters. Rebuilt `finance/balance_sheet/service.py`: same approved layout, filled from the central ledger; real CCs placed by their BS sub-group, vendors/customers by sign, bank/cash (overdrawn → borrowings), GST netted, P&L once as Reserves & Surplus. Cumulative to *To date*. Verified on live data: difference 0. |
+| **Custom P&L (PL format)** | Format rows mapped to real COA codes (IR*→PO*, IO*→EO*, CR*→OF*/EO*); new rows *A.7 Other Income* / *B.2.4 Other Expenses* catch unmapped accounts so the total ties to the accounting P&L. Actual = **net** ledger (returns/credit notes reduce). Sale actual = invoiced revenue only; Work Done (sale) = certified / held / uncertified pipeline memo. Stock = material not yet issued per stock ledger (memo). DRCW no longer double-counts its siblings. |
+| **GST Summary / drill-down** | Classified by the GST account (input / output CC) and netted, instead of by the Dr/Cr side: debit-note / credit-note reversals now reduce their own side, and GST posted through journals is included. |
+| Ledgers (General, Vendor, Customer, Bank, CC), Day Book, Voucher Register, Outstanding Payables / Receivables, Group Ledger, Project Summary | Checked — logic already correct; their figures become correct with the re-posted ledger. |
+| **Balance Sheet → reconcile** | The Profit & Loss A/c rows (brought forward / current period) now open a drill-down of every income / expense posting behind them (was: crash `invalid literal for int() … 'pl_cur'`). |
+| **P&L → Budget vs Actual** (new view, Central Accounting P&L) | Per account, each from its own module: **Budget** (income: approved sale orders excl. GST per order-row revenue CC; expense: latest approved budget per sale order — direct CC lines + project/employee overheads — or its latest draft, flagged, when none is approved; whole contract, not date-filtered) · **Work Done** (income: certified bills; expense: cost incurred incl. services received on SRN not yet billed) · **Billed** (sale invoices; vendor bills + dockets/journals/PV/debit notes) · **Stock** (material not yet issued, memo) · **Actual** (ledger) · **Variance** and **% of budget**. Old `/report/pnl` untouched. Fixes vs the old sheet: sale order excl. GST (old used incl. GST), draft/approved budget handling (old showed nothing — no budget is approved), budgets not filtered by date, Work Done/Billed defined per module instead of = actual. Backend `accounting/pl_analysis_service.py`, `GET …/profit-loss?analysis=1`. |
+| **Accounting Health** (new) | *Central Accounting → Accounting Health*. Read-only checks: ledger balance, header vs lines, CC lines without CC, implausible dates, FY defined, unposted approved documents, postings of un-approved documents, GRNC vs unbilled GRNs (with list), DCLR, UWIP/hold leftovers, STIH vs stock ledger, required system accounts, costs on non-P&L accounts, BS accounts flagged as P&L, sale rows on non-income accounts, revenue vs invoiced per project, sales & purchase pipelines. |
+
+---
+
+## 4. Files changed
+
+Backend (`erp_backend`)
+- `accounting/posting_rules.py` — purchase bill (service vs material, GRN tracing, variance, proforma), sale bill (revenue at invoice, legacy UWIP guard, round-off sign, proforma), claim / uncertified statement no-op.
+- `accounting/stock_posting_rules.py` — GRN cost on receipt, category normalisation, non-purchase GRNs post nothing; GIN follows the costing model, consistent stock key, GL value = stock-ledger value.
+- `accounting/perpetual_inventory_config.py` — `MATERIAL_COSTING`, `normalise_category`.
+- `accounting/revenue_policy.py` (new) — revenue recognition event.
+- `accounting/posting_engine.py` — auto round-off line keeps its CC id.
+- `accounting/stock_ledger_service.py` — `stock_ledger_key`, `stock_ledger_item_code`.
+- `accounting/ledger_service.py` — Balance Sheet, Trial Balance.
+- `accounting/historical_posting.py` — claim / US / certified count as "no GL by policy".
+- `accounting/audit_service.py` (new) + route `GET /finance/accounting/posting-audit`.
+- `finance/profit_loss/service.py` — COA-mapped custom P&L.
+- `finance/balance_sheet/service.py` — main Balance Sheet rebuilt on the central ledger (approved layout).
+- `resources/gin/service.py` — PO-based GIN reads the right stock position.
+- `tests/test_accounting_posting.py` (new) — 23 scenario tests.
+
+Frontend (`erp-frontend`)
+- `report/accounting/health-check/page.jsx` (new), sidebar / route-meta / api config / accounting index.
+- `report/accounting/balance-sheet/page.jsx` — shows the counted P&L A/c when there is no Equity sub-group.
+- `config/profitLoss.config.js` — Other Income / Other Expenses rows.
+
+No schema change, no migration, no data written.
+
+---
+
+## 5. What you need to do
+
+### 5.1 Master data (CC master screen) — before re-posting
+
+| CC | Change | Why |
+|---|---|---|
+| **DRLC** Service Work Charges | Tick *P&L linked*, P&L group **Direct Expenses → Service Expenses** | Service work cost must reach P&L |
+| UWIP, SAMD, SNBQ, SUSW, SFWN | **No change** | Under revenue-at-invoice nothing posts to them after the re-post, so their Revenue › Uncertified Sale link shows zero. Don't post manual JEs to them (Accounting Health flags any balance). |
+| CRIT Income Tax Paid | **No change** | Income tax is a P&L item in the approved format. If customer TDS is to be tracked as recoverable, use a separate asset CC for it |
+| STIH Stock-in-Hand | **No change — keep it system-only** | Only the system posts to it (see §5.4) |
+| TEST "XYZ" | Deactivate | Test item / account with live GRN lines |
+| CASD (create, only if journals will use type *Customer*) | 4-letter code **CASD**, name *Sundry Debtors (Journal)*, BS group **Asset**, sub-group *Trade Receivables*, P&L linked **No**, system **Yes** | Journal "Customer" lines post there |
+
+### 5.2 Data fixes (in the documents, then re-post)
+- Purchase Bills **226, 227** and GRNs dated year **0026** → correct the year.
+- Create the **financial years** (e.g. FY 2025-26, 2026-27).
+
+### 5.3 Re-post
+1. Take a DB backup.
+2. Delete the document postings, **keeping opening balances** (they are entered
+   directly, not created from documents; the stock ledger stays):
+   ```sql
+   BEGIN;
+   DELETE FROM accounting_ledger_lines
+    WHERE posting_id IN (SELECT id FROM accounting_ledger WHERE source_type <> 'opening_balance');
+   DELETE FROM accounting_ledger WHERE source_type <> 'opening_balance';
+   COMMIT;
+   ```
+3. *Central Accounting → Historical Posting* → Dry run → Post.
+4. Open *Accounting Health*: all integrity checks green; GRNC = unbilled GRNs; revenue = invoiced per project.
+
+### 5.4 Period-end closing stock (cost-on-receipt model)
+STIH stays system-only, so it is not available in manual journals. Until a
+dedicated *Closing Stock* entry screen is added (system posting Dr STIH /
+Cr material CCs at the period end, auto-reversed next day), material is fully
+costed at receipt — the P&L shows all material received at site as project
+cost, and *Accounting Health → Stock* shows what the stock ledger says is still
+un-issued.
+
+---
+
+## 6. Optional — service accrual at SRN
+
+Only if management wants services received but not billed in P&L before the
+bill arrives. Needs one system account (create, then ask for the rule switch):
+
+| Code | Name | BS group / sub-group | P&L linked | System |
+|---|---|---|---|---|
+| **SRNC** | SRN Clearing (services received, not billed) | Liabilities → Current Liabilities | No | Yes |
+
+Rule then: SRN Dr service CC / Cr SRNC; Purchase Bill Dr SRNC / Cr Vendor.
+
+---
+
+## 7. Known limits (not changed)
+
+- Approval screens still swallow posting errors (the document is approved,
+  the ledger entry is missing) — *Accounting Health → unposted* lists them.
+- Site-transfer GIN/GRN move quantity only; project-wise cost does not move
+  between projects.
+- Debit notes credit whichever CC the user selects.
+- GRNs without a PO carry no rate (no value until billed).
+- The stock ledger keys PO stock by order-item id and non-PO stock by item id
+  (historic design); the GIN rules now read both correctly.

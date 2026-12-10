@@ -1,7 +1,12 @@
 /**
  * Profit & Loss statement structure.
  *
- * Transcribed from the approved PL_Format sheet. The layout is fixed by the
+ * Transcribed from the approved PL_Format sheet. Row codes are the format's
+ * own codes; the backend maps each onto the real COA accounts
+ * (finance/profit_loss/service.py _FORMAT_MAP). Sale "Work Done" is the
+ * billing pipeline (certified / held / uncertified) — a memo, never revenue;
+ * "Actual" is the ledger (revenue only from Sale Invoices).
+ * The layout is fixed by the
  * business, so it lives here rather than coming from the API — the API only
  * supplies values, keyed by CC `code`. Any code the API sends that is not in
  * this tree is ignored; any code here the API omits renders blank. That way the
@@ -36,6 +41,8 @@ export const PL_STRUCTURE = [
       { ref: "A.4", code: "UCAP", title: "Work Done Uncertified Ammendment Pending" },
       { ref: "A.5", code: "WIPS", title: "Job Work in Progress" },
       { ref: "A.6", code: "INOC", title: "Head Office Bearing Share" },
+      // Income accounts the format does not list (scrap / interest / discount received …)
+      { ref: "A.7", code: "OTHI", title: "Other Income" },
     ],
   },
   {
@@ -115,6 +122,8 @@ export const PL_STRUCTURE = [
               { ref: "B.2.3.11", code: "CRIT", title: "Income Tax Paid" },
             ],
           },
+          // Expense accounts the format does not list (round-off, discount allowed …)
+          { ref: "B.2.4", code: "OTHX", title: "Other Expenses" },
         ],
       },
     ],

@@ -48,7 +48,7 @@ function flattenSection(groups, prefix, onReconcile) {
       net: acc.displayBalance != null ? acc.displayBalance : acc.net,
       plLinked: acc.plLinked,
       onReconcile: onReconcile && !acc._informational
-        ? () => onReconcile(isBankCash ? "BankCash" : "CC", isBankCash ? acc._bankCashId : acc.ccId, `${acc.ccCode} - ${acc.ccName}`)
+        ? () => onReconcile(acc._reconType || (isBankCash ? "BankCash" : "CC"), isBankCash ? acc._bankCashId : acc.ccId, `${acc.ccCode} - ${acc.ccName}`)
         : null,
     });
   }

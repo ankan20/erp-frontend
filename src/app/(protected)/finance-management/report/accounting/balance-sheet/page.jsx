@@ -101,6 +101,16 @@ function buildExtraRows(data, side, onReconcile) {
         bgCls: "bg-[#f0fdf4]",
       });
     }
+    // Counted in totals: P&L balances not held by any Balance Sheet group
+    // (shown only when there is no Equity > Current Year P&L sub-group).
+    if (data.plAccount) {
+      rows.push({
+        label: data.plAccount.name,
+        code: "P&L A/c",
+        balance: data.plAccount.balance,
+        bgCls: data.plAccount.balance < 0 ? "bg-[#fef2f2]" : "bg-[#f0fdf4]",
+      });
+    }
   }
 
   return rows;

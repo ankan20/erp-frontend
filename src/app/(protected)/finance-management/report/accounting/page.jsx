@@ -55,6 +55,7 @@ const SECTIONS = [
     items: [
       { label: "Financial Year",  path: `${BASE}/financial-year`,  icon: Clock,    desc: "Manage financial years" },
       { label: "Historical Posting",  path: `${BASE}/historical-posting`,  icon: Database, desc: "Post approved documents & view status" },
+      { label: "Accounting Health",   path: `${BASE}/health-check`,        icon: Scale,    desc: "Reconciliation & integrity checks" },
       { label: "Opening Balance",    path: `${BASE}/opening-balance`,    icon: Wallet,   desc: "Manage opening balances per FY" },
     ],
   },

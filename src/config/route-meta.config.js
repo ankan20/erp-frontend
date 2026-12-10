@@ -836,6 +836,10 @@ export const routeMetaConfig = [
     breadcrumbs: ["Finance Management", "Central Accounting", "Historical Posting"],
   },
   {
+    basePath: "/finance-management/report/accounting/health-check",
+    breadcrumbs: ["Finance Management", "Central Accounting", "Accounting Health"],
+  },
+  {
     basePath: "/finance-management/report/accounting/opening-balance",
     breadcrumbs: ["Finance Management", "Central Accounting", "Opening Balance"],
   },

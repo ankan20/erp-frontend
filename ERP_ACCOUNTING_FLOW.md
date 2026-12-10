@@ -1,3 +1,5 @@
+> **Superseded (Dec 2026)** — see `ACCOUNTING_FIXES.md`. Material is now costed on receipt (GRN), services at the bill, and revenue is recognised at the Sale Invoice (not the claim).
+
 # PRAX ERP — Accounting Flow (Perpetual Inventory Model)
 
 ## The Core Equation

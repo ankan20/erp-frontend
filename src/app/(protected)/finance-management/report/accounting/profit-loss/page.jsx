@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {  Search } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
@@ -16,6 +16,9 @@ import { formatAmount } from "@/helper/numberFormatter";
 import AccountingFilterBar from "@/components/finance/report/accounting/AccountingFilterBar";
 import useAccountingFetch from "@/components/finance/report/accounting/useAccountingFetch";
 import ProfitLossCombinedTable from "@/components/finance/report/accounting/ProfitLossCombinedTable";
+import ProfitLossBudgetTable, {
+  BUDGET_COLS, buildBudgetRows, pctOf, variance, usedPct,
+} from "@/components/finance/report/accounting/ProfitLossBudgetTable";
 import AccountingTreeTable from "@/components/finance/report/accounting/AccountingTreeTable";
 import ReconciliationModal from "@/components/finance/report/accounting/ReconciliationModal";
 import { exportPDF, exportExcel } from "@/components/finance/report/accounting/exportAccounting";
@@ -27,11 +30,13 @@ export default function AccountingProfitLossPage() {
   const router = useRouter();
   const {
     projectCode, setProjectCode, fromDate, setFromDate, toDate, setToDate,
-    data: rawData, loading, fetched, projectList, handleFetch, handleReset,
+    data: rawData, loading, fetched, projectList, handleFetch, handleReset, setExtraParams,
   } = useAccountingFetch(API_ENDPOINTS.FINANCE.ACCOUNTING.PROFIT_LOSS);
+  // ask for the Budget / Work Done / Billed / Stock columns (Budget vs Actual view)
+  useEffect(() => { setExtraParams({ analysis: 1 }); }, [setExtraParams]);
 
   const [reconcile, setReconcile] = useState(null);
-  const [viewMode, setViewMode] = useState("combined"); // "combined" | "sideBySide"
+  const [viewMode, setViewMode] = useState("combined"); // "combined" | "sideBySide" | "budget"
   const [hideZero, setHideZero] = useState(false);
   const data = useMemo(
     () => (hideZero && rawData ? { ...rawData, income: pruneZeroGroups(rawData.income), expense: pruneZeroGroups(rawData.expense) } : rawData),
@@ -44,8 +49,48 @@ export default function AccountingProfitLossPage() {
 
   const period = fromDate && toDate ? `${fromDate} to ${toDate}` : "";
 
+  // Budget vs Actual export — same rows as the screen (buildBudgetRows)
+  const budgetExport = useCallback((kind) => {
+    const { rows, base } = buildBudgetRows(data?.income || [], data?.expense || []);
+    const head = ["Code", "Particulars",
+      ...BUDGET_COLS.flatMap((c) => [c.label, "%"]), "Variance", "% of Budget"];
+    const body = rows.map((r) => {
+      const indent = r.type === "section" ? "" : "  ".repeat((r.depth || 0) + 1);
+      const amounts = BUDGET_COLS.flatMap((c) => {
+        const v = r.vals[c.key] || 0;
+        const p = pctOf(v, base[c.key]);
+        return kind === "pdf"
+          ? [v ? formatAmount(v) : "", p == null ? "" : `${p.toFixed(2)}%`]
+          : [v || "", p == null ? "" : Number(p.toFixed(2))];
+      });
+      const va = variance(r.vals);
+      const up = usedPct(r.vals);
+      const tail = kind === "pdf"
+        ? [va == null ? "" : formatAmount(va), up == null ? "" : `${up.toFixed(1)}%`]
+        : [va == null ? "" : va, up == null ? "" : Number(up.toFixed(1))];
+      return [r.type === "acc" ? r.code : "", `${indent}${r.label}`, ...amounts, ...tail];
+    });
+    const title = "Profit & Loss — Budget vs Actual";
+    if (kind === "pdf") {
+      const amountColumns = head.map((_, i) => i).filter((i) => i >= 2);
+      exportPDF({
+        title, period, project: projectCode || "All", filename: "profit_loss_budget_vs_actual",
+        head: [head], body,
+        columnStyles: Object.fromEntries(amountColumns.map((i) => [i, { halign: "right" }])),
+        amountColumns,
+      });
+    } else {
+      exportExcel({
+        title, period, project: projectCode || "All", filename: "profit_loss_budget_vs_actual",
+        sheetName: "Budget vs Actual", headers: head, rows: body,
+        colWidths: [8, 42, ...BUDGET_COLS.flatMap(() => [16, 8]), 16, 11],
+      });
+    }
+  }, [data, period, projectCode]);
+
   const onPDF = useCallback(() => {
     if (!data) return;
+    if (viewMode === "budget") { budgetExport("pdf"); return; }
     const bodyRows = [];
     const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     let sectionIdx = 0;
@@ -91,10 +136,11 @@ export default function AccountingProfitLossPage() {
       columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" } },
       amountColumns: [1, 2, 3],
     });
-  }, [data, period, projectCode]);
+  }, [data, period, projectCode, viewMode, budgetExport]);
 
   const onExcel = useCallback(() => {
     if (!data) return;
+    if (viewMode === "budget") { budgetExport("excel"); return; }
     const excelRows = [];
     const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     let sectionIdx = 0;
@@ -140,7 +186,7 @@ export default function AccountingProfitLossPage() {
       rows: excelRows,
       colWidths: [45, 18, 18, 18],
     });
-  }, [data, period, projectCode]);
+  }, [data, period, projectCode, viewMode, budgetExport]);
 
   const actions = usePageActions({ router });
 
@@ -223,10 +269,27 @@ export default function AccountingProfitLossPage() {
                 >
                   Side by Side
                 </button>
+                <button
+                  onClick={() => setViewMode("budget")}
+                  className={`px-3 py-1.5 text-[11px] font-medium border-l border-[#d1d5db] transition-colors ${
+                    viewMode === "budget"
+                      ? "bg-[#1c3a5e] text-white"
+                      : "bg-white text-[#374151] hover:bg-[#f3f4f6]"
+                  }`}
+                >
+                  Budget vs Actual
+                </button>
               </div>
             </div>
 
-            {viewMode === "combined" ? (
+            {viewMode === "budget" ? (
+              <ProfitLossBudgetTable
+                incomeGroups={data?.income || []}
+                expenseGroups={data?.expense || []}
+                analysis={data?.analysis}
+                onReconcile={onReconcile}
+              />
+            ) : viewMode === "combined" ? (
               <ProfitLossCombinedTable
                 incomeGroups={data?.income || []}
                 expenseGroups={data?.expense || []}

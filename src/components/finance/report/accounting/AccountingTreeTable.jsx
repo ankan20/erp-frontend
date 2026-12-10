@@ -32,7 +32,7 @@ function flattenTree(groups, onReconcile) {
       net: acc.displayBalance != null ? acc.displayBalance : acc.net,
       plLinked: acc.plLinked,
       _informational: acc._informational,
-      onReconcile: (onReconcile && !acc._informational) ? () => onReconcile(reconType, reconId, `${acc.ccCode} - ${acc.ccName}`) : null,
+      onReconcile: (onReconcile && !acc._informational) ? () => onReconcile(acc._reconType || reconType, reconId, `${acc.ccCode} - ${acc.ccName}`) : null,
     });
   }
 
