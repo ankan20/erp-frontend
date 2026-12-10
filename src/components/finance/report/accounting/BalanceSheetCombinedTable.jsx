@@ -3,6 +3,8 @@
 import { useMemo, useState, useCallback } from "react";
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileSearch } from "lucide-react";
 import { formatAmount } from "@/helper/numberFormatter";
+import { isSearchHit, forcedOpenIds, isRowVisible, hitProps } from "./reportSearch";
+
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -163,6 +165,7 @@ export default function BalanceSheetCombinedTable({
   difference,
   onReconcile,
   showPercent = true,
+  searchTerm = "",
 }) {
   const { rows: assetRows, groupIds: assetIds } = useMemo(
     () => flattenSection(assetGroups, "ast", onReconcile),
@@ -193,13 +196,15 @@ export default function BalanceSheetCombinedTable({
   const expandLiab     = () => setLiabilityCollapsed(new Set());
   const collapseLiab   = () => setLiabilityCollapsed(new Set(liabilityIds));
 
+  const forcedAsset = useMemo(() => forcedOpenIds(assetRows, searchTerm), [assetRows, searchTerm]);
+  const forcedLiability = useMemo(() => forcedOpenIds(liabilityRows, searchTerm), [liabilityRows, searchTerm]);
   const visibleAsset = useMemo(
-    () => assetRows.filter(r => !r.ancestors.some(a => assetCollapsed.has(a))),
-    [assetRows, assetCollapsed]
+    () => assetRows.filter(r => isRowVisible(r, assetCollapsed, forcedAsset)),
+    [assetRows, assetCollapsed, forcedAsset]
   );
   const visibleLiability = useMemo(
-    () => liabilityRows.filter(r => !r.ancestors.some(a => liabilityCollapsed.has(a))),
-    [liabilityRows, liabilityCollapsed]
+    () => liabilityRows.filter(r => isRowVisible(r, liabilityCollapsed, forcedLiability)),
+    [liabilityRows, liabilityCollapsed, forcedLiability]
   );
 
   const colCount = 2 + 1 + (showPercent ? 1 : 0) + (onReconcile ? 1 : 0);
@@ -218,6 +223,7 @@ export default function BalanceSheetCombinedTable({
       return (
         <tr
           key={row.id}
+          {...hitProps(isSearchHit(row, searchTerm))}
           className="border-b border-[#e5e7eb]"
           style={{ background: bg, height: isGroupish ? 30 : 27, cursor: isGroupish ? "pointer" : "default" }}
           onClick={isGroupish ? () => toggle(row.id, section) : undefined}

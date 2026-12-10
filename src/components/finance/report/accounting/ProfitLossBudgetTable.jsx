@@ -29,9 +29,11 @@
  */
 
 import { useMemo, useState, useCallback } from "react";
-import { ChevronDown, ChevronRight, FileSearch } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileSearch } from "lucide-react";
 import { formatAmount } from "@/helper/numberFormatter";
 import { useResizableTable } from "@/hooks/useResizableTable";
+import { isSearchHit, forcedOpenIds, isRowVisible, hitProps } from "./reportSearch";
+
 
 export const BUDGET_COLS = [
   { key: "budget",   label: "Order / Budget" },
@@ -83,11 +85,11 @@ export function buildBudgetRows(incomeGroups, expenseGroups) {
   const result = KEYS.reduce(
     (o, k) => ({ ...o, [k]: (inc.section[k] || 0) - (k === "stock" ? 0 : exp.section[k] || 0) }), {});
   const rows = [
-    { type: "section", id: "A", label: "A. Income / Revenue", vals: inc.section, income: true, cls: "bg-[#dcfce7] text-[#14532d]" },
+    { type: "section", id: "A", label: "A. Income / Revenue", vals: inc.section, income: true, cls: "bg-[#d7eadd] text-[#14532d] border-t border-[#9cc8aa]" },
     ...inc.rows,
-    { type: "section", id: "B", label: "B. Expenses", vals: exp.section, income: false, cls: "bg-[#fee2e2] text-[#7f1d1d]" },
+    { type: "section", id: "B", label: "B. Expenses", vals: exp.section, income: false, cls: "bg-[#f2dada] text-[#7f1d1d] border-t border-[#d9a3a3]" },
     ...exp.rows,
-    { type: "section", id: "C", label: result.net >= 0 ? "C. Profit (A − B)" : "C. Loss (A − B)", vals: result, income: true, cls: "bg-[#dbeafe] text-[#1e3a8a]" },
+    { type: "section", id: "C", label: result.net >= 0 ? "C. Profit (A − B)" : "C. Loss (A − B)", vals: result, income: true, cls: "bg-white text-[#0f172a] border-t-2 border-t-[#475569] border-b-[3px] border-b-[#475569] border-double" },
   ];
   return { rows, base: inc.section };
 }
@@ -96,21 +98,43 @@ export const pctOf = (v, base) => (base && v ? (v / base) * 100 : null);
 export const variance = (vals) => (vals.budget ? vals.budget - vals.net : null);
 export const usedPct = (vals) => (vals.budget ? (vals.net / vals.budget) * 100 : null);
 
-function Amt({ v, strong }) {
-  if (!v) return <span className="text-[#9ca3af]">—</span>;
-  return <span className={`tabular-nums ${strong ? "font-semibold" : ""} ${v < 0 ? "text-[#b91c1c]" : ""}`}>{formatAmount(v)}</span>;
+// Income rows in muted greens, expense rows in muted reds, lighter with
+// each level, plus a thin left marker on top-level groups.
+const SHADES = {
+  income:  ["bg-[#e7f2ea] text-[#14532d] font-semibold", "bg-[#f1f8f3] text-[#166534] font-medium", "bg-[#f7fbf8] text-[#166534] font-medium"],
+  expense: ["bg-[#f7e8e8] text-[#7f1d1d] font-semibold", "bg-[#fbf1f1] text-[#991b1b] font-medium", "bg-[#fdf7f7] text-[#991b1b] font-medium"],
+};
+const groupShade = (r) => {
+  const set = SHADES[r.income ? "income" : "expense"];
+  return `${set[Math.min(r.depth || 0, set.length - 1)]} hover:brightness-[0.97]`;
+};
+const groupMarker = (r) => (r.income ? "border-l-[3px] border-l-[#15803d]" : "border-l-[3px] border-l-[#b91c1c]");
+
+function Amt({ v, strong, dark }) {
+  if (!v) return <span className={dark ? "text-white/50" : "text-[#9ca3af]"}>—</span>;
+  const neg = v < 0 ? (dark ? "text-[#fecaca]" : "text-[#b91c1c]") : "";
+  return <span className={`tabular-nums ${strong ? "font-semibold" : ""} ${neg}`}>{formatAmount(v)}</span>;
 }
 
-function Pct({ v }) {
-  if (v == null) return <span className="text-[#cbd5e1]">—</span>;
-  return <span className="tabular-nums text-[#6b7280]">{v.toFixed(2)}%</span>;
+function Pct({ v, dark }) {
+  if (v == null) return <span className={dark ? "text-white/40" : "text-[#cbd5e1]"}>—</span>;
+  return <span className={`tabular-nums ${dark ? "text-white/85" : "text-[#6b7280]"}`}>{v.toFixed(2)}%</span>;
 }
 
-function VarianceCells({ vals, income }) {
+function VarianceCells({ vals, income, dark }) {
   const v = variance(vals);
   const u = usedPct(vals);
-  if (v == null) return <><td className="px-2 text-right text-[#9ca3af]">—</td><td className="px-2 text-right text-[#9ca3af]">—</td></>;
+  const muted = dark ? "text-white/50" : "text-[#9ca3af]";
+  if (v == null) return <><td className={`px-2 text-right ${muted}`}>—</td><td className={`px-2 text-right ${muted}`}>—</td></>;
   const adverse = income ? v > 0 : v < 0;          // income short of order / cost over budget
+  if (dark) {
+    return (
+      <>
+        <td className={`px-2 text-right tabular-nums ${adverse ? "text-[#fecaca]" : "text-[#bbf7d0]"}`}>{formatAmount(v)}</td>
+        <td className="px-2 text-right tabular-nums text-white">{u.toFixed(1)}%</td>
+      </>
+    );
+  }
   return (
     <>
       <td className={`px-2 text-right tabular-nums ${adverse ? "text-[#b91c1c]" : "text-[#15803d]"}`}>{formatAmount(v)}</td>
@@ -119,7 +143,7 @@ function VarianceCells({ vals, income }) {
   );
 }
 
-export default function ProfitLossBudgetTable({ incomeGroups, expenseGroups, analysis, onReconcile }) {
+export default function ProfitLossBudgetTable({ incomeGroups, expenseGroups, analysis, onReconcile, searchTerm = "" }) {
   const [collapsed, setCollapsed] = useState(new Set());
   const { rows, base } = useMemo(() => buildBudgetRows(incomeGroups, expenseGroups), [incomeGroups, expenseGroups]);
 
@@ -139,17 +163,43 @@ export default function ProfitLossBudgetTable({ incomeGroups, expenseGroups, ana
     columns: GROUPS, storageKey: "accountingPLBudgetVsActual",
   });
 
+  const forced = useMemo(() => forcedOpenIds(rows, searchTerm), [rows, searchTerm]);
+
+  // Expand all / Collapse all: every group and sub-group row
+  const groupIds = useMemo(() => rows.filter((r) => r.type === "grp").map((r) => r.id), [rows]);
+  const allCollapsed = groupIds.length > 0 && groupIds.every((id) => collapsed.has(id));
+  const expandAll = () => setCollapsed(new Set());
+  const collapseAll = () => setCollapsed(new Set(groupIds));
+
   const draft = analysis?.budgetsDraftUsed || [];
-  const cells = (vals, strong, income) =>
+  const cells = (vals, strong, income, dark = false) =>
     columnOrder.map((id) => (id === "variance"
-      ? <VarianceCells key={id} vals={vals} income={income} />
+      ? <VarianceCells key={id} vals={vals} income={income} dark={dark} />
       : [
-        <td key={id} className="px-2 text-right"><Amt v={vals[id]} strong={strong} /></td>,
-        <td key={`${id}%`} className="px-1.5 text-right text-[11px] border-r border-[#eef2f7]"><Pct v={pctOf(vals[id], base[id])} /></td>,
+        <td key={id} className="px-2 text-right"><Amt v={vals[id]} strong={strong} dark={dark} /></td>,
+        <td key={`${id}%`} className={`px-1.5 text-right text-[11px] border-r ${dark ? "border-white/15" : "border-[#eef2f7]"}`}><Pct v={pctOf(vals[id], base[id])} dark={dark} /></td>,
       ]));
 
   return (
     <div className="space-y-2">
+      <div className="flex justify-end gap-1.5">
+        <button
+          type="button"
+          onClick={expandAll}
+          disabled={!groupIds.length || collapsed.size === 0}
+          className="flex items-center gap-1 px-2.5 py-[5px] border border-[#d1d5db] text-[11px] text-[#374151] bg-white hover:bg-[#f3f4f6] disabled:opacity-40"
+        >
+          <ChevronsUpDown size={12} /> Expand all
+        </button>
+        <button
+          type="button"
+          onClick={collapseAll}
+          disabled={!groupIds.length || allCollapsed}
+          className="flex items-center gap-1 px-2.5 py-[5px] border border-[#d1d5db] text-[11px] text-[#374151] bg-white hover:bg-[#f3f4f6] disabled:opacity-40"
+        >
+          <ChevronsDownUp size={12} /> Collapse all
+        </button>
+      </div>
       <div className="text-[11px] text-[#475569] leading-relaxed border border-[#e2e8f0] bg-[#f8fafc] px-3 py-2">
         <b>Order / Budget</b> income: approved sale orders (excl. GST) · expense: Budget module — direct CC (qty × per-unit value)
         + project / employee overheads, whole contract (not date-filtered).{" "}
@@ -163,33 +213,33 @@ export default function ProfitLossBudgetTable({ incomeGroups, expenseGroups, ana
       <div className="border border-[#d1d5db] overflow-x-auto">
         <table ref={tableRef} className="w-full text-[12px] border-collapse min-w-[1400px]">
           <thead>
-            <tr className="bg-[#1c3a5e] text-white text-[11px]">
+            <tr className="bg-[#1f2d3d] text-white text-[11px]">
               <th rowSpan={2} className="px-2 py-[6px] text-left w-[70px]">Code</th>
               <th rowSpan={2} className="px-2 py-[6px] text-left" data-col-min="180">Particulars</th>
               {columnOrder.map((id) => {
                 const g = GROUPS.find((x) => x.id === id);
                 return (
-                  <th key={id} colSpan={2} {...getThProps(id, "px-2 py-[4px] text-center border-l border-[#2c4f78]")}>
+                  <th key={id} colSpan={2} {...getThProps(id, "px-2 py-[4px] text-center border-l border-[#3f5568]")}>
                     {g?.label}
                   </th>
                 );
               })}
             </tr>
-            <tr className="bg-[#24476f] text-white text-[10.5px]">
+            <tr className="bg-[#2f4256] text-[#e2e8f0] text-[10.5px]">
               {columnOrder.map((id) => (id === "variance"
                 ? [
-                  <th key={id} className="px-2 py-[3px] text-right border-l border-[#2c4f78]">Variance</th>,
+                  <th key={id} className="px-2 py-[3px] text-right border-l border-[#3f5568]">Variance</th>,
                   <th key={`${id}%`} className="px-2 py-[3px] text-right" data-col-resize-last="true">% of Budget</th>,
                 ]
                 : [
-                  <th key={id} className="px-2 py-[3px] text-right border-l border-[#2c4f78]">Amount</th>,
+                  <th key={id} className="px-2 py-[3px] text-right border-l border-[#3f5568]">Amount</th>,
                   <th key={`${id}%`} className="px-1.5 py-[3px] text-right">%</th>,
                 ]))}
             </tr>
           </thead>
           <tbody>
             {rows
-              .filter((r) => !(r.ancestors || []).some((a) => collapsed.has(a)))
+              .filter((r) => isRowVisible(r, collapsed, forced))
               .map((r) => {
                 if (r.type === "section") {
                   return (
@@ -202,19 +252,24 @@ export default function ProfitLossBudgetTable({ incomeGroups, expenseGroups, ana
                 const pad = { paddingLeft: `${8 + r.depth * 14}px` };
                 if (r.type === "grp") {
                   return (
-                    <tr key={r.id} className={`${r.top ? "bg-[#eef2f7] font-semibold" : "bg-[#f8fafc] font-medium"} border-b border-[#e5e7eb]`}>
-                      <td className="px-2 py-[5px]" colSpan={2} style={pad}>
-                        <button type="button" onClick={() => toggle(r.id)} className="inline-flex items-center gap-1 text-[#1e293b]">
+                    <tr
+                      key={r.id}
+                      onClick={() => toggle(r.id)}
+                      title={collapsed.has(r.id) ? "Click to expand" : "Click to collapse"}
+                      className={`${groupShade(r)} cursor-pointer select-none border-b border-[#e5e7eb]`}
+                    >
+                      <td className={`px-2 py-[5px] ${r.depth === 0 ? groupMarker(r) : ""}`} colSpan={2} style={pad}>
+                        <span className="inline-flex items-center gap-1">
                           {collapsed.has(r.id) ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
                           {r.label}
-                        </button>
+                        </span>
                       </td>
                       {cells(r.vals, r.top, r.income)}
                     </tr>
                   );
                 }
                 return (
-                  <tr key={r.id} className="border-b border-[#f1f5f9] hover:bg-[#f8fafc]">
+                  <tr key={r.id} {...hitProps(isSearchHit(r, searchTerm))} className="border-b border-[#f1f5f9] hover:bg-[#f8fafc]">
                     <td className="px-2 py-[4px] font-mono text-[11px] text-[#64748b]" style={pad}>{r.code}</td>
                     <td className="px-2 py-[4px] text-[#1f2937]">
                       <span className="inline-flex items-center gap-1">

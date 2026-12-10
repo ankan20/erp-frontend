@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {  Search } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
@@ -23,6 +23,8 @@ import AccountingTreeTable from "@/components/finance/report/accounting/Accounti
 import ReconciliationModal from "@/components/finance/report/accounting/ReconciliationModal";
 import { exportPDF, exportExcel } from "@/components/finance/report/accounting/exportAccounting";
 import HideZeroToggle from "@/components/finance/report/accounting/HideZeroToggle";
+import ReportSearchBar from "@/components/finance/report/accounting/ReportSearchBar";
+
 import { pruneZeroGroups } from "@/components/finance/report/accounting/pruneZeroRows";
 
 export default function AccountingProfitLossPage() {
@@ -38,6 +40,9 @@ export default function AccountingProfitLossPage() {
   const [reconcile, setReconcile] = useState(null);
   const [viewMode, setViewMode] = useState("combined"); // "combined" | "sideBySide" | "budget"
   const [hideZero, setHideZero] = useState(false);
+  // Find a CC in the report (code or name) — highlights, opens groups, flashes
+  const [searchTerm, setSearchTerm] = useState("");
+  const reportRef = useRef(null);
   const data = useMemo(
     () => (hideZero && rawData ? { ...rawData, income: pruneZeroGroups(rawData.income), expense: pruneZeroGroups(rawData.expense) } : rawData),
     [rawData, hideZero],
@@ -245,6 +250,8 @@ export default function AccountingProfitLossPage() {
                 </div>
               </div>
 
+              <ReportSearchBar containerRef={reportRef} term={searchTerm} onTermChange={setSearchTerm} refreshKey={`${viewMode}|${hideZero}`} />
+
               <HideZeroToggle checked={hideZero} onChange={setHideZero} />
 
               {/* View toggle */}
@@ -282,8 +289,10 @@ export default function AccountingProfitLossPage() {
               </div>
             </div>
 
+            <div ref={reportRef}>
             {viewMode === "budget" ? (
               <ProfitLossBudgetTable
+                searchTerm={searchTerm}
                 incomeGroups={data?.income || []}
                 expenseGroups={data?.expense || []}
                 analysis={data?.analysis}
@@ -291,6 +300,7 @@ export default function AccountingProfitLossPage() {
               />
             ) : viewMode === "combined" ? (
               <ProfitLossCombinedTable
+                searchTerm={searchTerm}
                 incomeGroups={data?.income || []}
                 expenseGroups={data?.expense || []}
                 totalIncome={totalIncome}
@@ -301,6 +311,7 @@ export default function AccountingProfitLossPage() {
             ) : (
               <div className="grid grid-cols-2 gap-3">
                 <AccountingTreeTable
+                  searchTerm={searchTerm}
                   groups={data?.expense || []}
                   title="Expenses"
                   headerBg="#7f1d1d"
@@ -310,6 +321,7 @@ export default function AccountingProfitLossPage() {
                   showPercent
                 />
                 <AccountingTreeTable
+                  searchTerm={searchTerm}
                   groups={data?.income || []}
                   title="Income / Revenue"
                   headerBg="#14532d"
@@ -320,6 +332,7 @@ export default function AccountingProfitLossPage() {
                 />
               </div>
             )}
+            </div>
           </>
         )}
       </div>
