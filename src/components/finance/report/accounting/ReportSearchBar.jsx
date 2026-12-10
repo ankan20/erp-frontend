@@ -21,7 +21,12 @@ function Kbd({ children }) {
   );
 }
 
-export default function ReportSearchBar({ containerRef, term, onTermChange, refreshKey, placeholder = "Find CC code or name…" }) {
+export default function ReportSearchBar({
+  containerRef, term, onTermChange, refreshKey,
+  placeholder = "Find CC code or name…",
+  what = "CC",                 // what is searched, for the guide ("CC", "party")
+  example = "DRMC, diesel",    // example terms for the guide
+}) {
   const [hits, setHits] = useState(0);
   const [index, setIndex] = useState(0);
   const inputRef = useRef(null);
@@ -124,10 +129,10 @@ export default function ReportSearchBar({ containerRef, term, onTermChange, refr
         onMouseDown={(e) => e.preventDefault()}
         className="absolute right-0 top-[34px] z-30 w-[320px] bg-white border border-[#cbd5e1] shadow-md text-[11.5px] text-[#334155]"
       >
-        <div className="px-3 py-2 border-b border-[#e2e8f0] font-semibold text-[#0f172a]">Find a CC in this report</div>
+        <div className="px-3 py-2 border-b border-[#e2e8f0] font-semibold text-[#0f172a]">Find a {what} in this report</div>
         <div className="px-3 py-2 space-y-1.5 leading-relaxed">
-          <p>Type a <b>CC code</b> (e.g. DRMC) or part of its <b>name</b> (e.g. diesel). Matching accounts turn
-            yellow, their groups open, and the current one scrolls into view and flashes.</p>
+          <p>Type a <b>{what} code</b> or part of its <b>name</b> (e.g. {example}). Matching rows turn
+            yellow, any closed groups open, and the current one scrolls into view and flashes.</p>
           <p><b>2 of 5</b> — you are on the 2nd of 5 matches.</p>
         </div>
         <table className="w-full border-t border-[#e2e8f0]">
