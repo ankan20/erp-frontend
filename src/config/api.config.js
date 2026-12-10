@@ -996,6 +996,10 @@ export const API_ENDPOINTS = {
     },
   },
   HR: {
+    DASHBOARD: {
+      HOME:       "/hr/dashboard",              // GET ?view=hr|self&project_id&department — HR view or own details
+      MY_PAYSLIP: "/hr/dashboard/my-payslip/",  // /:entryId GET — own payslip only
+    },
     EMPLOYEE: {
       LIST:        "/hr/employee",         // GET ?search&department&status
       CREATE:      "/hr/employee",         // POST

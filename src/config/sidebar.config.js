@@ -787,6 +787,13 @@ export const sidebarConfig = [
     basePath: "/hr-management",
     children: [
       {
+        // Everyone: own HR details. HR (View/Edit on Employee Master): all employees with a project filter.
+        title: "HR Dashboard",
+        path: "/hr-management/dashboard",
+        activePaths: ["/hr-management/dashboard"],
+        selfService: true,
+      },
+      {
         title: "Employee Management",
         children: [
           {
