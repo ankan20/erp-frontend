@@ -1006,6 +1006,22 @@ export const routeMetaConfig = [
     breadcrumbs: ["HR Management", "Employee", "Employee Master", "New"],
   },
   {
+    basePath: "/hr-management/admin/attendance",
+    breadcrumbs: ["HR Management", "Administration", "Attendance"],
+  },
+  {
+    basePath: "/hr-management/dashboard",
+    breadcrumbs: ["HR Management", "Dashboard"],
+  },
+  {
+    basePath: "/hr-management/admin/leave",
+    breadcrumbs: ["HR Management", "Administration", "Leave"],
+  },
+  {
+    basePath: "/hr-management/admin/statutory-compliance",
+    breadcrumbs: ["HR Management", "Administration", "Statutory Compliance"],
+  },
+  {
     basePath: "/hr-management/employee/fnf",
     breadcrumbs: ["HR Management", "Employee", "Employee F&F"],
   },

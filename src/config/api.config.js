@@ -17,6 +17,8 @@ export const API_ENDPOINTS = {
     GET_ALL_USERS: "/setting/users",
     GET_USER_BY_ID: "/setting/user", //get /put
     CREATE_USER: "/setting/create-user", //used for update also,
+    EMPLOYEE_OPTIONS: "/setting/employee-options", // GET employees with no login yet (?search)
+    USER_EMPLOYEE_SYNC: "/setting/user-employee-sync", // GET preview, POST apply
     GET_ALL_PROJECTS: "/setting/project-list",
     CREATE_PROJECT: "/setting/create-project",
     GET_PROJECT_BY_ID: "/setting/project", //get and put for update
@@ -995,6 +997,10 @@ export const API_ENDPOINTS = {
     },
   },
   HR: {
+    DASHBOARD: {
+      HOME:       "/hr/dashboard",              // GET ?view=hr|self&project_id&department — HR view or own details
+      MY_PAYSLIP: "/hr/dashboard/my-payslip/",  // /:entryId GET — own payslip only
+    },
     EMPLOYEE: {
       LIST:        "/hr/employee",         // GET ?search&department&status
       CREATE:      "/hr/employee",         // POST
@@ -1005,6 +1011,8 @@ export const API_ENDPOINTS = {
       ME:          "/hr/employee/me",          // GET own profile (safe fields, no HR permission)
       SUMMARY:     "/hr/employee/summary",     // GET head-count figures
       NEXT_CODE:   "/hr/employee/next-code",   // GET next EMP-0001 code
+      LOGIN_OPTIONS: "/hr/employee/login-options", // GET ERP logins with no employee yet
+      LOGIN:       "/hr/employee/",            // /:id/login PUT {user_id | null}
     },
     LETTERS: {
       LIST:    "/hr/letters",          // GET ?type=offer|appointment|relieving|experience&status
@@ -1021,6 +1029,33 @@ export const API_ENDPOINTS = {
       CREATE:    "/hr/exit",             // POST
       BASE:      "/hr/exit/",            // /:id GET, PUT · /:id/submit|approve|send-back|paid|cancel POST
       PRINT:     "/hr/exit/print/",      // /:uuid GET (public)
+    },
+    LEAVE: {
+      ME:        "/hr/leave/me",           // GET my balances, requests, holidays
+      PREVIEW:   "/hr/leave/preview",      // GET ?from_date&to_date&half_day → days
+      REQUESTS:  "/hr/leave/requests",     // GET ?scope=mine|approvals|all · POST apply · /:id/decide|cancel POST
+      BALANCES:  "/hr/leave/balances",     // GET ?year (HR)
+      LEDGER:    "/hr/leave/ledger",       // GET ?employee_id&year
+      ADJUST:    "/hr/leave/adjust",       // POST (HR)
+      TYPES:     "/hr/leave/types",        // GET · POST · /:id PUT
+      HOLIDAYS:  "/hr/leave/holidays",     // GET ?year · POST · /:id PUT DELETE
+      SETTINGS:  "/hr/leave/settings",     // GET · PUT
+      USERS:     "/hr/leave/users",        // GET logins for approver / link selects
+    },
+    ATTENDANCE: {
+      ME:        "/hr/attendance/me",      // GET ?month
+      MARK:      "/hr/attendance/mark",    // POST {action in|out, latitude, longitude, accuracy}
+      REGISTER:  "/hr/attendance/register",// GET ?month&department
+      DAY:       "/hr/attendance/day",     // GET ?date
+      RECORD:    "/hr/attendance/record",  // PUT (HR)
+      COMP_OFFS: "/hr/attendance/comp-offs", // GET ?status · /:id/decide POST
+      SITES:     "/hr/attendance/sites",   // GET · POST · /:id PUT
+      SETUP:     "/hr/attendance/setup",   // GET · /:empId PUT
+    },
+    STATUTORY: {
+      YEAR:   "/hr/statutory",         // GET ?year
+      MONTH:  "/hr/statutory/month",   // GET ?year&month
+      FILING: "/hr/statutory/filing",  // PUT
     },
     RECRUITMENT: {
       JOBS_LIST:   "/hr/recruitment/jobs",           // GET ?search&status&department

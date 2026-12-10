@@ -793,6 +793,13 @@ export const sidebarConfig = [
     basePath: "/hr-management",
     children: [
       {
+        // Everyone: own HR details. HR (View/Edit on Employee Master): all employees with a project filter.
+        title: "HR Dashboard",
+        path: "/hr-management/dashboard",
+        activePaths: ["/hr-management/dashboard"],
+        selfService: true,
+      },
+      {
         title: "Employee Management",
         children: [
           {
@@ -841,12 +848,14 @@ export const sidebarConfig = [
             path: "/hr-management/admin/attendance",
             activePaths: ["/hr-management/admin/attendance"],
             permissionKey: "hr_attendance",
+            selfService: true, // every employee opens it for their own attendance / leave
           },
           {
             title: "Leave",
             path: "/hr-management/admin/leave",
             activePaths: ["/hr-management/admin/leave"],
             permissionKey: "leave",
+            selfService: true, // every employee opens it for their own attendance / leave
           },
           {
             title: "Payroll",

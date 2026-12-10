@@ -68,6 +68,10 @@ export default function EmployeeDetailPage() {
   const [review, setReview] = useState(EMPTY_REVIEW);
   const [disc, setDisc] = useState(EMPTY_CASE);
   const [savingPerf, setSavingPerf] = useState(false);
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [loginOpts, setLoginOpts] = useState([]);
+  const [loginPick, setLoginPick] = useState("");
+  const [loginBusy, setLoginBusy] = useState(false);
 
   const load = useCallback(async () => {
     const r = await hrCall({ url: `${E.GET_BY_ID}${empId}`, method: "GET" });
@@ -113,7 +117,7 @@ export default function EmployeeDetailPage() {
     if (Object.keys(errs).length) return toast.error("Fill the fields marked in red");
     setSaving(true);
      
-    const { onboarding, letters, exit, reporting_manager, createdTs, created_at, updated_at, ...data } = form;
+    const { onboarding, letters, exit, reporting_manager, login, createdTs, created_at, updated_at, ...data } = form;
     const r = await hrCall({ url: `${E.UPDATE}${empId}`, method: "PUT", data }, { success: "Employee updated" });
     setSaving(false);
     if (r) {
@@ -169,6 +173,20 @@ export default function EmployeeDetailPage() {
     }
   };
 
+  // ─── ERP login link ───────────────────────────────────────────
+  const openLogin = async () => {
+    setLoginPick("");
+    setLoginOpen(true);
+    const r = await hrCall({ url: E.LOGIN_OPTIONS, method: "GET" });
+    setLoginOpts(r?.data || []);
+  };
+  const saveLogin = async (userId) => {
+    setLoginBusy(true);
+    const r = await hrCall({ url: `${E.LOGIN}${empId}/login`, method: "PUT", data: { user_id: userId } }, { success: true });
+    setLoginBusy(false);
+    if (r) { setLoginOpen(false); load(); }
+  };
+
   const status = emp.employee_status || "Active";
   const ob = emp.onboarding;
   const ex = emp.exit;
@@ -191,6 +209,12 @@ export default function EmployeeDetailPage() {
           <Pill value={status} />
           <span className="text-[13px] text-gray-700">{[emp.designation, emp.department, emp.work_location].filter(Boolean).join(" · ")}</span>
           <span className="text-[13px] text-gray-700">Joined {fmtDate(emp.date_of_joining)}</span>
+          <span className="text-[13px]">
+            ERP login: {emp.login
+              ? <b>{emp.login.username}{emp.login.is_active ? "" : " (suspended)"}</b>
+              : <span className="text-[#9c2b27]">none</span>}
+            {canEdit && <button type="button" className="ml-1 text-[#1f5f8b] underline" onClick={openLogin}>{emp.login ? "change" : "link"}</button>}
+          </span>
           <div className="ml-auto flex gap-2">
             <Btn size="sm" kind="plain" onClick={() => router.push(`/hr-management/employee/onboarding/${emp.id}`)}>
               Onboarding {ob ? `${ob.done}/${ob.total}` : "— not started"}
@@ -375,6 +399,27 @@ export default function EmployeeDetailPage() {
           </div>
         )}
       </div>
+
+      <HrDialog
+        open={loginOpen}
+        onClose={() => setLoginOpen(false)}
+        title={`ERP login — ${emp.full_name}`}
+        footer={<>
+          <Btn kind="plain" onClick={() => setLoginOpen(false)}>Close</Btn>
+          {emp.login && <Btn kind="danger" loading={loginBusy} onClick={() => saveLogin(null)}>Remove Link</Btn>}
+          <Btn kind="submit" loading={loginBusy} disabled={!loginPick} onClick={() => saveLogin(Number(loginPick))}>Link Login</Btn>
+        </>}
+      >
+        <Field label="Linked now"><div className="px-1 text-[13px]">{emp.login ? `${emp.login.username} (${emp.login.emp_code || "-"}, ${emp.login.email})` : "No login"}</div></Field>
+        <Field label="Link to">
+          <SelectInput value={loginPick} onChange={setLoginPick} placeholder={`Login without an employee (${loginOpts.length})`}
+            options={loginOpts.map((u) => ({ value: String(u.id), label: `${u.username} — ${u.emp_code || "no code"}, ${u.email}${u.is_active ? "" : " [suspended]"}` }))} />
+        </Field>
+        <Notice tone="info">
+          Removing the link keeps both: the employee stays in HR and the login keeps working, just without attendance, leave and payslips.
+          To make a new login for this employee use Settings › User ID &amp; Password › + Add User and pick them from the employee directory.
+        </Notice>
+      </HrDialog>
 
       <HrDialog
         open={linkOpen}

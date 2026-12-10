@@ -7,6 +7,7 @@ import { ChevronRight, ChevronDown, Menu } from "lucide-react";
 import { getCookie } from "@/lib/cookies";
 import { ROLE } from "@/config/role.config";
 import { useIssueTrackerStatus } from "@/lib/issueTrackerStatus";
+import { canOpenRoute } from "@/lib/routeAccess";
 
 export default function AppSidebar({ collapsed, setCollapsed }) {
   const pathname = usePathname();
@@ -105,6 +106,22 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
     if (item.title === "Master") return pathname.startsWith("/master");
     return true;
   });
+
+  // HRMS: show only what this user may open (self-service pages for everyone, the rest by permission),
+  // so a general user sees just HR Dashboard / Attendance / Leave. Empty groups are dropped.
+  const keepAllowed = (items) =>
+    (items || []).reduce((acc, it) => {
+      if (it.children) {
+        const kids = keepAllowed(it.children);
+        if (kids.length) acc.push({ ...it, children: kids });
+      } else if (!it.path || canOpenRoute(it.path).allowed) {
+        acc.push(it);
+      }
+      return acc;
+    }, []);
+  const menuConfig = visibleConfig
+    .map((item) => (item.key === "hr" ? { ...item, children: keepAllowed(item.children) } : item))
+    .filter((item) => !item.children || item.children.length);
 
   const renderItems = (items, level = 0, parentKey = "") => {
     if (!items) return null;
@@ -491,14 +508,14 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
       {/* EXPANDED: existing renderItems — fully unchanged */}
       {!collapsed && (
         <div className="flex-1 overflow-y-auto">
-          {renderItems(visibleConfig)}
+          {renderItems(menuConfig)}
         </div>
       )}
 
       {/* COLLAPSED: icon rail — only icons, flyout on hover */}
       {collapsed && (
         <div className="flex-1 overflow-y-auto overflow-x-hidden">
-          {visibleConfig.map((item, index) => {
+          {menuConfig.map((item, index) => {
             const isModuleActive = hasActiveChild(item);
 
             return (

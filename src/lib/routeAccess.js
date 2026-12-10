@@ -22,7 +22,8 @@ function allRoutes() {
       const sec = section || item.title;
       if (item.path) {
         const bases = [item.path, ...(item.activePaths || [])];
-        routes.push({ title: (item.title || "").trim(), permissionKey: item.permissionKey, section: sec, bases });
+        routes.push({ title: (item.title || "").trim(), permissionKey: item.permissionKey, section: sec, bases,
+          selfService: !!item.selfService });
       }
       if (item.children) walk(item.children, sec);
     }
@@ -55,6 +56,7 @@ export function canOpenRoute(path) {
   if (info.section === "Settings") return { allowed: role === ROLE.SUPER_ADMIN, title };
   if (info.section === "Master")   return { allowed: true, title };   // master pages check access themselves
   if (!info.permissionKey)         return { allowed: true, title };
+  if (info.selfService)            return { allowed: true, title };   // own records for everyone; page limits the rest
 
   const perms = getLocalStorage("permissions") || {};
   const k = info.permissionKey;
