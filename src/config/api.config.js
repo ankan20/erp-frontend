@@ -1009,7 +1009,10 @@ export const API_ENDPOINTS = {
       JOBS_UPDATE: "/hr/recruitment/jobs/",          // /:id PUT
       CANDIDATES_LIST:   "/hr/recruitment/candidates",      // GET ?jobId&stage&search
       CANDIDATES_CREATE: "/hr/recruitment/candidates",      // POST
-      CANDIDATES_UPDATE: "/hr/recruitment/candidates/",     // /:id PUT
+      CANDIDATES_UPDATE: "/hr/recruitment/candidates/",     // /:id GET detail | PUT profile · /:id/move POST · /:id/cv POST
+      PARSE_CV:          "/hr/recruitment/candidates/parse-cv",         // POST multipart file (+job_opening_id)
+      CHECK_DUPLICATES:  "/hr/recruitment/candidates/check-duplicates", // POST {email, mobile}
+      META:              "/hr/recruitment/meta",            // GET stages, reasons, sources, rounds
       PIPELINE_STATS:    "/hr/recruitment/stats",           // GET
       MARK_OFFER_LETTER:       "/hr/recruitment/candidates/",  // /:id/mark-offer-letter PUT
       MARK_APPOINTMENT_LETTER: "/hr/recruitment/candidates/",  // /:id/mark-appointment-letter PUT
