@@ -1021,6 +1021,33 @@ export const API_ENDPOINTS = {
       BASE:      "/hr/exit/",            // /:id GET, PUT · /:id/submit|approve|send-back|paid|cancel POST
       PRINT:     "/hr/exit/print/",      // /:uuid GET (public)
     },
+    LEAVE: {
+      ME:        "/hr/leave/me",           // GET my balances, requests, holidays
+      PREVIEW:   "/hr/leave/preview",      // GET ?from_date&to_date&half_day → days
+      REQUESTS:  "/hr/leave/requests",     // GET ?scope=mine|approvals|all · POST apply · /:id/decide|cancel POST
+      BALANCES:  "/hr/leave/balances",     // GET ?year (HR)
+      LEDGER:    "/hr/leave/ledger",       // GET ?employee_id&year
+      ADJUST:    "/hr/leave/adjust",       // POST (HR)
+      TYPES:     "/hr/leave/types",        // GET · POST · /:id PUT
+      HOLIDAYS:  "/hr/leave/holidays",     // GET ?year · POST · /:id PUT DELETE
+      SETTINGS:  "/hr/leave/settings",     // GET · PUT
+      USERS:     "/hr/leave/users",        // GET logins for approver / link selects
+    },
+    ATTENDANCE: {
+      ME:        "/hr/attendance/me",      // GET ?month
+      MARK:      "/hr/attendance/mark",    // POST {action in|out, latitude, longitude, accuracy}
+      REGISTER:  "/hr/attendance/register",// GET ?month&department
+      DAY:       "/hr/attendance/day",     // GET ?date
+      RECORD:    "/hr/attendance/record",  // PUT (HR)
+      COMP_OFFS: "/hr/attendance/comp-offs", // GET ?status · /:id/decide POST
+      SITES:     "/hr/attendance/sites",   // GET · POST · /:id PUT
+      SETUP:     "/hr/attendance/setup",   // GET · /:empId PUT
+    },
+    STATUTORY: {
+      YEAR:   "/hr/statutory",         // GET ?year
+      MONTH:  "/hr/statutory/month",   // GET ?year&month
+      FILING: "/hr/statutory/filing",  // PUT
+    },
     RECRUITMENT: {
       JOBS_LIST:   "/hr/recruitment/jobs",           // GET ?search&status&department
       JOBS_CREATE: "/hr/recruitment/jobs",           // POST

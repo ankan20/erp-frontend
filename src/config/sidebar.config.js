@@ -835,12 +835,14 @@ export const sidebarConfig = [
             path: "/hr-management/admin/attendance",
             activePaths: ["/hr-management/admin/attendance"],
             permissionKey: "hr_attendance",
+            selfService: true, // every employee opens it for their own attendance / leave
           },
           {
             title: "Leave",
             path: "/hr-management/admin/leave",
             activePaths: ["/hr-management/admin/leave"],
             permissionKey: "leave",
+            selfService: true, // every employee opens it for their own attendance / leave
           },
           {
             title: "Payroll",
