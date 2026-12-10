@@ -68,28 +68,27 @@ listed (memo) on *Accounting Health → Purchase pipeline → services_unbilled*
 no extra account is needed. If SRN-time accrual is wanted later it needs one
 system account (see §6).
 
-### Sales cycle — revenue at the Sale Invoice
+### Sales cycle — revenue at CERTIFICATION (policy `certified_bill`)
 
 | Document | Posting | Revenue? |
 |---|---|---|
 | Sale Order | none | No — contract value |
-| Claim Bill | none | No — a claim can still change |
-| Certified Bill | none | No — approval step |
-| Uncertified Statement | none | No — memo of held amounts |
-| **Sale Invoice** | Dr Customer / Cr revenue CCs on the invoice rows (SRCW, OPMT, SMCR…) + Cr GST output; discount Dr DSCA; round-off +ROFI / −ROFE | **Yes — once** |
-| Sale Invoice — Proforma | none (request for payment) | No |
-| Receipt (SRB) | Dr Bank / Cr Customer (discount DSCA, round-off) | No — settlement only |
+| Claim Bill | none | No — a claim is not accepted work |
+| **Certified Bill** | Dr **UWIP** (unbilled revenue, asset) / Cr revenue CC (row CC, else the sale order rows' revenue CC) — certified value excl. GST | **Yes** |
+| **Uncertified Statement** | Dr **SAMD / SNBQ / SUSW / SFWN** (held amounts, asset) / Cr **USRV** Uncertified Sale (income) — qty × rate per field; over-billing / calculation mistake posts nothing | **Yes** (uncertified work held) |
+| **Sale Invoice** | Dr Customer / Cr **UWIP** (rows from a certified bill) or Cr revenue CC (rows with no certified bill) + Cr GST output; discount DSCA; round-off ROFI/ROFE | No — converts unbilled to receivable |
+| Sale Invoice — Proforma | none | No |
+| Receipt (SRB) | Dr Bank / Cr Customer | No — settlement |
 | Credit Note | Dr revenue CC + GST output / Cr Customer | Reduces |
 
-Retention / TDS withheld by the customer stays in the customer balance
-(receivable) until received or adjusted — never revenue twice, never lost.
-Claimed / certified / held amounts are shown as a pipeline memo (custom P&L
-"Work Done" column, Accounting Health sales pipeline), never as revenue.
-
-Safety for old data: an invoice raised on a claim that **was** posted under the
-old rule clears UWIP instead of crediting revenue again (no double count). After
-the planned delete-and-re-post no claim has a posting, so every invoice books
-its revenue directly.
+- **UWIP balance = certified but not yet invoiced** (live: SIRO ₹19.25 L).
+- **Hold CCs = amounts held on approved uncertified statements.**
+- A certified-bill line can be in **one active uncertified statement only**
+  (enforced on save): a second statement would count its holds twice. To change
+  holds, reback the statement and edit it. When held work is certified later,
+  reback the old statement and clear those holds, otherwise it is revenue twice.
+- Accounting Health checks: UWIP = certified − invoiced; holds = statements;
+  revenue = certified value per project; UWIP/holds not P&L-linked; USRV exists.
 
 ### Other
 
@@ -162,7 +161,8 @@ No schema change, no migration, no data written.
 | CC | Change | Why |
 |---|---|---|
 | **DRLC** Service Work Charges | Tick *P&L linked*, P&L group **Direct Expenses → Service Expenses** | Service work cost must reach P&L |
-| UWIP, SAMD, SNBQ, SUSW, SFWN | **No change** | Under revenue-at-invoice nothing posts to them after the re-post, so their Revenue › Uncertified Sale link shows zero. Don't post manual JEs to them (Accounting Health flags any balance). |
+| UWIP, SAMD, SNBQ, SUSW, SFWN | **Turn OFF "Also in Profit & Loss"**; keep BS group Asset → Current Assets → Unbilled Revenue / Work-in-Progress | They now carry balances (unbilled / held revenue = assets). Linked to Revenue they would cancel the revenue booked against them |
+| **USRV** (create) | Code **USRV**, name *Uncertified Sale*, BS group **Liabilities** (any sub-group — not used), **Also in Profit & Loss ON**, P&L group **Revenue → Direct Income → Uncertified Sale** | Income account credited by uncertified-statement holds. Until it exists, statements post nothing |
 | CRIT Income Tax Paid | **No change** | Income tax is a P&L item in the approved format. If customer TDS is to be tracked as recoverable, use a separate asset CC for it |
 | STIH Stock-in-Hand | **No change — keep it system-only** | Only the system posts to it (see §5.4) |
 | TEST "XYZ" | Deactivate | Test item / account with live GRN lines |
