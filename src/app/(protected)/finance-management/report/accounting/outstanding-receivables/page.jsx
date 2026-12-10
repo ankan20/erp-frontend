@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileSearch, Search } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
@@ -18,6 +18,7 @@ import AccountingTable from "@/components/finance/report/accounting/AccountingTa
 import useAccountingFetch from "@/components/finance/report/accounting/useAccountingFetch";
 import { exportPDF, exportExcel } from "@/components/finance/report/accounting/exportAccounting";
 import ReconciliationModal from "@/components/finance/report/accounting/ReconciliationModal";
+import ReportSearchBar from "@/components/finance/report/accounting/ReportSearchBar";
 
 const COLUMNS = [
   { key: "customerCode", label: "Customer Code" },
@@ -37,6 +38,9 @@ export default function OutstandingReceivablesPage() {
   const period = fromDate && toDate ? `${fromDate} to ${toDate}` : "";
   // Reconcile: every posting behind a customer's outstanding balance
   const [reconcile, setReconcile] = useState(null);
+  // Find a party (code or name) — highlights, scrolls, flashes
+  const [searchTerm, setSearchTerm] = useState("");
+  const tableWrapRef = useRef(null);
 
   const onPDF = useCallback(() => {
     if (!data?.rows) return;
@@ -131,6 +135,7 @@ export default function OutstandingReceivablesPage() {
           </div>
         ) : (
           <>
+            <div className="flex items-start justify-between gap-3 flex-wrap">
             {data?.total != null && (
               <div className="flex gap-3 text-[12px]">
                 <span className="px-3 py-1 bg-[#e8f4e8] rounded border border-[#b0d4b0] font-semibold">
@@ -138,7 +143,13 @@ export default function OutstandingReceivablesPage() {
                 </span>
               </div>
             )}
-            <AccountingTable columns={COLUMNS} rows={rows} footerRow={footerRow} emptyMessage="No outstanding receivables" />
+              <ReportSearchBar containerRef={tableWrapRef} term={searchTerm} onTermChange={setSearchTerm}
+                               placeholder="Find code or name…"
+                               what="party" example="customer code, Techno" />
+            </div>
+            <div ref={tableWrapRef}>
+              <AccountingTable columns={COLUMNS} rows={rows} searchTerm={searchTerm} searchKeys={["customerCode", "customerName"]} footerRow={footerRow} emptyMessage="No outstanding receivables" />
+            </div>
           </>
         )}
       </div>
