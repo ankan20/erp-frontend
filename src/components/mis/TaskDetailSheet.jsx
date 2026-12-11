@@ -28,6 +28,30 @@ const ACTION_TEXT = {
   REOPEN_REJECTED: "rejected the reopen request",
 };
 
+// Effort / Result / Productive Hour Ratio for one task — plain table, worked out by the server
+function ScoreTable({ task }) {
+  const tone = (v) => (v == null ? "text-gray-400" : v >= 85 ? "text-emerald-700" : v >= 50 ? "text-amber-700" : "text-red-700");
+  const rows = [
+    ["Effort Score", task.effortScore, " / 100", "Once Done: work time against the estimate (within 110% = 100, 2× = 0)"],
+    ["Result Score", task.resultScore, " / 100", "Once Done: 100, less 30 if late, less 20 per reopen"],
+    ["Productive Hour Ratio", task.productiveRatio, "%", "Clock time ÷ working hours from first Start to Done (HR weekly offs and holidays skipped)"],
+  ];
+  return (
+    <table className="w-full text-xs border border-gray-200 bg-white">
+      <tbody className="divide-y divide-gray-200">
+        {rows.map(([label, v, unit, help]) => (
+          <tr key={label} title={help}>
+            <td className="px-2 py-1.5 text-gray-600 border-r border-gray-200">{label}</td>
+            <td className={`px-2 py-1.5 text-right font-semibold tabular-nums w-24 ${tone(v)}`}>
+              {v == null ? "—" : <>{Math.round(v)}<span className="font-normal text-gray-500">{unit}</span></>}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function Row({ icon: Icon, label, children }) {
   return (
     <div className="flex items-start gap-2 text-sm">
@@ -227,6 +251,7 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
                   <span>Finished</span><span className="text-gray-800">{task.completedAt ? fmtDateTime(task.completedAt) : "—"}</span>
                   <span>Estimate</span><span className="text-gray-800">{task.estimatedHours != null ? `${task.estimatedHours} h` : "—"}</span>
                 </div>
+                <ScoreTable task={task} />
                 {!locked && (task.canStart || canEdit) && (
                   <div className="flex flex-wrap gap-2 pt-1">
                     {task.status === "To Do" && task.canStart && (

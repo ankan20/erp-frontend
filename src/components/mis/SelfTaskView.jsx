@@ -43,8 +43,21 @@ const LIST_COLS = [
   { id: "priority", label: "Priority" },
   { id: "due", label: "Due" },
   { id: "time", label: "Time" },
+  { id: "effort", label: "Effort" },
+  { id: "result", label: "Result" },
+  { id: "productive", label: "Prod. Hr" },
   { id: "status", label: "Status" },
 ];
+
+// plain score figure: green ≥ 85, amber ≥ 50, red below; "—" when not worked out yet
+const scoreTone = (v) => (v == null ? "text-gray-400" : v >= 85 ? "text-emerald-700" : v >= 50 ? "text-amber-700" : "text-red-700");
+const fmtScore = (v, unit = "") => (v == null ? "—" : `${Math.round(v)}${unit}`);
+
+const SCORE_HELP = {
+  effort: "Effort Score — once Done, work time against the estimate. Within 110% of the estimate = 100; at 2× the estimate = 0.",
+  result: "Result Score — once Done: 100, less 30 if finished after the deadline, less 20 for each reopen.",
+  productive: "Productive Hour Ratio — clock time ÷ working hours from first Start to Done (HR weekly offs and holidays skipped, 09:30–18:30, up to the HR full-day hours).",
+};
 
 const readPref = (k, d) => { try { return sessionStorage.getItem(k) || d; } catch { return d; } };
 const writePref = (k, v) => { try { sessionStorage.setItem(k, v); } catch {} };
@@ -209,6 +222,10 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
       case "priority": return <td key={id} className={td}><span className={`text-[11px] px-2 py-0.5 rounded border font-medium ${PRIORITY_STYLE[t.priority] || "bg-gray-50 text-gray-600 border-gray-200"}`}>{t.priority}</span></td>;
       case "due": return <td key={id} className={`${td} whitespace-nowrap ${t.isOverdue ? "text-red-600 font-semibold" : "text-gray-600"}`}>{fmtDateTimeParts(t.dueDate, t.dueTime)}</td>;
       case "time": return <td key={id} className={td}><TaskTimer task={t} now={now} compact /></td>;
+      case "effort": case "result": case "productive": {
+        const v = t[{ effort: "effortScore", result: "resultScore", productive: "productiveRatio" }[id]];
+        return <td key={id} title={SCORE_HELP[id]} className={`${td} text-right tabular-nums whitespace-nowrap font-semibold ${scoreTone(v)}`}>{fmtScore(v, id === "productive" ? "%" : "")}</td>;
+      }
       case "status": return <td key={id} className={td}><span className={`text-[11px] px-2.5 py-0.5 rounded-full border font-medium whitespace-nowrap ${STATUS_STYLE[t.status]}`}>{t.status}</span></td>;
       default: return null;
     }
@@ -245,6 +262,35 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
               <p className={`text-2xl font-bold mt-1 ${k.color}`}>{k.value ?? (loading ? "…" : 0)}</p>
             </button>
           ))}
+        </div>
+      )}
+
+      {/* Effort / Result / Productive Hour Ratio — tasks done this month */}
+      {!compact && (
+        <div className="bg-white border border-gray-200 rounded-xl">
+          <div className="px-4 py-2 border-b border-gray-200 bg-gray-50 rounded-t-xl flex items-center justify-between">
+            <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Performance — tasks done this month</p>
+            <p className="text-[11px] text-gray-500">Hover a figure for how it is worked out</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-gray-200">
+            {[
+              { k: "effort", label: "Effort Score", v: stats?.scores?.effortScore, unit: " / 100",
+                note: stats?.scores ? `${stats.scores.effortCount} task${stats.scores.effortCount === 1 ? "" : "s"} with an estimate` : "" },
+              { k: "result", label: "Result Score", v: stats?.scores?.resultScore, unit: " / 100",
+                note: stats?.scores ? `${stats.scores.resultCount} task${stats.scores.resultCount === 1 ? "" : "s"} done` : "" },
+              { k: "productive", label: "Productive Hour Ratio", v: stats?.scores?.productiveRatio, unit: "%",
+                note: stats?.scores ? `${stats.scores.productiveHours} h worked of ${stats.scores.officeHours} working h` : "" },
+            ].map((x) => (
+              <div key={x.k} className="px-4 py-3" title={SCORE_HELP[x.k]}>
+                <p className="text-xs text-gray-500 font-medium">{x.label}</p>
+                <p className={`text-xl font-bold mt-0.5 tabular-nums ${scoreTone(x.v)}`}>
+                  {x.v == null ? (loading ? "…" : "—") : Math.round(x.v)}
+                  {x.v != null && <span className="text-xs font-normal text-gray-500">{x.unit}</span>}
+                </p>
+                <p className="text-[11px] text-gray-500 mt-0.5">{x.note}</p>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
