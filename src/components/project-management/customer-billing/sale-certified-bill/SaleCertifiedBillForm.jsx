@@ -82,6 +82,7 @@ const itemSchema = z.object({
   orderQty:            z.coerce.number().min(0).optional(),
   claimQty:            z.coerce.number().min(0).optional(),
   preCertifiedQty:     z.coerce.number().min(0).optional(),
+  claimCertifiedQty:   z.coerce.number().min(0).optional(),   // already certified on THIS claim (other bills)
   certifiedQty:        z.coerce.number().min(0).optional(),
   preCertifiedAmount:  z.coerce.number().min(0).optional(),
   rate:                z.coerce.number().min(0).optional(),
@@ -146,6 +147,8 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
   const [sidebarOpen,     setSidebarOpen]     = useState(true);
   const [saleOrderOpts,   setSaleOrderOpts]   = useState([]);
   const [claimBillOpts,   setClaimBillOpts]   = useState([]);
+  // certified from an Uncertified Statement's holds (Hold Certification)
+  const [fromStatements,  setFromStatements]  = useState([]);
   const [claimBillLoading, setClaimBillLoading] = useState(false);
   const [prevCertBillOpts, setPrevCertBillOpts] = useState([]);
   const [useLocations,    setUseLocations]    = useState([]);
@@ -203,26 +206,42 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
   }, [projectCode]);
 
   // ── FETCH CLAIM BILLS FOR A GIVEN OG SALE ORDER ───────────────────────────────
-  const fetchClaimBills = useCallback(async (ogSaleOrderNo) => {
+  // Claims open for certification only: a claim fully covered by certified
+  // bills (approved + draft / pending) is hidden; it comes back by itself if a
+  // covering bill is deleted, rejected or cancelled. When editing, this bill's
+  // own claim stays and its own qty is not counted against the claim.
+  const fetchClaimBills = useCallback(async (ogSaleOrderNo, keepClaimId) => {
     if (!ogSaleOrderNo || !projectCode) { setClaimBillOpts([]); return; }
     setClaimBillLoading(true);
     try {
+      const extra = [
+        "forCertification=1",
+        keepClaimId ? `keepClaimBillId=${keepClaimId}` : "",
+        billId && mode !== "create" ? `excludeCertifiedBillId=${billId}` : "",
+      ].filter(Boolean).join("&");
       const res = await apiRequest({
-        url:    `${API_ENDPOINTS.PROJECT.SALE_CLAIM_BILL.LIST}?projectCode=${projectCode}&mode=sale_claim_bill&workflowStatus=Approved&ogSaleOrderNo=${encodeURIComponent(ogSaleOrderNo)}`,
+        url:    `${API_ENDPOINTS.PROJECT.SALE_CLAIM_BILL.LIST}?projectCode=${projectCode}&mode=sale_claim_bill&workflowStatus=Approved&ogSaleOrderNo=${encodeURIComponent(ogSaleOrderNo)}&${extra}`,
         method: "GET",
       });
       setClaimBillOpts(
-        (Array.isArray(res.data) ? res.data : []).map((b) => ({
-          ...b,
-          displayLabel: [b.billingNo, b.erpNo].filter(Boolean).join(" - ") || `Bill #${b.id}`,
-        }))
+        (Array.isArray(res.data) ? res.data : []).map((b) => {
+          const c = b.certification;
+          const left = c
+            ? ` · ${formatAmount(c.leftAmount)} left`
+              + (c.inProgressAmount > 0.004 ? ` (${formatAmount(c.inProgressAmount)} in draft / pending)` : "")
+            : "";
+          return {
+            ...b,
+            displayLabel: ([b.billingNo, b.erpNo].filter(Boolean).join(" - ") || `Bill #${b.id}`) + left,
+          };
+        })
       );
     } catch {
       setClaimBillOpts([]);
     } finally {
       setClaimBillLoading(false);
     }
-  }, [projectCode]);
+  }, [projectCode, billId, mode]);
 
   // ── FETCH USE LOCATIONS ───────────────────────────────────────────────────────
   useEffect(() => {
@@ -272,7 +291,11 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
         orderQty:           it.orderQty        ?? "",
         claimQty:           it.claimQty        ?? "",
         preCertifiedQty:    it.preCertifiedQty ?? 0,
-        certifiedQty:       it.claimQty        ?? "",
+        claimCertifiedQty:  it.claimCertifiedQty ?? 0,
+        // default = what is still uncertified on the claim, never the full claim again
+        certifiedQty:       it.claimQty != null
+          ? Math.max(Number(it.claimQty || 0) - Number(it.claimCertifiedQty || 0), 0)
+          : "",
         preCertifiedAmount: it.preCertifiedAmount ?? 0,
         rate:               it.rate            || "",
         gstPercent:         it.gstPercent      || it.gst  || "",
@@ -317,6 +340,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
           method: "GET",
         });
         const d = res.data;
+        setFromStatements(d?.fromUncertifiedStatements || []);
         const mapDetailItem = (it, type) => ({
           type,
           amendmentNo:       it.amendmentNo || null,   // line added by a Sale Order amendment
@@ -329,6 +353,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
           orderQty:           it.orderQty           || "",
           claimQty:           it.claimQty           || "",
           preCertifiedQty:    it.preCertifiedQty    ?? 0,
+          claimCertifiedQty:  it.claimCertifiedQty  ?? 0,
           certifiedQty:       it.certifiedQty       || "",
           preCertifiedAmount: it.preCertifiedAmount ?? 0,
           rate:               it.rate               || "",
@@ -350,7 +375,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
         if (!formatted.items.length) formatted.items = [{ ...DEFAULT_ITEM }];
         reset(formatted);
         setInitialData(formatted);
-        if (d.ogSaleOrderNo) fetchClaimBills(d.ogSaleOrderNo);
+        if (d.ogSaleOrderNo) fetchClaimBills(d.ogSaleOrderNo, d.claimBillId);
         if (d.claimBillId) {
           apiRequest({
             url:    `${API_ENDPOINTS.PROJECT.SALE_CERTIFIED_BILL.CERT_BILLS_FOR_CLAIM}?claimBillId=${d.claimBillId}`,
@@ -437,7 +462,30 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
   };
 
   // ── SAVE DRAFT / UPDATE ───────────────────────────────────────────────────────
+  // Rows certified above what is left on the claim (claim − certified by other bills)
+  const overClaimRows = () => (watchedItems || [])
+    .map((it, i) => {
+      const claim = Number(it?.claimQty || 0);
+      const done  = Number(it?.claimCertifiedQty || 0);
+      const left  = Math.max(claim - done, 0);
+      const qty   = Number(it?.certifiedQty || 0);
+      return claim > 0 && qty > left + 1e-9
+        ? `Row ${i + 1}${it?.itemDisplayCode || it?.itemCode ? ` (${it.itemDisplayCode || it.itemCode})` : ""}: `
+          + `only ${formatQtyDisplay(left)} left on the claim (claimed ${formatQtyDisplay(claim)}, `
+          + `already certified ${formatQtyDisplay(done)}) — you entered ${formatQtyDisplay(qty)}`
+        : null;
+    })
+    .filter(Boolean);
+
   const onSave = async () => {
+    const over = overClaimRows();
+    if (over.length) {
+      toast.error("Certified qty is more than what is left on the claim", {
+        description: over.slice(0, 6).join("\n") + (over.length > 6 ? `\n… and ${over.length - 6} more` : ""),
+        duration: 9000,
+      });
+      return;
+    }
     if (!projectCode) { toast.error("Please select a project first"); return; }
     let tid;
     try {
@@ -625,6 +673,21 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
   // ── RENDER ────────────────────────────────────────────────────────────────────
   return (
     <div className="p-3">
+      {fromStatements.length > 0 && (
+        <div className="mb-2 flex flex-wrap items-center gap-2 border border-[#bfdbfe] bg-[#eff6ff] px-3 py-1.5 text-[12px] text-[#1e3a8a]">
+          <span>
+            Certified from held work on Uncertified Statement{fromStatements.length > 1 ? "s" : ""}:
+          </span>
+          {fromStatements.map((u) => (
+            <button key={u.id} type="button"
+                    onClick={() => router.push(`/project-management/customer-billing/uncertified-statement/${u.id}`)}
+                    className="font-semibold underline underline-offset-2 hover:text-[#1d4ed8]">
+              {u.uaNo}
+            </button>
+          ))}
+          <span className="text-[#475569]">— on approval the held revenue moves to certified sale (total unchanged).</span>
+        </div>
+      )}
       <button
         type="button"
         onClick={() => setSidebarOpen((o) => !o)}
@@ -897,7 +960,10 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
                     const certAmt            = certifiedQty * rate;
                     const totalCertAmt       = preCertifiedAmount + certAmt;
                     const gstAmt             = certAmt * gstPct / 100;
-                    const overQty            = !disabled && certifiedQty > claimQty && claimQty > 0;
+                    // a claim is certified across bills: never more than what is left on it
+                    const claimCertifiedQty  = Number(item.claimCertifiedQty  || 0);
+                    const leftOnClaim        = Math.max(claimQty - claimCertifiedQty, 0);
+                    const overQty            = !disabled && claimQty > 0 && certifiedQty > leftOnClaim + 1e-9;
                     const rowBg              = index % 2 === 0 ? "bg-white" : "bg-[#f5f8fc]";
 
                     const renderCell = (colId) => {
@@ -964,8 +1030,10 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
                                 <Controller control={control} name={`items.${index}.certifiedQty`}
                                   render={({ field: f }) => (
                                     <QtyInput {...f} onChange={(e) => f.onChange(e.target.value)} disabled={disabled} placeholder="0"
-                                      title={overQty ? `Above claim qty (${claimQty})` : undefined}
-                                      className={`${overQty ? "border-orange-400 bg-orange-50 text-orange-700" : getInputClass(errors?.items?.[index]?.certifiedQty, disabled)} border-0 rounded-none w-full h-[30px] text-right pr-2`} />
+                                      title={overQty
+                                        ? `Only ${formatQtyDisplay(leftOnClaim)} left on the claim (claim ${formatQtyDisplay(claimQty)}, already certified ${formatQtyDisplay(claimCertifiedQty)})`
+                                        : (claimCertifiedQty > 0 ? `${formatQtyDisplay(leftOnClaim)} left on the claim` : undefined)}
+                                      className={`${overQty ? "border-red-500 bg-red-50 text-red-700" : getInputClass(errors?.items?.[index]?.certifiedQty, disabled)} border-0 rounded-none w-full h-[30px] text-right pr-2`} />
                                   )} />
                               </td>
                               <td className="border border-[#ccc] bg-[#edf8f0] px-2 font-medium text-right align-middle whitespace-nowrap">

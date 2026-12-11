@@ -34,12 +34,20 @@ export default function AccountingProfitLossPage() {
     projectCode, setProjectCode, fromDate, setFromDate, toDate, setToDate,
     data: rawData, loading, fetched, projectList, handleFetch, handleReset, setExtraParams,
   } = useAccountingFetch(API_ENDPOINTS.FINANCE.ACCOUNTING.PROFIT_LOSS);
-  // ask for the Budget / Work Done / Billed / Stock columns (Budget vs Actual view)
-  useEffect(() => { setExtraParams({ analysis: 1 }); }, [setExtraParams]);
 
   const [reconcile, setReconcile] = useState(null);
   const [viewMode, setViewMode] = useState("combined"); // "combined" | "sideBySide" | "budget"
   const [hideZero, setHideZero] = useState(false);
+
+  // The Budget / Work Done / Billed / Stock columns are only computed for the
+  // Budget vs Actual view (extra queries). Switching to it after a normal
+  // fetch loads them once; other views never ask for them.
+  useEffect(() => {
+    setExtraParams(viewMode === "budget" ? { analysis: 1 } : {});
+  }, [viewMode, setExtraParams]);
+  useEffect(() => {
+    if (viewMode === "budget" && fetched && rawData && !rawData.analysis) handleFetch({ analysis: 1 });
+  }, [viewMode, fetched, rawData, handleFetch]);
   // Find a CC in the report (code or name) — highlights, opens groups, flashes
   const [searchTerm, setSearchTerm] = useState("");
   const reportRef = useRef(null);
