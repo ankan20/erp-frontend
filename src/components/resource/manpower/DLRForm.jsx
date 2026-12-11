@@ -580,6 +580,7 @@ export default function DLRForm({
               onItemsChange={setItems}
               disabled={fieldDisabled}
               labourList={labourList}
+              supplierId={vendorId}
             />
           ) : (
             <DLRSummaryTab
