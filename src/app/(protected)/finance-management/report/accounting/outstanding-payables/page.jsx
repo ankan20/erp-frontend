@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search } from "lucide-react";
+import { FileSearch, Search } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 
 import HeaderWrapper from "@/components/layout/HeaderWrapper";
@@ -17,11 +17,14 @@ import AccountingFilterBar from "@/components/finance/report/accounting/Accounti
 import AccountingTable from "@/components/finance/report/accounting/AccountingTable";
 import useAccountingFetch from "@/components/finance/report/accounting/useAccountingFetch";
 import { exportPDF, exportExcel } from "@/components/finance/report/accounting/exportAccounting";
+import ReconciliationModal from "@/components/finance/report/accounting/ReconciliationModal";
+import ReportSearchBar from "@/components/finance/report/accounting/ReportSearchBar";
 
 const COLUMNS = [
   { key: "vendorCode", label: "Vendor Code" },
   { key: "vendorName", label: "Vendor Name", className: "min-w-[200px]" },
   { key: "balance", label: "Outstanding", type: "amount", align: "right" },
+  { key: "recon", label: "", className: "w-[40px] text-center" },
 ];
 
 export default function OutstandingPayablesPage() {
@@ -33,6 +36,11 @@ export default function OutstandingPayablesPage() {
   } = useAccountingFetch(API_ENDPOINTS.FINANCE.ACCOUNTING.OUTSTANDING_PAYABLES);
 
   const period = fromDate && toDate ? `${fromDate} to ${toDate}` : "";
+  // Reconcile: every posting behind a party's outstanding balance
+  const [reconcile, setReconcile] = useState(null);
+  // Find a party (code or name) — highlights, scrolls, flashes
+  const [searchTerm, setSearchTerm] = useState("");
+  const tableWrapRef = useRef(null);
 
   const onPDF = useCallback(() => {
     if (!data?.rows) return;
@@ -70,12 +78,23 @@ export default function OutstandingPayablesPage() {
 
   const { rows, footerRow } = useMemo(() => {
     if (!data?.rows) return { rows: [], footerRow: null };
-    const rows = data.rows.map((v, i) => ({
-      _key: i,
-      vendorCode: v.ledgerCode || "",
-      vendorName: v.ledgerName || "",
-      balance: v.outstanding,
-    }));
+    const rows = data.rows.map((v, i) => {
+      const open = () => setReconcile({ accountId: v.vendorId, accountName: `${v.ledgerCode || ""} - ${v.ledgerName || ""}` });
+      return {
+        _key: i,
+        _onClick: open,
+        _title: "Click to reconcile — every posting behind this balance",
+        vendorCode: v.ledgerCode || "",
+        vendorName: v.ledgerName || "",
+        balance: v.outstanding,
+        recon: (
+          <button type="button" title="Reconcile" className="text-[#64748b] hover:text-[#1c3a5e]"
+                  onClick={(e) => { e.stopPropagation(); open(); }}>
+            <FileSearch size={13} />
+          </button>
+        ),
+      };
+    });
     const footerRow = data.total != null ? {
       vendorCode: "", vendorName: "GRAND TOTAL", balance: data.total,
     } : null;
@@ -116,6 +135,7 @@ export default function OutstandingPayablesPage() {
           </div>
         ) : (
           <>
+            <div className="flex items-start justify-between gap-3 flex-wrap">
             {data?.total != null && (
               <div className="flex gap-3 text-[12px]">
                 <span className="px-3 py-1 bg-[#fce8e8] rounded border border-[#f0b0b0] font-semibold">
@@ -123,10 +143,29 @@ export default function OutstandingPayablesPage() {
                 </span>
               </div>
             )}
-            <AccountingTable columns={COLUMNS} rows={rows} footerRow={footerRow} emptyMessage="No outstanding payables" />
+              <ReportSearchBar containerRef={tableWrapRef} term={searchTerm} onTermChange={setSearchTerm}
+                               placeholder="Find code or name…"
+                               what="party" example="vendor code, cement" />
+            </div>
+            <div ref={tableWrapRef}>
+              <AccountingTable columns={COLUMNS} rows={rows} searchTerm={searchTerm} searchKeys={["vendorCode", "vendorName"]} footerRow={footerRow} emptyMessage="No outstanding payables" />
+            </div>
           </>
         )}
       </div>
+
+      {/* Outstanding is a balance as of the To date, so the drill-down is
+          cumulative (no From date) — its net equals the outstanding shown. */}
+      <ReconciliationModal
+        open={!!reconcile}
+        onClose={() => setReconcile(null)}
+        accountType="Vendor"
+        accountId={reconcile?.accountId}
+        accountName={reconcile?.accountName}
+        fromDate=""
+        toDate={toDate}
+        projectCode={projectCode}
+      />
     </HeaderWrapper>
   );
 }

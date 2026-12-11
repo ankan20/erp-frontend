@@ -928,6 +928,7 @@ export const API_ENDPOINTS = {
       FINANCIAL_YEAR:          "/finance/accounting/financial-year",
       HISTORICAL_POSTING:      "/finance/accounting/historical-posting",
       POSTING_STATUS:          "/finance/accounting/posting-status",
+      POSTING_AUDIT:           "/finance/accounting/posting-audit",
       OPENING_BALANCE:         "/finance/accounting/opening-balance",
       CANCEL:                  "/finance/accounting/cancel",
       CANCELLATION_STATUS:     "/finance/accounting/cancellation-status",

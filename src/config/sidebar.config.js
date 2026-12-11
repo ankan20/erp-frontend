@@ -770,6 +770,12 @@ export const sidebarConfig = [
             permissionKey: "accounting_posting_status",
           },
           {
+            title: "Accounting Health",
+            path: "/finance-management/report/accounting/health-check",
+            activePaths: ["/finance-management/report/accounting/health-check"],
+            permissionKey: "accounting_posting_status",
+          },
+          {
             title: "Opening Balance",
             path: "/finance-management/report/accounting/opening-balance",
             activePaths: ["/finance-management/report/accounting/opening-balance"],

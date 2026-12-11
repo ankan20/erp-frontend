@@ -248,15 +248,29 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
     setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, [field]: value } : l)));
 
   // ── balance check per line ─────────────────────────────────────────────────
+  // Justification is entered as QTY and must explain the gap between claim and
+  // certified qty (diff = claim − certified) — never more than it.
+  //   diff ≥ 0 : holds ≥ 0 and 0 ≤ over-billing + holds ≤ diff
+  //   diff < 0 : holds = 0 and diff ≤ over-billing ≤ 0
+  // (same rule as the backend, which rejects a save that breaks it)
+  const HOLD_FIELDS = ["certifiedHoldAmendmentPending", "nonBoqItemsRate", "holdWork", "holdForFullWorkNotCompleted"];
+  const diffQty = (l) => Number(l.boqQty || 0) - Number(l.certifiedQty || 0);
+  const justification = (l) => {
+    const ob = Number(l.overBillingCalculationMistake || 0);
+    const holds = HOLD_FIELDS.reduce((s, f) => s + Number(l[f] || 0), 0);
+    return { ob, holds, total: ob + holds };
+  };
+  const overLimit = (l) => {
+    const d = diffQty(l);
+    const { ob, holds, total } = justification(l);
+    if (HOLD_FIELDS.some((f) => Number(l[f] || 0) < 0)) return true;
+    if (d >= 0) return total > d + 1e-4 || total < -1e-4;
+    return holds > 1e-4 || ob < d - 1e-4 || ob > 1e-4;
+  };
   const lineBalance = (l) => {
     const rate = Number(l.unitRate || 0);
-    const sumAmt =
-      (Number(l.overBillingCalculationMistake || 0) +
-       Number(l.certifiedHoldAmendmentPending || 0) +
-       Number(l.nonBoqItemsRate               || 0) +
-       Number(l.holdWork                      || 0) +
-       Number(l.holdForFullWorkNotCompleted   || 0)) * rate;
-    return { sum: sumAmt, ok: Math.abs(sumAmt - Number(l.difference)) < 0.01 };
+    const sumAmt = justification(l).total * rate;
+    return { sum: sumAmt, ok: Math.abs(justification(l).total - diffQty(l)) < 1e-4 };
   };
 
   // ── totals ─────────────────────────────────────────────────────────────────
@@ -316,6 +330,11 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
   const handleSave = async () => {
     if (!uaDate)          { toast.error("Date is required"); return; }
     if (lines.length < 1) { toast.error("Add at least one sale order"); return; }
+    const overLines = lines.map((l, i) => (overLimit(l) ? i + 1 : null)).filter(Boolean);
+    if (overLines.length > 0) {
+      toast.error(`Line(s) ${overLines.join(", ")}: justified qty is more than the difference qty (claim − certified).`);
+      return;
+    }
     const unbalanced = lines.filter((l) => !lineBalance(l).ok);
     if (unbalanced.length > 0) {
       toast.warning(`${unbalanced.length} line(s) have justification totals that don't match the difference.`);
@@ -667,7 +686,8 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
                                     updateLine(idx, "overBillingCalculationMistake", isNeg ? (sanitized ? `-${sanitized}` : "-") : sanitized);
                                   }}
                                   placeholder="—"
-                                  className={`w-full h-[24px] text-[11px] px-1.5 text-right rounded-sm border-0 outline-none focus-visible:ring-0 ${isEditing ? "bg-white/80 focus:bg-white" : "bg-transparent"}`}
+                                  title={overLimit(l) ? `Justified qty must not exceed the difference qty ${diffQty(l)}` : undefined}
+                                  className={`w-full h-[24px] text-[11px] px-1.5 text-right rounded-sm border-0 outline-none focus-visible:ring-0 ${isEditing ? "bg-white/80 focus:bg-white" : "bg-transparent"} ${overLimit(l) ? "ring-1 ring-red-500 text-red-600" : ""}`}
                                 />
                               </td>
 
@@ -679,7 +699,8 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
                                     disabled={!isEditing}
                                     onChange={(e) => updateLine(idx, field, e.target.value)}
                                     placeholder="—"
-                                    className={`w-full h-[24px] text-[11px] px-1.5 text-right rounded-sm border-0 outline-none focus-visible:ring-0 ${isEditing ? "bg-white/80 focus:bg-white" : "bg-transparent"}`}
+                                    title={overLimit(l) ? `Justified qty must not exceed the difference qty ${diffQty(l)}` : undefined}
+                                    className={`w-full h-[24px] text-[11px] px-1.5 text-right rounded-sm border-0 outline-none focus-visible:ring-0 ${isEditing ? "bg-white/80 focus:bg-white" : "bg-transparent"} ${overLimit(l) ? "ring-1 ring-red-500 text-red-600" : ""}`}
                                   />
                                 </td>
                               ))}

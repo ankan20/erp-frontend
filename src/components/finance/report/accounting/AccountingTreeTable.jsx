@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useCallback } from "react";
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileSearch } from "lucide-react";
+import { isSearchHit, forcedOpenIds, isRowVisible, hitProps } from "./reportSearch";
 import { formatAmount } from "@/helper/numberFormatter";
 
 function toAlpha(n) {
@@ -32,7 +33,7 @@ function flattenTree(groups, onReconcile) {
       net: acc.displayBalance != null ? acc.displayBalance : acc.net,
       plLinked: acc.plLinked,
       _informational: acc._informational,
-      onReconcile: (onReconcile && !acc._informational) ? () => onReconcile(reconType, reconId, `${acc.ccCode} - ${acc.ccName}`) : null,
+      onReconcile: (onReconcile && !acc._informational) ? () => onReconcile(acc._reconType || reconType, reconId, `${acc.ccCode} - ${acc.ccName}`) : null,
     });
   }
 
@@ -140,6 +141,7 @@ export default function AccountingTreeTable({
   percentBase,
   zeroDisplay = "dash",
   side,
+  searchTerm = "",
 }) {
   const { rows, groupIds } = useMemo(() => flattenTree(groups, onReconcile), [groups, onReconcile]);
 
@@ -157,9 +159,10 @@ export default function AccountingTreeTable({
   const collapseAll = () => setCollapsed(new Set(groupIds));
   const expandAll = () => setCollapsed(new Set());
 
+  const forced = useMemo(() => forcedOpenIds(rows, searchTerm), [rows, searchTerm]);
   const visible = useMemo(
-    () => rows.filter((r) => !r.ancestors.some((a) => collapsed.has(a))),
-    [rows, collapsed],
+    () => rows.filter((r) => isRowVisible(r, collapsed, forced)),
+    [rows, collapsed, forced],
   );
 
   const showDebitCredit = columns.includes("debit") || columns.includes("credit");
@@ -220,6 +223,7 @@ export default function AccountingTreeTable({
             return (
               <tr
                 key={row.id}
+                {...hitProps(isSearchHit(row, searchTerm))}
                 className={`border-b border-[#e5e7eb] ${rowBg} ${!isGroupish ? "hover:bg-[#f0f4f8]" : "hover:brightness-[0.97]"}`}
                 style={{ height: isGroupish ? 30 : 27, cursor: isGroupish ? "pointer" : "default" }}
                 onClick={isGroupish ? () => toggle(row.id) : undefined}

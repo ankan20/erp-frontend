@@ -27,6 +27,10 @@ const SOURCE_LABELS = {
   contra_entry: "Contra Entry",
   grn: "GRN",
   gin: "GIN",
+  uncertified_statement: "Uncertified Statement",
+  sale_certified_bill: "Sale Certified Bill",
+  sale_claim_bill: "Sale Claim Bill",
+  advance_adjustment: "Advance Adjustment",
 };
 
 function parseDrCr(errorMsg) {
@@ -281,6 +285,7 @@ export default function PostingStatusPage() {
   const totalApproved = entries.reduce((s, [, v]) => s + (v.totalApproved || 0), 0);
   const totalPosted = entries.reduce((s, [, v]) => s + (v.posted || 0), 0);
   const totalPending = entries.reduce((s, [, v]) => s + (v.pending || 0), 0);
+  const totalNoPosting = entries.reduce((s, [, v]) => s + (v.noPosting || 0), 0);
 
   const actions = usePageActions({ router });
 
@@ -344,6 +349,7 @@ export default function PostingStatusPage() {
                   <th className="px-2 py-[6px] text-right font-medium text-white text-[11px] border-r border-[#2a4a5a]">Approved</th>
                   <th className="px-2 py-[6px] text-right font-medium text-white text-[11px] border-r border-[#2a4a5a]">Posted</th>
                   <th className="px-2 py-[6px] text-right font-medium text-white text-[11px] border-r border-[#2a4a5a]">Pending</th>
+                  <th className="px-2 py-[6px] text-right font-medium text-white text-[11px] border-r border-[#2a4a5a]" title="Approved documents that post nothing by design (claims, certified bills, uncertified statements, issues, non-purchase GRNs)">No posting</th>
                   <th className="px-2 py-[6px] text-left font-medium text-white text-[11px]">Status</th>
                 </tr>
               </thead>
@@ -354,8 +360,11 @@ export default function PostingStatusPage() {
                     <td className="px-2 py-[4px] text-right tabular-nums text-[#374151] border-r border-[#f0f0f0]">{val.totalApproved}</td>
                     <td className="px-2 py-[4px] text-right tabular-nums text-[#2d7a2d] border-r border-[#f0f0f0]">{val.posted}</td>
                     <td className="px-2 py-[4px] text-right tabular-nums text-[#b45309] border-r border-[#f0f0f0]">{val.pending}</td>
+                    <td className="px-2 py-[4px] text-right tabular-nums text-[#6b7280] border-r border-[#f0f0f0]">{val.noPosting || 0}</td>
                     <td className="px-2 py-[4px]">
-                      {val.pending === 0 ? (
+                      {val.pending === 0 && !val.posted && val.noPosting ? (
+                        <span className="px-1.5 py-0.5 bg-[#f1f5f9] text-[#475569] text-[10px] font-semibold">No posting (by design)</span>
+                      ) : val.pending === 0 ? (
                         <span className="px-1.5 py-0.5 bg-[#e8f4e8] text-[#2d7a2d] text-[10px] font-semibold">Complete</span>
                       ) : (
                         <span className="px-1.5 py-0.5 bg-[#fef3c7] text-[#b45309] text-[10px] font-semibold">{val.pending} pending</span>
@@ -370,6 +379,7 @@ export default function PostingStatusPage() {
                   <td className="px-2 py-[5px] text-right tabular-nums border-r border-[#2a4a5a]">{totalApproved}</td>
                   <td className="px-2 py-[5px] text-right tabular-nums border-r border-[#2a4a5a]">{totalPosted}</td>
                   <td className="px-2 py-[5px] text-right tabular-nums border-r border-[#2a4a5a]">{totalPending}</td>
+                  <td className="px-2 py-[5px] text-right tabular-nums border-r border-[#2a4a5a]">{totalNoPosting}</td>
                   <td className="px-2 py-[5px]"></td>
                 </tr>
               </tfoot>

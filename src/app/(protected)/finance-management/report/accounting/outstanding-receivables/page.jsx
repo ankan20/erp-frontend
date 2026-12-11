@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search } from "lucide-react";
+import { FileSearch, Search } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 
 import HeaderWrapper from "@/components/layout/HeaderWrapper";
@@ -17,11 +17,14 @@ import AccountingFilterBar from "@/components/finance/report/accounting/Accounti
 import AccountingTable from "@/components/finance/report/accounting/AccountingTable";
 import useAccountingFetch from "@/components/finance/report/accounting/useAccountingFetch";
 import { exportPDF, exportExcel } from "@/components/finance/report/accounting/exportAccounting";
+import ReconciliationModal from "@/components/finance/report/accounting/ReconciliationModal";
+import ReportSearchBar from "@/components/finance/report/accounting/ReportSearchBar";
 
 const COLUMNS = [
   { key: "customerCode", label: "Customer Code" },
   { key: "customerName", label: "Customer Name", className: "min-w-[200px]" },
   { key: "balance", label: "Outstanding", type: "amount", align: "right" },
+  { key: "recon", label: "", className: "w-[40px] text-center" },
 ];
 
 export default function OutstandingReceivablesPage() {
@@ -33,6 +36,11 @@ export default function OutstandingReceivablesPage() {
   } = useAccountingFetch(API_ENDPOINTS.FINANCE.ACCOUNTING.OUTSTANDING_RECEIVABLES);
 
   const period = fromDate && toDate ? `${fromDate} to ${toDate}` : "";
+  // Reconcile: every posting behind a customer's outstanding balance
+  const [reconcile, setReconcile] = useState(null);
+  // Find a party (code or name) — highlights, scrolls, flashes
+  const [searchTerm, setSearchTerm] = useState("");
+  const tableWrapRef = useRef(null);
 
   const onPDF = useCallback(() => {
     if (!data?.rows) return;
@@ -70,12 +78,23 @@ export default function OutstandingReceivablesPage() {
 
   const { rows, footerRow } = useMemo(() => {
     if (!data?.rows) return { rows: [], footerRow: null };
-    const rows = data.rows.map((c, i) => ({
-      _key: i,
-      customerCode: c.ledgerCode || "",
-      customerName: c.ledgerName || "",
-      balance: c.outstanding,
-    }));
+    const rows = data.rows.map((c, i) => {
+      const open = () => setReconcile({ accountId: c.vendorId, accountName: `${c.ledgerCode || ""} - ${c.ledgerName || ""}` });
+      return {
+        _key: i,
+        customerCode: c.ledgerCode || "",
+        customerName: c.ledgerName || "",
+        balance: c.outstanding,
+        _onClick: open,
+        _title: "Click to reconcile — every posting behind this balance",
+        recon: (
+          <button type="button" title="Reconcile" className="text-[#64748b] hover:text-[#1c3a5e]"
+                  onClick={(e) => { e.stopPropagation(); open(); }}>
+            <FileSearch size={13} />
+          </button>
+        ),
+      };
+    });
     const footerRow = data.total != null ? {
       customerCode: "", customerName: "GRAND TOTAL", balance: data.total,
     } : null;
@@ -116,6 +135,7 @@ export default function OutstandingReceivablesPage() {
           </div>
         ) : (
           <>
+            <div className="flex items-start justify-between gap-3 flex-wrap">
             {data?.total != null && (
               <div className="flex gap-3 text-[12px]">
                 <span className="px-3 py-1 bg-[#e8f4e8] rounded border border-[#b0d4b0] font-semibold">
@@ -123,10 +143,29 @@ export default function OutstandingReceivablesPage() {
                 </span>
               </div>
             )}
-            <AccountingTable columns={COLUMNS} rows={rows} footerRow={footerRow} emptyMessage="No outstanding receivables" />
+              <ReportSearchBar containerRef={tableWrapRef} term={searchTerm} onTermChange={setSearchTerm}
+                               placeholder="Find code or name…"
+                               what="party" example="customer code, Techno" />
+            </div>
+            <div ref={tableWrapRef}>
+              <AccountingTable columns={COLUMNS} rows={rows} searchTerm={searchTerm} searchKeys={["customerCode", "customerName"]} footerRow={footerRow} emptyMessage="No outstanding receivables" />
+            </div>
           </>
         )}
       </div>
+
+      {/* Outstanding is a balance as of the To date, so the drill-down is
+          cumulative (no From date) — its net equals the outstanding shown. */}
+      <ReconciliationModal
+        open={!!reconcile}
+        onClose={() => setReconcile(null)}
+        accountType="Vendor"
+        accountId={reconcile?.accountId}
+        accountName={reconcile?.accountName}
+        fromDate=""
+        toDate={toDate}
+        projectCode={projectCode}
+      />
     </HeaderWrapper>
   );
 }

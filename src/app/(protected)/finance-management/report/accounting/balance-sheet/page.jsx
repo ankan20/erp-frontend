@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {  Search } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
@@ -20,6 +20,8 @@ import BalanceSheetCombinedTable from "@/components/finance/report/accounting/Ba
 import ReconciliationModal from "@/components/finance/report/accounting/ReconciliationModal";
 import { exportPDF, exportExcel } from "@/components/finance/report/accounting/exportAccounting";
 import HideZeroToggle from "@/components/finance/report/accounting/HideZeroToggle";
+import ReportSearchBar from "@/components/finance/report/accounting/ReportSearchBar";
+
 import { pruneZeroGroups } from "@/components/finance/report/accounting/pruneZeroRows";
 
 function buildExtraRows(data, side, onReconcile) {
@@ -101,6 +103,16 @@ function buildExtraRows(data, side, onReconcile) {
         bgCls: "bg-[#f0fdf4]",
       });
     }
+    // Counted in totals: P&L balances not held by any Balance Sheet group
+    // (shown only when there is no Equity > Current Year P&L sub-group).
+    if (data.plAccount) {
+      rows.push({
+        label: data.plAccount.name,
+        code: "P&L A/c",
+        balance: data.plAccount.balance,
+        bgCls: data.plAccount.balance < 0 ? "bg-[#fef2f2]" : "bg-[#f0fdf4]",
+      });
+    }
   }
 
   return rows;
@@ -117,6 +129,9 @@ export default function AccountingBalanceSheetPage() {
   const [reconcile, setReconcile] = useState(null);
   const [viewMode, setViewMode] = useState("sideBySide"); // "combined" | "sideBySide"
   const [hideZero, setHideZero] = useState(false);
+  // Find a CC in the report (code or name) — highlights, opens groups, flashes
+  const [searchTerm, setSearchTerm] = useState("");
+  const reportRef = useRef(null);
   const data = useMemo(
     () => (hideZero && rawData ? { ...rawData, assetGroups: pruneZeroGroups(rawData.assetGroups), liabilityGroups: pruneZeroGroups(rawData.liabilityGroups) } : rawData),
     [rawData, hideZero],
@@ -281,6 +296,8 @@ export default function AccountingBalanceSheetPage() {
                 </div>
               )}
 
+              <ReportSearchBar containerRef={reportRef} term={searchTerm} onTermChange={setSearchTerm} refreshKey={`${viewMode}|${hideZero}`} />
+
               <HideZeroToggle checked={hideZero} onChange={setHideZero} />
 
               {/* View toggle */}
@@ -308,8 +325,10 @@ export default function AccountingBalanceSheetPage() {
               </div>
             </div>
 
+            <div ref={reportRef}>
             {viewMode === "combined" ? (
               <BalanceSheetCombinedTable
+                searchTerm={searchTerm}
                 assetGroups={data?.assetGroups || []}
                 assetExtras={assetExtras}
                 totalAssets={data?.totalAssets || 0}
@@ -323,6 +342,7 @@ export default function AccountingBalanceSheetPage() {
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 <AccountingTreeTable
+                  searchTerm={searchTerm}
                   title="Equity & Liabilities"
                   headerBg="#6b2121"
                   groups={data?.liabilityGroups || []}
@@ -336,6 +356,7 @@ export default function AccountingBalanceSheetPage() {
                 />
 
                 <AccountingTreeTable
+                  searchTerm={searchTerm}
                   title="Assets"
                   headerBg="#1e3a5f"
                   groups={data?.assetGroups || []}
@@ -349,6 +370,7 @@ export default function AccountingBalanceSheetPage() {
                 />
               </div>
             )}
+            </div>
           </>
         )}
       </div>

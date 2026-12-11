@@ -3,6 +3,8 @@
 import { useMemo, useState, useCallback } from "react";
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileSearch } from "lucide-react";
 import { formatAmount } from "@/helper/numberFormatter";
+import { isSearchHit, forcedOpenIds, isRowVisible, hitProps } from "./reportSearch";
+
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -48,7 +50,7 @@ function flattenSection(groups, prefix, onReconcile) {
       net: acc.displayBalance != null ? acc.displayBalance : acc.net,
       plLinked: acc.plLinked,
       onReconcile: onReconcile && !acc._informational
-        ? () => onReconcile(isBankCash ? "BankCash" : "CC", isBankCash ? acc._bankCashId : acc.ccId, `${acc.ccCode} - ${acc.ccName}`)
+        ? () => onReconcile(acc._reconType || (isBankCash ? "BankCash" : "CC"), isBankCash ? acc._bankCashId : acc.ccId, `${acc.ccCode} - ${acc.ccName}`)
         : null,
     });
   }
@@ -107,6 +109,7 @@ export default function ProfitLossCombinedTable({
   onReconcile,
   showPercent = true,
   zeroDisplay = "dash",
+  searchTerm = "",
 }) {
   const { rows: incomeRows, groupIds: incomeIds } = useMemo(
     () => flattenSection(incomeGroups, "inc", onReconcile),
@@ -138,13 +141,15 @@ export default function ProfitLossCombinedTable({
   const expandExpense   = () => setExpenseCollapsed(new Set());
   const collapseExpense = () => setExpenseCollapsed(new Set(expenseIds));
 
+  const forcedIncome = useMemo(() => forcedOpenIds(incomeRows, searchTerm), [incomeRows, searchTerm]);
+  const forcedExpense = useMemo(() => forcedOpenIds(expenseRows, searchTerm), [expenseRows, searchTerm]);
   const visibleIncome = useMemo(
-    () => incomeRows.filter((r) => !r.ancestors.some((a) => incomeCollapsed.has(a))),
-    [incomeRows, incomeCollapsed]
+    () => incomeRows.filter((r) => isRowVisible(r, incomeCollapsed, forcedIncome)),
+    [incomeRows, incomeCollapsed, forcedIncome]
   );
   const visibleExpense = useMemo(
-    () => expenseRows.filter((r) => !r.ancestors.some((a) => expenseCollapsed.has(a))),
-    [expenseRows, expenseCollapsed]
+    () => expenseRows.filter((r) => isRowVisible(r, expenseCollapsed, forcedExpense)),
+    [expenseRows, expenseCollapsed, forcedExpense]
   );
 
   const net = totalIncome - totalExpense;
@@ -170,6 +175,7 @@ export default function ProfitLossCombinedTable({
       return (
         <tr
           key={row.id}
+          {...hitProps(isSearchHit(row, searchTerm))}
           className="border-b border-[#e5e7eb]"
           style={{
             background: bg,
