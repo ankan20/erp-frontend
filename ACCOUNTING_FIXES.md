@@ -43,7 +43,11 @@ Debit / credit per document. "CC" = cost-code account.
 | **Purchase Bill — service** (Work / Hire / Job Contract) | Dr bill row CCs (DRMR, DRLC, DRLS…) + GST / Cr Vendor | **Yes** |
 | Purchase Bill — Proforma | none (not a tax invoice; payment against it = advance) | No |
 | GIN Project consumption | none (stock ledger only — cost already booked at receipt) | No |
-| GIN Return / Chargeable to vendor | none (stock ledger only) — the vendor's **Debit Note** settles it in money (Dr Vendor / Cr cost + GST reversal); posting both would reduce the payable twice | via the Debit Note |
+| GIN Return to vendor — qty **not yet billed** (received − billed − earlier returns) | Dr GRNC / Cr item cost CC at the order rate — the receipt's accrual is reversed | Yes (reduces) |
+| GIN Return to vendor — qty **already billed** | none — the vendor's **Debit Note** (Dr Vendor / Cr cost + GST reversal) reduces it, so never twice | via the Debit Note |
+| GIN Chargeable to vendor (material given to a subcontractor) | none — recovered by Debit Note / bill deduction | via the Debit Note |
+| GIN Site transfer — **sending** project | Dr **ITRC** / Cr item cost CC at the issued stock value | Sending project cost ↓ |
+| GRN Site transfer — **receiving** project | Dr item cost CC / Cr **ITRC** at the same transfer value (issued value ÷ qty of the order item, else order rate) | Receiving project cost ↑; ITRC nets to 0 (balance = in transit) |
 | Bill Payment | Dr Vendor / Cr Bank (discount → DSCR, round-off ROFE/ROFI) | No |
 | Advance Payment | Dr CAAV / Cr Bank | No |
 | Advance Adjustment | Dr Vendor / Cr CAAV | No |
@@ -183,6 +187,7 @@ No schema change, no migration, no data written.
 | **DRLC** Service Work Charges | Tick *P&L linked*, P&L group **Direct Expenses → Service Expenses** | Service work cost must reach P&L |
 | **UWIP** Unbilled Revenue – WIP | **Turn OFF "Also in Profit & Loss"**; keep BS group Asset → Current Assets → Unbilled Revenue / Work-in-Progress | It is the unbilled-revenue asset; linked to P&L it would cancel the revenue booked against it |
 | **UHLD** Uncertified Work Held (create) | Ledger Group · Category *Uncertified Sale* · BS Asset → Current Assets : CA → Unbilled Revenue / Work-in-Progress : CA_URWI · **P&L OFF** · system-only | Asset side of the uncertified-statement holds |
+| **ITRC** Inter-project Transfer Clearing (create) | Ledger Group · Category any BS category · BS **Liabilities → Current Liabilities** · **P&L OFF** · system-only | Carries site-transfer value between the sending GIN and the receiving GRN (0 when received) |
 | SAMD, SNBQ, SUSW, SFWN | **No change** — keep P&L ON (Revenue › Direct Income › Uncertified Sale) | They are the uncertified-sale revenue, each shown on its own line |
 | CRIT Income Tax Paid | **No change** | Income tax is a P&L item in the approved format. If customer TDS is to be tracked as recoverable, use a separate asset CC for it |
 | STIH Stock-in-Hand | **No change — keep it system-only** | Only the system posts to it (see §5.4) |
