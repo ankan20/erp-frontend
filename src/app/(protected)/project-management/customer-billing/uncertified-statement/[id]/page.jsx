@@ -13,6 +13,7 @@ import { getPageAccess }    from "@/helper/getPageAccess";
 import { API_ENDPOINTS }    from "@/config/api.config";
 import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
 import UncertainAllocationForm from "@/components/project-management/customer-billing/uncertain-allocation/UncertainAllocationForm";
+import HoldCertificationPanel from "@/components/project-management/customer-billing/uncertain-allocation/HoldCertificationPanel";
 
 export default function Page() {
   const router = useRouter();
@@ -50,6 +51,9 @@ export default function Page() {
       onDismissApproval={isPendingForMe ? dismiss : undefined}
     >
       <UncertainAllocationForm mode={access.mode} uaId={id} onAfterSubmit={refresh} onUuid={setUuid} />
+
+      {/* Approved statement: certify held work → draft Certified Bill */}
+      <HoldCertificationPanel uaId={id} />
 
       <ApprovalActionModal
         open={openApproval}

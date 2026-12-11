@@ -75,20 +75,40 @@ system account (see §6).
 | Sale Order | none | No — contract value |
 | Claim Bill | none | No — a claim is not accepted work |
 | **Certified Bill** | Dr **UWIP** (unbilled revenue, asset) / Cr revenue CC (row CC, else the sale order rows' revenue CC) — certified value excl. GST | **Yes** |
-| **Uncertified Statement** | Dr **SAMD / SNBQ / SUSW / SFWN** (held amounts, asset) / Cr **USRV** Uncertified Sale (income) — qty × rate per field; over-billing / calculation mistake posts nothing | **Yes** (uncertified work held) |
+| **Uncertified Statement** | Dr **UHLD** (uncertified work held, asset) / Cr **SAMD / SNBQ / SUSW / SFWN** — each hold on its own CC (P&L: Revenue › Uncertified Sale), qty × rate per field; over-billing / calculation mistake posts nothing | **Yes** (uncertified sale) |
+| **Certified Bill raised from a statement's holds** | Dr UWIP / Cr revenue CC **and** Dr hold CC / Cr UHLD (release) | Moves: Uncertified → Certified Sale, total unchanged |
 | **Sale Invoice** | Dr Customer / Cr **UWIP** (rows from a certified bill) or Cr revenue CC (rows with no certified bill) + Cr GST output; discount DSCA; round-off ROFI/ROFE | No — converts unbilled to receivable |
 | Sale Invoice — Proforma | none | No |
 | Receipt (SRB) | Dr Bank / Cr Customer | No — settlement |
 | Credit Note | Dr revenue CC + GST output / Cr Customer | Reduces |
 
-- **UWIP balance = certified but not yet invoiced** (live: SIRO ₹19.25 L).
-- **Hold CCs = amounts held on approved uncertified statements.**
+- **UWIP = certified but not yet invoiced. UHLD = uncertified holds not yet certified.** Both under Asset → Unbilled Revenue / WIP.
+- **SAMD / SNBQ / SUSW / SFWN = uncertified sale held on approved statements**, each shown in P&L under Revenue › Uncertified Sale.
 - A certified-bill line can be in **one active uncertified statement only**
   (enforced on save): a second statement would count its holds twice. To change
-  holds, reback the statement and edit it. When held work is certified later,
-  reback the old statement and clear those holds, otherwise it is revenue twice.
-- Accounting Health checks: UWIP = certified − invoiced; holds = statements;
-  revenue = certified value per project; UWIP/holds not P&L-linked; USRV exists.
+  holds, reback the statement and edit it.
+- **Held work certified later → Hold Certification** (statement page): enter the
+  certified qty per hold → a DRAFT certified bill is created (same item, rate,
+  GST %, CC as the original certified row) → submit / approve → Sale Invoice as
+  usual. Each certified qty is recorded (`uncertified_hold_release`), so a hold
+  cannot be certified twice; a rejected / cancelled bill frees it again. A
+  statement whose holds are certified cannot be edited or sent back until those
+  bills are rejected / cancelled. **Needs migration `c5e1a9d3b7f2`** (one new
+  table) — run `flask db upgrade` once; until then the panel stays hidden.
+- Accounting Health checks: UWIP = certified − invoiced + holds; holds = statements;
+  revenue = certified value per project; UWIP not P&L-linked; holds are P&L income.
+
+### Sales quantity rules (Sale Order → Claim → Certified → Uncertified)
+
+| Rule | Where | Why |
+|---|---|---|
+| Claims are **not** limited by sale-order qty (screen shows the excess) | Claim bill | Executed quantities often exceed BOQ; the client decides at certification |
+| **Certified ≤ claim**, per claim row, across ALL certified bills of the claim (drafts / pending count; rejected / cancelled don't) | Certified bill create / edit, Hold Certification | Otherwise claim − certified goes negative on the Uncertified Statement |
+| A claim cannot be edited below what is already certified on it | Claim bill edit | Same |
+| Certified form defaults each row to **what is left on the claim**, flags rows above it and blocks the save | Certified bill screen | Previously defaulted to the full claim and only tinted it orange |
+| Uncertified Statement difference = **claim − TOTAL certified on the claim** (all approved certified bills; bills raised from holds excluded) | Statement | A claim certified in two bills showed a false difference on each |
+| One active statement per **claim line** | Statement save | Two statements on bills of the same claim would explain it twice |
+| Accounting Health → "No claim line certified beyond its claimed qty" | Health | Lists old over-certified lines to correct |
 
 ### Other
 
@@ -161,8 +181,9 @@ No schema change, no migration, no data written.
 | CC | Change | Why |
 |---|---|---|
 | **DRLC** Service Work Charges | Tick *P&L linked*, P&L group **Direct Expenses → Service Expenses** | Service work cost must reach P&L |
-| UWIP, SAMD, SNBQ, SUSW, SFWN | **Turn OFF "Also in Profit & Loss"**; keep BS group Asset → Current Assets → Unbilled Revenue / Work-in-Progress | They now carry balances (unbilled / held revenue = assets). Linked to Revenue they would cancel the revenue booked against them |
-| **USRV** (create) | Code **USRV**, name *Uncertified Sale*, BS group **Liabilities** (any sub-group — not used), **Also in Profit & Loss ON**, P&L group **Revenue → Direct Income → Uncertified Sale** | Income account credited by uncertified-statement holds. Until it exists, statements post nothing |
+| **UWIP** Unbilled Revenue – WIP | **Turn OFF "Also in Profit & Loss"**; keep BS group Asset → Current Assets → Unbilled Revenue / Work-in-Progress | It is the unbilled-revenue asset; linked to P&L it would cancel the revenue booked against it |
+| **UHLD** Uncertified Work Held (create) | Ledger Group · Category *Uncertified Sale* · BS Asset → Current Assets : CA → Unbilled Revenue / Work-in-Progress : CA_URWI · **P&L OFF** · system-only | Asset side of the uncertified-statement holds |
+| SAMD, SNBQ, SUSW, SFWN | **No change** — keep P&L ON (Revenue › Direct Income › Uncertified Sale) | They are the uncertified-sale revenue, each shown on its own line |
 | CRIT Income Tax Paid | **No change** | Income tax is a P&L item in the approved format. If customer TDS is to be tracked as recoverable, use a separate asset CC for it |
 | STIH Stock-in-Hand | **No change — keep it system-only** | Only the system posts to it (see §5.4) |
 | TEST "XYZ" | Deactivate | Test item / account with live GRN lines |
