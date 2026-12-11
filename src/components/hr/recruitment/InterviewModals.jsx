@@ -14,7 +14,7 @@ export function ScheduleInterviewModal({ candidates, meta, candidate, interview,
     scheduled_date: interview?.scheduled_date || "",
     scheduled_time: interview?.scheduled_time || "",
     round_name: interview?.round_name || "",
-    mode: interview?.mode || "Video Call",
+    mode: interview?.mode || candidate?.interview_mode || "Video Call",
     interviewer: interview?.interviewer || "",
   }));
   const [saving, setSaving] = useState(false);
@@ -49,7 +49,7 @@ export function ScheduleInterviewModal({ candidates, meta, candidate, interview,
       <div className="space-y-3">
         <div>
           <label className={labelCls}>Candidate *</label>
-          <select disabled={editing || !!candidate} value={f.candidate_id} onChange={(e) => set("candidate_id", e.target.value)} className={inputCls}>
+          <select disabled={editing || !!candidate} value={f.candidate_id} onChange={(e) => { const id = e.target.value; const c = candidates.find((x) => String(x.id) === id); setF((p) => ({ ...p, candidate_id: id, mode: c?.interview_mode || p.mode })); }} className={inputCls}>
             <option value="">Select candidate…</option>
             {options.map((c) => <option key={c.id} value={c.id}>{c.name} — {c.job_title} ({c.stage})</option>)}
           </select>
@@ -73,7 +73,7 @@ export function ScheduleInterviewModal({ candidates, meta, candidate, interview,
           <div>
             <label className={labelCls}>Mode</label>
             <select value={f.mode} onChange={(e) => set("mode", e.target.value)} className={inputCls}>
-              <option>Video Call</option><option>In-Person</option><option>Phone</option>
+              {(meta?.interview_modes || ["Video Call", "In-Person", "Phone"]).map((m) => <option key={m}>{m}</option>)}
             </select>
           </div>
         </div>

@@ -9,7 +9,7 @@ import { createdOnText } from "@/lib/createdOn";
 import {
   PIPELINE_STAGES, PARKED_STAGES, CLOSED_STAGES, STAGE_BAR, STAGE_HELP,
   StageBadge, MatchScore, Modal, call, inputCls, labelCls,
-  needsReason, fmtDate, daysSince,
+  needsReason, fmtDate, fmtDateTime, daysSince, nextStage,
 } from "@/components/hr/recruitment/shared";
 import { Btn, Tabs, FigureStrip, Section, GridTable, Notice, Pill, PageLoader, today } from "@/components/hr/common/HrKit";
 import CandidateFormModal from "@/components/hr/recruitment/CandidateFormModal";
@@ -42,6 +42,25 @@ const VIEWS = [
   { key: "all", label: "All", match: () => true },
 ];
 
+/** Latest note against a candidate: reason + remarks of the last move, who and when. */
+function NoteCell({ c }) {
+  const n = c.last_note;
+  const reason = needsReason(c.stage) ? c.status_reason : n?.reason;
+  const remarks = needsReason(c.stage) ? (c.status_remarks || n?.remarks) : n?.remarks;
+  if (!reason && !remarks) return <span className="text-gray-500">No note</span>;
+  return (
+    <div className="max-w-[420px]">
+      {reason && <span className={`font-semibold ${needsReason(c.stage) ? (["On Hold", "Waitlisted"].includes(c.stage) ? "text-[#7a5b00]" : "text-[#9c2b27]") : ""}`}>{reason}{remarks ? ": " : ""}</span>}
+      {remarks && <span className="whitespace-pre-line">{remarks}</span>}
+      {n && (
+        <div className="text-[11px] text-gray-600">
+          {n.from_stage ? `${n.from_stage} → ${n.to_stage}` : n.to_stage}{n.by ? `, by ${n.by}` : ""}{n.at ? `, ${fmtDateTime(n.at)}` : ""}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const notify = (id) => window.dispatchEvent(new CustomEvent("recruitment:candidate-changed", { detail: id }));
 
 /* ═══════════════════════════════════════════════════════════ */
@@ -62,6 +81,8 @@ export default function RecruitmentPage() {
   const [view, setView] = useState("active");
   const [layout, setLayout] = useState("board");
   const [ivFilter, setIvFilter] = useState("Scheduled");
+  const [allView, setAllView] = useState("all");
+  const [allSearch, setAllSearch] = useState("");
 
   /* modals */
   const [jobModal, setJobModal] = useState(null); // {form, id?}
@@ -106,6 +127,17 @@ export default function RecruitmentPage() {
       (!q || [c.name, c.email, c.mobile, c.skills, c.current_company, c.status_reason].filter(Boolean).join(" ").toLowerCase().includes(q))
     );
   }, [candidates, jobFilter, candSearch]);
+
+  // Overview: every candidate with the last note HR wrote against them
+  const overviewScoped = useMemo(() => {
+    const q = allSearch.trim().toLowerCase();
+    return candidates.filter((c) =>
+      (!jobFilter || String(c.job_opening_id) === String(jobFilter)) &&
+      (!q || [c.name, c.mobile, c.email, c.job_title, c.status_reason, c.status_remarks, c.last_note?.reason, c.last_note?.remarks, c.interview_mode]
+        .filter(Boolean).join(" ").toLowerCase().includes(q))
+    );
+  }, [candidates, jobFilter, allSearch]);
+  const allRows = overviewScoped.filter((VIEWS.find((v) => v.key === allView) || VIEWS[VIEWS.length - 1]).match);
 
   const viewDef = VIEWS.find((v) => v.key === view) || VIEWS[0];
   const listed = scoped.filter(viewDef.match);
@@ -288,6 +320,50 @@ export default function RecruitmentPage() {
                     />
                   </Section>
                 </div>
+
+                <Section
+                  title={`All candidates (${allRows.length})`}
+                  right={
+                    <>
+                      <select value={allView} onChange={(e) => setAllView(e.target.value)} className={`${inputCls} !w-44 normal-case font-normal`}>
+                        {VIEWS.map((v) => <option key={v.key} value={v.key}>{v.label} ({overviewScoped.filter(v.match).length})</option>)}
+                      </select>
+                      <input type="text" placeholder="Search name, mobile, note" value={allSearch} onChange={(e) => setAllSearch(e.target.value)} className={`${inputCls} !w-56 normal-case font-normal`} />
+                    </>
+                  }
+                >
+                  <GridTable
+                    empty="No candidates"
+                    rows={allRows}
+                    onRowClick={(c) => setDrawerId(c.id)}
+                    columns={[
+                      { key: "name", header: "Candidate", render: (c) => (
+                        <>
+                          <span className="font-semibold">{c.name}</span> <MatchScore score={c.match_score} />
+                          <div className="text-[11px] text-gray-600">{[c.mobile, c.total_experience].filter(Boolean).join(", ")}</div>
+                        </>
+                      ) },
+                      { key: "job_title", header: "Applied for", render: (c) => c.job_title || "-" },
+                      { key: "stage", header: "Status", width: 170, render: (c) => <StageBadge stage={c.stage} before={c.stage_before_exit} /> },
+                      { key: "interview_mode", header: "Interview mode", width: 110, render: (c) => c.interview_mode || <span className="text-gray-500">-</span> },
+                      { key: "note", header: "Latest note", render: (c) => <NoteCell c={c} /> },
+                      { key: "days", header: "Days in status", width: 95, align: "right", render: (c) => {
+                        const d = daysSince(c.stage_changed_at);
+                        return d === null ? "-" : <span className={d > 7 && !needsReason(c.stage) && c.stage !== "Joined" ? "text-[#9c2b27] font-semibold" : ""}>{d}</span>;
+                      } },
+                      { key: "act", header: "", width: 150, render: (c) => {
+                        const nx = nextStage(c.stage);
+                        if (!nx || needsReason(c.stage) || c.stage === "Offer") return null;
+                        return (
+                          <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+                            <Btn size="sm" onClick={() => askMove(c, nx)}>{nx === "Shortlisted" ? "Shortlist" : `To ${nx}`}</Btn>
+                            <Btn size="sm" kind="danger" onClick={() => askMove(c, "Rejected")}>Reject</Btn>
+                          </div>
+                        );
+                      } },
+                    ]}
+                  />
+                </Section>
               </div>
             )}
 
@@ -535,6 +611,7 @@ export default function RecruitmentPage() {
           candidate={move.candidate}
           toStage={move.stage}
           reasons={meta?.reasons}
+          modes={meta?.interview_modes}
           onClose={() => setMove(null)}
           onDone={(c) => { setMove(null); refresh(c?.id); }}
         />

@@ -13,8 +13,9 @@ import {
  * (Rejected / Withdrawn / Offer Declined) ask for a reason; going back in the
  * pipeline or reopening a closed candidate asks for remarks — same rules as the API.
  */
-export default function MoveStageModal({ candidate, toStage, reasons, onClose, onDone }) {
+export default function MoveStageModal({ candidate, toStage, reasons, modes, onClose, onDone }) {
   const [reason, setReason] = useState("");
+  const [mode, setMode] = useState(candidate.interview_mode || "");
   const [remarks, setRemarks] = useState("");
   const [followUp, setFollowUp] = useState("");
   const [saving, setSaving] = useState(false);
@@ -27,15 +28,19 @@ export default function MoveStageModal({ candidate, toStage, reasons, onClose, o
   const reopening = isClosed(cur) && !needsReason(toStage);
   const remarksRequired = goingBack || reopening || reason === "Other";
   const danger = isClosed(toStage);
+  // clearing screening = decide how they will be interviewed
+  const askMode = toStage === "Shortlisted";
+  const modeList = modes?.length ? modes : ["Phone", "Video Call", "In-Person"];
 
   const save = async () => {
     if (needsReason(toStage) && !reason) return toast.error(`Select the reason for ${toStage}`);
+    if (askMode && !mode) return toast.error("Select the interview mode");
     if (remarksRequired && !remarks.trim()) return toast.error("Remarks are required");
     setSaving(true);
     const r = await call({
       url: `${API_ENDPOINTS.HR.RECRUITMENT.CANDIDATES_UPDATE}${candidate.id}/move`,
       method: "POST",
-      data: { stage: toStage, reason: reason || undefined, remarks, follow_up_date: followUp || undefined },
+      data: { stage: toStage, reason: reason || undefined, remarks, follow_up_date: followUp || undefined, interview_mode: askMode ? mode : undefined },
     });
     setSaving(false);
     if (r?.data) {
@@ -86,6 +91,21 @@ export default function MoveStageModal({ candidate, toStage, reasons, onClose, o
           </div>
         )}
 
+        {askMode && (
+          <div>
+            <label className={labelCls}>Interview mode *</label>
+            <div className="flex gap-2">
+              {modeList.map((m) => (
+                <label key={m} className={`flex-1 flex items-center gap-2 text-sm px-3 py-2 rounded-sm border cursor-pointer ${mode === m ? "border-[#4d8ea3] bg-[#eef5fb]" : "border-[#c8c8c8] hover:bg-[#f7f7f7]"}`}>
+                  <input type="radio" name="iv-mode" checked={mode === m} onChange={() => setMode(m)} />
+                  {m}
+                </label>
+              ))}
+            </div>
+            <p className="text-[11px] text-gray-600 mt-1">Used as the default when the interview is scheduled.</p>
+          </div>
+        )}
+
         {isParked(toStage) && (
           <div>
             <label className={labelCls}>Follow up on</label>
@@ -100,7 +120,7 @@ export default function MoveStageModal({ candidate, toStage, reasons, onClose, o
             {goingBack && <span className="text-orange-600"> — moving back from {cur}</span>}
             {reopening && <span className="text-orange-600"> — reopening a {cur.toLowerCase()} candidate</span>}
           </label>
-          <textarea rows={3} value={remarks} onChange={(e) => setRemarks(e.target.value)} className={`${inputCls} resize-none`} placeholder="What happened / what was discussed" />
+          <textarea rows={3} value={remarks} onChange={(e) => setRemarks(e.target.value)} className={`${inputCls} resize-none`} placeholder={askMode ? "Screening notes: why shortlisted, anything to check in the interview" : "What happened / what was discussed"} />
         </div>
 
         {toStage === "Joined" && (
