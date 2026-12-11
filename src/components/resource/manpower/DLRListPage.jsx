@@ -9,11 +9,12 @@ import BulkWorkflowTable from "@/components/common/BulkWorkflowTable";
 import SearchSection from "@/components/common/SearchSection";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
+import { formatPickDate } from "@/lib/copyRecord";
 
 const columns = [
   { header: "Sl. No",        accessor: "sl" },
   { header: "DLR No",        accessor: "dlrNo" },
-  { header: "DLR Date",      accessor: "dlrDate" },
+  { header: "DLR Date",      accessor: "dlrDateDisplay" },
   { header: "Supplier Name", accessor: "supplierDisplay" },
   { header: "Report By",     accessor: "reportBy" },
   { header: "Status",        accessor: "status" },
@@ -34,6 +35,7 @@ export default function DLRListPage({ canAdd = false, canApprove = false }) {
           createdTs: w.createdTs,
           ...w,
           sl:             i + 1,
+          dlrDateDisplay: formatPickDate(w.dlrDate) || "—",
           supplierDisplay: w.supplierName
             ? `${w.supplierName} (${w.supplierCode || ""})`
             : (w.vendorName || "—"),
