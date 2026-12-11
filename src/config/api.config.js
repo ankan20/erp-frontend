@@ -413,6 +413,7 @@ export const API_ENDPOINTS = {
         MY_APPROVAL_STATUS: "/resource/dlr/my-approval-status",
         SUMMARY:            "/resource/dlr/summary",
         LABOUR_BY_SUPPLIER: "/resource/dlr/labour-by-supplier",
+        LABOUR_SHEET_MATCH: "/resource/dlr/labour-sheet-match",
         VENDOR_ORDERS:      "/resource/dlr/pw-orders-by-supplier",
         REPORT:             "/resource/dlr/report",
       },

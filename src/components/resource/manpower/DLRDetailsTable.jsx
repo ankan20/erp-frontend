@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Users, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FileUp, Loader2, Users, X } from "lucide-react";
+import { toast } from "sonner";
 import { useColumnResize } from "@/hooks/useColumnResize";
+import { apiRequest } from "@/lib/apiClient";
+import { API_ENDPOINTS } from "@/config/api.config";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -63,10 +66,13 @@ const DEFAULT_FIELDS = { startTime: "09:00", finishTime: "17:00", lunchHour: 1, 
 
 // ── Mass Entry / Mass Change Modal ────────────────────────────────────────────
 
-function MassModal({ open, onClose, mode, labourList, alreadyInTableIds, checkedRows, onSave }) {
+function MassModal({ open, onClose, mode, labourList, alreadyInTableIds, checkedRows, onSave, supplierId }) {
   const { tableRef } = useColumnResize();
   const [fields,   setFields]   = useState(DEFAULT_FIELDS);
   const [selected, setSelected] = useState([]);
+  const [sheet,    setSheet]    = useState(null);   // result of the uploaded labour sheet
+  const [reading,  setReading]  = useState(false);
+  const fileRef = useRef(null);
 
   // Workers shown in modal
   const available = useMemo(() => {
@@ -93,6 +99,7 @@ function MassModal({ open, onClose, mode, labourList, alreadyInTableIds, checked
     }
     // Pre-select all available
     setSelected(available.map((l) => l.manId));
+    setSheet(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -106,6 +113,32 @@ function MassModal({ open, onClose, mode, labourList, alreadyInTableIds, checked
   const toggleAll = () => setSelected(allSelected ? [] : available.map((l) => l.manId));
   const toggleOne = (manId) =>
     setSelected((p) => (p.includes(manId) ? p.filter((x) => x !== manId) : [...p, manId]));
+
+  // Upload a labour sheet (PDF / photo): tick only the workers named in it.
+  const handleSheet = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !supplierId) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    setReading(true);
+    try {
+      const res = await apiRequest({
+        url: `${API_ENDPOINTS.RESOURCE.MANPOWER.DLR.LABOUR_SHEET_MATCH}/${supplierId}`,
+        method: "POST",
+        data: fd,
+      });
+      const d = res?.data || {};
+      const ids = new Set((d.matched || []).map((m) => m.manId));
+      setSelected(available.filter((l) => ids.has(l.manId)).map((l) => l.manId));
+      setSheet({ ...d, ids, fileName: file.name });
+      if (d.warning) toast.warning(d.warning);
+    } catch (err) {
+      toast.error(err?.message || "Could not read the labour sheet");
+    } finally {
+      setReading(false);
+    }
+  };
 
   const handleSave = () => {
     const timeData = {
@@ -211,13 +244,42 @@ function MassModal({ open, onClose, mode, labourList, alreadyInTableIds, checked
                 ({selected.length} of {available.length})
               </span>
             </span>
-            {available.length > 0 && (
-              <button type="button" onClick={toggleAll}
-                className="text-[11px] text-blue-600 hover:underline select-none">
-                {allSelected ? "Deselect All" : "Select All"}
-              </button>
-            )}
+            <div className="flex items-center gap-3">
+              {mode === "entry" && available.length > 0 && supplierId && (
+                <>
+                  <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png,.webp"
+                    className="hidden" onChange={handleSheet} />
+                  <button type="button" onClick={() => fileRef.current?.click()} disabled={reading}
+                    className="inline-flex items-center gap-1 h-[24px] px-2 text-[11px] border border-blue-300 text-blue-700 rounded-sm bg-white hover:bg-blue-50 disabled:opacity-50">
+                    {reading ? <Loader2 className="w-3 h-3 animate-spin" /> : <FileUp className="w-3 h-3" />}
+                    {reading ? "Reading…" : "Upload Labour Sheet"}
+                  </button>
+                </>
+              )}
+              {available.length > 0 && (
+                <button type="button" onClick={toggleAll}
+                  className="text-[11px] text-blue-600 hover:underline select-none">
+                  {allSelected ? "Deselect All" : "Select All"}
+                </button>
+              )}
+            </div>
           </div>
+
+          {sheet && (
+            <div className="mb-2 shrink-0 rounded border border-gray-200 bg-gray-50 px-3 py-2 text-[12px]">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span className="text-gray-500 truncate max-w-[220px]" title={sheet.fileName}>{sheet.fileName}</span>
+                <span>Names in sheet: <b>{sheet.totalNames ?? 0}</b></span>
+                <span className="text-green-700">Matched: <b>{sheet.matchedCount ?? 0}</b></span>
+                <span className="text-red-600">Not matched: <b>{sheet.unmatchedCount ?? 0}</b></span>
+              </div>
+              {sheet.unmatched?.length > 0 && (
+                <div className="mt-1 text-red-600">
+                  Not matched: {sheet.unmatched.join(", ")}
+                </div>
+              )}
+            </div>
+          )}
 
           {available.length === 0 ? (
             <div className="flex items-center justify-center flex-1 text-[12px] text-gray-400 border border-dashed border-gray-300 rounded py-8">
@@ -261,7 +323,12 @@ function MassModal({ open, onClose, mode, labourList, alreadyInTableIds, checked
                             {l.manId}
                           </span>
                         </td>
-                        <td className="border-b border-gray-100 px-2 py-1.5 font-medium">{l.fullName}</td>
+                        <td className="border-b border-gray-100 px-2 py-1.5 font-medium">
+                          {l.fullName}
+                          {sheet?.ids?.has(l.manId) && (
+                            <span className="ml-2 rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-semibold text-green-700">In sheet</span>
+                          )}
+                        </td>
                         <td className="border-b border-gray-100 px-2 py-1.5 text-gray-500">{l.category}</td>
                       </tr>
                     );
@@ -306,6 +373,7 @@ export default function DLRDetailsTable({
   onItemsChange,
   disabled      = false,
   labourList    = [],
+  supplierId,
 }) {
   const [massOpen, setMassOpen] = useState(false);
 
@@ -376,6 +444,7 @@ export default function DLRDetailsTable({
         alreadyInTableIds={selectedManIds}
         checkedRows={checkedRows}
         onSave={handleMassave}
+        supplierId={supplierId}
       />
 
       <div className="w-full min-w-0">
