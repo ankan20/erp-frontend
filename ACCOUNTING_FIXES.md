@@ -132,8 +132,8 @@ out, weighted average) and counts it — standard periodic inventory:
 | Report | Treatment |
 |---|---|
 | Central P&L | Group **Changes in Inventory (Stock)**: + Opening Stock (day before From date) − Closing Stock (To date). Click a row → item-wise list |
-| Central Balance Sheet | **Closing Stock — material at site** under the stock / current-assets group; the same amount is in the Profit & Loss A/c (b/f and current split) — balances |
-| report/balance-sheet | Closing stock / WIP (CACS) line + Reserves & surplus |
+| Central Balance Sheet | Shown on **STIH — Stock in Hand** (current assets); click it → item / location-wise list. The same amount is in the Profit & Loss A/c (b/f and current split) — balances. Nothing is posted to STIH; its ledger stays 0 |
+| report/balance-sheet | STIH line under Closing stock / WIP (CACS) + Reserves & surplus |
 | report/pnl | **Actual** for material rows = received + opening − closing (consumed); **Stock** column = closing stock |
 | Accounting Health | Closing stock item list; warns if STIH ≠ 0 |
 
