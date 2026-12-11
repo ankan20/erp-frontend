@@ -185,7 +185,8 @@ export default function StockReportPage() {
                 <span className="font-semibold text-[#2c6e80]">1. Stock Ledger (WAC)</span> — The financially accurate stock position using the{" "}
                 <span className="font-semibold">Weighted Average Cost (WAC)</span> method. Each material is tracked per storage location.
                 WAC Rate = Total Stock Value / Total Stock Quantity, recalculated on every GRN receipt.
-                This is the valuation used in Balance Sheet and Closing Stock reports. <em>Similar to SAP MM — MB5B / MR21.</em>
+                This is exactly the <span className="font-semibold">Closing Stock</span> shown in the Balance Sheet (and deducted from material cost in the P&amp;L) for the same project and date.
+                Fixed-asset items (tools, plant &amp; machinery, electrical) are not stock — they are fixed assets, see P&amp;M Inventory. <em>Similar to SAP MM — MB5B / MR21.</em>
               </div>
               <div>
                 <span className="font-semibold text-[#2c6e80]">2. Closing Stock</span> — Period-end snapshot of stock values taken from the Stock Ledger.
