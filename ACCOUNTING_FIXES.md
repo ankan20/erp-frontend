@@ -58,14 +58,15 @@ project site to be used there, and sites do not record every issue (1 GIN for 47
 GRNs). Charging the project when material arrives gives a true project cost;
 GRNC holds the provision for goods received but not yet billed, and the bill
 clears it — so expense is never missed and never doubled.
-Unused material at a period end is brought back by a **closing-stock journal**
-(see §5). The perpetual model is still available
+Material still at site is brought back as **Closing Stock** by the reports
+(valued from the stock ledger — see §2b); nothing is posted. The perpetual model is still available
 (`perpetual_inventory_config.MATERIAL_COSTING = "on_issue"`) for stores that
 record every issue on a GIN.
 
 **Example — ₹10 L bought, ₹5 L used:** GRN Dr DRMC 10 L / Cr GRNC 10 L → PB
-Dr GRNC 10 L / Cr Vendor → closing stock Dr STIH 5 L / Cr DRMC 5 L.
-P&L material = 5 L, BS stock = 5 L, GRNC = 0, Vendor = 10 L (+GST).
+Dr GRNC 10 L / Cr Vendor; GIN issues 5 L → stock ledger 5 L on hand.
+P&L: DRMC 10 L − Closing Stock 5 L = 5 L consumed; BS: Closing Stock 5 L,
+GRNC 0, Vendor 10 L (+GST).
 
 **Services** are expensed by the bill. Services received but not yet billed are
 listed (memo) on *Accounting Health → Purchase pipeline → services_unbilled*;
@@ -121,6 +122,28 @@ payment Dr staff / Cr Bank. Journal / Contra unchanged. Every voucher must
 balance; differences up to ₹1 become ROFE/ROFI (now with the CC id).
 
 ---
+
+## 2b. Closing stock (material at site)
+
+GRN charges material to cost when it arrives, so stock still at site is in no
+ledger account. Every report values it from the **stock ledger** (GRN in − GIN
+out, weighted average) and counts it — standard periodic inventory:
+
+| Report | Treatment |
+|---|---|
+| Central P&L | Group **Changes in Inventory (Stock)**: + Opening Stock (day before From date) − Closing Stock (To date). Click a row → item-wise list |
+| Central Balance Sheet | Shown on **STIH — Stock in Hand** (current assets); click it → item / location-wise list. The same amount is in the Profit & Loss A/c (b/f and current split) — balances. Nothing is posted to STIH; its ledger stays 0 |
+| report/balance-sheet | STIH line under Closing stock / WIP (CACS) + Reserves & surplus |
+| report/pnl | **Actual** for material rows = received + opening − closing (consumed); **Stock** column = closing stock |
+| Accounting Health | Closing stock item list; warns if STIH ≠ 0 |
+
+Only items whose cost CC is a P&L CC are counted (an item charged to a Balance
+Sheet / fixed-asset CC is already an asset). Trial Balance is unchanged — it
+lists postings only. Code: `accounting/closing_stock.py`.
+
+**GRN Clearing (GRNC)** = goods received, bill not yet booked (a liability).
+GRN Cr GRNC, the Purchase Bill Dr GRNC, a return before billing Dr GRNC — so it
+equals unbilled receipts and never holds stock.
 
 ## 2a. Double-count guards
 
@@ -212,13 +235,9 @@ No schema change, no migration, no data written.
 3. *Central Accounting → Historical Posting* → Dry run → Post.
 4. Open *Accounting Health*: all integrity checks green; GRNC = unbilled GRNs; revenue = invoiced per project.
 
-### 5.4 Period-end closing stock (cost-on-receipt model)
-STIH stays system-only, so it is not available in manual journals. Until a
-dedicated *Closing Stock* entry screen is added (system posting Dr STIH /
-Cr material CCs at the period end, auto-reversed next day), material is fully
-costed at receipt — the P&L shows all material received at site as project
-cost, and *Accounting Health → Stock* shows what the stock ledger says is still
-un-issued.
+### 5.4 Closing stock
+Automatic — see §2b. Keep GINs up to date (consumption, returns, transfers):
+the closing stock is only as right as the stock ledger. STIH stays 0.
 
 ---
 
