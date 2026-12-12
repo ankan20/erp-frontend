@@ -21,8 +21,19 @@ function findScope(root) {
 // Marks every occurrence of `term` in the list's table cells using the CSS
 // Custom Highlight API — nothing is added to the DOM, so React keeps full
 // control of the rows. Browsers without the API simply show no highlight.
+// The ::highlight() rule is injected at runtime: the CSS build pipeline
+// drops ::highlight() from globals.css, so it never reached the browser.
+function ensureHighlightStyle() {
+  if (typeof document === "undefined" || document.getElementById("list-search-highlight-style")) return;
+  const style = document.createElement("style");
+  style.id = "list-search-highlight-style";
+  style.textContent = `::highlight(${HIGHLIGHT_NAME}) { background-color: #fde68a; color: inherit; }`;
+  document.head.appendChild(style);
+}
+
 function paintHighlights(scope, term) {
   if (typeof CSS === "undefined" || !CSS.highlights || typeof Highlight === "undefined") return;
+  ensureHighlightStyle();
   CSS.highlights.delete(HIGHLIGHT_NAME);
   const needle = (term || "").trim().toLowerCase();
   if (!scope || !needle) return;
@@ -65,11 +76,11 @@ export default function SearchSection({
 
   const rootRef = useRef(null);
   const timerRef = useRef(null);
-  const [applied, setApplied] = useState(saved?.search ?? "");   // term the list is showing
+  const [applied, setApplied] = useState((saved?.search ?? "").trim());   // term the list is showing
 
   // Restore filter on mount so parent list reruns with saved values
   useEffect(() => {
-    if (saved) onSearch({ search: saved.search ?? "", from: saved.from ?? "", to: saved.to ?? "" });
+    if (saved) onSearch({ search: (saved.search ?? "").trim(), from: saved.from ?? "", to: saved.to ?? "" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -79,8 +90,10 @@ export default function SearchSection({
   const run = (s, f, t) => {
     clearTimeout(timerRef.current);
     persist(s, f, t);
-    setApplied(s);
-    onSearch({ search: s, from: f, to: t });
+    // leading / trailing spaces are never part of the search
+    const term = (s ?? "").trim();
+    setApplied(term);
+    onSearch({ search: term, from: f, to: t });
   };
   const runLater = (s, f, t) => {
     clearTimeout(timerRef.current);
@@ -91,16 +104,18 @@ export default function SearchSection({
 
   // Highlight the applied term in the list, and again whenever its rows change
   useEffect(() => {
-    const scope = findScope(rootRef.current);
     let frame = 0;
+    // the list may appear only after loading (or be swapped for a loader
+    // while a search runs), so its container is looked up on every repaint
     const repaint = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => paintHighlights(scope, applied));
+      frame = requestAnimationFrame(() => paintHighlights(findScope(rootRef.current), applied));
     };
     repaint();
-    if (!scope || !applied.trim()) return () => cancelAnimationFrame(frame);
+    if (!applied.trim()) return () => cancelAnimationFrame(frame);
+    const watch = rootRef.current?.closest(".h-full") || document.body;
     const observer = new MutationObserver(repaint);
-    observer.observe(scope, { childList: true, subtree: true, characterData: true });
+    observer.observe(watch, { childList: true, subtree: true, characterData: true });
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
