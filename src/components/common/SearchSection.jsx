@@ -1,10 +1,46 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
 import NavigationButton from "./NavigationButton";
 import Image from "next/image";
+
+const LIVE_DELAY = 350;          // ms after the last keystroke
+const HIGHLIGHT_NAME = "list-search";
+
+// Container holding this page's list: the nearest ancestor with a table body
+function findScope(root) {
+  let el = root?.parentElement;
+  for (let i = 0; el && i < 5; i++, el = el.parentElement) {
+    if (el.querySelector("tbody")) return el;
+  }
+  return root?.parentElement || null;
+}
+
+// Marks every occurrence of `term` in the list's table cells using the CSS
+// Custom Highlight API — nothing is added to the DOM, so React keeps full
+// control of the rows. Browsers without the API simply show no highlight.
+function paintHighlights(scope, term) {
+  if (typeof CSS === "undefined" || !CSS.highlights || typeof Highlight === "undefined") return;
+  CSS.highlights.delete(HIGHLIGHT_NAME);
+  const needle = (term || "").trim().toLowerCase();
+  if (!scope || !needle) return;
+  const ranges = [];
+  scope.querySelectorAll("tbody").forEach((tbody) => {
+    const walker = document.createTreeWalker(tbody, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.nodeValue.toLowerCase();
+      for (let i = text.indexOf(needle); i !== -1; i = text.indexOf(needle, i + needle.length)) {
+        const r = new Range();
+        r.setStart(node, i);
+        r.setEnd(node, i + needle.length);
+        ranges.push(r);
+      }
+    }
+  });
+  if (ranges.length) CSS.highlights.set(HIGHLIGHT_NAME, new Highlight(...ranges));
+}
 
 function readSession(key) {
   try { return JSON.parse(sessionStorage.getItem(key) || "null"); } catch { return null; }
@@ -27,6 +63,10 @@ export default function SearchSection({
   const [from,   setFrom]   = useState(saved?.from   ?? "");
   const [to,     setTo]     = useState(saved?.to     ?? "");
 
+  const rootRef = useRef(null);
+  const timerRef = useRef(null);
+  const [applied, setApplied] = useState(saved?.search ?? "");   // term the list is showing
+
   // Restore filter on mount so parent list reruns with saved values
   useEffect(() => {
     if (saved) onSearch({ search: saved.search ?? "", from: saved.from ?? "", to: saved.to ?? "" });
@@ -34,6 +74,39 @@ export default function SearchSection({
   }, []);
 
   const persist = (s, f, t) => writeSession(key, { search: s, from: f, to: t });
+
+  // Run the search now (Enter, icon, dates) or after typing pauses (live)
+  const run = (s, f, t) => {
+    clearTimeout(timerRef.current);
+    persist(s, f, t);
+    setApplied(s);
+    onSearch({ search: s, from: f, to: t });
+  };
+  const runLater = (s, f, t) => {
+    clearTimeout(timerRef.current);
+    persist(s, f, t);
+    timerRef.current = setTimeout(() => run(s, f, t), LIVE_DELAY);
+  };
+  useEffect(() => () => clearTimeout(timerRef.current), []);
+
+  // Highlight the applied term in the list, and again whenever its rows change
+  useEffect(() => {
+    const scope = findScope(rootRef.current);
+    let frame = 0;
+    const repaint = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => paintHighlights(scope, applied));
+    };
+    repaint();
+    if (!scope || !applied.trim()) return () => cancelAnimationFrame(frame);
+    const observer = new MutationObserver(repaint);
+    observer.observe(scope, { childList: true, subtree: true, characterData: true });
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      if (typeof CSS !== "undefined" && CSS.highlights) CSS.highlights.delete(HIGHLIGHT_NAME);
+    };
+  }, [applied]);
 
   const hasAnyValue = search || from || to;
 
@@ -43,13 +116,15 @@ export default function SearchSection({
   );
 
   const handleClear = () => {
+    clearTimeout(timerRef.current);
     setSearch(""); setFrom(""); setTo("");
+    setApplied("");
     writeSession(key, null);
     onSearch({ search: "", from: "", to: "" });
   };
 
   return (
-    <div className="mb-3 border-b pb-2">
+    <div ref={rootRef} className="mb-3 border-b pb-2">
       <div className="flex flex-wrap items-start gap-3">
 
         {/* LEFT BLOCK */}
@@ -60,14 +135,30 @@ export default function SearchSection({
             <div className="px-3.5 py-0.5 bg-[#7fc3d4] border border-[#5aafc2] text-[14px] leading-5 rounded-sm whitespace-nowrap">
               Contain Search
             </div>
-            <input
-              value={search}
-              onChange={(e) => { setSearch(e.target.value); persist(e.target.value, from, to); }}
-              onKeyDown={(e) => { if (e.key === "Enter") { persist(search, from, to); onSearch({ search, from, to }); } }}
-              data-shortcut-focus="search"
-              title="Shortcut: /"
-              className="h-6.5 w-65 sm:w-71 border border-[#8f8f8f] px-2 text-sm outline-none rounded-sm"
-            />
+            <div className="relative">
+              <input
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); runLater(e.target.value, from, to); }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") run(search, from, to);
+                  else if (e.key === "Escape" && search) { setSearch(""); run("", from, to); }
+                }}
+                data-shortcut-focus="search"
+                title="Searches as you type · Enter: now · Esc: clear · Shortcut: /"
+                placeholder="Type to search…"
+                className="h-6.5 w-65 sm:w-71 border border-[#8f8f8f] pl-2 pr-6 text-sm outline-none rounded-sm focus:border-[#5aafc2]"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => { setSearch(""); run("", from, to); }}
+                  title="Clear search (Esc)"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
           </div>
 
           {/* ROW 2 — date range */}
@@ -80,7 +171,7 @@ export default function SearchSection({
                 <input
                   type="date"
                   value={from}
-                  onChange={(e) => { setFrom(e.target.value); persist(search, e.target.value, to); }}
+                  onChange={(e) => { setFrom(e.target.value); run(search, e.target.value, to); }}
                   className="h-6.5 w-35 border border-[#8f8f8f] px-2 text-sm rounded-sm"
                 />
               </div>
@@ -91,7 +182,7 @@ export default function SearchSection({
                 <input
                   type="date"
                   value={to}
-                  onChange={(e) => { setTo(e.target.value); persist(search, from, e.target.value); }}
+                  onChange={(e) => { setTo(e.target.value); run(search, from, e.target.value); }}
                   className="h-6.5 w-35 border border-[#8f8f8f] px-2 text-sm rounded-sm"
                 />
               </div>
@@ -101,7 +192,7 @@ export default function SearchSection({
 
         {/* Search icon button */}
         <button
-          onClick={() => { persist(search, from, to); onSearch({ search, from, to }); }}
+          onClick={() => run(search, from, to)}
           className={`cursor-pointer ml-2 shrink-0 ${showDateRange ? "mt-2" : ""}`}
         >
           <Image
