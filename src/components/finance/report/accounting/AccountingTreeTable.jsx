@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useCallback } from "react";
+import RowHint from "./RowHint";
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileSearch } from "lucide-react";
 import { isSearchHit, forcedOpenIds, isRowVisible, hitProps } from "./reportSearch";
 import { formatAmount } from "@/helper/numberFormatter";
@@ -32,6 +33,7 @@ function flattenTree(groups, onReconcile) {
       credit: acc.credit,
       net: acc.displayBalance != null ? acc.displayBalance : acc.net,
       plLinked: acc.plLinked,
+      hint: acc._hint,
       _informational: acc._informational,
       onReconcile: (onReconcile && !acc._informational) ? () => onReconcile(acc._reconType || reconType, reconId, `${acc.ccCode} - ${acc.ccName}`) : null,
     });
@@ -68,6 +70,7 @@ function flattenTree(groups, onReconcile) {
       orderLabel: groupLabel,
       total: grp.total,
       groupId: grp.groupId,
+      hint: grp.hint,
     });
     const grpAncestors = [grpId];
     (grp.subGroups || []).forEach((sg, si) => addSubGroup(sg, 1, grpAncestors, [groupLabel, si + 1]));
@@ -261,6 +264,7 @@ export default function AccountingTreeTable({
                     )}
                     <span className={isGroupish ? "font-semibold text-[#1f2937]" : "text-[#374151]"}>
                       {row.label}
+                      <RowHint text={row.hint} />
                       {row.plLinked && (
                         <span className="ml-1 text-[9px] px-1 py-0 bg-[#ede9fe] text-[#6d28d9] rounded-sm font-medium">PL</span>
                       )}

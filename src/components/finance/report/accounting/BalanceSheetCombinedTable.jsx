@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useCallback } from "react";
+import RowHint from "./RowHint";
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileSearch } from "lucide-react";
 import { formatAmount } from "@/helper/numberFormatter";
 import { isSearchHit, forcedOpenIds, isRowVisible, hitProps } from "./reportSearch";
@@ -47,6 +48,7 @@ function flattenSection(groups, prefix, onReconcile) {
       orderLabel: [...labelParts, ai + 1].join("."),
       net: acc.displayBalance != null ? acc.displayBalance : acc.net,
       plLinked: acc.plLinked,
+      hint: acc._hint,
       onReconcile: onReconcile && !acc._informational
         ? () => onReconcile(acc._reconType || (isBankCash ? "BankCash" : "CC"), isBankCash ? acc._bankCashId : acc.ccId, `${acc.ccCode} - ${acc.ccName}`)
         : null,
@@ -71,7 +73,7 @@ function flattenSection(groups, prefix, onReconcile) {
     const id = `${prefix}_grp_${grp.groupId}`;
     const groupLabel = toAlpha(gi);
     groupIds.push(id);
-    rows.push({ id, type: "group", depth: 0, ancestors: [], label: grp.groupName, orderLabel: groupLabel, total: grp.total });
+    rows.push({ id, type: "group", depth: 0, ancestors: [], label: grp.groupName, orderLabel: groupLabel, total: grp.total, hint: grp.hint });
     const kids = [id];
     (grp.subGroups || []).forEach((sg, si) => addSubGroup(sg, 1, kids, [groupLabel, si + 1]));
     (grp.accounts || []).forEach((acc, ai) => addAccount(acc, 1, kids, [groupLabel], ai));
@@ -257,6 +259,7 @@ export default function BalanceSheetCombinedTable({
               )}
               <span className={isGroupish ? "font-semibold text-[#1f2937]" : "text-[#374151]"}>
                 {row.label}
+                <RowHint text={row.hint} />
                 {row.plLinked && (
                   <span className="ml-1 text-[9px] px-1 py-0 bg-[#ede9fe] text-[#6d28d9] rounded-sm font-medium">PL</span>
                 )}

@@ -31,6 +31,7 @@
  */
 
 import { useMemo, useState, useCallback } from "react";
+import RowHint from "./RowHint";
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileSearch } from "lucide-react";
 import { formatAmount } from "@/helper/numberFormatter";
 import { useResizableTable } from "@/hooks/useResizableTable";
@@ -53,7 +54,8 @@ function flatten(groups, prefix, income) {
   const pushAcc = (a, depth, ancestors, parent) =>
     rows.push({
       type: "acc", id: `${prefix}_a_${a.ccId}_${parent}`, depth, ancestors,
-      code: a.ccCode, label: a.ccName, ccId: a.ccId, vals: add(zero(), a), income,
+      code: a.ccCode, label: a.ccName, ccId: a.ccId, vals: add(zero(), a), income, hint: a._hint,
+      reconType: a._reconType,       // e.g. STOCK rows reconcile to their item list
     });
   const walkSg = (sg, depth, ancestors) => {
     const id = `${prefix}_sg_${sg.subGroupId}`;
@@ -73,7 +75,7 @@ function flatten(groups, prefix, income) {
     let tot = zero();
     (g.subGroups || []).forEach((sg) => { tot = add(tot, walkSg(sg, 1, [id])); });
     (g.accounts || []).forEach((a) => { pushAcc(a, 1, [id], id); tot = add(tot, a); });
-    rows[idx] = { type: "grp", id, depth: 0, ancestors: [], code: "", label: g.groupName, vals: tot, income, top: true };
+    rows[idx] = { type: "grp", id, depth: 0, ancestors: [], code: "", label: g.groupName, vals: tot, income, top: true, hint: g.hint };
     section = add(section, tot);
   });
   return { rows, section };
@@ -218,7 +220,8 @@ export default function ProfitLossBudgetTable({ incomeGroups, expenseGroups, ana
         )}
       </div>
       {/* own scroll box: header pinned on top, result row pinned at the bottom */}
-      <div className="border border-[#d1d5db] overflow-auto max-h-[calc(100vh-260px)] min-h-[320px]">
+      {/* shrinks to the rows when there are few (no empty band under the result row) */}
+      <div className="border border-[#d1d5db] overflow-auto max-h-[calc(100vh-260px)]">
         <table ref={tableRef} className="w-full text-[12px] border-collapse min-w-[1250px]">
           <thead className="sticky top-0 z-20 shadow-[0_1px_0_#1f2d3d]">
             <tr className="bg-[#1f2d3d] text-white text-[11px]">
@@ -270,6 +273,7 @@ export default function ProfitLossBudgetTable({ incomeGroups, expenseGroups, ana
                         <span className="inline-flex items-center gap-1">
                           {collapsed.has(r.id) ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
                           {r.label}
+                          <RowHint text={r.hint} />
                         </span>
                       </td>
                       {cells(r.vals, r.top, r.income)}
@@ -282,8 +286,9 @@ export default function ProfitLossBudgetTable({ incomeGroups, expenseGroups, ana
                     <td className="px-2 py-[4px] text-[#1f2937]">
                       <span className="inline-flex items-center gap-1">
                         {r.label}
+                        <RowHint text={r.hint} />
                         {onReconcile && (
-                          <button type="button" title="Reconcile" onClick={() => onReconcile("CC", r.ccId, `${r.code} - ${r.label}`)}
+                          <button type="button" title="Reconcile" onClick={() => onReconcile(r.reconType || "CC", r.ccId, `${r.code} - ${r.label}`)}
                                   className="text-[#94a3b8] hover:text-[#1c3a5e]">
                             <FileSearch size={12} />
                           </button>
