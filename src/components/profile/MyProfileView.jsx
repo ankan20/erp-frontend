@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   User, Camera, Briefcase, Phone, Mail, MapPin, Calendar, Users, FolderKanban, HeartPulse, Loader2, Lightbulb,
+  FolderOpen, LogOut,
 } from "lucide-react";
+import { toast } from "sonner";
 import AuthImage from "@/components/common/AuthImage";
 import DriveConnectCard from "@/components/edox-drive/DriveConnectCard";
 import ProfilePictureUploadModal from "@/components/common/ProfilePictureUploadModal";
@@ -15,9 +17,15 @@ import ScoreCard, { GradePill } from "@/components/hr/performance/ScoreCard";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { userFileUrl } from "@/lib/userFiles";
-import { getCookie } from "@/lib/cookies";
+import { getCookie, clearAuthCookies } from "@/lib/cookies";
+import { clearLocalStorage } from "@/lib/localStorage";
+import { sidebarConfig } from "@/config/sidebar.config";
+import { getFirstAllowedPage } from "@/helper/getFirstAllowedPage";
+import { isPathAllowed } from "@/lib/projectSelect";
+import ProjectSelectPopup from "@/components/common/ProjectSelectPopup";
+import TaskClockGuard from "@/components/mis/TaskClockGuard";
 import { followupApi } from "@/lib/misFollowups";
-import { TASKS_CHANGED, fmtDate } from "@/lib/misTasks";
+import { TASKS_CHANGED, fmtDate, misTaskApi } from "@/lib/misTasks";
 import { GuideHelpButton, GuideTour } from "@/components/mis/guide/Guide";
 
 const TABS = [
@@ -53,12 +61,73 @@ function Info({ icon: Icon, label, value }) {
   );
 }
 
-function Card({ title, children }) {
+const NAVY = "#0c3472";
+
+function Card({ title, right, children, bodyClass = "p-4" }) {
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-4">
-      <h3 className="text-sm font-semibold text-gray-800 mb-2">{title}</h3>
-      {children}
+    <div className="bg-white rounded-md border border-[#d5dde8] shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <div className="px-4 py-2 border-b border-[#d5dde8] bg-[#f3f6fa] flex items-center justify-between gap-2 rounded-t-md">
+        <h3 className="text-[13px] font-semibold text-[#0c3472] uppercase tracking-wide">{title}</h3>
+        {right}
+      </div>
+      <div className={bodyClass}>{children}</div>
     </div>
+  );
+}
+
+const tone = (v) => (v == null ? "text-gray-400" : v >= 85 ? "text-emerald-700" : v >= 50 ? "text-amber-700" : "text-red-700");
+const fmtNum = (v, unit = "") => (v == null ? "—" : `${Math.round(v)}${unit}`);
+
+/** My work right now (all projects) + this month's task scores, incl. overtime. */
+function WorkSummary({ onOpenTasks }) {
+  const [stats, setStats] = useState(null);
+  const load = useCallback(() => {
+    misTaskApi.stats({ scope: "my_all" }).then((r) => setStats(r?.data || null)).catch(() => {});
+  }, []);
+  useEffect(() => {
+    load();
+    window.addEventListener(TASKS_CHANGED, load);
+    return () => window.removeEventListener(TASKS_CHANGED, load);
+  }, [load]);
+
+  const sc = stats?.scores || {};
+  const tiles = [
+    ["Open tasks", stats?.open, "text-gray-900"],
+    ["In progress", stats?.byStatus?.["In Progress"], "text-blue-700"],
+    ["Overdue", stats?.overdue, stats?.overdue ? "text-red-600" : "text-gray-900"],
+    ["Due today", stats?.dueToday, stats?.dueToday ? "text-amber-700" : "text-gray-900"],
+  ];
+  const scores = [
+    ["Effort score", fmtNum(sc.effortScore), tone(sc.effortScore), `${sc.effortCount ?? 0} with an estimate`],
+    ["Result score", fmtNum(sc.resultScore), tone(sc.resultScore), "on time, no rework"],
+    ["Productive hours", fmtNum(sc.productiveRatio, "%"), tone(sc.productiveRatio), `${sc.productiveHours ?? 0} of ${sc.officeHours ?? 0} h`],
+    ["Overtime", `${sc.overtimeHours ?? 0} h`, sc.overtimeHours ? "text-purple-700" : "text-gray-900", "after working hours"],
+  ];
+  return (
+    <Card title="My work — all projects" bodyClass=""
+      right={<button onClick={onOpenTasks} className="text-xs font-medium text-[#1564b3] hover:underline">Open my tasks →</button>}>
+      <div className="grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-[#e6ebf2] border-b border-[#e6ebf2]">
+        {tiles.map(([l, v, c]) => (
+          <button key={l} onClick={onOpenTasks} className="text-left px-4 py-3 hover:bg-[#f7f9fc]">
+            <p className="text-[11px] text-gray-500 uppercase tracking-wide">{l}</p>
+            <p className={`text-2xl font-bold tabular-nums ${c}`}>{v ?? "…"}</p>
+          </button>
+        ))}
+      </div>
+      <div className="px-4 pt-2 text-[11px] text-gray-500 flex justify-between">
+        <span className="font-semibold uppercase tracking-wide">Tasks done this month</span>
+        <span>{sc.resultCount ?? 0} done</span>
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 divide-x divide-[#e6ebf2]">
+        {scores.map(([l, v, c, sub]) => (
+          <div key={l} className="px-4 py-2.5">
+            <p className="text-[11px] text-gray-500 uppercase tracking-wide">{l}</p>
+            <p className={`text-lg font-bold tabular-nums ${c}`}>{v}</p>
+            <p className="text-[11px] text-gray-500">{sub}</p>
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }
 
@@ -208,13 +277,13 @@ function MyPerformance() {
           <div className="xl:col-span-2"><ScoreCard row={row} title="My performance score" /></div>
           <div className="space-y-4">
             {weakest && (
-              <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+              <div className="bg-amber-50 border border-amber-200 rounded-md p-4">
                 <p className="text-sm font-semibold text-amber-900 inline-flex items-center gap-1.5"><Lightbulb size={15} /> Biggest gain: {weakest[1].label}</p>
                 <p className="text-sm text-amber-900 mt-1">{TIPS[weakest[0]]}</p>
                 <p className="text-[11px] text-amber-800 mt-1">Now {weakest[1].score} — {weakest[1].detail}</p>
               </div>
             )}
-            <div className="bg-white border border-gray-200 rounded-xl p-4 text-sm text-gray-700 space-y-1.5">
+            <div className="bg-white border border-[#d5dde8] rounded-md p-4 text-sm text-gray-700 space-y-1.5">
               <p className="font-semibold text-gray-800">What counts</p>
               <p>Your own <b>Self Tasks</b> and the <b>Follow-up</b> steps handed to you, your latest <b>HR review</b>, and any open <b>discipline case</b>.</p>
               <p className="text-[11px] text-gray-500">Work that is not due yet is never counted as late. Only you, HR and super admin can see this score.</p>
@@ -226,10 +295,16 @@ function MyPerformance() {
   );
 }
 
-/** /my-profile — the logged-in user's own page. Shows only the user's own data. */
-export default function MyProfileView() {
+/**
+ * The logged-in user's own page — shows only the user's own data.
+ *   /my-profile  inside a project (with the app navbar)
+ *   /            Home after login, before a project is chosen (home=true): adds its own top bar
+ *                with "Project List" (the usual project picker) and Logout.
+ */
+export default function MyProfileView({ home = false }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const base = home ? "/" : "/my-profile";
   const initialTab = TABS.some((t) => t.id === searchParams?.get("tab")) ? searchParams.get("tab") : "overview";
   const [tab, setTab] = useState(initialTab);
   const [me, setMe] = useState(null);
@@ -252,24 +327,46 @@ export default function MyProfileView() {
 
   const changeTab = (id) => {
     setTab(id);
-    router.replace(id === "overview" ? "/my-profile" : `/my-profile?tab=${id}`, { scroll: false });
+    router.replace(id === "overview" ? base : `${base}?tab=${id}`, { scroll: false });
   };
 
-  if (error) return <p className="py-16 text-center text-sm text-red-600">{error}</p>;
-  if (!me) return <div className="py-16 flex justify-center gap-2 text-sm text-gray-500"><Loader2 size={16} className="animate-spin" /> Loading…</div>;
+  const body = error ? (
+    <p className="py-16 text-center text-sm text-red-600">{error}</p>
+  ) : !me ? (
+    <div className="py-16 flex justify-center gap-2 text-sm text-gray-500"><Loader2 size={16} className="animate-spin" /> Loading…</div>
+  ) : (
+    <ProfileBody me={me} score={score} tab={tab} changeTab={changeTab} onPhoto={() => setPhotoOpen(true)} />
+  );
 
+  if (!home) {
+    return (
+      <>
+        {body}
+        <ProfilePictureUploadModal open={photoOpen} onOpenChange={setPhotoOpen} />
+      </>
+    );
+  }
+  return (
+    <HomeShell name={me?.name}>
+      {body}
+      <ProfilePictureUploadModal open={photoOpen} onOpenChange={setPhotoOpen} />
+    </HomeShell>
+  );
+}
+
+function ProfileBody({ me, score, tab, changeTab, onPhoto }) {
   const e = me.employee;
   return (
     <div className="space-y-4">
       {/* header */}
-      <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap items-center gap-4">
+      <div className="bg-white rounded-md border border-[#d5dde8] border-t-4 border-t-[#0c3472] p-4 flex flex-wrap items-center gap-4">
         <div className="relative">
           <div className="w-20 h-20 rounded-full bg-[#d6e6f2] border border-[#8f8f8f] overflow-hidden flex items-center justify-center">
             <AuthImage src={userFileUrl(me.userId, "profile", me.profilePicture)} alt={me.name}
               className="h-full w-full object-cover" fallback={<User size={34} className="text-gray-600" />} />
           </div>
-          <button onClick={() => setPhotoOpen(true)} title="Change photo" aria-label="Change profile photo"
-            className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center border-2 border-white hover:bg-blue-700">
+          <button onClick={onPhoto} title="Change photo" aria-label="Change profile photo"
+            className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-[#0c3472] text-white flex items-center justify-center border-2 border-white hover:bg-[#1564b3]">
             <Camera size={14} />
           </button>
         </div>
@@ -279,7 +376,7 @@ export default function MyProfileView() {
           <p className="text-xs text-gray-500 mt-0.5">{me.empCode ? `Emp code ${me.empCode} · ` : ""}{me.loginUsername}</p>
         </div>
         {score && (
-          <button onClick={() => changeTab("performance")} className="text-right rounded-lg border border-gray-200 px-4 py-2 hover:border-blue-300 transition">
+          <button onClick={() => changeTab("performance")} className="text-right rounded-md border border-[#d5dde8] bg-[#f7f9fc] px-4 py-2 hover:border-[#1564b3] transition">
             <p className="text-[11px] text-gray-500 uppercase tracking-wide">This month</p>
             <p className="text-2xl font-bold text-gray-900 tabular-nums">{score.score == null ? "—" : Number(score.score).toFixed(0)}<span className="text-sm text-gray-400">/100</span></p>
             <GradePill grade={score.grade} />
@@ -288,22 +385,82 @@ export default function MyProfileView() {
       </div>
 
       {/* tabs */}
-      <div className="flex border-b border-gray-200 overflow-x-auto">
+      <div className="flex border-b border-[#c4d1df] overflow-x-auto bg-white rounded-t-md">
         {TABS.map((t) => (
           <button key={t.id} onClick={() => changeTab(t.id)}
-            className={`px-5 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${tab === t.id ? "border-blue-600 text-blue-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}>
+            className={`px-5 py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap transition-colors ${tab === t.id ? "border-[#0c3472] text-[#0c3472] bg-[#f3f6fa]" : "border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-50"}`}>
             {t.label}
           </button>
         ))}
       </div>
 
+      {tab === "overview" && <WorkSummary onOpenTasks={() => changeTab("tasks")} />}
       {tab === "overview" && <DriveConnectCard />}
       {tab === "overview" && <Overview me={me} />}
-      {tab === "tasks" && <SelfTaskView lockScope="mine" />}
+      {tab === "tasks" && <SelfTaskView lockScope="my_all" />}
       {tab === "followups" && <MyFollowups />}
       {tab === "performance" && <MyPerformance />}
+    </div>
+  );
+}
 
-      <ProfilePictureUploadModal open={photoOpen} onOpenChange={setPhotoOpen} />
+/** Home only: a plain top bar (no project chosen yet, so no app navbar) with Project List + Logout. */
+function HomeShell({ name, children }) {
+  const router = useRouter();
+  const [projects, setProjects] = useState([]);
+  const [projLoading, setProjLoading] = useState(true);
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  useEffect(() => {
+    apiRequest({ url: API_ENDPOINTS.SETTINGS.GET_ALL_PROJECTS })
+      .then((r) => setProjects(r?.data || []))
+      .catch((e) => toast.error(e?.message || "Failed to fetch projects"))
+      .finally(() => setProjLoading(false));
+  }, []);
+
+  // the picker already stored the project token + permissions; go into the project
+  const onProjectSelected = (permissions) => {
+    const returnTo = sessionStorage.getItem("returnTo");
+    if (returnTo) {
+      sessionStorage.removeItem("returnTo");
+      if (isPathAllowed(returnTo, permissions, sidebarConfig)) { router.replace(returnTo); return; }
+    }
+    router.replace(getFirstAllowedPage(sidebarConfig, permissions) || "/task-management/todo");
+  };
+
+  const logout = async () => {
+    try { await apiRequest({ url: API_ENDPOINTS.LOGOUT, method: "POST" }); } catch { /* local logout anyway */ }
+    clearAuthCookies();
+    clearLocalStorage();
+    router.push("/login");
+  };
+
+  const today = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
+  return (
+    <div className="min-h-screen bg-[#eef1f5]">
+      <TaskClockGuard />
+      <header style={{ background: NAVY }} className="text-white shadow">
+        <div className="max-w-[1400px] mx-auto flex items-center justify-between gap-3 px-4 py-2.5">
+          <div>
+            <h1 className="text-base font-semibold">Welcome{name ? `, ${name}` : ""}</h1>
+            <p className="text-[11px] text-blue-200">{today}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setPickerOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded border border-white bg-white px-3 py-1.5 text-sm font-medium text-[#0c3472] hover:bg-blue-50">
+              <FolderOpen size={14} /> Project List
+              {!projLoading && <span className="ml-0.5 rounded bg-[#0c3472] px-1.5 text-[11px] text-white tabular-nums">{projects.length}</span>}
+            </button>
+            <button onClick={logout}
+              className="inline-flex items-center gap-1.5 rounded border border-white/40 px-3 py-1.5 text-sm text-white hover:bg-white/10">
+              <LogOut size={14} /> Logout
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="max-w-[1400px] mx-auto p-4">{children}</main>
+      <ProjectSelectPopup open={pickerOpen} projectList={projects} loadingProjects={projLoading}
+        onSuccess={onProjectSelected} onClose={() => setPickerOpen(false)} />
     </div>
   );
 }

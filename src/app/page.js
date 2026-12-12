@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
 import { ROLE } from "@/config/role.config";
 import { getCookie } from "@/lib/cookies";
 import { getLocalStorage } from "@/lib/localStorage";
-import HomeDashboard from "@/components/home/HomeDashboard";
+import MyProfileView from "@/components/profile/MyProfileView";
 
 // where this browser session should go: "login" | "super" | "admin" | "home" (null on the server)
 const noSubscribe = () => () => {};
@@ -21,8 +21,8 @@ const REDIRECT = { login: "/login", super: "/settings/company-details", admin: "
 
 /**
  * After login. Admin and super admin go straight to their pages (as before).
- * Everyone else lands on Home: my tasks from all projects, my performance, and
- * "My projects" to open one (this replaces the old project picker popup).
+ * Everyone else lands on Home = their own profile page (same as /my-profile) with
+ * a "Project List" button that opens the project picker.
  */
 export default function HomePage() {
   const router = useRouter();
@@ -33,5 +33,9 @@ export default function HomePage() {
   }, [where, router]);
 
   if (where !== "home") return <div className="min-h-screen bg-[#f5f5f5]" />;
-  return <HomeDashboard />;
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#eef1f5]" />}>
+      <MyProfileView home />
+    </Suspense>
+  );
 }
