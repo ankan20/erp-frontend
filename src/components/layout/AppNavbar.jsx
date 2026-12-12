@@ -23,6 +23,10 @@ import { userFileUrl } from "@/lib/userFiles";
 import { useComm } from "@/context/CommContext";
 import { ROLE, roleMap } from "@/config/role.config";
 import RebackRequestsNavButton from "@/components/layout/RebackRequestsNavButton";
+import ProjectSelectPopup from "@/components/common/ProjectSelectPopup";
+import { sidebarConfig } from "@/config/sidebar.config";
+import { getFirstAllowedPage } from "@/helper/getFirstAllowedPage";
+import { isPathAllowed } from "@/lib/projectSelect";
 
 function NavTooltip({ label, children }) {
   return (
@@ -52,6 +56,10 @@ export default function AppNavbar() {
   // const projectRef = useRef(null);
   const profileRef = useRef(null);
   const [showProfile, setShowProfile] = useState(false);
+  // "Project List" icon: the project picker opens right here (no trip to Home)
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerProjects, setPickerProjects] = useState([]);
+  const [pickerLoading, setPickerLoading] = useState(false);
   const [showPhotoUpload, setShowPhotoUpload] = useState(false);
   const [profilePic, setProfilePic] = useState("");
 
@@ -176,6 +184,32 @@ export default function AppNavbar() {
     router.push("/login");
   };
 
+  const openProjectPicker = async () => {
+    setPickerOpen(true);
+    setPickerLoading(true);
+    try {
+      const res = await apiRequest({ url: API_ENDPOINTS.SETTINGS.GET_ALL_PROJECTS });
+      setPickerProjects(res?.data || []);
+    } catch (err) {
+      toast.error(err?.message || "Failed to fetch projects");
+    } finally {
+      setPickerLoading(false);
+    }
+  };
+
+  // new project chosen: stay on this page if the new project allows it, else its first page.
+  // A full load so the navbar, sidebar and every page pick up the new project.
+  const onProjectPicked = (permissions) => {
+    const here = pathname || "/";
+    // pages no sidebar item guards (My Profile, Drive, …) need no project permission: stay there
+    const guarded = (items) => items.some((it) =>
+      (it.path && (here === it.path || here.startsWith(it.path + "/"))) || (it.children && guarded(it.children)));
+    const target = !guarded(sidebarConfig) || isPathAllowed(here, permissions, sidebarConfig)
+      ? here
+      : getFirstAllowedPage(sidebarConfig, permissions) || "/task-management/todo";
+    window.location.assign(target);
+  };
+
   return (
     <div className="w-full border border-[#c4d1df] bg-[#efefef]">
       {/* TOP SECTION */}
@@ -253,14 +287,7 @@ export default function AppNavbar() {
               <NavTooltip label="Project List">
                 <button
                   className="cursor-pointer flex items-center justify-center h-[32px]"
-                  onClick={() => {
-                    if (role === roleMap.user) {
-                      if (pathname && pathname !== "/" && pathname !== "/login") {
-                        sessionStorage.setItem("returnTo", pathname);
-                      }
-                      router.push("/");
-                    }
-                  }}
+                  onClick={() => { if (role === roleMap.user) openProjectPicker(); }}
                 >
                   <Image
                     src="/assets/icons/project-list.png"
@@ -493,6 +520,14 @@ export default function AppNavbar() {
           </div>
         </div>
       </div>
+
+      <ProjectSelectPopup
+        open={pickerOpen}
+        projectList={pickerProjects}
+        loadingProjects={pickerLoading}
+        onSuccess={onProjectPicked}
+        onClose={() => setPickerOpen(false)}
+      />
 
       {/* BOTTOM */}
     </div>
