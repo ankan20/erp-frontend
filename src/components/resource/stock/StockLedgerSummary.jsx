@@ -16,6 +16,7 @@ import {
   ChevronRight,
   FileDown,
   Search,
+  X,
 } from "lucide-react";
 
 // ── Excel download ──────────────────────────────────────────────
@@ -160,6 +161,17 @@ function MovementsModal({ projectCode, itemCode, locationId, onClose }) {
                   </tr>
                 </thead>
                 <tbody>
+                  {(data?.opening || []).map((o) => (
+                    <tr key={`open-${o.locationId}`} className="bg-[#f8fafc] italic text-gray-600">
+                      <td className="border border-[#e6e4e4] px-2 py-1.5" colSpan={7}>
+                        Opening balance (before From date){o.locationId ? ` — ${o.locationId}` : ""}
+                      </td>
+                      <td className="border border-[#e6e4e4] px-2 py-1.5 text-right font-semibold">{fmtNum(o.qty)}</td>
+                      <td className="border border-[#e6e4e4] px-2 py-1.5 text-right font-semibold">{fmtNum(o.value)}</td>
+                      <td className="border border-[#e6e4e4] px-2 py-1.5 text-right">{o.qty > 0 ? fmtNum(o.value / o.qty) : "-"}</td>
+                      <td className="border border-[#e6e4e4] px-2 py-1.5">{o.locationId || "-"}</td>
+                    </tr>
+                  ))}
                   {movements.length === 0 && (
                     <tr><td colSpan={11} className="text-center py-6 text-xs text-gray-400">No movements found</td></tr>
                   )}
@@ -223,6 +235,21 @@ function MovementsModal({ projectCode, itemCode, locationId, onClose }) {
 }
 
 
+// Wraps the matched part of a cell in a highlight
+function Highlight({ text, term }) {
+  const str = text == null ? "" : String(text);
+  if (!term) return str;
+  const i = str.toLowerCase().indexOf(term.toLowerCase());
+  if (i < 0) return str;
+  return (
+    <>
+      {str.slice(0, i)}
+      <mark className="bg-[#fde68a] text-inherit rounded-[2px] px-0.5">{str.slice(i, i + term.length)}</mark>
+      {str.slice(i + term.length)}
+    </>
+  );
+}
+
 // ── Child-level columns ─────────────────────────────────────────
 const CHILD_COLS = [
   { key: "itemCode",    label: "Item Code",       cls: "text-left",   cellCls: "text-blue-600 font-medium", numeric: false },
@@ -236,7 +263,7 @@ const CHILD_COLS = [
 
 const NON_NUMERIC_CHILD_KEYS = CHILD_COLS.filter((c) => !c.numeric).map((c) => c.key);
 
-function ChildTable({ items: rawItems = [], onItemClick }) {
+function ChildTable({ items: rawItems = [], onItemClick, highlight = "" }) {
   const { tableRef } = useColumnResize();
   const items = useMemo(() =>
     rawItems.map((item) => {
@@ -433,7 +460,7 @@ function ChildTable({ items: rawItems = [], onItemClick }) {
               {CHILD_COLS.map((col) => (
                 <td key={col.key} className={`border border-[#d4e8ef] px-2 py-1.5 ${col.cellCls}`}
                   title={col.key === "itemName" ? item[col.key] : undefined}>
-                  {col.numeric ? fmtNum(item[col.key]) : (item[col.key] ?? "-")}
+                  {col.numeric ? fmtNum(item[col.key]) : <Highlight text={item[col.key] ?? "-"} term={highlight} />}
                 </td>
               ))}
             </tr>
@@ -562,10 +589,11 @@ export default function StockLedgerSummary({ projectCode }) {
 
   // ─── EXPANDED ROWS
   const [expandedRows, setExpandedRows] = useState(new Set());
-  const toggleRow = (idx) => {
+  const groupKey = (g) => g.ccCode || g.ccName || "__none__";
+  const toggleRow = (key) => {
     setExpandedRows((prev) => {
       const next = new Set(prev);
-      next.has(idx) ? next.delete(idx) : next.add(idx);
+      next.has(key) ? next.delete(key) : next.add(key);
       return next;
     });
   };
@@ -590,18 +618,26 @@ export default function StockLedgerSummary({ projectCode }) {
   }, [projectCode, asOfDate]); // eslint-disable-line
 
   // ─── SEARCH FILTER
+  const term = search.trim();
   const searchFiltered = useMemo(() => {
-    if (!search) return data;
-    const lower = search.toLowerCase();
-    return data.filter((g) =>
-      g.ccCode?.toLowerCase().includes(lower) ||
-      g.ccName?.toLowerCase().includes(lower) ||
-      (g.items || []).some((item) =>
-        item.itemCode?.toLowerCase().includes(lower) ||
-        item.itemName?.toLowerCase().includes(lower)
-      )
-    );
-  }, [data, search]);
+    if (!term) return data;
+    const lower = term.toLowerCase();
+    const hit = (v) => v != null && String(v).toLowerCase().includes(lower);
+    const out = [];
+    for (const g of data) {
+      if (hit(g.ccCode) || hit(g.ccName)) { out.push(g); continue; }
+      const items = (g.items || []).filter((it) =>
+        hit(it.itemCode) || hit(it.itemName) || hit(it.locationId) || hit(it.unit));
+      if (items.length) {
+        out.push({ ...g, items, totalValue: items.reduce((t, it) => t + Number(it.closingValue || 0), 0) });
+      }
+    }
+    return out;
+  }, [data, term]);
+  const matchCount = useMemo(
+    () => searchFiltered.reduce((n, g) => n + (g.items || []).length, 0),
+    [searchFiltered]
+  );
 
   // ─── COLUMN FILTER
   const columnFiltered = searchFiltered.filter((row) =>
@@ -727,12 +763,24 @@ export default function StockLedgerSummary({ projectCode }) {
           <input type="date" value={asOfDate} onChange={(e) => setAsOfDate(e.target.value)}
             className="h-6.5 w-34 border border-[#8f8f8f] px-2 text-xs rounded-sm outline-none" />
         </div>
-        <div className="flex items-center gap-1.5 border border-[#8f8f8f] rounded-sm px-2 py-0.5 bg-white">
+        <div className="flex items-center gap-1.5 border border-[#8f8f8f] rounded-sm px-2 py-0.5 bg-white focus-within:border-[#4d8ea3]">
           <Search size={12} className="text-gray-400" />
           <input value={search} onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search item or CC..."
-            className="text-xs outline-none w-40" />
+            onKeyDown={(e) => { if (e.key === "Escape") setSearch(""); }}
+            placeholder="Search item code, name, location or CC..."
+            className="text-xs outline-none w-64" />
+          {search && (
+            <button onClick={() => setSearch("")} title="Clear (Esc)"
+              className="text-gray-400 hover:text-gray-600 cursor-pointer">
+              <X size={12} />
+            </button>
+          )}
         </div>
+        {term && (
+          <span className="text-[11px] text-gray-500">
+            {matchCount} item{matchCount === 1 ? "" : "s"} in {searchFiltered.length} group{searchFiltered.length === 1 ? "" : "s"}
+          </span>
+        )}
         <button onClick={() => downloadSummaryExcel(sorted)}
           className="flex items-center gap-1 px-2 py-0.5 border border-[#4d8ea3] rounded-sm bg-white hover:bg-[#eef6fa] text-[#4d8ea3] transition text-xs cursor-pointer">
           <FileDown size={13} /> Excel
@@ -741,7 +789,9 @@ export default function StockLedgerSummary({ projectCode }) {
 
       {/* Table — same pattern as StockTable */}
       {sorted.length === 0 ? (
-        <div className="text-center py-12 text-sm text-gray-400">No stock ledger data found</div>
+        <div className="text-center py-12 text-sm text-gray-400">
+          {term ? <>No item matches “{term}”</> : "No stock ledger data found"}
+        </div>
       ) : (
         <div className="xl:max-w-5xl xl:mx-auto border border-[#9e9e9e] overflow-x-auto relative">
           <div className="max-h-[608px] overflow-y-auto">
@@ -767,13 +817,14 @@ export default function StockLedgerSummary({ projectCode }) {
               </thead>
               <tbody>
                 {sorted.map((row, idx) => {
-                  const isExpanded = expandedRows.has(idx);
+                  const key = groupKey(row);
+                  const isExpanded = !!term || expandedRows.has(key);
                   const isEven = idx % 2 === 0;
 
                   return (
-                    <React.Fragment key={`group-${idx}`}>
+                    <React.Fragment key={`group-${key}`}>
                       <tr
-                        onClick={() => toggleRow(idx)}
+                        onClick={() => toggleRow(key)}
                         className={`cursor-pointer ${isEven ? "bg-[#f2f2f2]" : "bg-white"} hover:bg-[#e6e6e6]`}
                       >
                         <td className="border border-[#e6e4e4] px-2 py-1 text-center">
@@ -785,10 +836,10 @@ export default function StockLedgerSummary({ projectCode }) {
                           </div>
                         </td>
                         <td className="border border-[#e6e4e4] px-2 py-1 font-semibold">
-                          {row.ccCode}
+                          <Highlight text={row.ccCode} term={term} />
                         </td>
                         <td className="border border-[#e6e4e4] px-2 py-1 font-semibold">
-                          {row.ccName || "-"}
+                          <Highlight text={row.ccName || "-"} term={term} />
                         </td>
                         <td className="border border-[#e6e4e4] px-2 py-1 text-right font-semibold">
                           {fmtNum(row.totalValue)}
@@ -800,6 +851,7 @@ export default function StockLedgerSummary({ projectCode }) {
                           <td colSpan={4} className="p-0 border border-[#e6e4e4]">
                             <ChildTable
                               items={row.items || []}
+                              highlight={term}
                               onItemClick={(item) => setSelectedItem({ itemCode: item.itemCode, locationId: item.locationId })}
                             />
                           </td>
@@ -812,7 +864,7 @@ export default function StockLedgerSummary({ projectCode }) {
                 {/* TOTAL ROW */}
                 <tr className="bg-[#cfe0f5] font-semibold sticky bottom-0">
                   <td className="border border-[#9e9e9e] px-2 py-1" colSpan={3}>
-                    TOTAL STOCK VALUE
+                    {term ? "TOTAL (matching items)" : "TOTAL STOCK VALUE"}
                   </td>
                   <td className="border border-[#9e9e9e] px-2 py-1 text-right">
                     {fmtNum(totalStockValue)}
