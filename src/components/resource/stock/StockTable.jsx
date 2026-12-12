@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useColumnResize } from "@/hooks/useColumnResize";
+import Highlight from "./Highlight";
 import Pagination from "@/components/common/Pagination";
 import {
   ArrowUp,
@@ -39,7 +40,7 @@ const CHILD_COLS = [
 
 const NON_NUMERIC_CHILD_KEYS = CHILD_COLS.filter((c) => !c.numeric).map((c) => c.key);
 
-function ChildTable({ items: rawItems = [], onItemClick }) {
+function ChildTable({ items: rawItems = [], onItemClick, highlight = "" }) {
   const { tableRef } = useColumnResize();
   const items = useMemo(() =>
     rawItems.map((item) => {
@@ -262,12 +263,12 @@ function ChildTable({ items: rawItems = [], onItemClick }) {
                   title={col.key === "itemName" ? item[col.key] : undefined}>
                   {col.key === "itemCode" ? (
                     <div className="flex items-center gap-1">
-                      <span>{item[col.key] ?? "-"}</span>
+                      <span><Highlight text={item[col.key] ?? "-"} term={highlight} /></span>
                       {item.isAsset && (
                         <span className="shrink-0 px-1 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-300 rounded">FA</span>
                       )}
                     </div>
-                  ) : col.numeric ? fmtNum(item[col.key]) : (item[col.key] ?? "-")}
+                  ) : col.numeric ? fmtNum(item[col.key]) : <Highlight text={item[col.key] ?? "-"} term={highlight} />}
                 </td>
               ))}
             </tr>
@@ -316,7 +317,7 @@ function SortFilterHeader({ colKey, label, sortConfig, onSort, filterConfig, onO
   );
 }
 
-export default function StockTable({ data = [], onItemClick, pagination, onPageChange, tableLoading }) {
+export default function StockTable({ data = [], onItemClick, tableLoading, highlight = "", pageSize = 10 }) {
   const { tableRef } = useColumnResize();
 
   // ─── SORT (on parent rows only)
@@ -454,19 +455,23 @@ export default function StockTable({ data = [], onItemClick, pagination, onPageC
     return 0;
   });
 
-  // ─── PAGINATION — server-driven
-  const currentPage = pagination?.currentPage ?? 1;
-  const totalPages  = pagination?.totalPages  ?? 1;
-  const totalGroups = pagination?.totalGroups ?? sorted.length;
-  const limit       = pagination?.limit       ?? sorted.length;
-  const paginated   = sorted; // already one page from server
+  // ─── PAGINATION
+  // Every group is loaded at once (a project has a handful of CCs), so search
+  // covers all of them; paging is local and off while searching.
+  const [page, setPage] = useState(1);
+  const limit       = highlight ? Math.max(sorted.length, 1) : pageSize;
+  const totalGroups = sorted.length;
+  const totalPages  = Math.max(1, Math.ceil(totalGroups / limit));
+  const currentPage = Math.min(page, totalPages);
+  const paginated   = sorted.slice((currentPage - 1) * limit, currentPage * limit);
 
-  // ─── EXPANDED ROWS
+  // ─── EXPANDED ROWS (keyed by CC, stable across sort / filter / search)
   const [expandedRows, setExpandedRows] = useState(new Set());
-  const toggleRow = (idx) => {
+  const groupKey = (g) => g.ccCode || g.ccName || "__none__";
+  const toggleRow = (key) => {
     setExpandedRows((prev) => {
       const next = new Set(prev);
-      next.has(idx) ? next.delete(idx) : next.add(idx);
+      next.has(key) ? next.delete(key) : next.add(key);
       return next;
     });
   };
@@ -590,13 +595,13 @@ export default function StockTable({ data = [], onItemClick, pagination, onPageC
             {paginated.length === 0 ? (
               <tr>
                 <td colSpan={4} className="text-center py-6 text-sm text-gray-400 border border-[#e6e4e4]">
-                  No records found
+                  {highlight ? <>No item matches “{highlight}”</> : "No records found"}
                 </td>
               </tr>
             ) : (
               paginated.map((row, idx) => {
-                const globalIdx = (currentPage - 1) * limit + idx;
-                const isExpanded = expandedRows.has(globalIdx);
+                const globalIdx = groupKey(row);
+                const isExpanded = !!highlight || expandedRows.has(globalIdx);
                 const isEven = idx % 2 === 0;
 
                 return (
@@ -616,10 +621,10 @@ export default function StockTable({ data = [], onItemClick, pagination, onPageC
                         </div>
                       </td>
                       <td className="border border-[#e6e4e4] px-2 py-1 font-semibold">
-                        {row.ccCode}
+                        <Highlight text={row.ccCode} term={highlight} />
                       </td>
                       <td className="border border-[#e6e4e4] px-2 py-1 font-semibold">
-                        {row.ccName}
+                        <Highlight text={row.ccName} term={highlight} />
                       </td>
                       <td className="border border-[#e6e4e4] px-2 py-1 text-right font-semibold">
                         {fmtNum(row.totalStockAmount)}
@@ -630,7 +635,7 @@ export default function StockTable({ data = [], onItemClick, pagination, onPageC
                     {isExpanded && (
                       <tr key={`expanded-${globalIdx}`}>
                         <td colSpan={4} className="p-0 border border-[#e6e4e4]">
-                          <ChildTable items={row.items || []} onItemClick={onItemClick} />
+                          <ChildTable items={row.items || []} onItemClick={onItemClick} highlight={highlight} />
                         </td>
                       </tr>
                     )}
@@ -642,7 +647,7 @@ export default function StockTable({ data = [], onItemClick, pagination, onPageC
             {/* TOTAL ROW */}
             <tr className="bg-[#cfe0f5] font-semibold sticky bottom-0">
               <td className="border border-[#9e9e9e] px-2 py-1" colSpan={3}>
-                TOTAL STOCK VALUE
+                {highlight ? "TOTAL (matching items)" : "TOTAL STOCK VALUE"}
               </td>
               <td className="border border-[#9e9e9e] px-2 py-1 text-right">
                 {fmtNum(totalStockValue)}
@@ -653,14 +658,16 @@ export default function StockTable({ data = [], onItemClick, pagination, onPageC
       </div>
 
       {/* PAGINATION — shared pager (stock pages on CC-code groups) */}
-      <Pagination
-        page={currentPage}
-        totalPages={totalPages}
-        total={totalGroups}
-        limit={limit}
-        onPage={(p) => onPageChange?.(p)}
-        loading={tableLoading}
-      />
+      {!highlight && totalPages > 1 && (
+        <Pagination
+          page={currentPage}
+          totalPages={totalPages}
+          total={totalGroups}
+          limit={limit}
+          onPage={(p) => setPage(p)}
+          loading={tableLoading}
+        />
+      )}
 
       {renderFilterDropdown()}
     </div>

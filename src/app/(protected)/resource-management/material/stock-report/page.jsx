@@ -18,9 +18,10 @@ import ClosingStockList from "@/components/resource/stock/ClosingStockList";
 import CreateClosingStockModal from "@/components/resource/stock/CreateClosingStockModal";
 import PageNotAvailable from "@/components/common/PageNotAvailable";
 import { getPageAccess } from "@/helper/getPageAccess";
-import { FileDown, Info, X } from "lucide-react";
+import { FileDown, Info, Search, X } from "lucide-react";
 
 const PAGE_LIMIT = 10;
+const ALL_GROUPS = 1000;   // CC groups per project are few — load them all
 
 const TABS = [
   { key: "ledger",  label: "Stock Ledger (WAC)" },
@@ -64,14 +65,12 @@ export default function StockReportPage() {
   const [rawData, setRawData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [tableLoading, setTableLoading] = useState(false);
-  const [pagination, setPagination] = useState(null);
-  const [page, setPage] = useState(1);
   const [selectedItem, setSelectedItem] = useState(null);
   const [showCreateClosing, setShowCreateClosing] = useState(false);
   const [closingListKey, setClosingListKey] = useState(0);
   const [showInfo, setShowInfo] = useState(false);
 
-  const [appliedSearch, setAppliedSearch] = useState({ search: "", from: "", to: "" });
+  const [receiptSearch, setReceiptSearch] = useState("");
 
   useEffect(() => {
     const projectInfo = getLocalStorage("projectInfo") || {};
@@ -81,18 +80,15 @@ export default function StockReportPage() {
   useEffect(() => {
     if (!projectCode || !access.allowed || activeTab !== "receipt") return;
     const fetchStock = async () => {
-      if (page === 1 && rawData.length === 0) {
-        setLoading(true);
-      } else {
-        setTableLoading(true);
-      }
+      if (rawData.length === 0) setLoading(true);
+      else setTableLoading(true);
       try {
+        // all CC groups at once, so search covers everything (paged in the table)
         const res = await apiRequest({
-          url: `${API_ENDPOINTS.RESOURCE.MATERIAL_MANAGEMENT.STOCK.LIST}?project_code=${projectCode}&item_category=MAT_001&page=${page}&limit=${PAGE_LIMIT}`,
+          url: `${API_ENDPOINTS.RESOURCE.MATERIAL_MANAGEMENT.STOCK.LIST}?project_code=${projectCode}&item_category=MAT_001&page=1&limit=${ALL_GROUPS}`,
           method: "GET",
         });
         setRawData(res.data?.data || []);
-        setPagination(res.data?.pagination || null);
       } catch (err) {
         toast.error(err?.message || "Failed to fetch stock data");
       } finally {
@@ -101,31 +97,29 @@ export default function StockReportPage() {
       }
     };
     fetchStock();
-  }, [projectCode, page, activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [projectCode, activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleSearch = ({ search: s, from, to }) => {
-    setAppliedSearch({ search: s, from, to });
-  };
-
+  // Live search: item code / name / unit or CC — only matching items stay,
+  // group totals follow them (a CC match keeps the whole group)
+  const receiptTerm = receiptSearch.trim();
   const filteredData = useMemo(() => {
-    const { search: s } = appliedSearch;
-    if (!s) return rawData;
-
-    return rawData
-      .map((group) => {
-        let items = group.items || [];
-        const lower = s.toLowerCase();
-        items = items.filter(
-          (item) =>
-            item.itemName?.toLowerCase().includes(lower) ||
-            item.itemCode?.toLowerCase().includes(lower) ||
-            group.ccCode?.toLowerCase().includes(lower) ||
-            group.ccName?.toLowerCase().includes(lower)
-        );
-        return { ...group, items };
-      })
-      .filter((group) => group.items.length > 0);
-  }, [rawData, appliedSearch]);
+    if (!receiptTerm) return rawData;
+    const lower = receiptTerm.toLowerCase();
+    const hit = (v) => v != null && String(v).toLowerCase().includes(lower);
+    const out = [];
+    for (const group of rawData) {
+      if (hit(group.ccCode) || hit(group.ccName)) { out.push(group); continue; }
+      const items = (group.items || []).filter((it) => hit(it.itemCode) || hit(it.itemName) || hit(it.unit));
+      if (items.length) {
+        out.push({ ...group, items, totalStockAmount: items.reduce((t, it) => t + Number(it.stockAmount || 0), 0) });
+      }
+    }
+    return out;
+  }, [rawData, receiptTerm]);
+  const receiptMatches = useMemo(
+    () => filteredData.reduce((n, g) => n + (g.items || []).length, 0),
+    [filteredData]
+  );
 
   const headerActions = getPageActions({ router });
 
@@ -193,9 +187,11 @@ export default function StockReportPage() {
                 Used for financial year-end reporting. Create a snapshot, review, then finalize. Once finalized it cannot be changed.
               </div>
               <div>
-                <span className="font-semibold text-[#2c6e80]">3. Material Receipt vs Issue</span> — Operational/procurement view showing GRN receipts and GIN issues at document-level PO rates.
-                The <span className="font-semibold">WAP Rate (Weighted Average Purchase Rate)</span> shown here is the weighted average across all Purchase Order rates for that item
-                (Total PO Amount / Total Received Qty). This may differ from WAC Rate in Tab 1 when GINs affect the running average.
+                <span className="font-semibold text-[#2c6e80]">3. Material Receipt vs Issue</span> — Procurement view per item: GRN receipts at their Purchase Order rates
+                (customer-supplied material at 0) and GIN issues at the value they actually took out of stock (WAC on the issue date).
+                The <span className="font-semibold">WAP Rate (Weighted Average Purchase Rate)</span> column is the average PO rate received
+                (Total PO Amount / Total Received Qty). Stock Amount therefore equals the Stock Ledger value of the same item; the tab totals can still differ
+                because this tab lists material-category receipts only, while the Stock Ledger covers every stock item except fixed assets.
                 <em> Similar to SAP MM — MB52 / MMBE.</em>
               </div>
               <div className="border-t border-[#b0d4e3] pt-2 mt-2 text-gray-500">
@@ -230,9 +226,27 @@ export default function StockReportPage() {
         {activeTab === "receipt" && (
           <>
             <div className="flex flex-wrap items-center gap-3 mb-2">
-              <div className="flex-1">
-                <SearchSection onSearch={handleSearch} showDateRange />
+              <div className="flex items-center gap-1.5 border border-[#8f8f8f] rounded-sm px-2 py-0.5 bg-white focus-within:border-[#4d8ea3]">
+                <Search size={12} className="text-gray-400" />
+                <input
+                  value={receiptSearch}
+                  onChange={(e) => setReceiptSearch(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Escape") setReceiptSearch(""); }}
+                  placeholder="Search item code, name, unit or CC..."
+                  className="text-xs outline-none w-64"
+                />
+                {receiptSearch && (
+                  <button onClick={() => setReceiptSearch("")} title="Clear (Esc)"
+                    className="text-gray-400 hover:text-gray-600 cursor-pointer">
+                    <X size={12} />
+                  </button>
+                )}
               </div>
+              {receiptTerm && (
+                <span className="text-[11px] text-gray-500">
+                  {receiptMatches} item{receiptMatches === 1 ? "" : "s"} in {filteredData.length} group{filteredData.length === 1 ? "" : "s"}
+                </span>
+              )}
               <button
                 onClick={() => downloadReceiptIssueExcel(filteredData)}
                 className="flex items-center gap-1 px-2 py-0.5 border border-[#4d8ea3] rounded-sm bg-white hover:bg-[#eef6fa] text-[#4d8ea3] transition text-xs cursor-pointer"
@@ -244,9 +258,9 @@ export default function StockReportPage() {
             <StockTable
               data={filteredData}
               onItemClick={(item) => setSelectedItem(item)}
-              pagination={pagination}
-              onPageChange={(p) => setPage(p)}
               tableLoading={tableLoading}
+              highlight={receiptTerm}
+              pageSize={PAGE_LIMIT}
             />
             {selectedItem && (
               <StockItemDetailModal

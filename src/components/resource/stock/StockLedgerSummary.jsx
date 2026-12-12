@@ -8,6 +8,7 @@ import { API_ENDPOINTS } from "@/config/api.config";
 import { toast } from "sonner";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { useColumnResize } from "@/hooks/useColumnResize";
+import Highlight from "./Highlight";
 import {
   ArrowUp,
   ArrowDown,
@@ -234,21 +235,6 @@ function MovementsModal({ projectCode, itemCode, locationId, onClose }) {
   );
 }
 
-
-// Wraps the matched part of a cell in a highlight
-function Highlight({ text, term }) {
-  const str = text == null ? "" : String(text);
-  if (!term) return str;
-  const i = str.toLowerCase().indexOf(term.toLowerCase());
-  if (i < 0) return str;
-  return (
-    <>
-      {str.slice(0, i)}
-      <mark className="bg-[#fde68a] text-inherit rounded-[2px] px-0.5">{str.slice(i, i + term.length)}</mark>
-      {str.slice(i + term.length)}
-    </>
-  );
-}
 
 // ── Child-level columns ─────────────────────────────────────────
 const CHILD_COLS = [
