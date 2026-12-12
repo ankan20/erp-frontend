@@ -55,6 +55,7 @@ export const API_ENDPOINTS = {
     },
     CREATE_GROUP: "/master/group/create",
     UPDATE_GROUP_BY_ID: "/master/group/update", //id
+    DELETE_GROUP_BY_ID: "/master/group/delete", // /{id}
     GET_ALL_GROUP: "/master/group/list",
     CREATE_CATEGORY: "/master/category/create",
     UPDATE_CATEGORY_BY_ID: "/master/category/update",

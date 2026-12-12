@@ -98,6 +98,7 @@ export default function Page() {
                     listApi={API_ENDPOINTS.MASTER.GET_ALL_GROUP}
                     createApi={API_ENDPOINTS.MASTER.CREATE_GROUP}
                     updateApi={API_ENDPOINTS.MASTER.UPDATE_GROUP_BY_ID}
+                    deleteApi={API_ENDPOINTS.MASTER.DELETE_GROUP_BY_ID}
                     nameKey="groupName"
                     idKey="groupId"
                     headOptions={["Profit & Loss", "Balance Sheet"]}

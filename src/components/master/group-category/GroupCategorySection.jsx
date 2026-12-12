@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { apiRequest } from "@/lib/apiClient";
 import API_BASE_URL from "@/config/api.config";
 import { toast } from "sonner";
-import { Pencil } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import SaveButton from "@/components/common/SaveButton";
 import { useColumnResize } from "@/hooks/useColumnResize";
 import { createdOnText } from "@/lib/createdOn";
@@ -28,6 +28,7 @@ export default function GroupCategorySection({
   listApi,
   createApi,
   updateApi,
+  deleteApi,        // optional — shows a delete action (Groups)
   nameKey,          // groupName / categoryName
   idKey,            // groupId / categoryId
   headOptions,
@@ -47,6 +48,25 @@ export default function GroupCategorySection({
 
   const [saving, setSaving] = useState(false);
   const [structuralWarning, setStructuralWarning] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    const toastId = toast.loading("Deleting...");
+    try {
+      setDeleting(true);
+      await apiRequest({ url: `${deleteApi}/${deleteTarget[idKey]}`, method: "DELETE" });
+      toast.success(`${title} deleted`, { id: toastId });
+      setDeleteTarget(null);
+      fetchList();
+    } catch (e) {
+      // the server explains what still uses it (CCs, sub groups, bank / cash, budget lock)
+      toast.error(e?.message || "Delete failed", { id: toastId });
+    } finally {
+      setDeleting(false);
+    }
+  };
   const { tableRef } = useColumnResize();
 
   // 🔥 FETCH LIST
@@ -206,7 +226,7 @@ export default function GroupCategorySection({
                 <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold whitespace-nowrap">Budget Section</th>
               )}
               <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold whitespace-nowrap">Created On</th>
-              <th className="border-b border-[#c5dbed] px-3 py-2 w-12 text-center font-semibold">Edit</th>
+              <th className="border-b border-[#c5dbed] px-3 py-2 w-16 text-center font-semibold">{deleteApi ? "Action" : "Edit"}</th>
             </tr>
           </thead>
 
@@ -250,12 +270,21 @@ export default function GroupCategorySection({
                   )}
                   <td className="px-3 py-2 text-gray-500 whitespace-nowrap text-xs">{createdOnText(item)}</td>
                   <td className="px-3 py-2">
-                    <div className="flex justify-center">
+                    <div className="flex justify-center gap-3">
                       <Pencil
                         size={14}
                         className="cursor-pointer text-gray-400 hover:text-blue-600 transition-colors"
                         onClick={() => handleEdit(item)}
                       />
+                      {deleteApi && (item.budgetSection ? (
+                        <Trash2 size={14} className="text-gray-200 cursor-not-allowed" title="Feeds a Budget section — cannot be deleted" />
+                      ) : (
+                        <Trash2
+                          size={14}
+                          className="cursor-pointer text-gray-400 hover:text-red-600 transition-colors"
+                          onClick={() => setDeleteTarget(item)}
+                        />
+                      ))}
                     </div>
                   </td>
                 </tr>
@@ -367,6 +396,28 @@ export default function GroupCategorySection({
           </div>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={(v) => { if (!v && !deleting) setDeleteTarget(null); }}>
+        <AlertDialogContent className="w-[95vw] max-w-sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-[14px]">Delete {title}?</AlertDialogTitle>
+            <AlertDialogDescription className="text-[12px]">
+              “{deleteTarget?.[nameKey]}” will be removed. It can only be deleted when no CC code, sub group or
+              bank / cash account uses it.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="text-[12px] h-8" disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); handleDelete(); }}
+              disabled={deleting}
+              className="text-[12px] h-8 bg-red-600 hover:bg-red-700"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={!!structuralWarning} onOpenChange={(v) => { if (!v) setStructuralWarning(null); }}>
         <AlertDialogContent className="max-w-sm">
