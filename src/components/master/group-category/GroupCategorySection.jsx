@@ -20,7 +20,7 @@ import { Pencil } from "lucide-react";
 import SaveButton from "@/components/common/SaveButton";
 import { useColumnResize } from "@/hooks/useColumnResize";
 import { createdOnText } from "@/lib/createdOn";
-import { BUDGET_SECTIONS, budgetSectionLabel } from "./budgetSections";
+import { budgetSectionLabel, BADGE, BADGE_TONE } from "./budgetSections";
 
 
 export default function GroupCategorySection({
@@ -43,7 +43,6 @@ export default function GroupCategorySection({
     name: "",
     headUnder: "",
     plSection: "",
-    budgetSection: "",
   });
 
   const [saving, setSaving] = useState(false);
@@ -74,7 +73,7 @@ export default function GroupCategorySection({
   // 🔥 OPEN ADD
   const handleAdd = () => {
     setEditingItem(null);
-    setForm({ name: "", headUnder: "", plSection: "", budgetSection: "" });
+    setForm({ name: "", headUnder: "", plSection: "" });
     setOpen(true);
   };
 
@@ -85,7 +84,6 @@ export default function GroupCategorySection({
       name: item[nameKey],
       headUnder: item.headUnder,
       plSection: item.plSection || "",
-      budgetSection: item.budgetSection || "",
     });
     setOpen(true);
   };
@@ -114,7 +112,7 @@ export default function GroupCategorySection({
             body: JSON.stringify({
               [nameKey]: form.name,
               headUnder: form.headUnder,
-              ...(title === "Group" && form.headUnder === "Profit & Loss" && { plSection: form.plSection || null, budgetSection: form.budgetSection || null }),
+              ...(title === "Group" && form.headUnder === "Profit & Loss" && { plSection: form.plSection || null }),
             }),
           }
         );
@@ -128,7 +126,7 @@ export default function GroupCategorySection({
             payload: {
               [nameKey]: form.name,
               headUnder: form.headUnder,
-              ...(title === "Group" && form.headUnder === "Profit & Loss" && { plSection: form.plSection || null, budgetSection: form.budgetSection || null }),
+              ...(title === "Group" && form.headUnder === "Profit & Loss" && { plSection: form.plSection || null }),
             },
           });
           setSaving(false);
@@ -142,7 +140,7 @@ export default function GroupCategorySection({
           data: {
             [nameKey]: form.name,
             headUnder: form.headUnder,
-            ...(title === "Group" && form.headUnder === "Profit & Loss" && { plSection: form.plSection || null, budgetSection: form.budgetSection || null }),
+            ...(title === "Group" && form.headUnder === "Profit & Loss" && { plSection: form.plSection || null }),
           },
         });
       }
@@ -199,13 +197,13 @@ export default function GroupCategorySection({
         <table ref={tableRef} className="w-full text-sm">
           <thead className="bg-[#e8f4fd] text-[#1c3a5e] sticky top-0 z-10">
             <tr>
-              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold">{title} Name</th>
-              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold">Head Under</th>
+              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold whitespace-nowrap">{title} Name</th>
+              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold whitespace-nowrap">Head Under</th>
               {title === "Group" && (
-                <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold">P&amp;L Section</th>
+                <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold whitespace-nowrap">P&amp;L Section</th>
               )}
               {title === "Group" && (
-                <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold">Budget Section</th>
+                <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold whitespace-nowrap">Budget Section</th>
               )}
               <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold whitespace-nowrap">Created On</th>
               <th className="border-b border-[#c5dbed] px-3 py-2 w-12 text-center font-semibold">Edit</th>
@@ -224,16 +222,12 @@ export default function GroupCategorySection({
             ) : (
               data.map((item) => (
                 <tr key={item[idKey]} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-3 py-2 font-medium text-gray-800">{item[nameKey]}</td>
-                  <td className="px-3 py-2 text-gray-500">{item.headUnder}</td>
+                  <td className="px-3 py-2 font-medium text-gray-800 whitespace-nowrap">{item[nameKey]}</td>
+                  <td className="px-3 py-2 text-gray-500 whitespace-nowrap">{item.headUnder}</td>
                   {title === "Group" && (
                     <td className="px-3 py-2">
                       {item.plSection ? (
-                        <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${
-                          item.plSection === "Income"
-                            ? "bg-green-100 text-green-700"
-                            : "bg-red-100 text-red-700"
-                        }`}>
+                        <span className={`${BADGE} ${item.plSection === "Income" ? BADGE_TONE.income : BADGE_TONE.expense}`}>
                           {item.plSection}
                         </span>
                       ) : item.headUnder === "Profit & Loss" ? (
@@ -246,7 +240,7 @@ export default function GroupCategorySection({
                   {title === "Group" && (
                     <td className="px-3 py-2">
                       {item.budgetSection ? (
-                        <span className="text-xs px-1.5 py-0.5 rounded font-medium bg-indigo-100 text-indigo-700">
+                        <span className={`${BADGE} ${BADGE_TONE.budget}`} title="Set by the system — feeds this Budget section">
                           {budgetSectionLabel(item.budgetSection)}
                         </span>
                       ) : (
@@ -273,7 +267,7 @@ export default function GroupCategorySection({
 
       {/* MODAL */}
       <Dialog open={open} onOpenChange={(v) => !saving && setOpen(v)}>
-        <DialogContent>
+        <DialogContent className="w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingItem ? "Edit" : "Add"} {title}</DialogTitle>
           </DialogHeader>
@@ -281,8 +275,8 @@ export default function GroupCategorySection({
           <div className="space-y-3">
 
             {/* NAME */}
-            <div className="flex gap-2 items-center">
-              <div className="px-3 py-1 bg-[#d6e6f2] border w-[150px]">
+            <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 sm:items-center">
+              <div className="px-3 py-1 bg-[#d6e6f2] border w-full sm:w-[150px] shrink-0 text-sm">
                 {title}
               </div>
 
@@ -297,18 +291,18 @@ export default function GroupCategorySection({
             </div>
 
             {/* HEAD UNDER */}
-            <div className="flex gap-2 items-center">
-              <div className="px-3 py-1 bg-[#d6e6f2] border w-[150px]">
+            <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 sm:items-center">
+              <div className="px-3 py-1 bg-[#d6e6f2] border w-full sm:w-[150px] shrink-0 text-sm">
                 Head Under
               </div>
 
               <select
                 value={form.headUnder}
                 onChange={(e) =>
-                  setForm((p) => ({ ...p, headUnder: e.target.value, plSection: "", budgetSection: "" }))
+                  setForm((p) => ({ ...p, headUnder: e.target.value, plSection: "" }))
                 }
                 disabled={saving}
-                className={`border w-full p-2 ${!form.headUnder && "border-red-500"}`}
+                className={`border w-full p-2 text-sm min-w-0 ${!form.headUnder && "border-red-500"}`}
               >
                 <option value="">Select</option>
                 {headOptions.map((h) => (
@@ -319,15 +313,15 @@ export default function GroupCategorySection({
 
             {/* P&L Section — Groups only */}
             {title === "Group" && form.headUnder === "Profit & Loss" && (
-              <div className="flex gap-2 items-center">
-                <div className="px-3 py-1 bg-[#d6e6f2] border w-[150px]">
+              <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 sm:items-center">
+                <div className="px-3 py-1 bg-[#d6e6f2] border w-full sm:w-[150px] shrink-0 text-sm">
                   P&amp;L Section
                 </div>
                 <select
                   value={form.plSection}
                   onChange={(e) => setForm((p) => ({ ...p, plSection: e.target.value }))}
                   disabled={saving}
-                  className={`border w-full p-2 ${!form.plSection && "border-red-500"}`}
+                  className={`border w-full p-2 text-sm min-w-0 ${!form.plSection && "border-red-500"}`}
                 >
                   <option value="">Select section</option>
                   <option value="Income">Income</option>
@@ -336,33 +330,23 @@ export default function GroupCategorySection({
               </div>
             )}
 
-            {/* Budget Section — P&L Groups only */}
-            {title === "Group" && form.headUnder === "Profit & Loss" && (
-              <div className="flex gap-2 items-start">
-                <div className="px-3 py-1 bg-[#d6e6f2] border w-[150px] shrink-0">
+            {/* Budget Section — read-only, set by the system */}
+            {title === "Group" && editingItem?.budgetSection && (
+              <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 sm:items-start">
+                <div className="px-3 py-1 bg-[#d6e6f2] border w-full sm:w-[150px] shrink-0 text-sm">
                   Budget Section
                 </div>
-                <div className="flex-1">
-                  <select
-                    value={form.budgetSection}
-                    onChange={(e) => setForm((p) => ({ ...p, budgetSection: e.target.value }))}
-                    disabled={saving}
-                    className="border w-full p-2"
-                  >
-                    <option value="">Not used in budgets</option>
-                    {BUDGET_SECTIONS.map((s) => (
-                      <option key={s.value} value={s.value}>{s.label}</option>
-                    ))}
-                  </select>
+                <div className="flex-1 min-w-0 pt-0.5">
+                  <span className={`${BADGE} ${BADGE_TONE.budget}`}>{budgetSectionLabel(editingItem.budgetSection)}</span>
                   <p className="text-[11px] text-gray-500 mt-1">
-                    CCs in this group (and its sub-groups, unless a sub-group sets its own) appear in this Budget section.
+                    Set by the system. CCs placed in this group appear in this Budget section; it must stay under Profit &amp; Loss.
                   </p>
                 </div>
               </div>
             )}
 
-            {/* BUTTONS */}
-            <div className="flex justify-end gap-3 mt-4">
+            {/* BUTTONS */}            {/* BUTTONS */}
+            <div className="flex flex-wrap justify-end gap-3 mt-4">
               <button
                 onClick={() => setOpen(false)}
                 disabled={saving}

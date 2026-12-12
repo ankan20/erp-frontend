@@ -43,10 +43,10 @@ export default function Page() {
   return (
     <>
       <HeaderWrapper header={<PageHeader actions={actions} />}>
-        <div className="p-4 space-y-5 max-w-[1200px]">
+        <div className="p-3 sm:p-4 space-y-5 w-full max-w-[1400px] mx-auto">
 
           {/* TABS */}
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex border border-gray-200 rounded-lg overflow-hidden bg-gray-50 p-0.5 gap-0.5">
               {TABS.map((tab) => (
                 <button
@@ -87,7 +87,8 @@ export default function Page() {
               </SectionCard>
 
               {/* GROUP + CATEGORY — below */}
-              <div className="grid md:grid-cols-2 gap-4">
+              {/* Groups get the wider column (more columns); stacked below xl */}
+              <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                 <SectionCard
                   title="Groups"
                   description="Top-level ledger groups under Profit & Loss or Balance Sheet"

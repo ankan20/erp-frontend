@@ -187,7 +187,7 @@ export default function UnifiedAddModal({ open, onClose, onSuccess }) {
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!saving && !v) onClose?.(); }}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             Add {form.type || "Group / Sub Group"}
@@ -335,7 +335,7 @@ export default function UnifiedAddModal({ open, onClose, onSuccess }) {
           )}
 
           {/* ACTIONS */}
-          <div className="flex justify-end gap-3 pt-2">
+          <div className="flex flex-wrap justify-end gap-3 pt-2">
             <button
               onClick={onClose}
               disabled={saving}

@@ -21,7 +21,7 @@ import SearchableSelect from "@/components/common/SearchableSelect";
 import { useColumnResize } from "@/hooks/useColumnResize";
 import { createdOnText } from "@/lib/createdOn";
 import { API_ENDPOINTS } from "@/config/api.config";
-import { BUDGET_SECTIONS, budgetSectionLabel } from "./budgetSections";
+import { budgetSectionLabel, BADGE, BADGE_TONE } from "./budgetSections";
 
 const LEVEL_LABELS = ["Sub Group", "Sub Group 1", "Sub Group 2"];
 
@@ -31,7 +31,6 @@ const EMPTY_FORM = {
   subGroupName: "",
   subGroupCode: "",
   status: "Active",
-  budgetSection: "",
 };
 
 // Typed code: trim, spaces -> "_", CAPITALS
@@ -189,7 +188,6 @@ export default function SubGroupSection({ refreshTrigger }) {
             subGroupName: item.subGroupName || "",
             subGroupCode: item.subGroupCode || "",
             status: item.status || "Active",
-            budgetSection: item.budgetSection || "",
           }
         : { ...EMPTY_FORM, groupId: filterGroupId, ...preset }
     );
@@ -288,19 +286,19 @@ export default function SubGroupSection({ refreshTrigger }) {
             <td className="px-3 py-2 text-gray-500">{item.headUnder}</td>
             <td className="px-3 py-2">
               {item.budgetSection ? (
-                <span className="text-xs px-1.5 py-0.5 rounded font-medium bg-indigo-100 text-indigo-700">
+                <span className={`${BADGE} ${BADGE_TONE.budget}`} title="Set by the system">
                   {item.budgetSectionLabel || budgetSectionLabel(item.budgetSection)}
                 </span>
               ) : item.budgetSectionInherited ? (
-                <span className="text-xs text-indigo-400 italic" title="Inherited from the parent / group">
-                  {item.budgetSectionInherited}
+                <span className="text-[11px] text-indigo-500 whitespace-nowrap" title="Inherited from the parent / group">
+                  ↳ {item.budgetSectionInherited}
                 </span>
               ) : (
                 <span className="text-xs text-gray-300">—</span>
               )}
             </td>
             <td className="px-3 py-2">
-              <span className={`text-xs px-2 py-0.5 rounded-full ${item.status === "Active" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
+              <span className={`${BADGE} ${item.status === "Active" ? BADGE_TONE.active : BADGE_TONE.muted}`}>
                 {item.status}
               </span>
             </td>
@@ -316,7 +314,11 @@ export default function SubGroupSection({ refreshTrigger }) {
                   />
                 )}
                 <Pencil size={13} className="cursor-pointer text-gray-400 hover:text-blue-600 transition-colors" onClick={() => openForm(item)} />
-                <Trash2 size={13} className="cursor-pointer text-gray-400 hover:text-red-600 transition-colors" onClick={() => setDeleteTarget(item)} />
+                {item.budgetSection ? (
+                  <Trash2 size={13} className="text-gray-200 cursor-not-allowed" title="Feeds a Budget section — cannot be deleted" />
+                ) : (
+                  <Trash2 size={13} className="cursor-pointer text-gray-400 hover:text-red-600 transition-colors" onClick={() => setDeleteTarget(item)} />
+                )}
               </div>
             </td>
           </tr>
@@ -354,7 +356,6 @@ export default function SubGroupSection({ refreshTrigger }) {
       groupId: Number(form.groupId),
       parentId: form.parentId ? Number(form.parentId) : null,
       ...(editingItem && { status: form.status }),
-      ...(isPlGroup && { budgetSection: form.budgetSection || null }),
     };
     let toastId;
     try {
@@ -435,13 +436,13 @@ export default function SubGroupSection({ refreshTrigger }) {
         <table ref={tableRef} className="w-full text-sm">
           <thead className="bg-[#e8f4fd] text-[#1c3a5e] sticky top-0 z-10">
             <tr>
-              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold">Code</th>
-              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold">Group</th>
-              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold">Sub Group</th>
-              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold">Level</th>
-              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold">Head Under</th>
-              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold">Budget Section</th>
-              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold">Status</th>
+              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold whitespace-nowrap">Code</th>
+              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold whitespace-nowrap">Group</th>
+              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold whitespace-nowrap">Sub Group</th>
+              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold whitespace-nowrap">Level</th>
+              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold whitespace-nowrap">Head Under</th>
+              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold whitespace-nowrap">Budget Section</th>
+              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold whitespace-nowrap">Status</th>
               <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold whitespace-nowrap">Created On</th>
               <th className="border-b border-[#c5dbed] px-3 py-2 w-20 text-center font-semibold">Action</th>
             </tr>
@@ -464,7 +465,7 @@ export default function SubGroupSection({ refreshTrigger }) {
 
       {/* MODAL */}
       <Dialog open={open} onOpenChange={(v) => !saving && setOpen(v)}>
-        <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[95vw] sm:max-w-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {editingItem ? "Edit" : "Add"} {LEVEL_LABELS[newLevel] || "Sub Group"}
@@ -538,23 +539,22 @@ export default function SubGroupSection({ refreshTrigger }) {
               </div>
             </Field>
 
-            {isPlGroup && (
+            {isPlGroup && (editingItem?.budgetSection || inheritedSection) && (
               <Field label="Budget Section" alignTop>
-                <select value={form.budgetSection} onChange={set("budgetSection")} disabled={saving} className="border w-full p-2">
-                  <option value="">{inheritedSection ? `Inherit (${inheritedSection})` : "Not used in budgets"}</option>
-                  {BUDGET_SECTIONS.map((s) => (
-                    <option key={s.value} value={s.value}>{s.label}</option>
-                  ))}
-                </select>
+                <span className={`${BADGE} ${BADGE_TONE.budget}`}>
+                  {editingItem?.budgetSection ? budgetSectionLabel(editingItem.budgetSection) : `${inheritedSection} (inherited)`}
+                </span>
                 <p className="text-[11px] text-gray-500 mt-1">
-                  CCs placed here (P&amp;L sub-group on the CC) and in sub-groups below it appear in this Budget section.
+                  Set by the system. CCs whose P&amp;L sub-group is here (or below) appear in this Budget section.
+                  {editingItem?.budgetSection && " This sub-group cannot be deleted, deactivated or moved to another group."}
                 </p>
               </Field>
             )}
 
             {editingItem && (
               <Field label="Status">
-                <select value={form.status} onChange={set("status")} disabled={saving} className="border w-full p-2">
+                <select value={form.status} onChange={set("status")} disabled={saving || !!editingItem?.budgetSection} className="border w-full p-2 text-sm"
+                  title={editingItem?.budgetSection ? "Feeds a Budget section — stays Active" : undefined}>
                   <option value="Active">Active</option>
                   <option value="Inactive">Inactive</option>
                 </select>
