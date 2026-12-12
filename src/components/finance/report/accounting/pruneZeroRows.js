@@ -4,7 +4,7 @@
 // and totals are untouched.
 
 const isZeroAccount = (a) =>
-  !a?.debit && !a?.credit && !a?.net && !a?.budget && !a?.workDone && !a?.billed && !a?.stock;
+  !a?.debit && !a?.credit && !a?.net && !a?.budget && !a?.workDone && !a?.billed;
 
 function pruneSubGroup(sg) {
   const accounts = (sg.accounts || []).filter((a) => !isZeroAccount(a));

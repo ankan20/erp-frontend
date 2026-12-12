@@ -13,7 +13,6 @@
  *                   services received, not yet billed)
  *   Billed          income: sale invoices · expense: vendor bills + directly
  *                   booked costs
- *   Stock           material received, not yet issued (memo, expenses only)
  *   Actual          the ledger figure (same as the other P&L views)
  *
  * Every amount column has a % beside it: the row's share of total Sale
@@ -26,6 +25,9 @@
  *
  * Columns: drag a column group (Amount + %) to reorder it, drag a header edge
  * to resize (useResizableTable — order saved per user).
+ *
+ * The table scrolls inside its own box: the two header rows stay at the top
+ * and the result row (C. Profit / Loss) stays at the bottom while scrolling.
  */
 
 import { useMemo, useState, useCallback } from "react";
@@ -39,7 +41,6 @@ export const BUDGET_COLS = [
   { key: "budget",   label: "Order / Budget" },
   { key: "workDone", label: "Work Done" },
   { key: "billed",   label: "Billed" },
-  { key: "stock",    label: "Stock" },
   { key: "net",      label: "Actual" },
 ];
 const KEYS = BUDGET_COLS.map((c) => c.key);
@@ -83,7 +84,7 @@ export function buildBudgetRows(incomeGroups, expenseGroups) {
   const inc = flatten(incomeGroups, "inc", true);
   const exp = flatten(expenseGroups, "exp", false);
   const result = KEYS.reduce(
-    (o, k) => ({ ...o, [k]: (inc.section[k] || 0) - (k === "stock" ? 0 : exp.section[k] || 0) }), {});
+    (o, k) => ({ ...o, [k]: (inc.section[k] || 0) - (exp.section[k] || 0) }), {});
   const rows = [
     { type: "section", id: "A", label: "A. Income / Revenue", vals: inc.section, income: true, cls: "bg-[#d7eadd] text-[#14532d] border-t border-[#9cc8aa]" },
     ...inc.rows,
@@ -159,9 +160,14 @@ export default function ProfitLossBudgetTable({ incomeGroups, expenseGroups, ana
   // can be resized from its header edge. Order is remembered per user.
   const GROUPS = useMemo(() => [...BUDGET_COLS.map((c) => ({ id: c.key, label: c.label })),
     { id: "variance", label: "Budget vs Actual" }], []);
-  const { columnOrder, tableRef, getThProps } = useResizableTable({
+  const { columnOrder: savedOrder, tableRef, getThProps } = useResizableTable({
     columns: GROUPS, storageKey: "accountingPLBudgetVsActual",
   });
+  // a saved order may still list a column that no longer exists (e.g. Stock)
+  const columnOrder = useMemo(() => {
+    const known = savedOrder.filter((id) => GROUPS.some((g) => g.id === id));
+    return [...known, ...GROUPS.map((g) => g.id).filter((id) => !known.includes(id))];
+  }, [savedOrder, GROUPS]);
 
   const forced = useMemo(() => forcedOpenIds(rows, searchTerm), [rows, searchTerm]);
 
@@ -172,6 +178,7 @@ export default function ProfitLossBudgetTable({ incomeGroups, expenseGroups, ana
   const collapseAll = () => setCollapsed(new Set(groupIds));
 
   const draft = analysis?.budgetsDraftUsed || [];
+  const resultRow = rows.find((r) => r.id === "C");
   const cells = (vals, strong, income, dark = false) =>
     columnOrder.map((id) => (id === "variance"
       ? <VarianceCells key={id} vals={vals} income={income} dark={dark} />
@@ -204,15 +211,16 @@ export default function ProfitLossBudgetTable({ incomeGroups, expenseGroups, ana
         <b>Order / Budget</b> income: approved sale orders (excl. GST) · expense: Budget module — direct CC (qty × per-unit value)
         + project / employee overheads, whole contract (not date-filtered).{" "}
         <b>Work Done</b> income: certified · expense: cost incurred incl. services received not yet billed.{" "}
-        <b>Billed</b> sale invoices / vendor bills + directly booked costs. <b>Stock</b> material not yet issued (memo).{" "}
+        <b>Billed</b> sale invoices / vendor bills + directly booked costs.{" "}
         <b>Actual</b> = ledger. <b>%</b> = share of Sale (A) in the same column. Variance = Budget − Actual.
         {draft.length > 0 && (
           <span className="ml-1 font-semibold text-[#b45309]">Draft budget used (none approved yet): {draft.join(", ")}.</span>
         )}
       </div>
-      <div className="border border-[#d1d5db] overflow-x-auto">
-        <table ref={tableRef} className="w-full text-[12px] border-collapse min-w-[1400px]">
-          <thead>
+      {/* own scroll box: header pinned on top, result row pinned at the bottom */}
+      <div className="border border-[#d1d5db] overflow-auto max-h-[calc(100vh-260px)] min-h-[320px]">
+        <table ref={tableRef} className="w-full text-[12px] border-collapse min-w-[1250px]">
+          <thead className="sticky top-0 z-20 shadow-[0_1px_0_#1f2d3d]">
             <tr className="bg-[#1f2d3d] text-white text-[11px]">
               <th rowSpan={2} className="px-2 py-[6px] text-left w-[70px]">Code</th>
               <th rowSpan={2} className="px-2 py-[6px] text-left" data-col-min="180">Particulars</th>
@@ -239,7 +247,7 @@ export default function ProfitLossBudgetTable({ incomeGroups, expenseGroups, ana
           </thead>
           <tbody>
             {rows
-              .filter((r) => isRowVisible(r, collapsed, forced))
+              .filter((r) => r.id !== "C" && isRowVisible(r, collapsed, forced))
               .map((r) => {
                 if (r.type === "section") {
                   return (
@@ -287,6 +295,15 @@ export default function ProfitLossBudgetTable({ incomeGroups, expenseGroups, ana
                 );
               })}
           </tbody>
+          {resultRow && (
+            <tfoot className="sticky bottom-0 z-10 shadow-[0_-2px_0_#475569]">
+              {/* solid row background so scrolled rows never show through */}
+              <tr className="bg-white text-[#0f172a] font-semibold">
+                <td className="px-2 py-[7px]" colSpan={2}>{resultRow.label}</td>
+                {cells(resultRow.vals, true, resultRow.income)}
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
     </div>

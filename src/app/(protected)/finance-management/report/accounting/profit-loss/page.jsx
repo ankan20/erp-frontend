@@ -39,7 +39,7 @@ export default function AccountingProfitLossPage() {
   const [viewMode, setViewMode] = useState("combined"); // "combined" | "sideBySide" | "budget"
   const [hideZero, setHideZero] = useState(false);
 
-  // The Budget / Work Done / Billed / Stock columns are only computed for the
+  // The Budget / Work Done / Billed columns are only computed for the
   // Budget vs Actual view (extra queries). Switching to it after a normal
   // fetch loads them once; other views never ask for them.
   useEffect(() => {
