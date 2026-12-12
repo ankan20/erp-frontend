@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Search, Plus, Play, Pause, CheckCircle2, Loader2, LogOut, FolderOpen, RefreshCw, Info,
+  Plus, Play, Pause, CheckCircle2, Loader2, LogOut, FolderOpen, RefreshCw, Info,
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiRequest } from "@/lib/apiClient";
@@ -12,7 +12,8 @@ import { clearAuthCookies } from "@/lib/cookies";
 import { clearLocalStorage, getLocalStorage } from "@/lib/localStorage";
 import { sidebarConfig } from "@/config/sidebar.config";
 import { getFirstAllowedPage } from "@/helper/getFirstAllowedPage";
-import { selectProject, isPathAllowed } from "@/lib/projectSelect";
+import { isPathAllowed } from "@/lib/projectSelect";
+import ProjectSelectPopup from "@/components/common/ProjectSelectPopup";
 import {
   misTaskApi, startClock, STATUS_STYLE, PRIORITY_STYLE, TASKS_CHANGED, fmtDateTimeParts, stampFetched,
 } from "@/lib/misTasks";
@@ -45,7 +46,8 @@ function Stat({ label, value, sub, cls = "text-gray-800", onClick, active }) {
 
 /**
  * Home — the first page after login for normal users, before any project is chosen:
- * my tasks from every project, my month performance, and my projects to open.
+ * my tasks from every project and my month performance. "Project List" opens
+ * the usual project picker to go into a project.
  */
 export default function HomeDashboard() {
   const router = useRouter();
@@ -64,8 +66,7 @@ export default function HomeDashboard() {
 
   const [projects, setProjects] = useState([]);
   const [projLoading, setProjLoading] = useState(true);
-  const [projQuery, setProjQuery] = useState("");
-  const [entering, setEntering] = useState(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -119,22 +120,15 @@ export default function HomeDashboard() {
     }
   };
 
-  const enterProject = async (p) => {
-    if (entering) return;
-    setEntering(p.id);
-    try {
-      const permissions = await selectProject(p);
-      const returnTo = sessionStorage.getItem("returnTo");
-      if (returnTo) {
-        sessionStorage.removeItem("returnTo");
-        if (isPathAllowed(returnTo, permissions, sidebarConfig)) { router.replace(returnTo); return; }
-      }
-      const first = getFirstAllowedPage(sidebarConfig, permissions);
-      router.replace(first || "/task-management/todo");     // Self Task opens for everyone
-    } catch (e) {
-      toast.error(e?.message || "Failed to open the project");
-      setEntering(null);
+  // the project popup already stored the project token + permissions; go into the project
+  const onProjectSelected = (permissions) => {
+    const returnTo = sessionStorage.getItem("returnTo");
+    if (returnTo) {
+      sessionStorage.removeItem("returnTo");
+      if (isPathAllowed(returnTo, permissions, sidebarConfig)) { router.replace(returnTo); return; }
     }
+    const first = getFirstAllowedPage(sidebarConfig, permissions);
+    router.replace(first || "/task-management/todo");     // Self Task opens for everyone
   };
 
   const logout = async () => {
@@ -143,12 +137,6 @@ export default function HomeDashboard() {
     clearLocalStorage();
     router.push("/login");
   };
-
-  const filteredProjects = useMemo(() => {
-    const q = projQuery.trim().toLowerCase();
-    if (!q) return projects;
-    return projects.filter((p) => [p.projectName, p.projectCode, p.clientName].some((x) => (x || "").toLowerCase().includes(q)));
-  }, [projects, projQuery]);
 
   const sc = stats?.scores || {};
   const today = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
@@ -162,13 +150,20 @@ export default function HomeDashboard() {
             <h1 className="text-lg font-bold text-gray-800">Welcome{userName ? `, ${userName}` : ""}</h1>
             <p className="text-xs text-gray-600">{today}</p>
           </div>
-          <button onClick={logout} className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
-            <LogOut size={14} /> Logout
-          </button>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setPickerOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-md bg-gradient-to-r from-[#0c3472] to-[#1564b3] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90">
+              <FolderOpen size={14} /> Project List
+              {!projLoading && <span className="ml-0.5 rounded bg-white/20 px-1.5 text-[11px] tabular-nums">{projects.length}</span>}
+            </button>
+            <button onClick={logout} className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+              <LogOut size={14} /> Logout
+            </button>
+          </div>
         </div>
       </header>
 
-      <main className="max-w-[1400px] mx-auto p-4 grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-4">
+      <main className="max-w-[1400px] mx-auto p-4">
         <section className="space-y-4 min-w-0">
           {/* my work now + this month's performance */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -279,42 +274,10 @@ export default function HomeDashboard() {
           </p>
         </section>
 
-        {/* my projects */}
-        <aside className="bg-white rounded-lg border border-gray-200 flex flex-col max-h-[calc(100vh-110px)] xl:sticky xl:top-4">
-          <div className="px-4 py-2.5 border-b border-gray-100">
-            <h2 className="text-sm font-semibold text-gray-800">My projects</h2>
-            <p className="text-[11px] text-gray-500">Open a project to work in its modules</p>
-            <div className="relative mt-2">
-              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input value={projQuery} onChange={(e) => setProjQuery(e.target.value)} placeholder="Search name, code or client…"
-                className="w-full h-8 rounded-md border border-gray-300 pl-8 pr-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-            </div>
-          </div>
-          <div className="flex-1 overflow-y-auto divide-y divide-gray-100">
-            {projLoading ? (
-              <p className="py-8 text-center text-sm text-gray-500"><Loader2 size={14} className="inline animate-spin mr-1" /> Loading…</p>
-            ) : !filteredProjects.length ? (
-              <p className="py-8 text-center text-sm text-gray-500">{projQuery ? "No projects match." : "No projects assigned to you."}</p>
-            ) : filteredProjects.map((p) => (
-              <button key={p.id} onClick={() => enterProject(p)} disabled={!!entering}
-                className="w-full text-left px-4 py-2.5 hover:bg-blue-50/50 disabled:opacity-60 flex items-start gap-3">
-                <span className="mt-0.5 shrink-0 text-blue-700">
-                  {entering === p.id ? <Loader2 size={16} className="animate-spin" /> : <FolderOpen size={16} />}
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-gray-800">{p.projectCode}{p.status ? <span className="ml-2 text-[11px] font-normal text-gray-500">{p.status}</span> : null}</span>
-                  <span className="block text-xs text-gray-700 leading-snug">{p.projectName}</span>
-                  {p.clientName && <span className="block text-[11px] text-gray-500 truncate">{p.clientName}</span>}
-                </span>
-              </button>
-            ))}
-          </div>
-          <div className="px-4 py-2 border-t border-gray-100 text-[11px] text-gray-500 text-center">
-            {projects.length} project{projects.length === 1 ? "" : "s"}
-          </div>
-        </aside>
       </main>
 
+      <ProjectSelectPopup open={pickerOpen} projectList={projects} loadingProjects={projLoading}
+        onSuccess={onProjectSelected} onClose={() => setPickerOpen(false)} />
       <TaskDetailSheet open={!!openId} taskId={openId} onClose={() => setOpenId(null)} onChanged={load}
         onEdit={(t) => { setOpenId(null); setEditing(t); setFormOpen(true); }} />
       <TaskFormDialog open={formOpen} task={editing} onClose={() => setFormOpen(false)} access={access}

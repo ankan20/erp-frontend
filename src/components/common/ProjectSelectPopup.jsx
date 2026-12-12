@@ -14,6 +14,7 @@ import {
   Clock,
   XCircle,
   AlertCircle,
+  X,
 } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 
@@ -64,6 +65,7 @@ export default function ProjectSelectPopup({
   projectList = [],
   loadingProjects = false,
   onSuccess,
+  onClose,            // optional: when given, the popup can be closed (Home page)
 }) {
   // ── ALL STATE & LOGIC EXACTLY AS BEFORE ───────────────────────────────────
   const savedProject = getLocalStorage("projectInfo");
@@ -110,7 +112,10 @@ export default function ProjectSelectPopup({
 
   // ── RENDER ─────────────────────────────────────────────────────────────────
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${onClose ? "bg-black/40" : ""}`}
+      onClick={onClose && !loadingSelect ? (e) => { if (e.target === e.currentTarget) onClose(); } : undefined}
+    >
       {/*
        * The page background (gradient set in page.js) is intentionally visible
        * here — no black overlay — giving a clean, modern appearance.
@@ -118,7 +123,18 @@ export default function ProjectSelectPopup({
       <div className="w-full max-w-[660px] flex flex-col rounded-2xl shadow-2xl overflow-hidden max-h-[90vh]">
 
         {/* ── HEADER ──────────────────────────────────────────────────────── */}
-        <div className="px-6 pt-6 pb-5 bg-gradient-to-r from-[#0c3472] to-[#1564b3] shrink-0">
+        <div className="relative px-6 pt-6 pb-5 bg-gradient-to-r from-[#0c3472] to-[#1564b3] shrink-0">
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={loadingSelect}
+              aria-label="Close"
+              className="absolute right-4 top-4 rounded-md p-1.5 text-blue-100 hover:bg-white/10 hover:text-white disabled:opacity-50"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
           <h2 className="text-[22px] font-bold text-white leading-tight">
             Select Project
           </h2>
