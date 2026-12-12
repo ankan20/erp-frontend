@@ -89,7 +89,12 @@ export const misTaskApi = {
   comment: (id, comment) => apiRequest({ url: `${T.ONE}${id}/comments`, method: "POST", data: { comment } }),
   remove: (id) => mutate({ url: `${T.ONE}${id}`, method: "DELETE" }),
   // work timer + lock
-  start: (id) => mutate({ url: `${T.ONE}${id}/start`, method: "POST" }),
+  start: (id, overtime = false) =>
+    mutate({ url: `${T.ONE}${id}/start`, method: "POST", data: overtime ? { overtime: true } : undefined }),
+  overtime: (id) => mutate({ url: `${T.ONE}${id}/overtime`, method: "POST" }),
+  workHours: () => apiRequest({ url: T.WORK_HOURS }),
+  saveWorkHours: (data) => apiRequest({ url: T.WORK_HOURS, method: "PUT", data }),
+  dashboard: (params) => apiRequest({ url: T.DASHBOARD, params: clean(params) }),
   requestReopen: (id, reason) => mutate({ url: `${T.ONE}${id}/reopen-request`, method: "POST", data: { reason } }),
   reopen: (id, note) => mutate({ url: `${T.ONE}${id}/reopen`, method: "POST", data: clean({ note }) }),
   reopenRequests: (scope = "decide") => apiRequest({ url: `${T.LIST}/reopen-requests`, params: { scope } }),
@@ -118,13 +123,47 @@ export const loadTeamUsers = () => misTaskApi.assignable(undefined, "team").then
 })));
 
 // ── work timer helpers ──
-/** Seconds worked, ticking live while the clock runs (pass `now` from a ticking state). */
+// The clock counts only company working hours (Task Dashboard → Working hours). After hours it
+// counts as overtime, and only when the person chose overtime. clockState from the API says what
+// the running clock adds to right now: "office" | "overtime" | "idle" (break / after hours).
+const sinceFetch = (t, now) => Math.max(0, Math.floor((now - (t._fetchedAt || now)) / 1000));
+
+/** Working-hours seconds, ticking live while the clock counts (pass `now` from a ticking state). */
 export const liveSeconds = (t, now = Date.now()) => {
   const base = Number(t?.workedSeconds) || 0;
-  if (!t?.isRunning || !t?.runStartedAt) return base;
+  if (!t?.isRunning || t?.clockState !== "office") return base;
   // workedSeconds from the API already includes the running part up to the response time
-  const fetched = t._fetchedAt || now;
-  return base + Math.max(0, Math.floor((now - fetched) / 1000));
+  return base + sinceFetch(t, now);
+};
+
+/** Overtime seconds (after working hours, by choice), ticking live on an overtime run. */
+export const liveOvertime = (t, now = Date.now()) => {
+  const base = Number(t?.overtimeSeconds) || 0;
+  if (!t?.isRunning || t?.clockState !== "overtime") return base;
+  return base + sinceFetch(t, now);
+};
+
+// ── start the clock; after working hours ask "start as overtime?" first ──
+export const OVERTIME_ASK = "erp:mis-overtime-ask";
+
+/** Ask through the global TaskClockGuard dialog (falls back to window.confirm). Resolves true/false. */
+export const askOvertime = (message) => new Promise((resolve) => {
+  if (typeof window === "undefined") return resolve(false);
+  if (!window.__misClockGuard) return resolve(window.confirm(message));
+  window.dispatchEvent(new CustomEvent(OVERTIME_ASK, { detail: { message, resolve } }));
+});
+
+/** Start / resume a task. Returns the API result, or null when the person said no to overtime. */
+export const startClock = async (id) => {
+  try {
+    return await misTaskApi.start(id);
+  } catch (e) {
+    if (e?.status === 409 && e?.data?.needsOvertime) {
+      if (await askOvertime(e.message)) return misTaskApi.start(id, true);
+      return null;
+    }
+    throw e;
+  }
 };
 
 /** 5400 → "1h 30m", 45 → "0m", 90061 → "25h 1m" */

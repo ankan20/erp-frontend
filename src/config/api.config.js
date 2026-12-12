@@ -1147,7 +1147,9 @@ export const API_ENDPOINTS = {
       LIST:       "/mis/tasks",                  // GET ?scope=my_all|self|team_task|mine|assigned_by_me|team|all &status &priority &ownerUserId &projectCode &fromDate &toDate &overdue &search &page &perPage
       CREATE:     "/mis/tasks",                  // POST
       STATS:      "/mis/tasks/stats",            // GET ?scope &projectCode
-      ACCESS:     "/mis/tasks/access",           // GET → { isSuperAdmin, canViewOthers, canEditOthers }
+      ACCESS:     "/mis/tasks/access",           // GET → { isSuperAdmin, canViewOthers, canEditOthers, canDashboard, canSetHours, workHours }
+      WORK_HOURS: "/mis/tasks/work-hours",       // GET company working hours · PUT (mis_task_dashboard.EDIT)
+      DASHBOARD:  "/mis/tasks/dashboard",        // GET ?month=YYYY-MM &projectCode (mis_task_dashboard.VIEW)
       ASSIGNABLE: "/mis/tasks/assignable-users", // GET ?projectCode
       OWNERS:     "/mis/tasks/owners",           // GET
       BY_UUID:    "/mis/tasks/uuid/",            // /:uuid GET

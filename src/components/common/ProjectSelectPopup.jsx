@@ -19,10 +19,8 @@ import { EdoxMark } from "@/components/common/EdoxLoader";
 
 import { toast } from "sonner";
 
-import { apiRequest } from "@/lib/apiClient";
-import { API_ENDPOINTS } from "@/config/api.config";
-import { setCookie } from "@/lib/cookies";
-import { getLocalStorage, setLocalStorage } from "@/lib/localStorage";
+import { getLocalStorage } from "@/lib/localStorage";
+import { selectProject } from "@/lib/projectSelect";
 
 // ── BAND COLORS — cycles through 4 matching the infographic ──────────────────
 const BAND_COLORS = ["#c0392b", "#27ae60", "#2471a3", "#7d3c98"];
@@ -85,34 +83,7 @@ export default function ProjectSelectPopup({
     try {
       setLoadingSelect(true);
 
-      // SAVE PROJECT
-      const projectData = {
-        projectId:   item.id,
-        projectCode: item.projectCode,
-        projectName: item.projectName,
-        clientName:  item.clientName,
-      };
-
-      setLocalStorage("projectInfo", JSON.stringify(projectData));
-
-      let projectCode = item.projectCode || "";
-
-      // FETCH TOKEN + PERMISSION
-      const res = await apiRequest({
-        url:    `${API_ENDPOINTS.GET_PROJECT_PERMISSION}/${projectCode}`,
-        method: "POST",
-        data:   { projectCode },
-      });
-
-      const permissions = res?.data[0].permissions || {};
-      const token       = res?.data[0].token;
-
-      // REPLACE TOKEN — use localStorage because the project token embeds
-      // all permissions, making it too large for the 4096-byte cookie limit
-      setLocalStorage("token", token);
-
-      // SAVE PERMISSION
-      setLocalStorage("permissions", JSON.stringify(permissions));
+      const permissions = await selectProject(item);
 
       toast.success("Project Selected");
 

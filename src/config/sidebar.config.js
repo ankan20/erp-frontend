@@ -928,6 +928,14 @@ export const sidebarConfig = [
     basePath: "/task-management",
     children: [
       {
+        // Everyone's tasks and performance + the company working hours.
+        // VIEW = dashboard (and open others' tasks), EDIT = also set the working hours.
+        title: "Task Dashboard",
+        path: "/task-management/dashboard",
+        activePaths: ["/task-management/dashboard"],
+        permissionKey: "mis_task_dashboard",
+      },
+      {
         title: "Boards",
         path: "/task-management/boards",
         activePaths: ["/task-management/boards"],
@@ -944,6 +952,7 @@ export const sidebarConfig = [
         path: "/task-management/todo",
         activePaths: ["/task-management/todo"],
         permissionKey: "to_do_list",
+        selfService: true, // everyone works on their own tasks; others' tasks need a permission
       },
       // Permission-only (not a menu item): VIEW = see every project member's
       // self tasks, EDIT = also edit / assign / delete them.

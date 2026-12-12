@@ -71,7 +71,10 @@ export const apiRequest = async ({
       });
     }
     let msg = result?.message || result?.msg;
-    throw new Error(msg || "API Error");
+    const err = new Error(msg || "API Error");
+    err.status = res.status;          // e.g. 409 needsOvertime from the MIS task clock
+    err.data = result?.data;
+    throw err;
   }
 
   // tell other open windows that data changed (create / update / delete)

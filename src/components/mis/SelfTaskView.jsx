@@ -18,7 +18,7 @@ import ReopenRequestsDialog from "./ReopenRequestsDialog";
 import { GuideHelpButton, GuideTour } from "@/components/mis/guide/Guide";
 import { HINTS } from "@/config/guideContent";
 import {
-  misTaskApi, TASK_STATUSES, TASK_PRIORITIES, STATUS_STYLE, PRIORITY_STYLE, PART_STYLE, TASKS_CHANGED,
+  misTaskApi, startClock, TASK_STATUSES, TASK_PRIORITIES, STATUS_STYLE, PRIORITY_STYLE, PART_STYLE, TASKS_CHANGED,
   currentProject, fmtDateTimeParts, stampFetched,
 } from "@/lib/misTasks";
 
@@ -56,7 +56,7 @@ const fmtScore = (v, unit = "") => (v == null ? "—" : `${Math.round(v)}${unit}
 const SCORE_HELP = {
   effort: "Effort Score — once Done, work time against the estimate. Within 110% of the estimate = 100; at 2× the estimate = 0.",
   result: "Result Score — once Done: 100, less 30 if finished after the deadline, less 20 for each reopen.",
-  productive: "Productive Hour Ratio — clock time ÷ working hours from first Start to Done (HR weekly offs and holidays skipped, 09:30–18:30, up to the HR full-day hours).",
+  productive: "Productive Hour Ratio — clock time ÷ working hours from first Start to Done (company working hours less the break; HR weekly offs and holidays skipped). Overtime is not included.",
 };
 
 const readPref = (k, d) => { try { return sessionStorage.getItem(k) || d; } catch { return d; } };
@@ -110,6 +110,14 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
     if (!uuid) return;
     misTaskApi.getByUuid(uuid).then((r) => r?.data?.id && setOpenId(r.data.id)).catch(() => {});
   }, [searchParams]);
+
+  // one person's tasks straight from the Task Dashboard: ?owner=<userId> → Staff Tasks, that person
+  useEffect(() => {
+    const owner = searchParams?.get("owner");
+    if (!owner || lockScope) return;
+    setScope("team");
+    setFilters((f) => ({ ...f, ownerUserId: String(owner) }));
+  }, [searchParams, lockScope]);
 
   // debounce the search box
   useEffect(() => {
@@ -168,8 +176,9 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
     // optimistic: move the card now, undo on error
     setData((d) => ({ ...d, items: d.items.map((x) => (x.id === task.id ? { ...x, status } : x)) }));
     try {
-      if (status === "In Progress") await misTaskApi.start(task.id);
-      else await misTaskApi.setStatus(task.id, status);
+      if (status === "In Progress") {
+        if (!(await startClock(task.id))) { load(); return; }       // said no to overtime
+      } else await misTaskApi.setStatus(task.id, status);
       toast.success(status === "In Progress" ? `${task.taskCode} started — time is being measured` : `${task.taskCode} → ${status}`);
     } catch (e) {
       toast.error(e?.message || "Could not move task");

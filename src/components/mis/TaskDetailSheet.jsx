@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   X, Pencil, Trash2, Loader2, Calendar, User, FolderKanban, Send, RotateCcw, Play, Pause, CheckCircle2,
-  Ban, Lock, Unlock, ThumbsUp, ThumbsDown, Hourglass,
+  Ban, Lock, Unlock, ThumbsUp, ThumbsDown, Hourglass, Moon,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  misTaskApi, STATUS_STYLE, PRIORITY_STYLE, fmtDateTime, fmtDateTimeParts, stampFetched,
+  misTaskApi, startClock, liveOvertime, fmtDuration, STATUS_STYLE, PRIORITY_STYLE, fmtDateTime, fmtDateTimeParts,
+  stampFetched,
 } from "@/lib/misTasks";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import TaskTimer, { useTick } from "./TaskTimer";
@@ -123,7 +124,8 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
   const run = async (fn, ok) => {
     setBusy(true);
     try {
-      await fn();
+      const r = await fn();
+      if (r === null) return;                       // e.g. said no to starting as overtime
       toast.success(ok);
       setReopenText("");
       setAskReopen(false);
@@ -250,12 +252,22 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
                   <span>Started</span><span className="text-gray-800">{task.startedAt ? fmtDateTime(task.startedAt) : "Not started"}</span>
                   <span>Finished</span><span className="text-gray-800">{task.completedAt ? fmtDateTime(task.completedAt) : "—"}</span>
                   <span>Estimate</span><span className="text-gray-800">{task.estimatedHours != null ? `${task.estimatedHours} h` : "—"}</span>
+                  {(task.runOvertime || liveOvertime(task, now) > 0) && (<>
+                    <span>Overtime</span>
+                    <span className="text-gray-800 tabular-nums">{fmtDuration(liveOvertime(task, now))}{task.runOvertime && " (on now)"}</span>
+                  </>)}
                 </div>
+                {task.isRunning && task.clockState === "idle" && (
+                  <p className="text-[11px] text-gray-600 inline-flex items-start gap-1">
+                    <Moon size={12} className="mt-0.5 shrink-0" />
+                    Outside working hours or on break — the clock is not counting now. It stops by itself after office hours unless you continue as overtime.
+                  </p>
+                )}
                 <ScoreTable task={task} />
                 {!locked && (task.canStart || canEdit) && (
                   <div className="flex flex-wrap gap-2 pt-1">
                     {task.status === "To Do" && task.canStart && (
-                      <button className={primary} disabled={busy} onClick={() => run(() => misTaskApi.start(task.id), "Started — time is being measured")}>
+                      <button className={primary} disabled={busy} onClick={() => run(() => startClock(task.id), "Started — time is being measured")}>
                         <Play size={14} /> Start
                       </button>
                     )}
@@ -263,11 +275,17 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
                       <>
                         <button className={primary} disabled={busy} onClick={markDone}><CheckCircle2 size={14} /> Done</button>
                         <button className={secondary} disabled={busy} onClick={() => status("On Hold", "Paused")}><Pause size={14} /> Pause</button>
+                        {!task.runOvertime && (
+                          <button className={secondary} disabled={busy} title="Keep the clock counting after working hours, as overtime"
+                            onClick={() => run(() => misTaskApi.overtime(task.id), "Overtime on — the clock keeps counting after hours")}>
+                            <Moon size={14} /> Continue as overtime
+                          </button>
+                        )}
                       </>
                     )}
                     {task.status === "On Hold" && canEdit && (
                       <>
-                        <button className={primary} disabled={busy} onClick={() => run(() => misTaskApi.start(task.id), "Resumed")}><Play size={14} /> Resume</button>
+                        <button className={primary} disabled={busy} onClick={() => run(() => startClock(task.id), "Resumed")}><Play size={14} /> Resume</button>
                         <button className={secondary} disabled={busy} onClick={markDone}><CheckCircle2 size={14} /> Done</button>
                       </>
                     )}

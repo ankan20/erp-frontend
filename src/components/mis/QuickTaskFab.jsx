@@ -5,7 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { ListTodo, X, Plus, ArrowRight, Loader2, Calendar, ArrowRightLeft } from "lucide-react";
 import { toast } from "sonner";
 import {
-  misTaskApi, TASK_PRIORITIES, TASKS_CHANGED, PRIORITY_STRIPE, currentProject, fmtDate, todayISO,
+  misTaskApi, startClock, TASK_PRIORITIES, TASKS_CHANGED, PRIORITY_STRIPE, currentProject, fmtDate, todayISO,
 } from "@/lib/misTasks";
 import { followupApi } from "@/lib/misFollowups";
 
@@ -157,7 +157,7 @@ export default function QuickTaskFab() {
     if (!starting && !window.confirm(`Mark ${t.taskCode} Done? It will be locked.`)) return;
     if (!starting) setUpcoming((u) => u.filter((x) => x.id !== t.id));
     try {
-      if (starting) await misTaskApi.start(t.id);
+      if (starting) { if (!(await startClock(t.id))) return; }
       else await misTaskApi.setStatus(t.id, "Done");
       toast.success(starting ? `${t.taskCode} started — time is being measured` : `${t.taskCode} done`);
       if (starting) loadUpcoming();

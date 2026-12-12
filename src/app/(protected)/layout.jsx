@@ -8,6 +8,7 @@ import { NavigationHistoryProvider } from "@/context/NavigationHistoryContext";
 import CommFab from "@/components/communication/CommFab";
 import ChatFloat from "@/components/communication/ChatFloat";
 import QuickTaskFab from "@/components/mis/QuickTaskFab";
+import TaskClockGuard from "@/components/mis/TaskClockGuard";
 // CommProvider + CallPopup live in the root layout (CommRoot) so calls survive navigation
 import { usePathname } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -73,6 +74,8 @@ export default function ProtectedLayout({ children }) {
         {!inPane && <ChatFloat />}
         {/* MIS quick tasks — bottom-right, above the audit badge */}
         {!inPane && <QuickTaskFab />}
+        {/* task clock vs working hours: overtime question + end-of-day reminder */}
+        {!inPane && <TaskClockGuard />}
         {inPane && (
           <Suspense fallback={null}>
             <PaneBridge />
