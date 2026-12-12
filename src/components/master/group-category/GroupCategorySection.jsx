@@ -20,6 +20,7 @@ import { Pencil } from "lucide-react";
 import SaveButton from "@/components/common/SaveButton";
 import { useColumnResize } from "@/hooks/useColumnResize";
 import { createdOnText } from "@/lib/createdOn";
+import { BUDGET_SECTIONS, budgetSectionLabel } from "./budgetSections";
 
 
 export default function GroupCategorySection({
@@ -42,6 +43,7 @@ export default function GroupCategorySection({
     name: "",
     headUnder: "",
     plSection: "",
+    budgetSection: "",
   });
 
   const [saving, setSaving] = useState(false);
@@ -72,7 +74,7 @@ export default function GroupCategorySection({
   // 🔥 OPEN ADD
   const handleAdd = () => {
     setEditingItem(null);
-    setForm({ name: "", headUnder: "", plSection: "" });
+    setForm({ name: "", headUnder: "", plSection: "", budgetSection: "" });
     setOpen(true);
   };
 
@@ -83,6 +85,7 @@ export default function GroupCategorySection({
       name: item[nameKey],
       headUnder: item.headUnder,
       plSection: item.plSection || "",
+      budgetSection: item.budgetSection || "",
     });
     setOpen(true);
   };
@@ -111,7 +114,7 @@ export default function GroupCategorySection({
             body: JSON.stringify({
               [nameKey]: form.name,
               headUnder: form.headUnder,
-              ...(title === "Group" && form.headUnder === "Profit & Loss" && { plSection: form.plSection || null }),
+              ...(title === "Group" && form.headUnder === "Profit & Loss" && { plSection: form.plSection || null, budgetSection: form.budgetSection || null }),
             }),
           }
         );
@@ -125,7 +128,7 @@ export default function GroupCategorySection({
             payload: {
               [nameKey]: form.name,
               headUnder: form.headUnder,
-              ...(title === "Group" && form.headUnder === "Profit & Loss" && { plSection: form.plSection || null }),
+              ...(title === "Group" && form.headUnder === "Profit & Loss" && { plSection: form.plSection || null, budgetSection: form.budgetSection || null }),
             },
           });
           setSaving(false);
@@ -139,7 +142,7 @@ export default function GroupCategorySection({
           data: {
             [nameKey]: form.name,
             headUnder: form.headUnder,
-            ...(title === "Group" && form.headUnder === "Profit & Loss" && { plSection: form.plSection || null }),
+            ...(title === "Group" && form.headUnder === "Profit & Loss" && { plSection: form.plSection || null, budgetSection: form.budgetSection || null }),
           },
         });
       }
@@ -201,6 +204,9 @@ export default function GroupCategorySection({
               {title === "Group" && (
                 <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold">P&amp;L Section</th>
               )}
+              {title === "Group" && (
+                <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold">Budget Section</th>
+              )}
               <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold whitespace-nowrap">Created On</th>
               <th className="border-b border-[#c5dbed] px-3 py-2 w-12 text-center font-semibold">Edit</th>
             </tr>
@@ -209,11 +215,11 @@ export default function GroupCategorySection({
           <tbody className="divide-y divide-gray-100">
             {loading ? (
               <tr>
-                <td colSpan={4} className="text-center py-6 text-gray-400 text-xs">Loading…</td>
+                <td colSpan={title === "Group" ? 6 : 4} className="text-center py-6 text-gray-400 text-xs">Loading…</td>
               </tr>
             ) : data.length === 0 ? (
               <tr>
-                <td colSpan={4} className="text-center py-6 text-gray-400 text-xs">No {title.toLowerCase()}s yet</td>
+                <td colSpan={title === "Group" ? 6 : 4} className="text-center py-6 text-gray-400 text-xs">No {title.toLowerCase()}s yet</td>
               </tr>
             ) : (
               data.map((item) => (
@@ -232,6 +238,17 @@ export default function GroupCategorySection({
                         </span>
                       ) : item.headUnder === "Profit & Loss" ? (
                         <span className="text-xs text-amber-600 italic">unset</span>
+                      ) : (
+                        <span className="text-xs text-gray-300">—</span>
+                      )}
+                    </td>
+                  )}
+                  {title === "Group" && (
+                    <td className="px-3 py-2">
+                      {item.budgetSection ? (
+                        <span className="text-xs px-1.5 py-0.5 rounded font-medium bg-indigo-100 text-indigo-700">
+                          {budgetSectionLabel(item.budgetSection)}
+                        </span>
                       ) : (
                         <span className="text-xs text-gray-300">—</span>
                       )}
@@ -288,7 +305,7 @@ export default function GroupCategorySection({
               <select
                 value={form.headUnder}
                 onChange={(e) =>
-                  setForm((p) => ({ ...p, headUnder: e.target.value, plSection: "" }))
+                  setForm((p) => ({ ...p, headUnder: e.target.value, plSection: "", budgetSection: "" }))
                 }
                 disabled={saving}
                 className={`border w-full p-2 ${!form.headUnder && "border-red-500"}`}
@@ -316,6 +333,31 @@ export default function GroupCategorySection({
                   <option value="Income">Income</option>
                   <option value="Expense">Expense</option>
                 </select>
+              </div>
+            )}
+
+            {/* Budget Section — P&L Groups only */}
+            {title === "Group" && form.headUnder === "Profit & Loss" && (
+              <div className="flex gap-2 items-start">
+                <div className="px-3 py-1 bg-[#d6e6f2] border w-[150px] shrink-0">
+                  Budget Section
+                </div>
+                <div className="flex-1">
+                  <select
+                    value={form.budgetSection}
+                    onChange={(e) => setForm((p) => ({ ...p, budgetSection: e.target.value }))}
+                    disabled={saving}
+                    className="border w-full p-2"
+                  >
+                    <option value="">Not used in budgets</option>
+                    {BUDGET_SECTIONS.map((s) => (
+                      <option key={s.value} value={s.value}>{s.label}</option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-gray-500 mt-1">
+                    CCs in this group (and its sub-groups, unless a sub-group sets its own) appear in this Budget section.
+                  </p>
+                </div>
               </div>
             )}
 

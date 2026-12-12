@@ -112,6 +112,80 @@ function alignCcColumns(items) {
   }));
 }
 
+// A draft budget saved with an older CC master is brought in line with the
+// current one: every CC now in a section is present (0 when new), saved values
+// stay on their CC, and a saved CC that has moved out of the section is kept
+// only if it carries an amount — flagged `moved` so nothing is lost silently.
+function hasValue(c) {
+  return Number(c?.ccValue || 0) !== 0 || (c?.entries || []).length > 0;
+}
+
+function realignToMaster(data, de, po, eo) {
+  const stats = { added: 0, moved: 0, dropped: 0 };
+  const masterDe = de.map((c) => ({ ccCodeId: Number(c.id), ccCode: c.ccCode, ccName: c.ccName || "" }));
+  const masterIds = new Set(masterDe.map((c) => c.ccCodeId));
+  const savedCols = data.items[0]?.ccCodes || [];
+  const savedIds = new Set(savedCols.map((c) => Number(c.ccCodeId)));
+  stats.added += masterDe.filter((c) => !savedIds.has(c.ccCodeId)).length;
+  const keptMoved = savedCols
+    .filter((c) => !masterIds.has(Number(c.ccCodeId)))
+    .filter((c) => {
+      const used = data.items.some((it) => hasValue((it.ccCodes || []).find((x) => Number(x.ccCodeId) === Number(c.ccCodeId))));
+      if (used) stats.moved += 1; else stats.dropped += 1;
+      return used;
+    })
+    .map((c) => ({ ccCodeId: Number(c.ccCodeId), ccCode: c.ccCode, ccName: c.ccName, moved: true }));
+  const columns = [...masterDe, ...keptMoved];
+  const items = data.items.map((it) => ({
+    ...it,
+    ccCodes: columns.map((col) => {
+      const hit = (it.ccCodes || []).find((c) => Number(c.ccCodeId) === col.ccCodeId);
+      return { ...col, ccValue: hit?.ccValue ?? 0, entries: hit?.entries ?? [] };
+    }),
+  }));
+
+  const norm = (t) => String(t || "").trim().toLowerCase();
+  const rows = (saved, master) => {
+    const masterById = new Map(master.map((c) => [Number(c.id), c]));
+    const masterByName = new Map(master.map((c) => [norm(c.ccName), c]));
+    // A saved row is matched to a master CC by id — unless that CC was renamed
+    // and another CC in this section now carries the saved name (e.g. EOCR
+    // "Office Expenses" became "Office Rent" and IOCR "Office Expenses" took
+    // its place): then the amount follows the name.
+    const target = (r) => {
+      const savedName = r.savedCcName || r.ccName;
+      const byName = masterByName.get(norm(savedName));
+      const byId = masterById.get(Number(r.ccCodeId));
+      if (byName && (!byId || norm(byId.ccName) !== norm(savedName))) return Number(byName.id);
+      return byId ? Number(byId.id) : null;
+    };
+    const amounts = new Map();
+    const leftovers = [];
+    (saved || []).forEach((r) => {
+      const t = target(r);
+      if (t != null) {
+        if (t !== Number(r.ccCodeId) && Number(r.estimatedCost || 0)) stats.renamed = (stats.renamed || 0) + 1;
+        amounts.set(t, (amounts.get(t) || 0) + Number(r.estimatedCost || 0));
+      } else leftovers.push(r);
+    });
+    const savedIds = new Set((saved || []).map((r) => Number(r.ccCodeId)));
+    const out = master.map((c) => {
+      if (!savedIds.has(Number(c.id)) && !amounts.has(Number(c.id))) stats.added += 1;
+      return { ccCodeId: Number(c.id), ccCode: c.ccCode, ccName: c.ccName || "", estimatedCost: amounts.get(Number(c.id)) || 0 };
+    });
+    leftovers.forEach((r) => {
+      if (Number(r.estimatedCost || 0) !== 0) { stats.moved += 1; out.push({ ...r, moved: true }); }
+      else stats.dropped += 1;
+    });
+    return out;
+  };
+
+  return {
+    data: { ...data, items, projectOverhead: rows(data.projectOverhead, po), employeeOverhead: rows(data.employeeOverhead, eo) },
+    stats,
+  };
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function BudgetMasterForm({ mode = "create", budgetId, onAfterSubmit, onUuid }) {
@@ -141,6 +215,8 @@ export default function BudgetMasterForm({ mode = "create", budgetId, onAfterSub
   const [employeeOverheadCcs,setEmployeeOverheadCcs]= useState([]);
 
   const deCcsRef = useRef([]);
+  const [ccReady, setCcReady] = useState(false);
+  const pendingRealign = useRef(null);   // a loaded draft waiting for the CC lists
 
   const {
     control, register, handleSubmit, reset, setValue, watch, getValues,
@@ -247,6 +323,7 @@ export default function BudgetMasterForm({ mode = "create", budgetId, onAfterSub
         setDirectExpensesCcs(de);
         setProjectOverheadCcs(po);
         setEmployeeOverheadCcs(eo);
+        setCcReady(true);
       })
       .catch(() => toast.error("Failed to load CC codes"));
   }, [projectCode]);
@@ -331,12 +408,14 @@ export default function BudgetMasterForm({ mode = "create", budgetId, onAfterSub
             ccCode:        c.ccCode   || "",
             ccName:        c.ccName   || "",
             estimatedCost: Number(c.estimatedCost || 0),
+            savedCcName:   c.savedCcName || c.ccName || "",
           })),
           employeeOverhead: (d.employeeOverhead || []).map((c) => ({
             ccCodeId:      Number(c.ccCodeId),
             ccCode:        c.ccCode   || "",
             ccName:        c.ccName   || "",
             estimatedCost: Number(c.estimatedCost || 0),
+            savedCcName:   c.savedCcName || c.ccName || "",
           })),
           items: (d.items || []).map((it, i) => ({
             ogSaleOrderItemId: it.ogSaleOrderItemId ?? null,
@@ -365,6 +444,8 @@ export default function BudgetMasterForm({ mode = "create", budgetId, onAfterSub
         formatted.items = alignCcColumns(formatted.items);
         reset(formatted);
         setInitialData(formatted);
+        const editableNow = ["draft", "reback"].includes(String(d.workflowStatus || "").toLowerCase());
+        if (isCopy || editableNow) pendingRealign.current = formatted;
         setOrderInfo({ no: d.saleOrderNo || "", title: d.saleOrderTitle || "" });
         if (isCopy) {
           copyLoadedToast(d.budgetNo);
@@ -386,6 +467,23 @@ export default function BudgetMasterForm({ mode = "create", budgetId, onAfterSub
     };
     load();
   }, [copyFromId, budgetId, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Bring a draft in line with the current CC master once both are loaded ──
+  useEffect(() => {
+    const saved = pendingRealign.current;
+    if (!ccReady || !saved) return;
+    pendingRealign.current = null;
+    const { data, stats } = realignToMaster(saved, directExpensesCcs, projectOverheadCcs, employeeOverheadCcs);
+    if (!stats.added && !stats.moved && !stats.dropped && !stats.renamed) return;
+    reset(data);
+    setInitialData(data);
+    const parts = [];
+    if (stats.added)   parts.push(`${stats.added} CC added`);
+    if (stats.moved)   parts.push(`${stats.moved} kept with amounts (moved in CC master — marked)`);
+    if (stats.renamed) parts.push(`${stats.renamed} amount moved to the CC that now carries its name`);
+    if (stats.dropped) parts.push(`${stats.dropped} empty CC removed`);
+    toast.info(`Budget aligned to the current CC master: ${parts.join(", ")}.`);
+  }, [ccReady, initialData]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Payload ───────────────────────────────────────────────────────────────
   const buildPayload = (v) => ({

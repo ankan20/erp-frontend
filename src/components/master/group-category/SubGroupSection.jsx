@@ -21,6 +21,7 @@ import SearchableSelect from "@/components/common/SearchableSelect";
 import { useColumnResize } from "@/hooks/useColumnResize";
 import { createdOnText } from "@/lib/createdOn";
 import { API_ENDPOINTS } from "@/config/api.config";
+import { BUDGET_SECTIONS, budgetSectionLabel } from "./budgetSections";
 
 const LEVEL_LABELS = ["Sub Group", "Sub Group 1", "Sub Group 2"];
 
@@ -30,6 +31,7 @@ const EMPTY_FORM = {
   subGroupName: "",
   subGroupCode: "",
   status: "Active",
+  budgetSection: "",
 };
 
 // Typed code: trim, spaces -> "_", CAPITALS
@@ -187,6 +189,7 @@ export default function SubGroupSection({ refreshTrigger }) {
             subGroupName: item.subGroupName || "",
             subGroupCode: item.subGroupCode || "",
             status: item.status || "Active",
+            budgetSection: item.budgetSection || "",
           }
         : { ...EMPTY_FORM, groupId: filterGroupId, ...preset }
     );
@@ -284,6 +287,19 @@ export default function SubGroupSection({ refreshTrigger }) {
             <td className="px-3 py-2 text-gray-500 text-xs">{item.levelLabel}</td>
             <td className="px-3 py-2 text-gray-500">{item.headUnder}</td>
             <td className="px-3 py-2">
+              {item.budgetSection ? (
+                <span className="text-xs px-1.5 py-0.5 rounded font-medium bg-indigo-100 text-indigo-700">
+                  {item.budgetSectionLabel || budgetSectionLabel(item.budgetSection)}
+                </span>
+              ) : item.budgetSectionInherited ? (
+                <span className="text-xs text-indigo-400 italic" title="Inherited from the parent / group">
+                  {item.budgetSectionInherited}
+                </span>
+              ) : (
+                <span className="text-xs text-gray-300">—</span>
+              )}
+            </td>
+            <td className="px-3 py-2">
               <span className={`text-xs px-2 py-0.5 rounded-full ${item.status === "Active" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>
                 {item.status}
               </span>
@@ -312,6 +328,18 @@ export default function SubGroupSection({ refreshTrigger }) {
   const parent = parentOptions.find((p) => String(p.subGroupId) === form.parentId);
   const newLevel = parent ? parent.level + 1 : 0;
 
+  const selectedGroup = groups.find((g) => String(g.groupId) === String(form.groupId));
+  const isPlGroup = selectedGroup?.headUnder === "Profit & Loss";
+  // what this sub-group gets when it sets nothing: nearest flagged parent, else its group
+  const inheritedSection = (() => {
+    let node = parent;
+    while (node) {
+      if (node.budgetSection) return budgetSectionLabel(node.budgetSection);
+      node = parentOptions.find((p) => p.subGroupId === node.parentId);
+    }
+    return budgetSectionLabel(selectedGroup?.budgetSection);
+  })();
+
   const codeBlocked = ["checking", "taken", "invalid"].includes(codeState.status);
   const isFormValid = form.subGroupName.trim() !== "" && form.groupId !== "" && !codeBlocked;
 
@@ -326,6 +354,7 @@ export default function SubGroupSection({ refreshTrigger }) {
       groupId: Number(form.groupId),
       parentId: form.parentId ? Number(form.parentId) : null,
       ...(editingItem && { status: form.status }),
+      ...(isPlGroup && { budgetSection: form.budgetSection || null }),
     };
     let toastId;
     try {
@@ -411,6 +440,7 @@ export default function SubGroupSection({ refreshTrigger }) {
               <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold">Sub Group</th>
               <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold">Level</th>
               <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold">Head Under</th>
+              <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold">Budget Section</th>
               <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold">Status</th>
               <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold whitespace-nowrap">Created On</th>
               <th className="border-b border-[#c5dbed] px-3 py-2 w-20 text-center font-semibold">Action</th>
@@ -419,11 +449,11 @@ export default function SubGroupSection({ refreshTrigger }) {
           <tbody className="divide-y divide-gray-100">
             {loading ? (
               <tr>
-                <td colSpan={8} className="text-center py-8 text-gray-400 text-xs">Loading…</td>
+                <td colSpan={9} className="text-center py-8 text-gray-400 text-xs">Loading…</td>
               </tr>
             ) : data.length === 0 ? (
               <tr>
-                <td colSpan={8} className="text-center py-8 text-gray-400 text-xs">No sub groups yet</td>
+                <td colSpan={9} className="text-center py-8 text-gray-400 text-xs">No sub groups yet</td>
               </tr>
             ) : (
               renderRows(rootItems)
@@ -507,6 +537,20 @@ export default function SubGroupSection({ refreshTrigger }) {
                 </div>
               </div>
             </Field>
+
+            {isPlGroup && (
+              <Field label="Budget Section" alignTop>
+                <select value={form.budgetSection} onChange={set("budgetSection")} disabled={saving} className="border w-full p-2">
+                  <option value="">{inheritedSection ? `Inherit (${inheritedSection})` : "Not used in budgets"}</option>
+                  {BUDGET_SECTIONS.map((s) => (
+                    <option key={s.value} value={s.value}>{s.label}</option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-gray-500 mt-1">
+                  CCs placed here (P&amp;L sub-group on the CC) and in sub-groups below it appear in this Budget section.
+                </p>
+              </Field>
+            )}
 
             {editingItem && (
               <Field label="Status">

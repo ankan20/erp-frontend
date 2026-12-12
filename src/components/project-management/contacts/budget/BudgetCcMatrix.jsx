@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useLayoutEffect, useCallback } from "react";
 import { Controller } from "react-hook-form";
 import { Loader2, ChevronRight, ChevronLeft, ListPlus, Plus, Trash2, Settings2 } from "lucide-react";
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
@@ -27,12 +27,20 @@ const TEC_HDR   = "bg-[#1e293b] text-white";
 const TEC_CELL  = "bg-[#f1f5f9]";
 // Profit — green/red
 const PRF_HDR   = "bg-[#14532d] text-white";
-// Sticky column offsets
+// Frozen columns (SL, Code, Item Name). Their left offsets come from CSS
+// variables measured from the real header widths, so resizing a frozen column
+// pushes the next one along instead of sliding under / over it.
 const STICKY = {
-  sl:   "sticky left-0 z-20 w-[44px] min-w-[44px] max-w-[44px]",
-  code: "sticky left-[44px] z-20 w-[90px] min-w-[90px] max-w-[90px]",
-  name: "sticky left-[134px] z-20 w-[200px] min-w-[200px] max-w-[200px]",
+  sl:   "sticky left-0 z-20",
+  code: "sticky left-[var(--bm-left-code,44px)] z-20",
+  name: "sticky left-[var(--bm-left-name,134px)] z-20 shadow-[2px_0_0_0_#cbd5e1]",
 };
+
+// Column widths (px). Width lives on <col> elements: with table-layout:fixed the
+// browser takes widths from the FIRST header row, which here is the grouped
+// row (colSpan), so widths on the leaf headers were ignored and columns broke.
+const W = { sl: 44, code: 90, name: 220, unit: 70, qty: 80, rate: 90, amount: 100,
+            de: 110, oh: 110, tec: 120, profit: 100, profitPct: 84 };
 
 export default function BudgetCcMatrix({
   control,
@@ -50,8 +58,29 @@ export default function BudgetCcMatrix({
   disabled         = false,
   itemsLoading     = false,
 }) {
-  const { tableRef } = useColumnResize();
+  const { tableRef: resizeRef } = useColumnResize();
+  const tableEl = useRef(null);
+  const slTh    = useRef(null);
+  const codeTh  = useRef(null);
+  const tableRef = useCallback((el) => { tableEl.current = el; resizeRef(el); }, [resizeRef]);
   const [deExpanded, setDeExpanded] = useState(false);
+
+  // keep the frozen columns' offsets equal to the live widths of the ones before them
+  useLayoutEffect(() => {
+    const table = tableEl.current, sl = slTh.current, code = codeTh.current;
+    if (!table || !sl || !code || typeof ResizeObserver === "undefined") return;
+    const sync = () => {
+      const a = sl.getBoundingClientRect().width;
+      const b = code.getBoundingClientRect().width;
+      table.style.setProperty("--bm-left-code", `${a}px`);
+      table.style.setProperty("--bm-left-name", `${a + b}px`);
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(sl);
+    ro.observe(code);
+    return () => ro.disconnect();
+  }, [deExpanded]);
   const [poModalOpen, setPoModalOpen] = useState(false);
   const [eoModalOpen, setEoModalOpen] = useState(false);
 
@@ -68,6 +97,12 @@ export default function BudgetCcMatrix({
   const overheadCols   = 2; // PO + EO
   const summaryCols    = 3; // TEC, Profit, Profit%
   const totalColCount  = fixedCols + visibleDeCols + overheadCols + summaryCols;
+  const colWidths = [
+    W.sl, W.code, W.name, W.unit, W.qty, W.rate, W.amount,
+    ...Array.from({ length: visibleDeCols }, () => W.de),
+    W.oh, W.oh, W.tec, W.profit, W.profitPct,
+  ];
+  const tableWidth = colWidths.reduce((a, b) => a + b, 0);
 
   return (
     <TooltipProvider>
@@ -84,10 +119,14 @@ export default function BudgetCcMatrix({
 
         <div className="overflow-x-auto overflow-y-auto" style={{ maxHeight: "60vh" }}>
           <table
+            key={`bm-${visibleDeCols}`}   /* fresh layout + resize state when DE expands / collapses */
             ref={tableRef}
-            className="w-full table-fixed border-collapse text-[12px]"
-            style={{ minWidth: 700 + visibleDeCols * 120 + 400 }}
+            className="table-fixed border-collapse text-[12px]"
+            style={{ width: tableWidth, minWidth: "100%" }}
           >
+            <colgroup>
+              {colWidths.map((w, i) => <col key={i} style={{ width: w }} />)}
+            </colgroup>
             <thead className="sticky top-0 z-30">
               {/* ── Group header row ── */}
               <tr>
@@ -130,13 +169,13 @@ export default function BudgetCcMatrix({
               {/* ── Column header row ── */}
               <tr>
                 {/* Fixed */}
-                <th className={`${STICKY.sl} ${HDR} border border-[#2e5a72] px-1 py-1.5 text-center text-[11px]`}>SL</th>
-                <th className={`${STICKY.code} ${HDR} border border-[#2e5a72] px-2 py-1.5 text-left text-[11px]`}>Code</th>
-                <th className={`${STICKY.name} ${HDR} border border-[#2e5a72] px-2 py-1.5 text-left text-[11px]`}>Item Name</th>
-                <th className={`${HDR} border border-[#2e5a72] px-2 py-1.5 text-center text-[11px] w-[58px] min-w-[58px]`}>Unit</th>
-                <th className={`${HDR} border border-[#2e5a72] px-2 py-1.5 text-right text-[11px] w-[80px] min-w-[80px]`}>Qty</th>
-                <th className={`${HDR} border border-[#2e5a72] px-2 py-1.5 text-right text-[11px] w-[90px] min-w-[90px]`}>Rate</th>
-                <th className={`${HDR} border border-[#2e5a72] px-2 py-1.5 text-right text-[11px] w-[100px] min-w-[100px]`}>Amount</th>
+                <th ref={slTh} data-col-min="36" className={`${STICKY.sl} ${HDR} border border-[#2e5a72] px-1 py-1.5 text-center text-[11px]`}>SL</th>
+                <th ref={codeTh} data-col-min="60" className={`${STICKY.code} ${HDR} border border-[#2e5a72] px-2 py-1.5 text-left text-[11px] truncate`}>Code</th>
+                <th data-col-min="120" className={`${STICKY.name} ${HDR} border border-[#2e5a72] px-2 py-1.5 text-left text-[11px] truncate`}>Item Name</th>
+                <th data-col-min="50" className={`${HDR} border border-[#2e5a72] px-2 py-1.5 text-center text-[11px] truncate`}>Unit</th>
+                <th className={`${HDR} border border-[#2e5a72] px-2 py-1.5 text-right text-[11px] truncate`}>Qty</th>
+                <th className={`${HDR} border border-[#2e5a72] px-2 py-1.5 text-right text-[11px] truncate`}>Rate</th>
+                <th className={`${HDR} border border-[#2e5a72] px-2 py-1.5 text-right text-[11px] truncate`}>Amount</th>
 
                 {/* DE columns */}
                 {deCcColumns.map((c, ci) => {
@@ -146,7 +185,7 @@ export default function BudgetCcMatrix({
                   return (
                     <th
                       key={`de-h-${c.ccCodeId}`}
-                      className={`${isDrcw ? DRCW_HDR : DE_HDR} border border-[#064e3b] px-2 py-1 text-left text-[11px] w-[110px] min-w-[110px] align-top`}
+                      className={`${isDrcw ? DRCW_HDR : DE_HDR} border border-[#064e3b] px-2 py-1 text-left text-[11px] align-top`}
                       title={c.ccName}
                     >
                       <div className="text-[11px] font-semibold truncate">{c.ccCode}</div>
@@ -154,13 +193,18 @@ export default function BudgetCcMatrix({
                       {isDrcw && (
                         <div className="text-[9px] font-normal opacity-70 mt-0.5">(auto sum)</div>
                       )}
+                      {c.moved && (
+                        <div className="text-[9px] font-semibold text-yellow-300 mt-0.5" title="No longer a Direct Expense in the CC master — kept because it has amounts. Clear them to remove it.">
+                          ⚠ moved in CC master
+                        </div>
+                      )}
                     </th>
                   );
                 })}
 
                 {/* Project Overhead */}
                 <th
-                  className={`${OH_HDR} border border-[#312e81] px-1.5 py-1 text-center text-[11px] w-[110px] min-w-[110px] align-top`}
+                  className={`${OH_HDR} border border-[#312e81] px-1.5 py-1 text-center text-[11px] align-top`}
                 >
                   <div className="flex items-start justify-between gap-0.5">
                     <div className="min-w-0 text-left">
@@ -180,7 +224,7 @@ export default function BudgetCcMatrix({
 
                 {/* Employee Overhead */}
                 <th
-                  className={`${OH_HDR} border border-[#312e81] px-1.5 py-1 text-center text-[11px] w-[110px] min-w-[110px] align-top`}
+                  className={`${OH_HDR} border border-[#312e81] px-1.5 py-1 text-center text-[11px] align-top`}
                 >
                   <div className="flex items-start justify-between gap-0.5">
                     <div className="min-w-0 text-left">
@@ -199,9 +243,9 @@ export default function BudgetCcMatrix({
                 </th>
 
                 {/* Summary */}
-                <th className={`${TEC_HDR} border border-[#1e293b] px-2 py-1.5 text-right text-[11px] w-[120px] min-w-[120px]`}>Total Execution Cost</th>
-                <th className={`${PRF_HDR} border border-[#14532d] px-2 py-1.5 text-right text-[11px] w-[100px] min-w-[100px]`}>Profit</th>
-                <th className={`${PRF_HDR} border border-[#14532d] px-2 py-1.5 text-right text-[11px] w-[80px] min-w-[80px]`}>Profit %</th>
+                <th className={`${TEC_HDR} border border-[#1e293b] px-2 py-1.5 text-right text-[11px] leading-tight`}>Total Execution Cost</th>
+                <th className={`${PRF_HDR} border border-[#14532d] px-2 py-1.5 text-right text-[11px] truncate`}>Profit</th>
+                <th data-col-resize-last="true" className={`${PRF_HDR} border border-[#14532d] px-2 py-1.5 text-right text-[11px] truncate`}>Profit %</th>
               </tr>
             </thead>
 
@@ -227,7 +271,7 @@ export default function BudgetCcMatrix({
                       <td className={`${STICKY.sl} ${zebra} border border-gray-200 px-1 py-[3px] text-center text-gray-500`}>
                         {item.slNo || idx + 1}
                       </td>
-                      <td className={`${STICKY.code} ${zebra} border border-gray-200 px-1.5 py-[3px] font-medium text-[#144664] text-[11px]`}>
+                      <td className={`${STICKY.code} ${zebra} border border-gray-200 px-1.5 py-[3px] font-medium text-[#144664] text-[11px] truncate`} title={item.itemCode || ""}>
                         {item.itemCode || "—"}
                       </td>
                       <td className={`${STICKY.name} ${zebra} border border-gray-200 px-1.5 py-[3px]`}>
@@ -243,7 +287,7 @@ export default function BudgetCcMatrix({
                           </Tooltip>
                         )}
                       </td>
-                      <td className="border border-gray-200 px-1.5 py-[3px] text-center text-[11px] text-gray-600">{item.unitItem || "—"}</td>
+                      <td className="border border-gray-200 px-1.5 py-[3px] text-center text-[11px] text-gray-600 truncate" title={item.unitItem || ""}>{item.unitItem || "—"}</td>
                       <td className="border border-gray-200 px-1.5 py-[3px] text-right tabular-nums text-[11px]">
                         {formatQtyDisplay(item.orderQty)}
                       </td>
@@ -634,7 +678,14 @@ function OverheadModal({ open, onClose, title, ccRows, orderValueExclGst, disabl
                   <tr key={i} className={i % 2 === 0 ? "bg-white" : "bg-[#f5f7ff]"}>
                     <td className="border border-gray-200 px-2 py-[4px] text-center text-gray-500">{i + 1}</td>
                     <td className="border border-gray-200 px-2 py-[4px] font-medium text-[#312e81]">{row.ccCode}</td>
-                    <td className="border border-gray-200 px-2 py-[4px] text-gray-700">{row.ccName}</td>
+                    <td className="border border-gray-200 px-2 py-[4px] text-gray-700">
+                      {row.ccName}
+                      {row.moved && (
+                        <span className="ml-1.5 text-[10px] font-semibold text-amber-700" title="No longer in this section in the CC master — kept because it has an amount. Set it to 0 to remove it.">
+                          ⚠ moved in CC master
+                        </span>
+                      )}
+                    </td>
                     <td className="border border-gray-200 px-1 py-[4px] bg-[#fef9c3]">
                       {disabled ? (
                         <span className="block text-right pr-1.5 py-[2px] tabular-nums font-medium">{formatAmount(est)}</span>
