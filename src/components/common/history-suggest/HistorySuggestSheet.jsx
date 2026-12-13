@@ -10,6 +10,7 @@ import { ExternalLink, History, Loader2, RefreshCw } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { docRoute, fmtAmt, fmtDate, fmtPercent, fmtQty } from "@/components/master/traceability/wbUtils";
 import Kbd from "@/components/shortcuts/Kbd";
+import RateTrend from "./RateTrend";
 
 function fmt(kind, v) {
   if (v === null || v === undefined || v === "") return "—";
@@ -21,21 +22,26 @@ function fmt(kind, v) {
   return String(v);
 }
 
-// "+7.1%" vs a reference value; colour says whether the current value is high
+// "▲ +7.1% vs last" as plain coloured text (red = dearer, green = cheaper)
 function Delta({ current, reference, label, higherIsBad = true }) {
   if (current === null || current === undefined || current === "" || !reference) return null;
   const pct = ((Number(current) - Number(reference)) / Number(reference)) * 100;
   if (!Number.isFinite(pct)) return null;
-  const abs = Math.abs(pct);
   const bad = higherIsBad ? pct > 0 : pct < 0;
-  const tone = abs < 2 ? "text-gray-600 bg-gray-100" : bad ? (abs > 10 ? "text-red-700 bg-red-50" : "text-amber-700 bg-amber-50") : "text-emerald-700 bg-emerald-50";
+  const tone = Math.abs(pct) < 0.05 ? "text-gray-700" : bad ? "text-red-700" : "text-green-700";
   return (
-    <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${tone}`}>
-      {pct > 0 ? "+" : ""}
-      {pct.toFixed(1)}% {label}
+    <span className={`whitespace-nowrap ${tone}`}>
+      <b>
+        {pct > 0 ? "▲ +" : pct < 0 ? "▼ " : ""}
+        {pct.toFixed(1)}%
+      </b>{" "}
+      {label}
     </span>
   );
 }
+
+const TH = "border border-[#b5b5b5] bg-[#D3D3D3] px-2 py-1 font-semibold text-gray-800";
+const TD = "border border-[#d4d4d4] px-2 py-1";
 
 function CompareStrip({ data, current, currentLabel }) {
   const key = data?.compareKey;
@@ -44,61 +50,87 @@ function CompareStrip({ data, current, currentLabel }) {
   const kind = key === "qty" ? "qty" : "money";
   const showDelta = key === "rate" || key === "amount";
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50/60 px-3 py-2">
-      <span className="text-[11px] font-medium uppercase tracking-wide text-blue-700">{currentLabel || "Current"}</span>
-      <span className="text-sm font-bold text-gray-900">{fmt(kind, current)}</span>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border border-[#b5b5b5] bg-[#edf8ed] px-2 py-1.5 text-[12px]">
+      <span className="text-gray-700">
+        {currentLabel || "Current"}: <b className="text-[13px] text-gray-900">{fmt(kind, current)}</b>
+      </span>
       {showDelta && <Delta current={current} reference={stats.last} label="vs last" />}
       {showDelta && <Delta current={current} reference={stats.avg} label="vs average" />}
       {showDelta && stats.vendorLast ? <Delta current={current} reference={stats.vendorLast} label="vs this vendor" /> : null}
       {key === "qty" && stats.balance !== undefined && Number(current) > Number(stats.balance) ? (
-        <span className="rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-700">more than balance</span>
+        <b className="text-red-700">More than balance</b>
       ) : null}
     </div>
   );
 }
 
+// stats as one plain two-row table: labels on grey, values below
 function Stats({ stats }) {
   if (!stats?.length) return null;
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-      {stats.map((s) => (
-        <div key={s.key} className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5">
-          <div className="truncate text-[10px] font-medium uppercase tracking-wide text-gray-500" title={s.label}>
-            {s.label}
-          </div>
-          <div className="text-[13px] font-semibold text-gray-800">{fmt(s.kind, s.value)}</div>
-        </div>
-      ))}
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-[12px]">
+        <thead>
+          <tr>
+            {stats.map((s) => (
+              <th key={s.key} className={`${TH} whitespace-nowrap text-left`}>
+                {s.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            {stats.map((s) => (
+              <td key={s.key} className={`${TD} whitespace-nowrap font-semibold tabular-nums text-gray-900`}>
+                {fmt(s.kind, s.value)}
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }
 
+// a rate list (dated rows with a rate) gets a chart and a "Change" column
+const isRateSection = (sec) => {
+  const keys = (sec.columns || []).map((c) => c.key);
+  return keys.includes("rate") && keys.includes("date") && keys.includes("docNo") && (sec.rows?.length || 0) > 0;
+};
+
 function SectionTable({ sec, compareKey, current }) {
-  const cols = sec.columns || [];
+  const rateList = isRateSection(sec);
+  const cols = [];
+  for (const c of sec.columns || []) {
+    cols.push(c);
+    if (rateList && c.key === "rate") cols.push({ key: "__chg", label: "Change", align: "right" });
+  }
   return (
-    <div className="space-y-1.5">
-      <h4 className="text-[12px] font-semibold text-gray-700">{sec.title}</h4>
+    <div>
+      <div className="border border-b-0 border-[#b5b5b5] bg-[#DCE8D2] px-2 py-1 text-[12px] font-semibold text-gray-800">{sec.title}</div>
       {!sec.rows?.length ? (
-        <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-3 py-4 text-center text-[12px] text-gray-500">
-          {sec.empty}
-        </div>
+        <div className="border border-[#b5b5b5] bg-white px-2 py-3 text-center text-[12px] text-gray-500">{sec.empty}</div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-gray-200">
-          <table className="w-full text-[12px]">
-            <thead className="bg-gray-50 text-gray-600">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-[12px]">
+            <thead>
               <tr>
+                <th className={`${TH} w-8 text-center`}>Sl</th>
                 {cols.map((c) => (
-                  <th key={c.key} className={`whitespace-nowrap px-2 py-1.5 font-medium ${c.align === "right" ? "text-right" : "text-left"}`}>
+                  <th key={c.key} className={`${TH} whitespace-nowrap ${c.align === "right" ? "text-right" : "text-left"}`}>
                     {c.label}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody>
               {sec.rows.map((r, i) => {
                 const href = docRoute(r.docType, r.docId, r);
+                const older = sec.rows[i + 1];
                 return (
-                  <tr key={`${r.docType || ""}-${r.docId || ""}-${i}`} className="hover:bg-blue-50/40">
+                  <tr key={`${r.docType || ""}-${r.docId || ""}-${i}`} className="bg-white hover:bg-[#f3f8fc]">
+                    <td className={`${TD} text-center text-gray-600`}>{i + 1}</td>
                     {cols.map((c) => {
                       let v = fmt(c.kind, r[c.key]);
                       const highlight =
@@ -106,19 +138,36 @@ function SectionTable({ sec, compareKey, current }) {
                         Number(r[c.key]) === Number(current);
                       if (c.key === "docNo" && href) {
                         v = (
-                          <Link href={href} target="_blank" className="inline-flex items-center gap-1 font-medium text-blue-700 hover:underline">
+                          <Link href={href} target="_blank" className="inline-flex items-center gap-1 text-blue-700 underline-offset-2 hover:underline">
                             {r.docNo}
                             <ExternalLink className="h-3 w-3" />
                           </Link>
                         );
                       }
                       if (c.key === "diff" && r.diff) {
-                        v = <span className={r.diff > 0 ? "text-red-600" : "text-emerald-600"}>{r.diff > 0 ? "+" : ""}{fmtAmt(r.diff)}</span>;
+                        v = <span className={r.diff > 0 ? "text-red-700" : "text-green-700"}>{r.diff > 0 ? "+" : ""}{fmtAmt(r.diff)}</span>;
+                      }
+                      if (c.key === "__chg") {
+                        const a = Number(r.rate);
+                        const b = older ? Number(older.rate) : NaN;
+                        if (!older || !Number.isFinite(a) || !Number.isFinite(b) || !b) v = "—";
+                        else {
+                          const pct = ((a - b) / b) * 100;
+                          v =
+                            Math.abs(pct) < 0.05 ? (
+                              <span className="text-gray-500">0.0%</span>
+                            ) : (
+                              <span className={pct > 0 ? "text-red-700" : "text-green-700"}>
+                                {pct > 0 ? "▲ +" : "▼ "}
+                                {pct.toFixed(1)}%
+                              </span>
+                            );
+                        }
                       }
                       return (
                         <td
                           key={c.key}
-                          className={`whitespace-nowrap px-2 py-1.5 ${c.align === "right" ? "text-right tabular-nums" : ""} ${highlight ? "font-semibold text-blue-700" : "text-gray-700"}`}
+                          className={`${TD} whitespace-nowrap ${c.align === "right" ? "text-right tabular-nums" : ""} ${highlight ? "bg-[#fff7d6] font-semibold text-gray-900" : "text-gray-800"}`}
                         >
                           {v}
                         </td>
@@ -157,13 +206,13 @@ export default function HistorySuggestSheet({
   const filters = data?.filters || [];
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" onCloseAutoFocus={onCloseAutoFocus} className="w-full gap-0 overflow-y-auto p-0 data-[side=right]:sm:max-w-3xl">
-        <SheetHeader className="border-b border-gray-200 pr-12">
-          <SheetTitle className="flex items-center gap-2 text-[15px]">
-            <History className="h-4 w-4 text-blue-600" />
+      <SheetContent side="right" onCloseAutoFocus={onCloseAutoFocus} className="w-full gap-0 overflow-y-auto rounded-none bg-[#f5f5f5] p-0 font-sans data-[side=right]:sm:max-w-3xl">
+        <SheetHeader className="gap-0.5 border-b border-[#b5b5b5] bg-[#efefef] px-3 py-2 pr-12">
+          <SheetTitle className="flex items-center gap-2 font-sans text-[14px] font-semibold text-gray-900">
+            <History className="h-4 w-4 text-gray-700" />
             {data?.title || "History"}
           </SheetTitle>
-          <SheetDescription className="text-[12px]">
+          <SheetDescription className="text-[12px] text-gray-700">
             {subject ? (
               <>
                 {subject.code ? <span className="font-medium text-gray-700">{subject.code}</span> : null}
@@ -177,11 +226,11 @@ export default function HistorySuggestSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="space-y-4 p-4">
+        <div className="space-y-3 p-3">
           {(filters.includes("scope") || filters.includes("vendorOnly")) && (
             <div className="flex flex-wrap items-center gap-2 text-[12px]">
               {filters.includes("scope") && canScope && (
-                <div className="inline-flex overflow-hidden rounded-md border border-gray-300">
+                <div className="inline-flex border border-[#9e9e9e]">
                   {[
                     ["all", "All my projects"],
                     ["project", "This project"],
@@ -190,7 +239,7 @@ export default function HistorySuggestSheet({
                       key={v}
                       type="button"
                       onClick={() => onScope(v)}
-                      className={`px-2.5 py-1 ${scope === v ? "bg-blue-600 text-white" : "bg-white text-gray-700 hover:bg-gray-50"}`}
+                      className={`border-r border-[#9e9e9e] px-2.5 py-0.5 last:border-r-0 ${scope === v ? "bg-[#D3D3D3] font-semibold text-gray-900" : "bg-white text-gray-700 hover:bg-gray-100"}`}
                     >
                       {l}
                     </button>
@@ -203,7 +252,7 @@ export default function HistorySuggestSheet({
                   This party only
                 </label>
               )}
-              <button type="button" onClick={onRetry} className="ml-auto inline-flex items-center gap-1 text-gray-500 hover:text-gray-800" title="Refresh">
+              <button type="button" onClick={onRetry} className="ml-auto inline-flex items-center gap-1 border border-[#9e9e9e] bg-white px-2 py-0.5 text-gray-700 hover:bg-gray-100" title="Refresh">
                 <RefreshCw className="h-3.5 w-3.5" /> Refresh
               </button>
             </div>
@@ -214,7 +263,7 @@ export default function HistorySuggestSheet({
               <Loader2 className="h-4 w-4 animate-spin" /> Loading history…
             </div>
           ) : error ? (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-3 text-[12px] text-red-700">
+            <div className="border border-red-300 bg-red-50 px-2 py-2 text-[12px] text-red-700">
               {error}{" "}
               <button type="button" onClick={onRetry} className="font-semibold underline">
                 Try again
@@ -224,11 +273,26 @@ export default function HistorySuggestSheet({
             <>
               <CompareStrip data={data} current={current} currentLabel={currentLabel} />
               <Stats stats={data.stats} />
+              {(() => {
+                const sec = (data.sections || []).find(isRateSection);
+                if (!sec) return null;
+                const st = Object.fromEntries((data.stats || []).map((x) => [x.key, x.value]));
+                const party = (sec.columns || []).find((c) => ["vendor", "client", "party"].includes(c.key))?.key;
+                return (
+                  <RateTrend
+                    rows={sec.rows}
+                    current={data.compareKey === "rate" ? current : null}
+                    average={st.avg}
+                    partyKey={party}
+                    title={`Rate trend — ${sec.title.toLowerCase()}`}
+                  />
+                );
+              })()}
               {(data.sections || []).map((sec) => (
                 <SectionTable key={sec.key} sec={sec} compareKey={data.compareKey} current={current} />
               ))}
               {(links.item360 || subject?.id || links.vendor360 || links.itemTrace) && (
-                <div className="flex flex-wrap gap-3 border-t border-gray-100 pt-3 text-[12px]">
+                <div className="flex flex-wrap gap-4 text-[12px]">
                   {subject?.id && data.context?.startsWith("item_") && (
                     <Link href={`/deep-search/item/${subject.id}`} target="_blank" className="inline-flex items-center gap-1 text-blue-700 hover:underline">
                       Full item 360 view <ExternalLink className="h-3 w-3" />
@@ -244,7 +308,7 @@ export default function HistorySuggestSheet({
             </>
           ) : null}
 
-          <p className="text-[11px] text-gray-400">
+          <p className="border-t border-[#d4d4d4] pt-2 text-[11px] text-gray-500">
             Only final-approved records from projects you have access to. Press <Kbd combo="Ctrl+Q" /> in any item row to open this; Esc to close.
           </p>
         </div>
