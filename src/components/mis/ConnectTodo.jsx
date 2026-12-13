@@ -1,15 +1,17 @@
 "use client";
 
-// Connect To-Do: a small personal list — whom to connect, about what, when.
-// Reminders (WhatsApp + in-app) go out 5 min before and at the time (backend job).
+// Connect To-Do: a small personal list — whom to connect, purpose, when.
+// Reminders (WhatsApp + in-app) go to the creator 5 min before and at the time (backend job).
 // Closing an item asks "what happened" and, optionally, when to connect next —
-// that makes a new open item for the same person.
-import { useCallback, useEffect, useState } from "react";
+// that makes a new open item for the same person. Items chained that way show
+// as one thread: the latest talk on top, earlier ones folded under it.
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Check, Pencil, Trash2, X, RotateCcw, Loader2 } from "lucide-react";
+import { Plus, Check, Pencil, Trash2, X, RotateCcw, Loader2, ChevronRight, ChevronDown, CornerDownRight } from "lucide-react";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import SearchableSelect from "@/components/common/SearchableSelect";
 
 const EP = API_ENDPOINTS.CONNECT_TODO;
 
@@ -25,6 +27,8 @@ const STATUS_CLASS = {
   DONE: "bg-green-100 text-green-700",
   CANCELLED: "bg-gray-200 text-gray-600",
 };
+const STATUS_LABEL = { OPEN: "Open", DONE: "Done", CANCELLED: "Cancelled" };
+const TABS = [["all", "All"], ["open", "Open"], ["done", "Done"]];
 
 // ISO (UTC) → value for <input type="datetime-local"> in the browser's time
 const toLocalInput = (iso) => {
@@ -34,26 +38,77 @@ const toLocalInput = (iso) => {
 };
 const toIso = (local) => (local ? new Date(local).toISOString() : null);
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+const ts = (iso) => new Date(iso).getTime();
 
-const emptyForm = () => ({ contactName: "", contactPhone: "", description: "", remindAt: toLocalInput() });
+const emptyForm = () => ({ contactName: "", contactPhone: "", linkedUserId: "", description: "", remindAt: toLocalInput() });
+
+// Follow-up chains → threads: [{ id: rootId, items: [oldest … latest], latest }]
+function buildThreads(items) {
+  const byId = new Map(items.map((it) => [it.id, it]));
+  const rootOf = (it) => {
+    let cur = it;
+    const seen = new Set();
+    while (cur.parentId && byId.has(cur.parentId) && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      cur = byId.get(cur.parentId);
+    }
+    return cur.id;
+  };
+  const groups = new Map();
+  for (const it of items) {
+    const r = rootOf(it);
+    if (!groups.has(r)) groups.set(r, []);
+    groups.get(r).push(it);
+  }
+  const threads = [...groups.entries()].map(([id, list]) => {
+    list.sort((a, b) => ts(a.remindAt) - ts(b.remindAt) || a.id - b.id);
+    return { id, items: list, latest: list[list.length - 1] };
+  });
+  // open threads first (soonest time on top), then closed ones (latest first)
+  return threads.sort((a, b) => {
+    const ao = a.latest.status === "OPEN", bo = b.latest.status === "OPEN";
+    if (ao !== bo) return ao ? -1 : 1;
+    return ao ? ts(a.latest.remindAt) - ts(b.latest.remindAt) : ts(b.latest.remindAt) - ts(a.latest.remindAt);
+  });
+}
 
 export default function ConnectTodo() {
-  const [filter, setFilter] = useState("open");
+  const [filter, setFilter] = useState("all");
   const [items, setItems] = useState([]);
+  const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState(emptyForm);
   const [editId, setEditId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [closing, setClosing] = useState(null); // item whose "Done" dialog is open
+  const [expanded, setExpanded] = useState({}); // threadId → true
 
   const load = useCallback(() => {
-    return apiRequest({ url: EP.ITEMS, params: { status: filter } })
+    return apiRequest({ url: EP.ITEMS, params: { status: "all" } })
       .then((r) => setItems(r?.data?.items || []))
       .catch((e) => toast.error(e.message || "Could not load the list"))
       .finally(() => setLoading(false));
-  }, [filter]);
+  }, []);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    apiRequest({ url: EP.USERS })
+      .then((r) => setUsers(r?.data?.users || []))
+      .catch(() => {});
+  }, []);
+
+  const threads = useMemo(() => {
+    const all = buildThreads(items);
+    if (filter === "open") return all.filter((t) => t.latest.status === "OPEN");
+    if (filter === "done") return all.filter((t) => t.latest.status !== "OPEN");
+    return all;
+  }, [items, filter]);
+
+  const counts = useMemo(() => {
+    const all = buildThreads(items);
+    const open = all.filter((t) => t.latest.status === "OPEN").length;
+    return { all: all.length, open, done: all.length - open };
+  }, [items]);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -63,7 +118,7 @@ export default function ConnectTodo() {
     if (!form.remindAt) return toast.error("Enter the time");
     setSaving(true);
     try {
-      const data = { ...form, remindAt: toIso(form.remindAt) };
+      const data = { ...form, linkedUserId: form.linkedUserId || null, remindAt: toIso(form.remindAt) };
       if (editId) await apiRequest({ url: `${EP.ITEMS}/${editId}`, method: "PUT", data });
       else await apiRequest({ url: EP.ITEMS, method: "POST", data });
       toast.success(editId ? "Saved" : "Added — you'll get a reminder");
@@ -82,9 +137,11 @@ export default function ConnectTodo() {
     setForm({
       contactName: it.contactName || "",
       contactPhone: it.contactPhone || "",
+      linkedUserId: it.linkedUserId || "",
       description: it.description || "",
       remindAt: toLocalInput(it.remindAt),
     });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const setStatus = async (it, status, extra = {}) => {
@@ -100,7 +157,7 @@ export default function ConnectTodo() {
   };
 
   const remove = async (it) => {
-    if (!window.confirm(`Delete "${it.contactName}"?`)) return;
+    if (!window.confirm(`Delete this entry for "${it.contactName}"?`)) return;
     try {
       await apiRequest({ url: `${EP.ITEMS}/${it.id}`, method: "DELETE" });
       toast.success("Deleted");
@@ -110,8 +167,67 @@ export default function ConnectTodo() {
 
   const now = Date.now();
 
+  const row = (it, { no, thread, sub }) => {
+    const late = it.status === "OPEN" && ts(it.remindAt) < now;
+    const count = thread?.items.length || 0;
+    const open = thread && expanded[thread.id];
+    const bg = late ? "bg-red-50" : sub ? "bg-[#f7f9fb] text-gray-600" : "bg-white";
+    return (
+      <tr key={it.id} className={`${bg} ${editId === it.id ? "outline outline-2 outline-[#4f86b9]" : ""}`}>
+        <td className={`${TD} text-gray-500 whitespace-nowrap`}>
+          {sub ? "" : (
+            count > 1 ? (
+              <button
+                type="button"
+                onClick={() => setExpanded((e) => ({ ...e, [thread.id]: !e[thread.id] }))}
+                className="inline-flex items-center gap-0.5 cursor-pointer hover:text-[#4f86b9]"
+                title={open ? "Hide earlier talks" : "Show earlier talks"}
+              >
+                {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}{no}
+              </button>
+            ) : <span className="pl-[14px]">{no}</span>
+          )}
+        </td>
+        <td className={TD}>
+          <div className={`flex items-start gap-1 ${sub ? "pl-3" : ""}`}>
+            {sub && <CornerDownRight size={13} className="mt-0.5 shrink-0 text-gray-400" />}
+            <div>
+              <div className="font-medium">{it.contactName}</div>
+              {it.contactPhone && <a href={`tel:${it.contactPhone}`} className="text-xs text-[#4f86b9] hover:underline">{it.contactPhone}</a>}
+              {!sub && count > 1 && (
+                <div className="text-[11px] text-gray-500">{count} talks in thread</div>
+              )}
+            </div>
+          </div>
+        </td>
+        <td className={TD}>{it.linkedUserName || <span className="text-gray-400">—</span>}</td>
+        <td className={`${TD} whitespace-pre-wrap`}>{it.description || <span className="text-gray-400">—</span>}</td>
+        <td className={`${TD} whitespace-nowrap ${late ? "text-red-600 font-medium" : ""}`}>
+          {fmt(it.remindAt)}
+          {late && <div className="text-[11px]">overdue</div>}
+        </td>
+        <td className={TD}>
+          <span className={`px-1.5 py-0.5 rounded text-xs ${STATUS_CLASS[it.status]}`}>{STATUS_LABEL[it.status]}</span>
+        </td>
+        <td className={`${TD} whitespace-pre-wrap`}>{it.updateNote || <span className="text-gray-400">—</span>}</td>
+        <td className={`${TD} whitespace-nowrap`}>
+          {it.status === "OPEN" ? (
+            <>
+              <IconBtn title="Done / update" className="text-green-700 hover:bg-green-50" onClick={() => setClosing(it)}><Check size={15} /></IconBtn>
+              <IconBtn title="Edit" onClick={() => startEdit(it)}><Pencil size={15} /></IconBtn>
+              <IconBtn title="Cancel" className="text-gray-500" onClick={() => setStatus(it, "CANCELLED")}><X size={15} /></IconBtn>
+            </>
+          ) : (
+            <IconBtn title="Reopen" onClick={() => setStatus(it, "OPEN")}><RotateCcw size={15} /></IconBtn>
+          )}
+          <IconBtn title="Delete" className="text-red-600 hover:bg-red-50" onClick={() => remove(it)}><Trash2 size={15} /></IconBtn>
+        </td>
+      </tr>
+    );
+  };
+
   return (
-    <div className="p-3 space-y-3 max-w-6xl">
+    <div className="p-3 space-y-3 max-w-7xl">
       {/* Add / edit — one line */}
       <form onSubmit={save} className="rounded border border-gray-300 bg-[#f5f8fb] p-2 flex flex-wrap items-end gap-2">
         <label className="flex flex-col text-xs text-gray-600">
@@ -122,8 +238,22 @@ export default function ConnectTodo() {
           Phone
           <input className={`${INPUT} w-32`} placeholder="Optional" value={form.contactPhone} onChange={set("contactPhone")} maxLength={20} />
         </label>
+        <div className="flex flex-col text-xs text-gray-600 w-48">
+          Linked person
+          <SearchableSelect
+            options={users}
+            value={form.linkedUserId}
+            onChange={(v) => setForm((f) => ({ ...f, linkedUserId: v || "" }))}
+            labelKey="name"
+            valueKey="id"
+            searchKeys={["name", "empCode"]}
+            placeholder="Optional"
+            clearLabel="— None —"
+            buttonClassName="h-[34px] border-gray-300 rounded text-sm"
+          />
+        </div>
         <label className="flex flex-col text-xs text-gray-600 flex-1 min-w-[200px]">
-          Description
+          Purpose
           <input className={INPUT} placeholder="What to talk about" value={form.description} onChange={set("description")} />
         </label>
         <label className="flex flex-col text-xs text-gray-600">
@@ -143,27 +273,28 @@ export default function ConnectTodo() {
 
       <div className="flex items-center gap-2">
         <div className="inline-flex rounded border border-gray-300 overflow-hidden text-sm">
-          {[["open", "Open"], ["done", "Done"], ["all", "All"]].map(([f, label]) => (
+          {TABS.map(([f, label]) => (
             <button
               key={f}
               type="button"
-              onClick={() => { setLoading(true); setFilter(f); }}
+              onClick={() => setFilter(f)}
               className={`px-3 py-1.5 cursor-pointer ${filter === f ? "bg-[#4f86b9] text-white" : "bg-white hover:bg-gray-50"}`}
             >
-              {label}
+              {label} <span className="opacity-70">({counts[f]})</span>
             </button>
           ))}
         </div>
-        <span className="text-xs text-gray-500">WhatsApp reminder 5 min before and on time.</span>
+        <span className="text-xs text-gray-500">WhatsApp reminder to you 5 min before and on time.</span>
       </div>
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm border-collapse bg-white">
           <thead className="bg-[#dbe5ef] text-gray-700">
             <tr>
-              <th className={`${TH} w-10`}>#</th>
+              <th className={`${TH} w-12`}>#</th>
               <th className={TH}>To</th>
-              <th className={TH}>Description</th>
+              <th className={`${TH} w-36`}>Linked Person</th>
+              <th className={TH}>Purpose</th>
               <th className={`${TH} w-36`}>Time</th>
               <th className={`${TH} w-24`}>Status</th>
               <th className={TH}>Update</th>
@@ -172,47 +303,15 @@ export default function ConnectTodo() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={7} className={`${TD} text-center text-gray-500 py-6`}><Loader2 className="inline animate-spin mr-1" size={15} />Loading…</td></tr>
-            ) : items.length === 0 ? (
-              <tr><td colSpan={7} className={`${TD} text-center text-gray-500 py-6`}>Nothing here.</td></tr>
-            ) : items.map((it, i) => {
-              const late = it.status === "OPEN" && new Date(it.remindAt).getTime() < now;
-              return (
-                <tr key={it.id} className={`${late ? "bg-red-50" : i % 2 ? "bg-gray-50" : ""} ${editId === it.id ? "outline outline-2 outline-[#4f86b9]" : ""}`}>
-                  <td className={`${TD} text-gray-500`}>{i + 1}</td>
-                  <td className={TD}>
-                    <div className="font-medium">{it.contactName}</div>
-                    {it.contactPhone && <a href={`tel:${it.contactPhone}`} className="text-xs text-[#4f86b9] hover:underline">{it.contactPhone}</a>}
-                  </td>
-                  <td className={`${TD} whitespace-pre-wrap`}>{it.description || <span className="text-gray-400">—</span>}</td>
-                  <td className={`${TD} whitespace-nowrap ${late ? "text-red-600 font-medium" : ""}`}>
-                    {fmt(it.remindAt)}
-                    {late && <div className="text-[11px]">overdue</div>}
-                  </td>
-                  <td className={TD}>
-                    <span className={`px-1.5 py-0.5 rounded text-xs ${STATUS_CLASS[it.status]}`}>
-                      {it.status === "OPEN" ? "Open" : it.status === "DONE" ? "Done" : "Cancelled"}
-                    </span>
-                  </td>
-                  <td className={`${TD} whitespace-pre-wrap text-gray-700`}>
-                    {it.updateNote || <span className="text-gray-400">—</span>}
-                    {it.parentId && <div className="text-[11px] text-gray-400">follow-up</div>}
-                  </td>
-                  <td className={`${TD} whitespace-nowrap`}>
-                    {it.status === "OPEN" ? (
-                      <>
-                        <IconBtn title="Done / update" className="text-green-700 hover:bg-green-50" onClick={() => setClosing(it)}><Check size={15} /></IconBtn>
-                        <IconBtn title="Edit" onClick={() => startEdit(it)}><Pencil size={15} /></IconBtn>
-                        <IconBtn title="Cancel" className="text-gray-500" onClick={() => setStatus(it, "CANCELLED")}><X size={15} /></IconBtn>
-                      </>
-                    ) : (
-                      <IconBtn title="Reopen" onClick={() => setStatus(it, "OPEN")}><RotateCcw size={15} /></IconBtn>
-                    )}
-                    <IconBtn title="Delete" className="text-red-600 hover:bg-red-50" onClick={() => remove(it)}><Trash2 size={15} /></IconBtn>
-                  </td>
-                </tr>
-              );
-            })}
+              <tr><td colSpan={8} className={`${TD} text-center text-gray-500 py-6`}><Loader2 className="inline animate-spin mr-1" size={15} />Loading…</td></tr>
+            ) : threads.length === 0 ? (
+              <tr><td colSpan={8} className={`${TD} text-center text-gray-500 py-6`}>Nothing here.</td></tr>
+            ) : threads.map((t, i) => (
+              <Fragment key={t.id}>
+                {row(t.latest, { no: i + 1, thread: t })}
+                {expanded[t.id] && t.items.slice(0, -1).reverse().map((it) => row(it, { sub: true }))}
+              </Fragment>
+            ))}
           </tbody>
         </table>
       </div>
@@ -262,7 +361,7 @@ function DoneDialog({ item, onClose, onSubmit }) {
           </label>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={next} onChange={(e) => setNext(e.target.checked)} className="h-4 w-4 accent-[#4f86b9]" />
-            Connect again
+            Follow up again (adds to the same thread)
           </label>
           {next && (
             <label className="flex flex-col text-xs text-gray-600 gap-1">

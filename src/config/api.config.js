@@ -1210,6 +1210,7 @@ export const API_ENDPOINTS = {
 
   CONNECT_TODO: {
     ITEMS: "/connect-todo/items", // GET ?status=open|done|all · POST · PUT|DELETE /:id · POST /:id/status { status, updateNote, nextAt }
+    USERS: "/connect-todo/users", // GET { users: [{ id, name, empCode }] } — Linked person pick
   },
 
   ISSUE_TRACKER: {
