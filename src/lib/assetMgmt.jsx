@@ -15,7 +15,20 @@ export const AM_PATHS = {
   UNIT: "/asset-management/asset-register/unit",
   OPENING: "/asset-management/opening-registration",
   TAG: "/asset-management/tag-units",
+  LOANS: "/asset-management/loans",
+  RECEIPTS: "/asset-management/asset-receipts",
+  RETURNS: "/asset-management/loan-returns",
+  INCIDENTS: "/asset-management/loan-incidents",
 };
+
+export const LOAN_STATUS_STYLE = {
+  IN_TRANSIT: "bg-blue-100 text-blue-700",
+  OPEN: "bg-amber-100 text-amber-800",
+  PARTIALLY_RETURNED: "bg-indigo-100 text-indigo-700",
+  SETTLED: "bg-green-100 text-green-700",
+  CANCELLED: "bg-gray-100 text-gray-600",
+};
+export const loanStatusText = (s) => (s || "").toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 export const BUCKET_LABEL = {
   AVAILABLE: "Available",

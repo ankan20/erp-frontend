@@ -1242,6 +1242,43 @@ export const API_ENDPOINTS = {
       HISTORY:            "/asset-management/opening/history",
       MY_APPROVAL_STATUS: "/asset-management/opening/my-approval-status",
     },
+    // Phase 2 — inter-project loans
+    AVAILABLE:        "/asset-management/available",          // GET ?projectCode&assetCode&orderItemId → free batches + tags
+    LOANS:            "/asset-management/loans",              // GET ?projectCode&role=lender|borrower&status&overdue ; /:id GET
+    LOAN_LEDGER:      (id) => `/asset-management/loans/${id}/ledger`,
+    LOAN_RESOLVE:     (id) => `/asset-management/loans/${id}/resolve-dispute`, // POST {loanLineId, qty, action, remark}
+    LOAN_STATEMENT:   "/asset-management/loan-statement",     // GET ?projectCode&counterparty&assetCode&from&to
+    RECEIPTS_PENDING: "/asset-management/receipts/pending",   // GET ?projectCode
+    RECEIPTS:         "/asset-management/receipts",           // POST {kind, projectCode, loanId|returnId, lines}
+    RECEIPT_REVERSE:  (id) => `/asset-management/receipts/${id}/reverse`,
+    LOAN_RETURN: {
+      LIST:               "/asset-management/loan-returns/list",
+      CREATE:             "/asset-management/loan-returns/create",
+      GET_BY_ID:          "/asset-management/loan-returns/",
+      UPDATE:             "/asset-management/loan-returns/edit/",
+      DELETE:             "/asset-management/loan-returns/delete/",
+      SUBMIT:             "/asset-management/loan-returns/submit/",
+      APPROVE:            "/asset-management/loan-returns/approve",
+      REBACK:             "/asset-management/loan-returns/reback",
+      REJECT:             "/asset-management/loan-returns/reject",
+      HISTORY:            "/asset-management/loan-returns/history",
+      MY_APPROVAL_STATUS: "/asset-management/loan-returns/my-approval-status",
+      SUGGEST:            "/asset-management/loan-returns/suggest", // GET ?loanId
+      EARMARKS:           (id) => `/asset-management/loan-returns/${id}/earmarks`, // POST {earmarkId, remark}
+    },
+    LOAN_INCIDENT: {
+      LIST:               "/asset-management/loan-incidents/list",
+      CREATE:             "/asset-management/loan-incidents/create",
+      GET_BY_ID:          "/asset-management/loan-incidents/",
+      UPDATE:             "/asset-management/loan-incidents/edit/",
+      DELETE:             "/asset-management/loan-incidents/delete/",
+      SUBMIT:             "/asset-management/loan-incidents/submit/",
+      APPROVE:            "/asset-management/loan-incidents/approve",
+      REBACK:             "/asset-management/loan-incidents/reback",
+      REJECT:             "/asset-management/loan-incidents/reject",
+      HISTORY:            "/asset-management/loan-incidents/history",
+      MY_APPROVAL_STATUS: "/asset-management/loan-incidents/my-approval-status",
+    },
   },
   DELETE_MANAGER: {
     CHECK:          "/delete-manager/check",       // GET  /<module_code>/<record_id>

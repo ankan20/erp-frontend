@@ -479,6 +479,30 @@ export const sidebarConfig = [
         permissionKey: "am_tag_units",
       },
       {
+        title: "Asset Loans",
+        path: "/asset-management/loans",
+        activePaths: ["/asset-management/loans"],
+        permissionKey: "am_asset_receipt",
+      },
+      {
+        title: "Asset Receipts",
+        path: "/asset-management/asset-receipts",
+        activePaths: ["/asset-management/asset-receipts"],
+        permissionKey: "am_asset_receipt",
+      },
+      {
+        title: "Loan Returns",
+        path: "/asset-management/loan-returns",
+        activePaths: ["/asset-management/loan-returns"],
+        permissionKey: "am_loan_return",
+      },
+      {
+        title: "Loan Incidents",
+        path: "/asset-management/loan-incidents",
+        activePaths: ["/asset-management/loan-incidents"],
+        permissionKey: "am_loan_incident",
+      },
+      {
         title: "Site Allocation & Transfer",
         path: "/asset-management/site-allocation",
         activePaths: ["/asset-management/site-allocation"],

@@ -18,8 +18,10 @@ import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
 
-import GINLeftPanel, { isPoRequired } from "./GINLeftPanel";
+import Link from "next/link";
+import GINLeftPanel, { isPoRequired, isAssetLoan } from "./GINLeftPanel";
 import GINItemsTable from "./GINItemsTable";
+import GINAssetLines, { assetLineProblem } from "./GINAssetLines";
 import { zodDate } from "@/lib/dateUtils";
 import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
 
@@ -43,6 +45,8 @@ const ginSchema = z.object({
   issueSlipNo:      z.string().optional(),
   handedOverTo:     z.string().optional(),
   storeLocation:    z.string().optional(),
+  toProjectCode:    z.string().optional(),
+  expectedReturnDate: z.string().optional(),
 });
 
 const defaultValues = {
@@ -63,6 +67,8 @@ const defaultValues = {
   issueSlipNo:      "",
   handedOverTo:     "",
   storeLocation:    "",
+  toProjectCode:    "",
+  expectedReturnDate: "",
 };
 
 // ── COMPONENT ─────────────────────────────────────────────────────────────────
@@ -91,6 +97,8 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
   const [initialFormData, setInitialFormData] = useState(null);
   const [sidebarOpen,    setSidebarOpen]    = useState(true);
   const [storeLocations, setStoreLocations] = useState([]);
+  const [availMap,       setAvailMap]       = useState({});   // asset loan: free stock per Asset Code
+  const [loanInfo,       setLoanInfo]       = useState(null); // asset loan made by this GIN
 
   // ── FORM ───────────────────────────────────────────────────────────────────
   const form = useForm({
@@ -147,13 +155,27 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
           issueSlipNo:      d.issueSlipNo      || "",
           handedOverTo:     d.handedOverTo     || "",
           storeLocation:    "",
+          toProjectCode:    d.toProjectCode      || "",
+          expectedReturnDate: d.expectedReturnDate || "",
         };
+        setLoanInfo(d.loanId ? { id: d.loanId, no: d.loanNo, status: d.loanStatus } : null);
 
         reset(formData);
         setInitialFormData(formData);
 
         // Populate items from details
-        const mappedItems = (d.items || []).map((it) => ({
+        const mappedItems = (d.items || []).map((it) => it.isAsset && isAssetLoan(d.issueCategory) ? ({
+          key:          `a${it.id}`,
+          isAsset:      true,
+          assetCode:    it.assetCode    || "",
+          assetName:    it.assetName    || "",
+          trackingMode: it.trackingMode || "BATCH",
+          assetBatchId: it.assetBatchId ? String(it.assetBatchId) : "",
+          assetBatchNo: it.assetBatchNo || "",
+          unitIds:      it.unitIds      || [],
+          units:        it.units        || [],
+          issueQty:     it.issueQty     ?? "",
+        }) : ({
           orderItemId:      it.orderItemId,
           itemId:           it.itemId,
           ginl:             it.ginl          || "",
@@ -275,6 +297,28 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
     const v = getValues();
     const needsPO = isPoRequired(v.issueCategory);
 
+    if (isAssetLoan(v.issueCategory)) {
+      if (!v.toProjectCode) {
+        toast.error("To Project is required for an inter-project loan");
+        return false;
+      }
+      if (v.toProjectCode === projectCode) {
+        toast.error("A project cannot lend to itself");
+        return false;
+      }
+      const rows = items.filter((it) => it.assetCode);
+      if (!rows.length) {
+        toast.error("Add at least one Asset Code line");
+        return false;
+      }
+      const bad = rows.map((it, i) => [i, assetLineProblem(it, availMap[it.assetCode])]).find(([, p]) => p);
+      if (bad) {
+        toast.error(`Line ${bad[0] + 1}: ${bad[1]}`);
+        return false;
+      }
+      return true;
+    }
+
     if (needsPO) {
       if (!v.vendorId) {
         toast.error("Party Name is required for this issue category");
@@ -332,6 +376,20 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
     if (v.recommendationBy) fd.append("recommendationBy", v.recommendationBy);
     if (v.issueSlipNo)      fd.append("issueSlipNo",      v.issueSlipNo);
     if (v.handedOverTo)     fd.append("handedOverTo",     v.handedOverTo);
+
+    if (isAssetLoan(v.issueCategory)) {
+      fd.append("toProjectCode", v.toProjectCode || "");
+      fd.append("expectedReturnDate", v.expectedReturnDate || "");
+      fd.append("items", JSON.stringify(items.filter((it) => it.assetCode).map((it) => ({
+        assetCode:    it.assetCode,
+        issueQty:     Number(it.issueQty) || (it.unitIds || []).length,
+        assetBatchId: it.assetBatchId ? Number(it.assetBatchId) : null,
+        unitIds:      it.unitIds || [],
+      }))));
+      if (attachedFile) fd.append("attachedDoc", attachedFile);
+      else if (mode === "edit" && !existingFileUrl) fd.append("clearAttachedDoc", "true");
+      return fd;
+    }
 
     const itemsPayload = items
       .filter((it) => Number(it.issueQty) > 0)
@@ -512,14 +570,37 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
             <h2 className="text-[15px] font-semibold text-[#1a3a5c]">BASIC</h2>
           </div>
 
-          <GINItemsTable
-            items={items}
-            onItemChange={handleItemChange}
-            disabled={disabled}
-            storeLocations={storeLocations}
-            isPoRequired={isPoRequired(form.watch("issueCategory"))}
-            projectCode={projectCode}
-          />
+          {loanInfo && (
+            <div className="border border-t-0 border-[#c7cfbf] bg-white px-3 py-1.5 text-[13px]">
+              Asset loan{" "}
+              <Link className="font-semibold text-blue-700 hover:underline" href={`/asset-management/loans/${loanInfo.id}`}>
+                {loanInfo.no}
+              </Link>{" "}
+              · {String(loanInfo.status || "").toLowerCase().replace(/_/g, " ")}
+            </div>
+          )}
+
+          {isAssetLoan(form.watch("issueCategory")) ? (
+            <div className="pt-2">
+              <GINAssetLines
+                lines={items}
+                onChange={setItems}
+                disabled={disabled}
+                projectCode={projectCode}
+                availMap={availMap}
+                setAvailMap={setAvailMap}
+              />
+            </div>
+          ) : (
+            <GINItemsTable
+              items={items}
+              onItemChange={handleItemChange}
+              disabled={disabled}
+              storeLocations={storeLocations}
+              isPoRequired={isPoRequired(form.watch("issueCategory"))}
+              projectCode={projectCode}
+            />
+          )}
         </div>
 
       </div>

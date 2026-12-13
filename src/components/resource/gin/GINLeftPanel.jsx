@@ -78,6 +78,15 @@ const GIN_CATEGORY_CONFIG = {
       { label: "Fixed Asset", value: "Fixed_Asset" },
     ],
   },
+  // Asset Management: lend Asset Codes to another project (asset register, not stock)
+  Inter_Project_Loan: {
+    label: "Inter-Project Loan (Assets)",
+    needsPO: false,
+    assetLoan: true,
+    costHeads: [
+      { label: "Fixed Asset", value: "Fixed_Asset" },
+    ],
+  },
 };
 
 export const ISSUE_CATEGORY_OPTIONS = Object.entries(GIN_CATEGORY_CONFIG).map(
@@ -86,6 +95,10 @@ export const ISSUE_CATEGORY_OPTIONS = Object.entries(GIN_CATEGORY_CONFIG).map(
 
 export function isPoRequired(issueCategory) {
   return GIN_CATEGORY_CONFIG[issueCategory]?.needsPO ?? false;
+}
+
+export function isAssetLoan(issueCategory) {
+  return GIN_CATEGORY_CONFIG[issueCategory]?.assetLoan ?? false;
 }
 
 // Item category is always "Material" for GIN
@@ -141,6 +154,7 @@ export default function GINLeftPanel({
   const userChangedRef = useRef(false);
 
   const [ledgerList, setLedgerList] = useState([]);
+  const [projects, setProjects] = useState([]);
   const [despatchOptions, setDespatchOptions] = useState([]);
   const [vendorOrders, setVendorOrders] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
@@ -150,6 +164,7 @@ export default function GINLeftPanel({
   const categoryConfig = GIN_CATEGORY_CONFIG[issueCategory] || { costHeads: [], needsPO: false };
   const costHeadOptions = categoryConfig.costHeads;
   const needsPO = categoryConfig.needsPO;
+  const assetLoan = !!categoryConfig.assetLoan;
 
   // ── LOAD LEDGER LIST (vendors / parties) ──────────────────────────────────
   useEffect(() => {
@@ -221,7 +236,7 @@ export default function GINLeftPanel({
 
   // ── FETCH STOCK ITEMS (stock-based categories, no PO) ────────────────────
   useEffect(() => {
-    if (needsPO || !projectCode || !issueCategory) return;
+    if (needsPO || assetLoan || !projectCode || !issueCategory) return;
     if (mode !== "create") return;
     const fetch = async () => {
       setLoadingStock(true);
@@ -240,7 +255,21 @@ export default function GINLeftPanel({
       }
     };
     fetch();
-  }, [issueCategory, projectCode, storeLocation, costHead, needsPO]);
+  }, [issueCategory, projectCode, storeLocation, costHead, needsPO, assetLoan]);
+
+  // ── PROJECTS (To Project of an inter-project loan) ────────────────────────
+  useEffect(() => {
+    if (!assetLoan || !projectCode) return;
+    apiRequest({ url: `${API_ENDPOINTS.SETTINGS.GET_ALL_PROJECTS}?excludeCurrent=true&currentProjectCode=${projectCode}` })
+      .then((res) =>
+        setProjects(
+          (res.data || [])
+            .filter((p) => p.projectCode !== projectCode)
+            .map((p) => ({ ...p, label: `${p.projectCode} · ${p.projectName || ""}` })),
+        ),
+      )
+      .catch(() => setProjects([]));
+  }, [assetLoan, projectCode]);
 
   // ── HANDLE VENDOR CHANGE ──────────────────────────────────────────────────
   const handleVendorChange = (val) => {
@@ -453,8 +482,54 @@ export default function GINLeftPanel({
           </div>
         </div>
 
+        {/* ── LOAN: TO PROJECT + EXPECTED RETURN (Inter_Project_Loan) ─────── */}
+        {assetLoan && (
+          <div className="flex flex-col gap-[2px]">
+            <div className="flex items-center">
+              <div className={LABEL}>To Project *</div>
+              <div className="w-[220px]">
+                <Controller
+                  control={control}
+                  name="toProjectCode"
+                  render={({ field }) =>
+                    projects.length ? (
+                      <SearchableSelect
+                        options={projects}
+                        value={field.value || ""}
+                        onChange={(val) => field.onChange(val || "")}
+                        disabled={disabled}
+                        placeholder="Borrowing project"
+                        labelKey="label"
+                        valueKey="projectCode"
+                        searchKeys={["projectCode", "projectName"]}
+                      />
+                    ) : (
+                      <Input
+                        value={field.value || ""}
+                        onChange={(e) => field.onChange(e.target.value.trim().toUpperCase())}
+                        disabled={disabled}
+                        placeholder="Project code"
+                        className={`${getInputClass(false, disabled)} w-full h-[30px]`}
+                      />
+                    )
+                  }
+                />
+              </div>
+            </div>
+            <div className="flex items-center">
+              <div className={LABEL}>Expected Return</div>
+              <Input
+                type="date"
+                {...register("expectedReturnDate")}
+                disabled={disabled}
+                className={`${getInputClass(false, disabled)} w-[220px] h-[30px]`}
+              />
+            </div>
+          </div>
+        )}
+
         {/* ── GROUP 3: STORE LOCATION (stock-based categories) ────────────── */}
-        {!needsPO && issueCategory && (
+        {!needsPO && !assetLoan && issueCategory && (
           <div className="flex flex-col gap-[2px]">
             <div className="flex items-center">
               <div className={LABEL}>Store Location</div>
