@@ -1208,6 +1208,10 @@ export const API_ENDPOINTS = {
     // POST /workflow/reback-requests/<id>/accept|decline|cancel  { comment }
   },
 
+  CONNECT_TODO: {
+    ITEMS: "/connect-todo/items", // GET ?status=open|done|all · POST · PUT|DELETE /:id · POST /:id/status { status, updateNote, nextAt }
+  },
+
   ISSUE_TRACKER: {
     STATUS:   "/issue-tracker/status",   // GET  { enabled, showMenu, isSuperAdmin, canView, canEdit, isDeveloper }
     SETTINGS: "/issue-tracker/settings", // PUT  { enabled } — super admin kill switch

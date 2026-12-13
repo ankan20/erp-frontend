@@ -1063,6 +1063,10 @@ export const routeMetaConfig = [
     breadcrumbs: ["MIS", "Self Task"],
   },
   {
+    basePath: "/task-management/connect-todo",
+    breadcrumbs: ["MIS", "Connect To-Do"],
+  },
+  {
     basePath: "/task-management/schedule-compliance",
     breadcrumbs: ["MIS", "Schedule Compliance"],
   },

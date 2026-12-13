@@ -954,6 +954,15 @@ export const sidebarConfig = [
         permissionKey: "to_do_list",
         selfService: true, // everyone works on their own tasks; others' tasks need a permission
       },
+      {
+        // Personal "whom to connect, when" list — own items only, WhatsApp reminder 5 min before + on time.
+        title: "Connect To-Do",
+        path: "/task-management/connect-todo",
+        activePaths: ["/task-management/connect-todo"],
+        permissionKey: "connect_todo",
+        selfService: true, // open to everyone; no permission to grant
+        hideInPermissions: true,
+      },
       // Permission-only (not a menu item): VIEW = see every project member's
       // self tasks, EDIT = also edit / assign / delete them.
       {
