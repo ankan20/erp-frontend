@@ -398,6 +398,7 @@ export default function BRRBillingForm({ mode = "create", billingType, brrId, bi
                     onContextFetched={setBrrContext}
                     openItemModal={openItemModal}
                     setOpenItemModal={setOpenItemModal}
+                    billingId={mode === "create" ? undefined : billingId}
                   />
                 </TabsContent>
                 <TabsContent value="summary" className="m-0">

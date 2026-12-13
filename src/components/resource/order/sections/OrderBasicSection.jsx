@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import { Controller } from "react-hook-form";
 import { toast } from "sonner";
 import FileUpload, { ACCEPT_PDF, TYPES_PDF } from "@/components/common/FileUpload";
@@ -344,6 +345,19 @@ export default function OrderBasicSection({
                     />
                   )}
                 />
+              )}
+              {(!categoryCode || categoryCode === "Purchases_Order") && selectedVendorId && (
+                <div className="mt-0.5 flex justify-end">
+                  <span className="inline-flex items-center gap-1 text-[11px] text-gray-500">
+                    Party history
+                    <HistorySuggestButton
+                      context="vendor_summary"
+                      required={["vendorId"]}
+                      params={{ vendorId: selectedVendorId, projectCode: projectInfo?.projectCode }}
+                      title="This party's recent bills, payments and order decisions (Ctrl+Q)"
+                    />
+                  </span>
+                </div>
               )}
 
               {/* Customer Supply Order: read-only client name from project info */}

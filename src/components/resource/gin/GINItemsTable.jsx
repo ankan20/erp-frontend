@@ -5,6 +5,7 @@ import SearchableSelect from "@/components/common/SearchableSelect";
 import QtyInput from "@/components/common/QtyInput";
 import { getInputClass } from "@/lib/formStyles";
 import { useColumnResize } from "@/hooks/useColumnResize";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 
 const fmtNum = (v) => {
   const n = Number(v);
@@ -63,7 +64,7 @@ const ReadCell = ({ value, disabled = true, right = false }) => (
 );
 
 // ── COMPONENT ─────────────────────────────────────────────────────────────────
-export default function GINItemsTable({ items, onItemChange, disabled, storeLocations = [], isPoRequired }) {
+export default function GINItemsTable({ items, onItemChange, disabled, storeLocations = [], isPoRequired, projectCode }) {
   const { tableRef } = useColumnResize();
 
   if (!items?.length) {
@@ -135,7 +136,16 @@ export default function GINItemsTable({ items, onItemChange, disabled, storeLoca
                   </TD>
 
                   <TD center>
-                    <ReadCell value={stockQty} />
+                    <div className="flex items-center gap-0.5">
+                      <ReadCell value={stockQty} />
+                      <HistorySuggestButton
+                        context="item_stock"
+                        params={{ itemCode: item.itemCode, projectCode, scope: undefined }}
+                        current={issueQty}
+                        currentLabel="Issuing now"
+                        title="Stock by location, movements and consumption (Ctrl+Q)"
+                      />
+                    </div>
                   </TD>
 
                   <TD>

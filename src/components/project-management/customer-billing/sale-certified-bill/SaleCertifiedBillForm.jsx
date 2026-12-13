@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import { useFieldArray, Controller } from "react-hook-form";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { z } from "zod";
@@ -980,8 +981,19 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
                         case "itemCode":
                           return (
                             <td key={colId} className="border border-[#ccc] p-0 align-middle">
+                              <div className="flex items-center">
                               <input {...register(`items.${index}.itemDisplayCode`)} disabled placeholder="—"
                                 className={`${getInputClass(false, true)} border-0 rounded-none w-full h-[30px] px-1`} />
+                              <HistorySuggestButton
+                                context="boq_billing"
+                                required={["saleOrderItemId"]}
+                                params={{ saleOrderItemId: watchedItems[index]?.ogSaleOrderItemId, itemType: watchedItems[index]?.type, excludeId: mode === "create" ? undefined : billId }}
+                                current={watchedItems[index]?.certifiedQty}
+                                currentLabel="Certifying now"
+                                title="Earlier claims / certifications on this line (Ctrl+Q)"
+                                className="mr-1"
+                              />
+                              </div>
                               <input {...register(`items.${index}.itemCode`)} type="hidden" />
                               <input {...register(`items.${index}.ogSaleOrderItemId`)} type="hidden" />
                             </td>

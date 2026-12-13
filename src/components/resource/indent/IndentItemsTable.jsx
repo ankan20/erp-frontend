@@ -12,6 +12,7 @@ import { API_ENDPOINTS } from "@/config/api.config";
 import { formatQtyDisplay } from "@/helper/numberFormatter";
 import QtyInput from "@/components/common/QtyInput";
 import { useColumnResize } from "@/hooks/useColumnResize";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import ItemTraceModal from "@/components/resource/indent/item-trace/ItemTraceModal";
 
 export default function IndentItemsTable({
@@ -26,6 +27,7 @@ export default function IndentItemsTable({
   isSubmitting,
   itemsOptions,
   projectCode,
+  indentId,
 }) {
   const defaultItemRow = {
     itemCode: "",
@@ -193,12 +195,21 @@ export default function IndentItemsTable({
 
                     {/* QTY */}
                     <td className="border border-[#b5b5b5] px-2 py-[2px]">
+                      <div className="flex items-center gap-1">
                       <QtyInput
                         {...register(`items.${index}.qty`)}
                         value={watch(`items.${index}.qty`)}
                         disabled={!isEditing || isSubmitting}
                         className={getInputClass(errors?.items?.[index]?.qty, !isEditing || isSubmitting)}
                       />
+                      <HistorySuggestButton
+                        context="item_indent"
+                        params={{ itemCode: watch(`items.${index}.itemCode`), projectCode, excludeId: indentId }}
+                        current={watch(`items.${index}.qty`)}
+                        currentLabel="Qty on this indent"
+                        title="Earlier indents, purchase rates and stock (Ctrl+Q)"
+                      />
+                      </div>
                     </td>
 
                     {/* AMMENDMENT */}

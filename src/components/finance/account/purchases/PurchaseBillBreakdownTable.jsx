@@ -13,6 +13,7 @@
  */
 
 import { Controller }      from "react-hook-form";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import { Loader2 }         from "lucide-react";
 import { ACC }             from "@/components/finance/account/common/accountTheme";
 import ExpandableTextCell  from "@/components/project-management/common/ExpandableTextCell";
@@ -37,6 +38,8 @@ export default function PurchaseBillBreakdownTable({
   onGstToggle,
   disabled     = false,
   itemsLoading = false,
+  projectCode,
+  billId,
 }) {
   const { tableRef } = useColumnResize();
 
@@ -122,8 +125,16 @@ export default function PurchaseBillBreakdownTable({
 
                     {/* CC Name + editable Description */}
                     <td className="border border-[#d0d0d0] p-0 min-w-[160px]">
-                      <div className="px-2 pt-[5px] pb-[2px] text-[11px] font-semibold text-gray-800">
-                        {item.ccName}
+                      <div className="flex items-center justify-between gap-1 px-2 pt-[5px] pb-[2px] text-[11px] font-semibold text-gray-800">
+                        <span>{item.ccName}</span>
+                        <HistorySuggestButton
+                          context="cc_entries"
+                          required={["ccCode"]}
+                          params={{ ccCode: item.ccCode, projectCode, source: "purchase", excludeId: billId }}
+                          current={item.basicAmount}
+                          currentLabel="Amount on this line"
+                          title="Earlier approved entries on this cost code (Ctrl+Q)"
+                        />
                       </div>
                       <Controller
                         name={`items.${idx}.description`}

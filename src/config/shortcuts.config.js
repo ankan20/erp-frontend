@@ -163,6 +163,18 @@ export const SHORTCUTS = [
     example: "While filling Indent items press Alt+I → a new empty row is added.",
   },
 
+  {
+    id: "suggest",
+    group: "form",
+    keys: ["Ctrl+Q"],
+    target: ["suggest"],
+    nearest: true,
+    label: "History / suggestions for this row",
+    description:
+      "Opens the history of the item or line the cursor is in: earlier rates, vendors, quantities received or billed, stock. Also works while approving. Same as the clock icon in the row.",
+    example: "In a Purchase Order, click in the Rate box of a row and press Ctrl+Q → the last 10 approved orders of that item.",
+  },
+
   // ── Opened record ─────────────────────────────────────────────────────────
   {
     id: "delete",

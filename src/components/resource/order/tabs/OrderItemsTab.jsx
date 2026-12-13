@@ -16,6 +16,7 @@ import AmountInput from "@/components/common/AmountInput";
 import QtyInput from "@/components/common/QtyInput";
 import { formatAmount, formatQtyDisplay } from "@/helper/numberFormatter";
 import { useColumnResize } from "@/hooks/useColumnResize";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 
 export default function OrderItemsTab({
   form,
@@ -25,6 +26,7 @@ export default function OrderItemsTab({
   withIndent,
   itemOptions,
   projectCode,
+  orderId,
 }) {
   const {
     control,
@@ -65,7 +67,7 @@ export default function OrderItemsTab({
   );
 
   if (!withIndent) {
-    return <WithoutIndentItemsTable form={form} disabled={disabled} itemOptions={itemOptions} projectCode={projectCode} />;
+    return <WithoutIndentItemsTable form={form} disabled={disabled} itemOptions={itemOptions} projectCode={projectCode} orderId={orderId} />;
   }
 
   return (
@@ -254,10 +256,19 @@ export default function OrderItemsTab({
                       {/* RATE */}
                       {disabled ? (
                         <td className="border px-2 py-[2px] text-sm bg-[#edf8ed] text-right whitespace-nowrap">
-                          {formatAmount(items[index]?.rate) || ""}
+                          <div className="flex items-center justify-end gap-1">
+                            {formatAmount(items[index]?.rate) || ""}
+                            <HistorySuggestButton
+                              context="item_purchase"
+                              params={{ itemCode: items[index]?.itemCode, projectCode, vendorId: watch("vendorId"), excludeId: orderId }}
+                              current={items[index]?.rate}
+                              currentLabel="This order's rate"
+                            />
+                          </div>
                         </td>
                       ) : (
                         <td className="border px-2 py-[2px]">
+                          <div className="flex items-center gap-1">
                           <Controller
                             control={control}
                             name={`items.${index}.rate`}
@@ -279,6 +290,13 @@ export default function OrderItemsTab({
                               />
                             )}
                           />
+                          <HistorySuggestButton
+                            context="item_purchase"
+                            params={{ itemCode: items[index]?.itemCode, projectCode, vendorId: watch("vendorId"), excludeId: orderId }}
+                            current={items[index]?.rate}
+                            currentLabel="This order's rate"
+                          />
+                          </div>
                         </td>
                       )}
 

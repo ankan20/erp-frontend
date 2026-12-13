@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import { useFieldArray, Controller } from "react-hook-form";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { z } from "zod";
@@ -796,6 +797,7 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
 
                         {/* RATE */}
                         <td className="border border-[#ccc] p-0 align-middle">
+                          <div className="flex items-center">
                           <AmountInput
                             {...register(`rows.${index}.rate`)}
                             value={watchedRows[index]?.rate ?? ""}
@@ -803,6 +805,22 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
                             placeholder="0"
                             className={`${getInputClass(errors?.rows?.[index]?.rate, disabled)} border-0 rounded-none w-full h-[52px] text-[13px] text-right pr-2`}
                           />
+                          <HistorySuggestButton
+                            context="item_sale"
+                            required={(watchedRows[index]?.itemCode || "").trim() ? ["itemCode"] : ["itemName"]}
+                            params={{
+                              itemCode: (watchedRows[index]?.itemCode || "").trim() || undefined,
+                              itemName: (watchedRows[index]?.itemCode || "").trim() ? undefined : (watchedRows[index]?.itemName || "").trim(),
+                              projectCode,
+                              vendorId: debtorId,
+                              excludeId: mode === "create" ? undefined : saleOrderId,
+                            }}
+                            current={watchedRows[index]?.rate}
+                            currentLabel="This order's rate"
+                            title="Earlier sale-order rates for this item (Ctrl+Q)"
+                            className="mr-1"
+                          />
+                          </div>
                         </td>
 
                         {/* BASIC AMOUNT — qty × rate */}

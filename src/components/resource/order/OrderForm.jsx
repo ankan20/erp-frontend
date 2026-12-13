@@ -543,6 +543,7 @@ export default function OrderForm({ mode = "create", orderId, onUuid, onAfterSub
                   withIndent={withIndent}
                   itemOptions={withoutIndentItemOptions}
                   projectCode={projectCode}
+                  orderId={mode === "create" ? undefined : orderId}
                 />
               </TabsContent>
               <TabsContent value="terms" className="m-0">

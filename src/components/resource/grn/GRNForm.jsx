@@ -510,6 +510,7 @@ export default function GRNForm({ mode = "create", grnId, onUuid, onAfterSubmit 
               onItemChange={handleItemChange}
               disabled={disabled}
               storeLocations={storeLocations}
+              grnId={mode === "create" ? undefined : grnId}
             />
           </div>
 

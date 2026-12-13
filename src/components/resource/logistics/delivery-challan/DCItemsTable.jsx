@@ -4,6 +4,7 @@ import { Pencil, PackageX, AlertTriangle } from "lucide-react";
 import QtyInput           from "@/components/common/QtyInput";
 import ExpandableTextArea from "@/components/common/ExpandableTextArea";
 import { useResizableTable } from "@/hooks/useResizableTable";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import {
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
 } from "@/components/ui/tooltip";
@@ -56,7 +57,7 @@ const ReadNum = ({ value }) => (
 );
 
 // ─── Main component ───────────────────────────────────────────────────────────
-export default function DCItemsTable({ items, onItemChange, disabled }) {
+export default function DCItemsTable({ items, onItemChange, disabled, projectCode }) {
   const { columnOrder, tableRef, getThProps } = useResizableTable({
     columns:    COLS,
     storageKey: "dc-items",
@@ -100,7 +101,18 @@ export default function DCItemsTable({ items, onItemChange, disabled }) {
       case "sl":
         return <span className="text-[#4B5A66] font-mono tabular-nums">{idx + 1}</span>;
       case "itemCode":
-        return <span className="font-mono text-[#0F2A3C] font-medium">{item.itemCode || "—"}</span>;
+        return (
+          <span className="inline-flex items-center gap-1">
+            <span className="font-mono text-[#0F2A3C] font-medium">{item.itemCode || "—"}</span>
+            <HistorySuggestButton
+              context="item_stock"
+              params={{ itemCode: item.itemCode, projectCode }}
+              current={item.issueQty}
+              currentLabel="Dispatching now"
+              title="Stock by location and movements (Ctrl+Q)"
+            />
+          </span>
+        );
       case "itemName":
         return <TruncName text={item.itemName} />;
       case "unit":

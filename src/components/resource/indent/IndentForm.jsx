@@ -648,6 +648,7 @@ export default function IndentForm({
           isSubmitting={isSubmitting || isSubmitted}
           itemsOptions={itemsOptions}
           projectCode={projectCode}
+          indentId={mode === "create" ? undefined : indentId}
         />
       </div>
 

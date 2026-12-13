@@ -6,6 +6,7 @@ import { getInputClass } from "@/lib/formStyles";
 import GRNItemSelectionModal from "../modals/GRNItemSelectionModal";
 import SRNItemSelectionModal from "../modals/SRNItemSelectionModal";
 import { useColumnResize } from "@/hooks/useColumnResize";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 
 const TH = ({ children, w = "auto", center = false }) => (
   <th
@@ -96,6 +97,7 @@ export default function BRRBillingDetailsTab({
   onContextFetched,
   openItemModal,
   setOpenItemModal,
+  billingId,
 }) {
   const { tableRef: tableRef1 } = useColumnResize();
   const { tableRef: tableRef2 } = useColumnResize();
@@ -204,7 +206,19 @@ export default function BRRBillingDetailsTab({
                           }}
                         />
                       </TD>
-                      <TD center><ReadCell value={item.rate} /></TD>
+                      <TD center>
+                        <div className="flex items-center gap-0.5">
+                          <ReadCell value={item.rate} />
+                          <HistorySuggestButton
+                            context="grn_line_billing"
+                            required={["grnItemId"]}
+                            params={{ grnItemId: item.grnItemId, excludeId: billingId }}
+                            current={item.billingQty}
+                            currentLabel="Billing now (qty)"
+                            title="Order rate and earlier bills on this GRN line (Ctrl+Q)"
+                          />
+                        </div>
+                      </TD>
                       <TD center><ReadCell value={amount} /></TD>
                       <TD center><ReadCell value={item.gstPercent} /></TD>
                       <TD center><ReadCell value={gstAmount} /></TD>
@@ -281,7 +295,19 @@ export default function BRRBillingDetailsTab({
                       </TD>
                       <TD center><ReadCell value={item.itemUnit} /></TD>
                       <TD center><ReadCell value={item.receivedQty} /></TD>
-                      <TD center><ReadCell value={item.rate} /></TD>
+                      <TD center>
+                        <div className="flex items-center gap-0.5">
+                          <ReadCell value={item.rate} />
+                          <HistorySuggestButton
+                            context="grn_line_billing"
+                            required={["srnItemId"]}
+                            params={{ srnItemId: item.srnItemId, excludeId: billingId }}
+                            current={item.billingQty}
+                            currentLabel="Billing now (qty)"
+                            title="Order rate and earlier bills on this SRN line (Ctrl+Q)"
+                          />
+                        </div>
+                      </TD>
                       <TD center><ReadCell value={amount} /></TD>
                       <TD center><ReadCell value={item.gstPercent} /></TD>
                       <TD center><ReadCell value={gstAmount} /></TD>

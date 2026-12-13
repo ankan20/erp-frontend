@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 // itemOptions fetched once in OrderForm and passed as prop to avoid re-fetching on tab switch
 import { useFieldArray, Controller } from "react-hook-form";
 import { Trash2 } from "lucide-react";
@@ -30,7 +31,7 @@ const defaultRow = {
   isAsset: false,
 };
 
-export default function WithoutIndentItemsTable({ form, disabled, itemOptions = [], projectCode }) {
+export default function WithoutIndentItemsTable({ form, disabled, itemOptions = [], projectCode, orderId }) {
   const { control, watch, setValue, formState: { errors } } = form;
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
   const scrollRef = useRef(null);
@@ -180,10 +181,19 @@ export default function WithoutIndentItemsTable({ form, disabled, itemOptions = 
                       {/* RATE */}
                       {disabled ? (
                         <td className="border px-2 py-[2px] text-sm bg-[#edf8ed] text-right whitespace-nowrap">
-                          {formatAmount(items[index]?.rate) || ""}
+                          <div className="flex items-center justify-end gap-1">
+                            {formatAmount(items[index]?.rate) || ""}
+                            <HistorySuggestButton
+                            context="item_purchase"
+                            params={{ itemCode: items[index]?.itemCode, projectCode, vendorId: watch("vendorId"), excludeId: orderId }}
+                            current={items[index]?.rate}
+                            currentLabel="This order's rate"
+                          />
+                          </div>
                         </td>
                       ) : (
                         <td className="border px-2 py-[2px]">
+                          <div className="flex items-center gap-1">
                           <Controller
                             control={control}
                             name={`items.${index}.rate`}
@@ -198,6 +208,13 @@ export default function WithoutIndentItemsTable({ form, disabled, itemOptions = 
                               />
                             )}
                           />
+                          <HistorySuggestButton
+                            context="item_purchase"
+                            params={{ itemCode: items[index]?.itemCode, projectCode, vendorId: watch("vendorId"), excludeId: orderId }}
+                            current={items[index]?.rate}
+                            currentLabel="This order's rate"
+                          />
+                          </div>
                         </td>
                       )}
 

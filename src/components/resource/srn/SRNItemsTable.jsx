@@ -5,6 +5,7 @@ import ExpandableTextField from "@/components/common/ExpandableTextField";
 import SearchableSelect from "@/components/common/SearchableSelect";
 import { getInputClass } from "@/lib/formStyles";
 import { useColumnResize } from "@/hooks/useColumnResize";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 
 // HEADER
 const TH = ({ children, w = "auto", center = false }) => (
@@ -60,6 +61,7 @@ export default function SRNItemsTable({
   onItemChange,
   disabled,
   storeLocations = [],
+  srnId,
 }) {
   const { tableRef } = useColumnResize();
   if (!items?.length) {
@@ -136,7 +138,19 @@ export default function SRNItemsTable({
 
                   <TD center><ReadCell value={item.orderQty} /></TD>
 
-                  <TD center><ReadCell value={item.preReceivedQty} /></TD>
+                  <TD center>
+                    <div className="flex items-center gap-0.5">
+                      <ReadCell value={item.preReceivedQty} />
+                      <HistorySuggestButton
+                        context="pw_line_receipts"
+                        required={["pwOrderItemId"]}
+                        params={{ pwOrderItemId: item.orderItemId, excludeId: srnId }}
+                        current={item.currentReceivedQty}
+                        currentLabel="Receiving now"
+                        title="Earlier receipts on this order line (Ctrl+Q)"
+                      />
+                    </div>
+                  </TD>
 
                   <TD center><ReadCell value={balQty} /></TD>
 

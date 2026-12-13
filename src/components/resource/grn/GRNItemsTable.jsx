@@ -5,6 +5,7 @@ import ExpandableTextField from "@/components/common/ExpandableTextField";
 import SearchableSelect from "@/components/common/SearchableSelect";
 import { getInputClass } from "@/lib/formStyles";
 import { useColumnResize } from "@/hooks/useColumnResize";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 
 // HEADER
 const TH = ({ children, w = "auto", center = false }) => (
@@ -78,6 +79,7 @@ export default function GRNItemsTable({
   onItemChange,
   disabled,
   storeLocations = [],
+  grnId,
 }) {
   const { tableRef } = useColumnResize();
   if (!items?.length) {
@@ -250,7 +252,17 @@ export default function GRNItemsTable({
                   </TD>
 
                   <TD center>
-                    <ReadCell value={item.preReceivedQty} />
+                    <div className="flex items-center gap-0.5">
+                      <ReadCell value={item.preReceivedQty} />
+                      <HistorySuggestButton
+                        context="po_line_receipts"
+                        required={["orderItemId"]}
+                        params={{ orderItemId: item.orderItemId, excludeId: grnId }}
+                        current={item.currentReceivedQty}
+                        currentLabel="Receiving now"
+                        title="Earlier receipts on this PO line (Ctrl+Q)"
+                      />
+                    </div>
                   </TD>
 
                   <TD center>

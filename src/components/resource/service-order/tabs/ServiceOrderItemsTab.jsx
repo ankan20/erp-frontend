@@ -9,8 +9,9 @@ import QtyInput from "@/components/common/QtyInput";
 import { formatAmount, formatQtyDisplay } from "@/helper/numberFormatter";
 import ServiceOrderItemSelectionModal from "../modals/ServiceOrderItemSelectionModal";
 import { useColumnResize } from "@/hooks/useColumnResize";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 
-export default function ServiceOrderItemsTab({ form, disabled, openItemModal, setOpenItemModal }) {
+export default function ServiceOrderItemsTab({ form, disabled, openItemModal, setOpenItemModal, projectCode, orderId }) {
   const { control, watch, setValue, formState: { errors } } = form;
   const { fields, remove } = useFieldArray({ control, name: "items" });
   const { tableRef } = useColumnResize();
@@ -86,10 +87,19 @@ export default function ServiceOrderItemsTab({ form, disabled, openItemModal, se
                     </td>
                     {disabled ? (
                       <td className="border px-2 py-[2px] text-sm bg-[#edf8ed] text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1">
                         {formatAmount(items[index]?.rate) || ""}
+                        <HistorySuggestButton
+                          context="item_work_order"
+                          params={{ itemCode: items[index]?.itemCode, projectCode, vendorId: watch("vendorId"), excludeId: orderId }}
+                          current={items[index]?.rate}
+                          currentLabel="This order's rate"
+                        />
+                        </div>
                       </td>
                     ) : (
                       <td className="border px-2 py-[2px]">
+                        <div className="flex items-center gap-1">
                         <Controller control={control} name={`items.${index}.rate`} render={({ field }) => (
                           <AmountInput
                             {...field}
@@ -97,6 +107,13 @@ export default function ServiceOrderItemsTab({ form, disabled, openItemModal, se
                             className={getInputClass(errors?.items?.[index]?.rate, false)}
                           />
                         )} />
+                        <HistorySuggestButton
+                          context="item_work_order"
+                          params={{ itemCode: items[index]?.itemCode, projectCode, vendorId: watch("vendorId"), excludeId: orderId }}
+                          current={items[index]?.rate}
+                          currentLabel="This order's rate"
+                        />
+                        </div>
                       </td>
                     )}
                     <td className="border px-2 py-[2px] text-sm bg-[#edf8ed] text-right whitespace-nowrap">

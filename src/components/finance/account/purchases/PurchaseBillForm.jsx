@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import { Controller } from "react-hook-form";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { z }              from "zod";
@@ -495,6 +496,12 @@ export default function PurchaseBillForm({ mode = "create", billId, onAfterSubmi
                     />
                   )} />
                 </div>
+                <HistorySuggestButton
+                  context="vendor_summary"
+                  required={["vendorId"]}
+                  params={{ vendorId: selectedVendorId, projectCode }}
+                  title="This party's recent bills, payments and order decisions (Ctrl+Q)"
+                />
                 {!disabled && (
                   <button
                     type="button"
@@ -577,6 +584,8 @@ export default function PurchaseBillForm({ mode = "create", billId, onAfterSubmi
             onGstToggle={!disabled ? handleGstToggle : undefined}
             disabled={disabled}
             itemsLoading={itemsLoading}
+            projectCode={projectCode}
+            billId={mode === "create" ? undefined : billId}
           />
 
           {/* Summary */}

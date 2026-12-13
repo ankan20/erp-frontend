@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -515,6 +516,17 @@ export default function PaymentRequestForm({
                   />
                 )} />
               </FieldRow>
+              <div className="flex justify-end -mt-1">
+                <span className="inline-flex items-center gap-1 text-[11px] text-gray-500">
+                  Party history
+                  <HistorySuggestButton
+                    context="vendor_summary"
+                    required={["vendorId"]}
+                    params={{ vendorId: vendorId || summary?.vendorId, projectCode }}
+                    title="This party's recent bills, payments and order decisions (Ctrl+Q)"
+                  />
+                </span>
+              </div>
               {isAdvance ? (
                 <>
                   <FieldRow label="Adjusted Against">

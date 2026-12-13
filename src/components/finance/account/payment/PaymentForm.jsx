@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import { Controller, useFieldArray }         from "react-hook-form";
 import { useFormWithToast as useForm }       from "@/hooks/useFormWithToast";
 import { z }              from "zod";
@@ -1504,6 +1505,8 @@ export default function PaymentForm({
               </PMFormRow>
             )}
             <PMFormRow label="Party (Creditor)" labelWidth="sm:w-[160px] sm:min-w-[160px]">
+              <div className="flex items-center gap-1.5 w-full">
+              <div className="flex-1 min-w-0">
               <Controller name="vendorId" control={control} render={({ field }) => (
                 <SearchableSelect
                   options={vendorList}
@@ -1520,6 +1523,14 @@ export default function PaymentForm({
                   searchKeys={["ledgerName"]}
                 />
               )} />
+              </div>
+              <HistorySuggestButton
+                context="vendor_summary"
+                required={["vendorId"]}
+                params={{ vendorId, projectCode }}
+                title="This party's recent bills, payments and order decisions (Ctrl+Q)"
+              />
+              </div>
             </PMFormRow>
 
             {isAdvance ? (
@@ -1833,6 +1844,7 @@ export default function PaymentForm({
             register={register}
             disabled={disabled}
             loading={itemsLoading}
+            projectCode={projectCode}
           />
 
           {/* Summary */}

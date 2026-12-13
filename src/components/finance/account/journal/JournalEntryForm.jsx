@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState }         from "react";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import { Controller, useFieldArray }   from "react-hook-form";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { z }                            from "zod";
@@ -631,7 +632,28 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
                       )}
                     </td>
                     <td className="py-1 pr-1">
-                      <AccountSelect name={`drLines.${idx}.accountId`} lineType={line.type} isDisabled={rowDisabled} />
+                      <div className="flex items-center gap-1">
+                        <div className="flex-1 min-w-0">
+                          <AccountSelect name={`drLines.${idx}.accountId`} lineType={line.type} isDisabled={rowDisabled} />
+                        </div>
+                        {line.type === "Vendor" ? (
+                          <HistorySuggestButton
+                            context="vendor_summary"
+                            required={["vendorId"]}
+                            params={{ vendorId: line.accountId, projectCode }}
+                            title="This party's recent bills and payments (Ctrl+Q)"
+                          />
+                        ) : line.type === "CC" ? (
+                          <HistorySuggestButton
+                            context="cc_entries"
+                            required={["ccId"]}
+                            params={{ ccId: line.accountId, projectCode, source: "journal", excludeId: mode === "create" ? undefined : journalId }}
+                            current={line.debitAmount}
+                            currentLabel="Debit on this line"
+                            title="Earlier approved entries on this cost code — spot duplicates (Ctrl+Q)"
+                          />
+                        ) : null}
+                      </div>
                       {isBulkDocket && line.description && (
                         <div className="text-[10px] text-gray-400 italic px-1 mt-0.5 truncate max-w-[220px]" title={line.description}>
                           {line.description}

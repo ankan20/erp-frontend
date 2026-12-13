@@ -1,6 +1,7 @@
 "use client";
 
 import { ACC }               from "@/components/finance/account/common/accountTheme";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import { formatAmount }      from "@/helper/numberFormatter";
 import AmountInput           from "@/components/common/AmountInput";
 import { useColumnResize }   from "@/hooks/useColumnResize";
@@ -33,6 +34,7 @@ export default function PaymentBreakdownTable({
   register,
   disabled = false,
   loading  = false,
+  projectCode,
 }) {
   const isVoucher = paymentType === "voucher";
   const { tableRef } = useColumnResize();
@@ -185,6 +187,15 @@ export default function PaymentBreakdownTable({
                       <span className="text-[11px] font-semibold text-gray-700">
                         {data.ccName || data.ccCode || "—"}
                       </span>
+                      {isItemRow && projectCode && (
+                        <HistorySuggestButton
+                          context="cc_entries"
+                          required={["ccCode"]}
+                          params={{ ccCode: data.ccCode, projectCode }}
+                          title="Earlier approved entries on this cost code (Ctrl+Q)"
+                          className="ml-1 align-middle"
+                        />
+                      )}
                       {!isItemRow && data.percent > 0 && (
                         <span className="ml-1 text-[10px] text-gray-400">({data.percent}%)</span>
                       )}

@@ -492,6 +492,7 @@ export default function SRNForm({ mode = "create", srnId, onUuid, onAfterSubmit 
               onItemChange={handleItemChange}
               disabled={disabled}
               storeLocations={storeLocations}
+              srnId={mode === "create" ? undefined : srnId}
             />
           </div>
         </div>

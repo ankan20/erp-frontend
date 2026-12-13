@@ -41,6 +41,9 @@ export const API_ENDPOINTS = {
     },
   },
   // Deep search: find a vendor / ledger / item, then its 360 view (read-only)
+  // Context-aware history for the form being filled / approved (read-only)
+  // GET /suggestions/<context>?itemCode&projectCode&vendorId&scope=all|project&vendorOnly&excludeId&…
+  SUGGESTIONS: "/suggestions",
   DEEP_SEARCH: {
     QUICK: "/search/quick",   // GET ?type=vendor|item&q&limit
     VIEW: "/search/360",      // GET /:kind/:id  |  /:kind/:id/docs?type&limit  |  /vendor/:id/ledger?fromDate&toDate

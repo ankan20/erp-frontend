@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState }        from "react";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import { Controller }                  from "react-hook-form";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { useFieldArray }               from "react-hook-form";
@@ -607,9 +608,19 @@ export default function DocketVoucherForm({
 
                         {/* CC Code — read-only, auto-fills when CC Name is selected */}
                         <td className="border border-[#d0d0d0] px-2 py-1 text-[12px] font-medium text-gray-700 bg-[#f0f6fb] align-middle text-center">
+                          <div className="flex items-center justify-center gap-0.5">
                           {rowCcCode || (
                             <span className="text-gray-300 italic text-[11px]">auto</span>
                           )}
+                          <HistorySuggestButton
+                            context="cc_entries"
+                            required={["ccCode"]}
+                            params={{ ccCode: rowCcCode, projectCode, source: "docket", excludeId: mode === "create" ? undefined : voucherId }}
+                            current={watch(`items.${index}.amount`)}
+                            currentLabel="Amount on this line"
+                            title="Earlier approved entries on this cost code — spot duplicates (Ctrl+Q)"
+                          />
+                          </div>
                         </td>
 
                         {/* CC Name (SearchableSelect) + Description combined */}

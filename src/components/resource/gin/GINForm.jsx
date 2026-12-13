@@ -518,6 +518,7 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
             disabled={disabled}
             storeLocations={storeLocations}
             isPoRequired={isPoRequired(form.watch("issueCategory"))}
+            projectCode={projectCode}
           />
         </div>
 

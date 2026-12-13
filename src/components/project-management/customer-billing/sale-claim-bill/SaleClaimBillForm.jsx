@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
+import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import { useFieldArray, Controller } from "react-hook-form";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { z } from "zod";
@@ -476,8 +477,19 @@ export default function SaleClaimBillForm({ mode = "create", billId, onAfterSubm
         case "itemCode":
           return (
             <td key={colId} className="border border-[#ccc] p-0 align-middle">
+              <div className="flex items-center">
               <input {...register(`items.${index}.itemDisplayCode`)} disabled placeholder="—"
                 className={`${getInputClass(false, true)} border-0 rounded-none w-full h-[30px] text-[13px] px-1`} />
+              <HistorySuggestButton
+                context="boq_billing"
+                required={["saleOrderItemId"]}
+                params={{ saleOrderItemId: watchedItems[index]?.ogSaleOrderItemId, itemType: watchedItems[index]?.type, excludeId: mode === "create" ? undefined : billId }}
+                current={watchedItems[index]?.claimQty}
+                currentLabel="Claiming now"
+                title="Earlier claims / certifications on this line (Ctrl+Q)"
+                className="mr-1"
+              />
+              </div>
               <input {...register(`items.${index}.itemCode`)} type="hidden" />
               <input {...register(`items.${index}.ogSaleOrderItemId`)} type="hidden" />
               <input {...register(`items.${index}.type`)} type="hidden" />

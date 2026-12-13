@@ -417,6 +417,7 @@ export default function DCForm({
             items={items}
             onItemChange={handleItemChange}
             disabled={disabled}
+            projectCode={projectCode}
           />
         </div>
       </div>

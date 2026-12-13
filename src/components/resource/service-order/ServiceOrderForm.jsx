@@ -394,7 +394,7 @@ export default function ServiceOrderForm({ mode = "create", serviceOrderId, onUu
 
             <div className="border border-[#CFCFCF] bg-white relative">
               <TabsContent value="items" className="m-0">
-                <ServiceOrderItemsTab form={form} disabled={disabled} openItemModal={openItemModal} setOpenItemModal={setOpenItemModal} />
+                <ServiceOrderItemsTab form={form} disabled={disabled} openItemModal={openItemModal} setOpenItemModal={setOpenItemModal} projectCode={projectCode} orderId={mode === "create" ? undefined : serviceOrderId} />
               </TabsContent>
               <TabsContent value="terms" className="m-0">
                 <TermsSection
