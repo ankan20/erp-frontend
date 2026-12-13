@@ -21,6 +21,7 @@ export const MODULES = {
   payment_request:       { label: "Payment Request",        base: "/resource-management/sub-contractor-billing/payment-request" },
   payment_request_journal: { label: "Payment Request (Journal)", base: "/resource-management/sub-contractor-billing/payment-request" },
   log_sheet:             { label: "Log Sheet",              base: "/resource-management/services/plant-machinery/log-sheet/log-book" },
+  am_opening_registration: { label: "Asset Opening Registration", base: "/asset-management/opening-registration" },
 };
 
 export const MODULE_OPTIONS = Object.entries(MODULES).map(([value, m]) => ({ value, label: m.label }));

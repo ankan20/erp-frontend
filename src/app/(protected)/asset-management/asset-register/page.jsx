@@ -1,100 +1,109 @@
 "use client";
 
-import { useState } from "react";
+// Asset Register — one row per Asset Code for the selected project:
+// owned / held / available / lent out / borrowed, from the asset ledger.
+// Assets enter only through an approved GRN or an Opening Registration.
+
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 
-import SearchSection    from "@/components/common/SearchSection";
-import DataTable        from "@/components/common/DataTable";
-import PageHeader       from "@/components/layout/PageHeader";
-import HeaderWrapper    from "@/components/layout/HeaderWrapper";
+import SearchSection from "@/components/common/SearchSection";
+import DataTable from "@/components/common/DataTable";
+import PageHeader from "@/components/layout/PageHeader";
+import HeaderWrapper from "@/components/layout/HeaderWrapper";
 import PageNotAvailable from "@/components/common/PageNotAvailable";
-import { getPageActions }  from "@/components/common/PageActionButtons";
-import { getPageAccess }   from "@/helper/getPageAccess";
-
-import AssetStatusBadge from "@/components/assetmanagement/asset-register/components/AssetStatusBadge";
-import { MOCK_ASSETS }  from "@/components/assetmanagement/asset-register/mockData";
-
-const formatCurrency = (v) =>
-  v != null ? `₹ ${Number(v).toLocaleString("en-IN")}` : "—";
-
-const buildRows = (list) =>
-  list.map((a, i) => ({
-    id:             a.id,
-    sl:             i + 1,
-    assetId:        a.assetId,
-    assetName:      a.assetName,
-    category:       a.category,
-    trackingType:   a.trackingType === "batch" ? `Batch (${a.batchQty})` : "Individual",
-    serialNo:       a.serialNo || (a.batchQty ? `${a.batchQty} units` : "—"),
-    location:       a.location,
-    assignedTo:     a.assignedTo,
-    purchaseDate:   a.purchaseDate,
-    purchaseValue:  formatCurrency(a.purchaseValue),
-    status:         a.status,
-    _rawStatus:     a.status,
-  }));
+import { EdoxMark } from "@/components/common/EdoxLoader";
+import { getPageActions } from "@/components/common/PageActionButtons";
+import { getPageAccess } from "@/helper/getPageAccess";
+import { apiRequest } from "@/lib/apiClient";
+import { AM, AM_PATHS, BUCKET_LABEL, Pill, TRACKING_LABEL, qty, useProjectCode } from "@/lib/assetMgmt";
 
 export default function Page() {
   const router = useRouter();
   const access = getPageAccess({ pageCode: "am_asset_register", pageType: "LIST" });
+  const opening = getPageAccess({ pageCode: "am_opening_registration", pageType: "LIST" });
+  const projectCode = useProjectCode();
+  const [rows, setRows] = useState([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
 
-  const [allRows]       = useState(buildRows(MOCK_ASSETS));
-  const [filteredRows, setFilteredRows] = useState(buildRows(MOCK_ASSETS));
+  useEffect(() => {
+    if (!projectCode || !access.allowed) return;
+    apiRequest({ url: `${AM.REGISTER}?projectCode=${projectCode}` })
+      .then((r) => setRows(r.data || []))
+      .catch((e) => toast.error(e.message || "Failed to load the register"))
+      .finally(() => setLoading(false));
+  }, [projectCode]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleSearch = ({ search, from, to }) => {
-    let rows = [...allRows];
-    if (search) {
-      rows = rows.filter((r) =>
-        Object.values(r).some((v) =>
-          String(v).toLowerCase().includes(search.toLowerCase())
-        )
-      );
-    }
-    setFilteredRows(rows);
-  };
-
-  const columns = [
-    { header: "Sl. No",         accessor: "sl",           width: "60px" },
-    { header: "Asset ID",       accessor: "assetId",      width: "140px" },
-    { header: "Asset Name",     accessor: "assetName" },
-    { header: "Category",       accessor: "category",     width: "170px" },
-    { header: "Tracking",       accessor: "trackingType", width: "120px" },
-    { header: "Serial / Units", accessor: "serialNo",     width: "130px" },
-    { header: "Location",       accessor: "location",     width: "160px" },
-    { header: "Assigned To",    accessor: "assignedTo",   width: "140px" },
-    { header: "Purchase Date",  accessor: "purchaseDate", width: "120px" },
-    { header: "Value",          accessor: "purchaseValue",width: "120px" },
-    {
-      header: "Status",
-      accessor: "status",
-      width: "130px",
-      render: (row) => <AssetStatusBadge status={row._rawStatus} />,
-    },
-  ];
-
-  const actions = getPageActions({ router });
+  const data = useMemo(() => {
+    const q = search.toLowerCase();
+    return rows
+      .filter((r) => !q || `${r.assetDisplayCode} ${r.assetName} ${r.categoryName}`.toLowerCase().includes(q))
+      .map((r, i) => ({
+        ...r,
+        sl: i + 1,
+        tracking: TRACKING_LABEL[r.trackingMode] || r.trackingMode,
+        ownedQ: qty(r.owned),
+        heldQ: qty(r.held),
+        availableQ: qty(r.available),
+        lentOutQ: r.lentOut ? qty(r.lentOut) : "",
+        borrowedQ: r.borrowed ? qty(r.borrowed) : "",
+        otherBuckets: Object.entries(r.buckets || {})
+          .filter(([b, v]) => b !== "AVAILABLE" && v)
+          .map(([b, v]) => `${BUCKET_LABEL[b] || b} ${qty(v)}`)
+          .join(" · "),
+      }));
+  }, [rows, search]);
 
   if (!access.allowed) return <PageNotAvailable />;
 
+  const columns = [
+    { header: "Sl. No", accessor: "sl", width: "60px" },
+    { header: "Asset Code", accessor: "assetDisplayCode", width: "120px" },
+    { header: "Asset Name", accessor: "assetName" },
+    { header: "Category", accessor: "categoryName", width: "150px" },
+    { header: "Unit", accessor: "unit", width: "70px" },
+    { header: "Tracking", accessor: "tracking", width: "110px" },
+    { header: "Owned", accessor: "ownedQ", width: "80px", align: "right" },
+    { header: "At Site", accessor: "heldQ", width: "80px", align: "right" },
+    { header: "Available", accessor: "availableQ", width: "90px", align: "right" },
+    { header: "Lent Out", accessor: "lentOutQ", width: "80px", align: "right" },
+    { header: "Borrowed", accessor: "borrowedQ", width: "85px", align: "right" },
+    { header: "Allocated / Other", accessor: "otherBuckets", width: "170px" },
+    {
+      header: "To Tag", accessor: "pendingTag", width: "80px", align: "right",
+      render: (r) => (r.pendingTag ? <Pill text={`${r.pendingTag} untagged`} cls="bg-amber-100 text-amber-800" /> : ""),
+    },
+    { header: "Batches", accessor: "batches", width: "75px", align: "right" },
+  ];
+
   return (
-    <HeaderWrapper header={<PageHeader actions={actions} />}>
-      <div className="p-3">
+    <HeaderWrapper header={<PageHeader actions={getPageActions({ router })} />}>
+      <div className="space-y-3 p-3">
         <SearchSection
-          onSearch={handleSearch}
+          onSearch={({ search: s }) => setSearch(s || "")}
           actions={
-            access.canAdd || access.canEdit
-              ? [{ label: "+ Register Asset", onClick: () => router.push("/asset-management/asset-register/new") }]
+            opening.allowed && opening.canAdd
+              ? [{ label: "+ Opening Registration", onClick: () => router.push(`${AM_PATHS.OPENING}/new`) }]
               : []
           }
         />
-        <DataTable
-          columns={columns}
-          data={filteredRows}
-          onRowClick={(row) => {
-            if (access.canOpenDetails)
-              router.push(`/asset-management/asset-register/${row.id}`);
-          }}
-        />
+        <p className="text-[12px] text-gray-500">
+          Assets come in through an approved GRN (Asset Code lines) or an Opening Registration. Owned = this
+          project&apos;s assets wherever they are; At Site = what is physically here, borrowed included.
+        </p>
+        {loading && projectCode ? (
+          <div className="flex h-[240px] items-center justify-center"><EdoxMark size={32} /></div>
+        ) : (
+          <DataTable
+            columns={columns}
+            data={data}
+            showCreatedOn={false}
+            clickAnyCell
+            onRowClick={(r) => router.push(`${AM_PATHS.REGISTER}/${encodeURIComponent(r.assetCode)}`)}
+          />
+        )}
       </div>
     </HeaderWrapper>
   );

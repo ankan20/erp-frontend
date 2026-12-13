@@ -1,24 +1,15 @@
 "use client";
 
+// Assets are no longer typed in here: they come from an approved GRN or an
+// Opening Registration. Old links land on the new Opening Registration form.
+
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import HeaderWrapper    from "@/components/layout/HeaderWrapper";
-import PageHeader       from "@/components/layout/PageHeader";
-import PageNotAvailable from "@/components/common/PageNotAvailable";
-import { getPageActions }  from "@/components/common/PageActionButtons";
-import { getPageAccess }   from "@/helper/getPageAccess";
-import AssetRegisterForm   from "@/components/assetmanagement/asset-register/AssetRegisterForm";
+import { EdoxMark } from "@/components/common/EdoxLoader";
+import { AM_PATHS } from "@/lib/assetMgmt";
 
 export default function Page() {
   const router = useRouter();
-  const access = getPageAccess({ pageCode: "am_asset_register", pageType: "EDIT" });
-
-  if (!access.allowed) return <PageNotAvailable />;
-
-  const actions = getPageActions({ router });
-
-  return (
-    <HeaderWrapper header={<PageHeader actions={actions} />}>
-      <AssetRegisterForm mode="create" />
-    </HeaderWrapper>
-  );
+  useEffect(() => { router.replace(`${AM_PATHS.OPENING}/new`); }, [router]);
+  return <div className="flex h-[300px] items-center justify-center"><EdoxMark size={32} /></div>;
 }

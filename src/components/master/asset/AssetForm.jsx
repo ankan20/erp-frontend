@@ -22,6 +22,9 @@ const assetSchema = z.object({
   unit: z.string().min(1, "Unit is required"),
   hsnSac: z.string().min(1, "HSN/SAC is required"),
   gstPercentage: z.string().min(1, "GST % is required"),
+  trackingMode: z.enum(["BATCH", "INDIVIDUAL"]),
+  unitPrefix: z.string().max(10, "Up to 10 characters").regex(/^[A-Za-z0-9-]*$/, "Letters, digits and - only").optional(),
+  serialRequired: z.boolean().optional(),
 });
 
 export default function AssetForm({
@@ -56,6 +59,9 @@ export default function AssetForm({
       unit: "",
       hsnSac: "",
       gstPercentage: "",
+      trackingMode: "BATCH",
+      unitPrefix: "",
+      serialRequired: false,
     },
   });
 
@@ -63,6 +69,10 @@ export default function AssetForm({
   const isViewMode = disabled;
 
   const fieldDisabled = isViewMode || !isEditing || isSubmitting;
+  // once assets of this code are registered, what classifies them is fixed
+  const hasReceipts = !!initialData?.hasReceipts;
+  const lockedDisabled = fieldDisabled || hasReceipts;
+  const trackingMode = watch("trackingMode");
 
   //  FETCH CC LIST BASED ON CATEGORY
   useEffect(() => {
@@ -125,6 +135,9 @@ export default function AssetForm({
         itemCategoryId: String(initialData.itemCategoryId),
         ccCodeId: String(initialData.ccCodeId || ""),
         unit: String(initialData.unit || ""),
+        trackingMode: initialData.trackingMode || "BATCH",
+        unitPrefix: initialData.unitPrefix || "",
+        serialRequired: !!initialData.serialRequired,
       });
     }
   }, [initialData, categories, unitList]);
@@ -137,6 +150,9 @@ export default function AssetForm({
       ...initialData,
       itemCategoryId: String(initialData.itemCategoryId),
       ccCodeId: String(initialData.ccCodeId),
+      trackingMode: initialData.trackingMode || "BATCH",
+      unitPrefix: initialData.unitPrefix || "",
+      serialRequired: !!initialData.serialRequired,
     });
 
     setIsEditing(false);
@@ -159,6 +175,9 @@ export default function AssetForm({
         unit: Number(v.unit),
         hsnSac: v.hsnSac,
         gstPercentage: Number(v.gstPercentage),
+        trackingMode: v.trackingMode,
+        unitPrefix: v.trackingMode === "INDIVIDUAL" ? (v.unitPrefix || "").toUpperCase() : "",
+        serialRequired: v.trackingMode === "INDIVIDUAL" && !!v.serialRequired,
       };
 
       if (mode === "create") {
@@ -212,7 +231,7 @@ export default function AssetForm({
           <div className={label}>Item Category</div>
           <select
             {...register("itemCategoryId")}
-            disabled={fieldDisabled}
+            disabled={lockedDisabled}
             className={`flex-1 ${getInputClass(errors.itemCategoryId, fieldDisabled)}`}
           >
             <option value="">Select</option>
@@ -234,7 +253,7 @@ export default function AssetForm({
               value={watch("ccCodeId")}
               onChange={(value) => setValue("ccCodeId", String(value))}
               placeholder={loadingCc ? "Loading..." : "Select CC"}
-              disabled={fieldDisabled || loadingCc}
+              disabled={lockedDisabled || loadingCc}
               labelKey="ccName"
               valueKey="ccId"
               searchKeys={["ccName", "ccCode"]}
@@ -325,6 +344,48 @@ export default function AssetForm({
               className={`flex-1 ${getInputClass(errors.gstPercentage, fieldDisabled)}`}
             />
           </div>
+        </div>
+
+        {/* ASSET MANAGEMENT: how units of this code are tracked */}
+        <div className="space-y-1">
+          <div className="flex gap-2">
+            <div className={label}>Tracking</div>
+            <select
+              {...register("trackingMode")}
+              disabled={lockedDisabled}
+              className={`flex-1 ${getInputClass(errors.trackingMode, lockedDisabled)}`}
+            >
+              <option value="BATCH">By quantity (batch) — pipes, props, shuttering</option>
+              <option value="INDIVIDUAL">Each unit tagged — laptops, machines, tools</option>
+            </select>
+          </div>
+          {trackingMode === "INDIVIDUAL" && (
+            <>
+              <div className="flex gap-2">
+                <div className={label}>Tag Prefix</div>
+                <Input
+                  {...register("unitPrefix")}
+                  disabled={lockedDisabled}
+                  placeholder="Blank = asset code (e.g. LAP → LAP-0001)"
+                  className={`flex-1 uppercase ${getInputClass(errors.unitPrefix, lockedDisabled)}`}
+                />
+              </div>
+              <div className="flex gap-2 items-center">
+                <div className={label}>Serial No. Required</div>
+                <input
+                  type="checkbox"
+                  {...register("serialRequired")}
+                  disabled={fieldDisabled}
+                  className="h-4 w-4"
+                />
+              </div>
+            </>
+          )}
+          {hasReceipts && (
+            <p className="text-xs text-amber-700 pl-1">
+              Assets of this code are already registered, so category, CC, tracking and tag prefix are locked.
+            </p>
+          )}
         </div>
       </div>
 

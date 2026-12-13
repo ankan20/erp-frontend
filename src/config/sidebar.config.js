@@ -467,6 +467,18 @@ export const sidebarConfig = [
         permissionKey: "am_asset_register",
       },
       {
+        title: "Opening Registration",
+        path: "/asset-management/opening-registration",
+        activePaths: ["/asset-management/opening-registration"],
+        permissionKey: "am_opening_registration",
+      },
+      {
+        title: "Tag Units",
+        path: "/asset-management/tag-units",
+        activePaths: ["/asset-management/tag-units"],
+        permissionKey: "am_tag_units",
+      },
+      {
         title: "Site Allocation & Transfer",
         path: "/asset-management/site-allocation",
         activePaths: ["/asset-management/site-allocation"],

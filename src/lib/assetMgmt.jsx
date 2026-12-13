@@ -1,0 +1,66 @@
+// Asset Management helpers (backend: erp_backend/app/modules/asset_management,
+// design in erp_backend/ASSET_MANAGEMENT_PLAN.md). UI bits reuse the planning kit.
+
+import { API_ENDPOINTS } from "@/config/api.config";
+
+export {
+  useProjectCode, STATUS_STYLE, Pill, Btn, qty, num, inputBase, inputCls, thCls, tdCls,
+} from "@/lib/planning";
+
+export const AM = API_ENDPOINTS.ASSET_MGMT;
+
+export const AM_PATHS = {
+  REGISTER: "/asset-management/asset-register",
+  BATCH: "/asset-management/asset-register/batch",
+  UNIT: "/asset-management/asset-register/unit",
+  OPENING: "/asset-management/opening-registration",
+  TAG: "/asset-management/tag-units",
+};
+
+export const BUCKET_LABEL = {
+  AVAILABLE: "Available",
+  IN_TRANSIT: "In transit",
+  EARMARKED: "Earmarked",
+  ALLOCATED: "Allocated",
+  IN_USE: "In use",
+  MAINTENANCE: "Maintenance",
+  DAMAGED: "Damaged",
+};
+
+export const BUCKET_STYLE = {
+  AVAILABLE: "bg-green-100 text-green-700",
+  IN_TRANSIT: "bg-blue-100 text-blue-700",
+  EARMARKED: "bg-indigo-100 text-indigo-700",
+  ALLOCATED: "bg-amber-100 text-amber-800",
+  IN_USE: "bg-amber-100 text-amber-800",
+  MAINTENANCE: "bg-orange-100 text-orange-700",
+  DAMAGED: "bg-red-100 text-red-700",
+};
+
+export const TRACKING_LABEL = { BATCH: "By quantity", INDIVIDUAL: "Tagged units" };
+
+/** Where a batch came from → its document page. */
+export const sourceHref = (b) =>
+  b?.sourceType === "OPENING"
+    ? `${AM_PATHS.OPENING}/${b.sourceId}`
+    : b?.grnId
+      ? `/resource-management/material/grn/${b.grnId}`
+      : null;
+
+/** "PRJ-A → PRJ-B" style from/to for a ledger row. */
+export const slotText = (owner, holder, bucket) => {
+  if (!bucket) return "—";
+  const who = owner === holder ? owner : `${owner} (held by ${holder})`;
+  return `${who} · ${BUCKET_LABEL[bucket] || bucket}`;
+};
+
+/** Paste of serials: one unit per line; "serial, make, model" columns optional (comma or tab). */
+export const parseSerialPaste = (text) =>
+  (text || "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const [serialNo = "", make = "", modelNo = ""] = l.split(/\t|,/).map((x) => x.trim());
+      return { serialNo, make, modelNo };
+    });

@@ -1221,6 +1221,28 @@ export const API_ENDPOINTS = {
     // POST /items/:id/done multipart { comment, keepImages (JSON), images[] } · DELETE /items/:id/done = untick
   },
 
+  // Asset Management (see erp_backend/ASSET_MANAGEMENT_PLAN.md). Workflow urls
+  // without trailing slash: ApprovalActionModal / HistoryTimelineSheet add `/${id}`.
+  ASSET_MGMT: {
+    REGISTER:  "/asset-management/register",      // GET ?projectCode&search
+    BATCHES:   "/asset-management/batches",       // GET ?projectCode&assetCode ; /:id GET
+    TAG_UNITS: (batchId) => `/asset-management/batches/${batchId}/tag-units`,  // POST {units:[...]}
+    UNITS:     "/asset-management/units",         // GET ?projectCode&assetCode&tagged ; /:id GET
+    LEDGER:    "/asset-management/ledger",        // GET ?projectCode&assetCode&batchId&unitId
+    OPENING: {
+      LIST:               "/asset-management/opening/list",
+      CREATE:             "/asset-management/opening/create",
+      GET_BY_ID:          "/asset-management/opening/",
+      UPDATE:             "/asset-management/opening/edit/",
+      DELETE:             "/asset-management/opening/delete/",
+      SUBMIT:             "/asset-management/opening/submit/",
+      APPROVE:            "/asset-management/opening/approve",
+      REBACK:             "/asset-management/opening/reback",
+      REJECT:             "/asset-management/opening/reject",
+      HISTORY:            "/asset-management/opening/history",
+      MY_APPROVAL_STATUS: "/asset-management/opening/my-approval-status",
+    },
+  },
   DELETE_MANAGER: {
     CHECK:          "/delete-manager/check",       // GET  /<module_code>/<record_id>
     RAISE_REQUEST:  "/delete-manager/request",     // POST /<module_code>/<record_id>  body: { reason }

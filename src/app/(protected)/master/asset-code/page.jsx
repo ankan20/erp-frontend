@@ -42,6 +42,7 @@ export default function Page() {
           unit: p.unit,
           hsnSac: p.hsnSac,
           gstPercentage: p.gstPercentage,
+          tracking: p.trackingMode === "INDIVIDUAL" ? "Tagged units" : "By quantity",
         }));
 
         setData(formatted);
@@ -81,6 +82,7 @@ export default function Page() {
     { header: "Unit", accessor: "unit" },
     { header: "HSN", accessor: "hsnSac" },
     { header: "GST%", accessor: "gstPercentage" },
+    { header: "Tracking", accessor: "tracking" },
   ];
 
   const actions = getPageActions({
