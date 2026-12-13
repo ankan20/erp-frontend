@@ -40,7 +40,8 @@ const toIso = (local) => (local ? new Date(local).toISOString() : null);
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
 const ts = (iso) => new Date(iso).getTime();
 
-const emptyForm = () => ({ contactName: "", contactPhone: "", linkedUserId: "", description: "", remindAt: toLocalInput() });
+// linkedUserId = an ERP user; linkedName = anyone else, typed (only one is set)
+const emptyForm = () => ({ contactName: "", contactPhone: "", linkedUserId: "", linkedName: "", description: "", remindAt: toLocalInput() });
 
 // Follow-up chains → threads: [{ id: rootId, items: [oldest … latest], latest }]
 function buildThreads(items) {
@@ -118,7 +119,12 @@ export default function ConnectTodo() {
     if (!form.remindAt) return toast.error("Enter the time");
     setSaving(true);
     try {
-      const data = { ...form, linkedUserId: form.linkedUserId || null, remindAt: toIso(form.remindAt) };
+      const data = {
+        ...form,
+        linkedUserId: form.linkedUserId || null,
+        linkedName: form.linkedUserId ? null : form.linkedName.trim() || null,
+        remindAt: toIso(form.remindAt),
+      };
       if (editId) await apiRequest({ url: `${EP.ITEMS}/${editId}`, method: "PUT", data });
       else await apiRequest({ url: EP.ITEMS, method: "POST", data });
       toast.success(editId ? "Saved" : "Added — you'll get a reminder");
@@ -138,6 +144,7 @@ export default function ConnectTodo() {
       contactName: it.contactName || "",
       contactPhone: it.contactPhone || "",
       linkedUserId: it.linkedUserId || "",
+      linkedName: it.linkedUserId ? "" : it.linkedName || "",
       description: it.description || "",
       remindAt: toLocalInput(it.remindAt),
     });
@@ -242,8 +249,13 @@ export default function ConnectTodo() {
           Linked person
           <SearchableSelect
             options={users}
-            value={form.linkedUserId}
-            onChange={(v) => setForm((f) => ({ ...f, linkedUserId: v || "" }))}
+            value={form.linkedUserId || form.linkedName}
+            onChange={(v, item) => setForm((f) => (item
+              ? { ...f, linkedUserId: item.id, linkedName: "" }
+              : { ...f, linkedUserId: "", linkedName: v || "" }))}
+            allowCustom
+            customLabel={(text) => `Use name “${text}”`}
+            searchPlaceholder="ERP user, or type any name"
             labelKey="name"
             valueKey="id"
             searchKeys={["name", "empCode"]}
