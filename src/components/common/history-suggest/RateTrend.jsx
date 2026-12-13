@@ -122,7 +122,7 @@ export default function RateTrend({ rows, current, average, partyKey = "vendor",
             <circle key={i} cx={c.cx} cy={c.cy} r={hover === i ? 5.5 : 4} fill={LINE} stroke="#fff" strokeWidth="2" />
           ))}
           {/* last value labelled directly */}
-          <text x={coords[coords.length - 1].cx} y={coords[coords.length - 1].cy - 10} textAnchor="end" fontSize="11" fontWeight="600" fill={INK}>
+          <text x={coords[coords.length - 1].cx - 8} y={coords[coords.length - 1].cy < PAD.t + 16 ? coords[coords.length - 1].cy + 16 : coords[coords.length - 1].cy - 10} textAnchor="end" fontSize="11" fontWeight="600" fill={INK}>
             {fmtAmt(last)}
           </text>
           {/* hit areas wider than the dots */}

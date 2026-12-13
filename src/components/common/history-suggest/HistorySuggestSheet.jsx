@@ -273,6 +273,9 @@ export default function HistorySuggestSheet({
             <>
               <CompareStrip data={data} current={current} currentLabel={currentLabel} />
               <Stats stats={data.stats} />
+              {(data.sections || []).map((sec) => (
+                <SectionTable key={sec.key} sec={sec} compareKey={data.compareKey} current={current} />
+              ))}
               {(() => {
                 const sec = (data.sections || []).find(isRateSection);
                 if (!sec) return null;
@@ -288,9 +291,6 @@ export default function HistorySuggestSheet({
                   />
                 );
               })()}
-              {(data.sections || []).map((sec) => (
-                <SectionTable key={sec.key} sec={sec} compareKey={data.compareKey} current={current} />
-              ))}
               {(links.item360 || subject?.id || links.vendor360 || links.itemTrace) && (
                 <div className="flex flex-wrap gap-4 text-[12px]">
                   {subject?.id && data.context?.startsWith("item_") && (
