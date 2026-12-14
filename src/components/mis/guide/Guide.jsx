@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { HelpCircle, Lightbulb, Info, RotateCcw, X } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { GUIDE, TOUR_VERSION } from "@/config/guideContent";
+import { registerTour } from "@/lib/guideTourBus";
 
 /**
  * Smart Guide L1 (web): "?" help panel, first-visit tour card and inline hints.
@@ -66,6 +67,12 @@ export function GuideTour({ screen }) {
   const [i, setI] = useState(0);
 
   const finish = useCallback(() => { markSeen(screen); setI(0); notifyTour(screen); }, [screen]);
+  // the F1 guide panel's "Start page tour" button: show the tour again from step 1
+  const hasSteps = steps.length > 0;
+  useEffect(
+    () => (hasSteps ? registerTour(() => { unmarkSeen(screen); setI(0); notifyTour(screen); }) : undefined),
+    [hasSteps, screen],
+  );
   if (!show || !steps.length) return null;
   const s = steps[i];
   const last = i === steps.length - 1;

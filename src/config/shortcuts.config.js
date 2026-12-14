@@ -66,12 +66,20 @@ export const SHORTCUTS = [
     example: "Ctrl+/ then type IN01 and Enter → Indent list.  IN02 → new Indent.",
   },
   {
+    id: "guide",
+    group: "global",
+    keys: ["F1"],
+    label: "Open the guide for this page",
+    description: "Opens the guide for the page you are on: overview, steps, fields, statuses, FAQ and shortcuts. Press F1 again to close it.",
+    example: "On the Indent list press F1 → the Indent guide opens. Works even while typing in a field.",
+  },
+  {
     id: "help",
     group: "global",
-    keys: ["?", "F1"],
+    keys: ["?"],
     label: "Show shortcut help",
     description: "Opens the quick list of shortcuts. The full guide is on the Keyboard Shortcuts page.",
-    example: "Press ? (Shift + /) when the cursor is not in a text box, or F1 anywhere.",
+    example: "Press ? (Shift + /) when the cursor is not in a text box.",
   },
   {
     id: "sidebar",

@@ -22,9 +22,10 @@ import {
 } from "@/lib/shortcuts";
 import CommandPalette from "./CommandPalette";
 import ShortcutHelpDialog from "./ShortcutHelpDialog";
+import GuidePanel from "@/components/guide/GuidePanel";
 import SequenceHint from "./SequenceHint";
 
-const ShortcutContext = createContext({ openPalette: () => {}, openHelp: () => {} });
+const ShortcutContext = createContext({ openPalette: () => {}, openHelp: () => {}, openGuide: () => {} });
 export const useShortcuts = () => useContext(ShortcutContext);
 
 // shortcuts that the engine listens for (display-only rows are skipped)
@@ -49,6 +50,7 @@ export default function ShortcutProvider({ children }) {
   const router = useRouter();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   // "G" / "N" then a two-letter page code
   const [sequence, setSequence] = useState(null); // { mode: "go" | "new", typed: "", pages: [] }
   const sequenceRef = useRef(null);
@@ -75,7 +77,19 @@ export default function ShortcutProvider({ children }) {
   }, []);
   const openHelp = useCallback(() => {
     setPaletteOpen(false);
+    setGuideOpen(false);
     setHelpOpen(true);
+  }, []);
+  // F1: the guide for the page that is open (F1 again closes it)
+  const toggleGuide = useCallback(() => {
+    setPaletteOpen(false);
+    setHelpOpen(false);
+    setGuideOpen((v) => !v);
+  }, []);
+  const openGuide = useCallback(() => {
+    setPaletteOpen(false);
+    setHelpOpen(false);
+    setGuideOpen(true);
   }, []);
 
   // ── "G I N" / "N I N" ──────────────────────────────────────────────────────
@@ -125,6 +139,12 @@ export default function ShortcutProvider({ children }) {
   // ── run one shortcut ───────────────────────────────────────────────────────
   const run = useCallback(
     (s, e) => {
+      // F1 works everywhere, even over a pop-up, and never opens the browser's own help
+      if (s.id === "guide") {
+        e.preventDefault();
+        return toggleGuide();
+      }
+
       const dialog = topDialog();
 
       // page-level shortcuts do nothing while a pop-up is open
@@ -167,7 +187,7 @@ export default function ShortcutProvider({ children }) {
       if (s.nearest) return found.el.click(); // keep the cursor in the field being filled
       press(found.el);
     },
-    [openPalette, openHelp, runApproval, setSeq],
+    [openPalette, openHelp, toggleGuide, runApproval, setSeq],
   );
 
   useEffect(() => {
@@ -206,13 +226,14 @@ export default function ShortcutProvider({ children }) {
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [run, handleSequenceKey]);
 
-  const value = useMemo(() => ({ openPalette, openHelp }), [openPalette, openHelp]);
+  const value = useMemo(() => ({ openPalette, openHelp, openGuide }), [openPalette, openHelp, openGuide]);
 
   return (
     <ShortcutContext.Provider value={value}>
       {children}
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onHelp={openHelp} />
       <ShortcutHelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <GuidePanel open={guideOpen} onClose={() => setGuideOpen(false)} />
       <SequenceHint sequence={sequence} />
     </ShortcutContext.Provider>
   );

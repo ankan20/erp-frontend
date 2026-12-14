@@ -16,7 +16,7 @@ import {
 import SearchableSelect from "@/components/common/SearchableSelect";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
-import { User, LogOut, Camera, Keyboard, Search, UserCircle } from "lucide-react";
+import { User, LogOut, Camera, Keyboard, Search, UserCircle, BookOpen } from "lucide-react";
 import ProfilePictureUploadModal from "@/components/common/ProfilePictureUploadModal";
 import AuthImage from "@/components/common/AuthImage";
 import { userFileUrl } from "@/lib/userFiles";
@@ -49,7 +49,7 @@ export default function AppNavbar() {
   const pathname = usePathname();
   const router = useRouter();
   const [tcode, setTcode] = useState("");
-  const { openPalette, openHelp } = useShortcuts();
+  const { openPalette, openHelp, openGuide } = useShortcuts();
   // const [showProjectSelect, setShowProjectSelect] = useState(false);
   // const [projectList, setProjectList] = useState([]);
   // const [loadingProjects, setLoadingProjects] = useState(false);
@@ -335,6 +335,17 @@ export default function AppNavbar() {
                   className="ml-2 flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm border border-[#b8c7da] bg-white text-[#144664] hover:bg-[#eef4fa]"
                 >
                   <Search size={16} />
+                </button>
+              </NavTooltip>
+              <NavTooltip label="Guide for this page (F1)">
+                <button
+                  type="button"
+                  onClick={openGuide}
+                  aria-label="Guide for this page"
+                  data-guide-button
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm border border-[#b8c7da] bg-white text-[#144664] hover:bg-[#eef4fa]"
+                >
+                  <BookOpen size={16} />
                 </button>
               </NavTooltip>
               <NavTooltip label="Keyboard shortcuts (?)">
