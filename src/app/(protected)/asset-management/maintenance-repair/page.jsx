@@ -1,63 +1,112 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import SearchSection    from "@/components/common/SearchSection";
-import DataTable        from "@/components/common/DataTable";
-import PageHeader       from "@/components/layout/PageHeader";
-import HeaderWrapper    from "@/components/layout/HeaderWrapper";
-import PageNotAvailable from "@/components/common/PageNotAvailable";
-import { getPageActions }  from "@/components/common/PageActionButtons";
-import { getPageAccess }   from "@/helper/getPageAccess";
-import { AmStatusBadge }   from "@/components/assetmanagement/shared/AmFormHelpers";
-import { MOCK_MAINTENANCE } from "@/components/assetmanagement/maintenance-repair/mockData";
+// Maintenance & Repair — assets of this site sent for service / repair.
+// Open: Available or Damaged → Maintenance. Close: back to Available (repaired)
+// or Damaged (beyond repair). Cost is for information only — the vendor's PO /
+// SRN / bill carries the expense.
 
-const TYPE_LABEL = { preventive: "Preventive", breakdown: "Breakdown", annual: "Annual Overhaul", amc: "AMC", inspection: "Inspection" };
-const PRI_CLS = { low: "text-gray-500", medium: "text-blue-600", high: "text-orange-600 font-semibold", critical: "text-red-600 font-bold" };
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+
+import SearchSection from "@/components/common/SearchSection";
+import DataTable from "@/components/common/DataTable";
+import PageHeader from "@/components/layout/PageHeader";
+import HeaderWrapper from "@/components/layout/HeaderWrapper";
+import PageNotAvailable from "@/components/common/PageNotAvailable";
+import { EdoxMark } from "@/components/common/EdoxLoader";
+import { getPageActions } from "@/components/common/PageActionButtons";
+import { getPageAccess } from "@/helper/getPageAccess";
+import { apiRequest } from "@/lib/apiClient";
+import { AM, AM_PATHS, MAINT_STATUS_STYLE, Pill, loanStatusText, qty, useProjectCode } from "@/lib/assetMgmt";
+
+const TABS = [
+  { key: "OPEN", label: "In maintenance" },
+  { key: "DUE", label: "Service due" },
+  { key: "ALL", label: "All" },
+];
 
 export default function Page() {
   const router = useRouter();
-  const access = getPageAccess({ pageCode: "am_maintenance_repair", pageType: "LIST", defaultToAllowed: true });
+  const access = getPageAccess({ pageCode: "am_maintenance_repair", pageType: "LIST" });
+  const projectCode = useProjectCode();
+  const [tab, setTab] = useState("OPEN");
+  const [rows, setRows] = useState([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
 
-  const allRows = MOCK_MAINTENANCE.map((r, i) => ({
-    id: r.id, sl: i + 1,
-    docNo: r.docNo, reportedDate: r.reportedDate,
-    type: TYPE_LABEL[r.type] || r.type,
-    priority: r.priority,
-    assetId: r.assetId, assetName: r.assetName,
-    vendor: r.vendorName || "—",
-    scheduledDate: r.scheduledDate || "—",
-    totalCost: r.totalCost ? `₹ ${Number(r.totalCost).toLocaleString("en-IN")}` : "—",
-    status: r.status, _rawStatus: r.status,
-  }));
+  useEffect(() => {
+    if (!projectCode || !access.allowed) return;
+    apiRequest({ url: `${AM.MAINTENANCE}?projectCode=${projectCode}` })
+      .then((r) => setRows(r.data || []))
+      .catch((e) => toast.error(e.message || "Failed to load"))
+      .finally(() => setLoading(false));
+  }, [projectCode]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [filteredRows, setFilteredRows] = useState(allRows);
+  const data = useMemo(() => {
+    const q = search.toLowerCase();
+    return rows
+      .filter((r) => tab === "ALL" || (tab === "DUE" ? r.serviceDue : r.status === "OPEN"))
+      .filter((r) => !q || `${r.maintNo} ${r.assetCode} ${r.assetName} ${r.unitTag || ""} ${r.vendorName || ""} ${r.problem || ""}`
+        .toLowerCase().includes(q))
+      .map((r, i) => ({ ...r, sl: i + 1 }));
+  }, [rows, search, tab]);
+
+  const actions = getPageActions({ router });   // calls a hook: keep before the early returns
+  if (!access.allowed) return <PageNotAvailable />;
 
   const columns = [
-    { header: "Sl",         accessor: "sl",          width: "55px" },
-    { header: "Doc No",     accessor: "docNo",       width: "130px" },
-    { header: "Date",       accessor: "reportedDate",width: "110px" },
-    { header: "Type",       accessor: "type",        width: "145px" },
-    { header: "Priority",   accessor: "priority",    width: "90px",
-      render: (row) => <span className={`text-[12px] capitalize ${PRI_CLS[row.priority] || ""}`}>{row.priority}</span> },
-    { header: "Asset ID",   accessor: "assetId",     width: "130px" },
-    { header: "Asset Name", accessor: "assetName" },
-    { header: "Vendor",     accessor: "vendor",      width: "180px" },
-    { header: "Scheduled",  accessor: "scheduledDate",width: "110px" },
-    { header: "Cost",       accessor: "totalCost",   width: "110px" },
-    { header: "Status",     accessor: "status", width: "120px",
-      render: (row) => <AmStatusBadge status={row._rawStatus} /> },
+    { header: "Sl. No", accessor: "sl", width: "60px" },
+    { header: "No", accessor: "maintNo", width: "100px" },
+    { header: "Asset", accessor: "assetCode", width: "220px", render: (r) => `${r.assetCode} · ${r.assetName || ""}` },
+    { header: "Tag / Batch", accessor: "unitTag", width: "140px", render: (r) => r.unitTag || r.batchNo },
+    { header: "Qty", accessor: "qty", width: "60px", align: "right", render: (r) => qty(r.qty) },
+    { header: "Type", accessor: "maintType", width: "100px", render: (r) => loanStatusText(r.maintType) },
+    { header: "By", accessor: "vendorName", width: "140px", render: (r) => (r.doneBy === "VENDOR" ? r.vendorName : "In-house") },
+    { header: "Problem / work", accessor: "problem", render: (r) => r.workDone || r.problem || "" },
+    { header: "Start", accessor: "startDate", width: "100px" },
+    {
+      header: "End / days", accessor: "endDate", width: "110px",
+      render: (r) => (r.status === "OPEN" ? <span className="text-orange-700">{r.daysOpen} day(s)</span> : r.endDate || ""),
+    },
+    {
+      header: "Next service", accessor: "nextServiceDue", width: "115px",
+      render: (r) => <span className={r.serviceDue ? "font-semibold text-red-600" : ""}>{r.nextServiceDue || ""}</span>,
+    },
+    {
+      header: "Status", accessor: "status", width: "150px",
+      render: (r) => <Pill text={r.status === "CLOSED" ? (r.outcome === "REPAIRED" ? "Repaired" : "Beyond repair") : loanStatusText(r.status)}
+        cls={r.outcome === "BEYOND_REPAIR" ? "bg-red-100 text-red-700" : MAINT_STATUS_STYLE[r.status]} />,
+    },
   ];
 
-  if (!access.allowed) return <PageNotAvailable />;
   return (
-    <HeaderWrapper header={<PageHeader actions={getPageActions({ router })} />}>
-      <div className="p-3">
-        <SearchSection onSearch={({ search }) => setFilteredRows(search ? allRows.filter((r) => Object.values(r).some((v) => String(v).toLowerCase().includes(search.toLowerCase()))) : allRows)}
-          actions={access.canAdd ? [{ label: "+ New Request", onClick: () => router.push("/asset-management/maintenance-repair/new") }] : []}
-        />
-        <DataTable columns={columns} data={filteredRows}
-          onRowClick={(row) => { if (access.canOpenDetails) router.push(`/asset-management/maintenance-repair/${row.id}`); }} />
+    <HeaderWrapper header={<PageHeader actions={actions} />}>
+      <div className="space-y-3 p-3">
+        <div className="flex flex-wrap items-center gap-1 border-b border-gray-200">
+          {TABS.map((t) => (
+            <button key={t.key} type="button" onClick={() => setTab(t.key)}
+              className={`-mb-px border-b-2 px-3 py-1.5 text-[13px] font-semibold ${
+                tab === t.key ? "border-[#1e40af] text-[#1e40af]" : "border-transparent text-gray-600 hover:text-gray-900"}`}>
+              {t.label}
+            </button>
+          ))}
+          {access.canAdd && (
+            <div className="ml-auto pb-1">
+              <button type="button" onClick={() => router.push(`${AM_PATHS.MAINTENANCE}/new`)}
+                className="h-[30px] rounded bg-[#1e40af] px-3 text-[13px] font-semibold text-white hover:bg-[#1e3a8a]">
+                + Send to maintenance
+              </button>
+            </div>
+          )}
+        </div>
+        <SearchSection onSearch={({ search: s }) => setSearch(s || "")} />
+        {loading && projectCode ? (
+          <div className="flex h-[240px] items-center justify-center"><EdoxMark size={32} /></div>
+        ) : (
+          <DataTable columns={columns} data={data} clickAnyCell
+            onRowClick={(r) => router.push(`${AM_PATHS.MAINTENANCE}/${r.id}`)} />
+        )}
       </div>
     </HeaderWrapper>
   );

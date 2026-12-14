@@ -60,6 +60,9 @@ export default function Page() {
             <Fact k="Serial No">{u.serialNo}</Fact>
             <Fact k="Make / Model">{[u.make, u.modelNo].filter(Boolean).join(" / ")}</Fact>
             <Fact k="Location">{u.location}</Fact>
+            <Fact k="Custodian">
+              {u.custodianName}{u.custodianName && u.custodianType === "OTHER" ? <span className="text-gray-500"> · outside party</span> : null}
+            </Fact>
             <Fact k="Condition">{u.condition}</Fact>
           </div>
           <div className="space-y-1">
@@ -73,6 +76,31 @@ export default function Page() {
             </Fact>
           </div>
         </div>
+        {(u.custody?.length > 0 || u.maintenance?.length > 0) && (
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="rounded border border-gray-200 bg-white p-3">
+              <div className="mb-1 text-[12px] font-semibold uppercase text-gray-500">Custody</div>
+              {(u.custody || []).length === 0 ? <div className="text-[13px] text-gray-500">Never issued.</div> : u.custody.map((c) => (
+                <div key={c.id} className="text-[13px]">
+                  <Link className="text-blue-700 hover:underline" href={`${AM_PATHS.CUSTODY}/${c.id}`}>{c.custodyNo}</Link>{" "}
+                  {c.issueDate} · {c.custodianName} · {c.status === "CANCELLED" ? "cancelled" : c.returned ? (c.damaged ? "returned damaged" : "returned") : "with custodian"}
+                </div>
+              ))}
+            </div>
+            <div className="rounded border border-gray-200 bg-white p-3">
+              <div className="mb-1 text-[12px] font-semibold uppercase text-gray-500">Maintenance</div>
+              {(u.maintenance || []).length === 0 ? <div className="text-[13px] text-gray-500">No maintenance yet.</div> : u.maintenance.map((m) => (
+                <div key={m.id} className="text-[13px]">
+                  <Link className="text-blue-700 hover:underline" href={`${AM_PATHS.MAINTENANCE}/${m.id}`}>{m.maintNo}</Link>{" "}
+                  {m.startDate}{m.endDate ? ` → ${m.endDate}` : ""} · {m.maintType.toLowerCase()} ·{" "}
+                  {m.status === "OPEN" ? "open" : m.status === "CANCELLED" ? "cancelled" : m.outcome === "REPAIRED" ? "repaired" : "beyond repair"}
+                  {m.cost ? ` · ₹${m.cost}` : ""}
+                  {m.nextServiceDue ? <span className={m.serviceDue ? " font-semibold text-red-600" : " text-gray-500"}> · next {m.nextServiceDue}</span> : null}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="text-[12px] font-semibold uppercase text-gray-500">History</div>
         <AssetLedgerTable rows={u.ledger} showUnit={false} />
       </div>

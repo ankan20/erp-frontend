@@ -24,6 +24,7 @@ export const MODULES = {
   am_opening_registration: { label: "Asset Opening Registration", base: "/asset-management/opening-registration" },
   am_loan_return:        { label: "Asset Loan Return",      base: "/asset-management/loan-returns" },
   am_loan_incident:      { label: "Asset Loan Incident",    base: "/asset-management/loan-incidents" },
+  am_depreciation_disposal: { label: "Asset Disposal",      base: "/asset-management/depreciation-disposal" },
 };
 
 export const MODULE_OPTIONS = Object.entries(MODULES).map(([value, m]) => ({ value, label: m.label }));

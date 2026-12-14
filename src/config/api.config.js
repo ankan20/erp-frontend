@@ -1279,6 +1279,29 @@ export const API_ENDPOINTS = {
       HISTORY:            "/asset-management/loan-incidents/history",
       MY_APPROVAL_STATUS: "/asset-management/loan-incidents/my-approval-status",
     },
+    // Phase 3 — custody, maintenance, disposal
+    HELD:        "/asset-management/held",                 // GET ?projectCode&bucket&ownOnly[&assetCode]
+    CUSTODY:     "/asset-management/custody",              // GET ?projectCode&status&overdue ; POST ; /:id GET
+    CUSTODIANS:  "/asset-management/custody/custodians",   // GET ?search → employees
+    CUSTODY_RETURN:  (id) => `/asset-management/custody/${id}/return`,   // POST {returnDate, lines:[{lineId, qty, damaged, remark}]}
+    CUSTODY_REVERSE: (id, retId) => `/asset-management/custody/${id}/returns/${retId}/reverse`, // POST {remark}
+    CUSTODY_CANCEL:  (id) => `/asset-management/custody/${id}/cancel`,   // POST {remark}
+    MAINTENANCE: "/asset-management/maintenance",          // GET ?projectCode&status&unitId ; POST ; /:id GET|PUT
+    MAINT_ACTION: (id, action) => `/asset-management/maintenance/${id}/${action}`, // close|reopen|cancel
+    SETTINGS:    "/asset-management/settings",             // GET ; PUT {disposalLossCc} (admin)
+    DISPOSAL: {
+      LIST:               "/asset-management/disposals/list",
+      CREATE:             "/asset-management/disposals/create",
+      GET_BY_ID:          "/asset-management/disposals/",
+      UPDATE:             "/asset-management/disposals/edit/",
+      DELETE:             "/asset-management/disposals/delete/",
+      SUBMIT:             "/asset-management/disposals/submit/",
+      APPROVE:            "/asset-management/disposals/approve",
+      REBACK:             "/asset-management/disposals/reback",
+      REJECT:             "/asset-management/disposals/reject",
+      HISTORY:            "/asset-management/disposals/history",
+      MY_APPROVAL_STATUS: "/asset-management/disposals/my-approval-status",
+    },
   },
   DELETE_MANAGER: {
     CHECK:          "/delete-manager/check",       // GET  /<module_code>/<record_id>

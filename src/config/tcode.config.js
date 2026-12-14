@@ -78,10 +78,9 @@ export const PAGE_CODES = [
 
   // Asset Management
   { code: "AR", path: "/asset-management/asset-register", create: true },
-  { code: "SA", path: "/asset-management/site-allocation", create: true },
   { code: "MR", path: "/asset-management/maintenance-repair", create: true },
   { code: "RU", path: "/asset-management/rental-utilization", create: true },
-  { code: "DD", path: "/asset-management/depreciation-disposal" },
+  { code: "DD", path: "/asset-management/depreciation-disposal", create: true },
   { code: "DI", path: "/asset-management/daily-issue-return", create: true },
 
   // Logistics

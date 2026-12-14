@@ -1131,11 +1131,15 @@ export const routeMetaConfig = [
   },
   {
     basePath: "/asset-management/depreciation-disposal",
-    breadcrumbs: ["Asset Management", "Depreciation & Disposal"],
+    breadcrumbs: ["Asset Management", "Asset Disposal"],
+  },
+  {
+    basePath: "/asset-management/depreciation-disposal/new",
+    breadcrumbs: ["Asset Management", "Asset Disposal", "New"],
   },
   {
     basePath: "/asset-management/depreciation-disposal/[id]",
-    breadcrumbs: ["Asset Management", "Depreciation & Disposal", "Asset Schedule"],
+    breadcrumbs: ["Asset Management", "Asset Disposal", "Details"],
   },
   {
     basePath: "/asset-management/disposal-requests",
@@ -1151,14 +1155,14 @@ export const routeMetaConfig = [
   },
   {
     basePath: "/asset-management/daily-issue-return",
-    breadcrumbs: ["Asset Management", "Daily Asset Issue & Return"],
+    breadcrumbs: ["Asset Management", "Custody (Issue / Return)"],
   },
   {
     basePath: "/asset-management/daily-issue-return/new",
-    breadcrumbs: ["Asset Management", "Daily Asset Issue & Return", "Issue Asset"],
+    breadcrumbs: ["Asset Management", "Custody (Issue / Return)", "Issue Asset"],
   },
   {
     basePath: "/asset-management/daily-issue-return/[id]",
-    breadcrumbs: ["Asset Management", "Daily Asset Issue & Return", "Details"],
+    breadcrumbs: ["Asset Management", "Custody (Issue / Return)", "Details"],
   },
 ];

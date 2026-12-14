@@ -1,20 +1,15 @@
 "use client";
-import { useParams, useRouter } from "next/navigation";
-import HeaderWrapper    from "@/components/layout/HeaderWrapper";
-import PageHeader       from "@/components/layout/PageHeader";
-import PageNotAvailable from "@/components/common/PageNotAvailable";
-import { getPageActions }  from "@/components/common/PageActionButtons";
-import { getPageAccess }   from "@/helper/getPageAccess";
-import DepreciationForm    from "@/components/assetmanagement/depreciation-disposal/DepreciationForm";
+
+import { useParams } from "next/navigation";
+import PlanDocShell from "@/components/project-management/planning/PlanDocShell";
+import DisposalForm from "@/components/assetmanagement/lifecycle/DisposalForm";
+import { AM } from "@/lib/assetMgmt";
 
 export default function Page() {
-  const router = useRouter();
   const { id } = useParams();
-  const access = getPageAccess({ pageCode: "am_depreciation_disposal", pageType: "EDIT", defaultToAllowed: true });
-  if (!access.allowed) return <PageNotAvailable />;
   return (
-    <HeaderWrapper header={<PageHeader actions={getPageActions({ router })} />}>
-      <DepreciationForm mode={access.mode} docId={id} viewType="depreciation" />
-    </HeaderWrapper>
+    <PlanDocShell id={id} pageCode="am_depreciation_disposal" api={AM.DISPOSAL} label="Asset Disposal">
+      {(p) => <DisposalForm key={`${id}-${p.key}`} id={id} mode={p.mode} canEdit={p.canEdit} onChanged={p.onChanged} />}
+    </PlanDocShell>
   );
 }

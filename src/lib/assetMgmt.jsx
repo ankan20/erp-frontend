@@ -19,6 +19,22 @@ export const AM_PATHS = {
   RECEIPTS: "/asset-management/asset-receipts",
   RETURNS: "/asset-management/loan-returns",
   INCIDENTS: "/asset-management/loan-incidents",
+  CUSTODY: "/asset-management/daily-issue-return",
+  MAINTENANCE: "/asset-management/maintenance-repair",
+  DISPOSAL: "/asset-management/depreciation-disposal",
+};
+
+export const CUSTODY_STATUS_STYLE = {
+  OPEN: "bg-amber-100 text-amber-800",
+  PARTIALLY_RETURNED: "bg-indigo-100 text-indigo-700",
+  CLOSED: "bg-green-100 text-green-700",
+  CANCELLED: "bg-gray-100 text-gray-600",
+  OVERDUE: "bg-red-100 text-red-700",
+};
+export const MAINT_STATUS_STYLE = {
+  OPEN: "bg-orange-100 text-orange-700",
+  CLOSED: "bg-green-100 text-green-700",
+  CANCELLED: "bg-gray-100 text-gray-600",
 };
 
 export const LOAN_STATUS_STYLE = {

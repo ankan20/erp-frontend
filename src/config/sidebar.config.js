@@ -503,10 +503,10 @@ export const sidebarConfig = [
         permissionKey: "am_loan_incident",
       },
       {
-        title: "Site Allocation & Transfer",
-        path: "/asset-management/site-allocation",
-        activePaths: ["/asset-management/site-allocation"],
-        permissionKey: "am_site_allocation",
+        title: "Custody (Issue / Return)",
+        path: "/asset-management/daily-issue-return",
+        activePaths: ["/asset-management/daily-issue-return"],
+        permissionKey: "am_daily_issue_return",
       },
       {
         title: "Maintenance & Repair",
@@ -521,16 +521,10 @@ export const sidebarConfig = [
         permissionKey: "am_rental_utilization",
       },
       {
-        title: "Depreciation & Disposal",
+        title: "Asset Disposal",
         path: "/asset-management/depreciation-disposal",
         activePaths: ["/asset-management/depreciation-disposal"],
         permissionKey: "am_depreciation_disposal",
-      },
-      {
-        title: "Daily Issue & Return",
-        path: "/asset-management/daily-issue-return",
-        activePaths: ["/asset-management/daily-issue-return"],
-        permissionKey: "am_daily_issue_return",
       },
     ],
   },

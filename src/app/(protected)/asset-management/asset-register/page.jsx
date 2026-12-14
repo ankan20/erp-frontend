@@ -49,8 +49,10 @@ export default function Page() {
         availableQ: qty(r.available),
         lentOutQ: r.lentOut ? qty(r.lentOut) : "",
         borrowedQ: r.borrowed ? qty(r.borrowed) : "",
+        inUseQ: r.buckets?.IN_USE ? qty(r.buckets.IN_USE) : "",
+        maintQ: r.buckets?.MAINTENANCE ? qty(r.buckets.MAINTENANCE) : "",
         otherBuckets: Object.entries(r.buckets || {})
-          .filter(([b, v]) => b !== "AVAILABLE" && v)
+          .filter(([b, v]) => !["AVAILABLE", "IN_USE", "MAINTENANCE"].includes(b) && v)
           .map(([b, v]) => `${BUCKET_LABEL[b] || b} ${qty(v)}`)
           .join(" · "),
       }));
@@ -70,7 +72,9 @@ export default function Page() {
     { header: "Available", accessor: "availableQ", width: "90px", align: "right" },
     { header: "Lent Out", accessor: "lentOutQ", width: "80px", align: "right" },
     { header: "Borrowed", accessor: "borrowedQ", width: "85px", align: "right" },
-    { header: "Allocated / Other", accessor: "otherBuckets", width: "170px" },
+    { header: "In Use", accessor: "inUseQ", width: "75px", align: "right" },
+    { header: "Maintenance", accessor: "maintQ", width: "95px", align: "right" },
+    { header: "Other", accessor: "otherBuckets", width: "170px" },
     {
       header: "To Tag", accessor: "pendingTag", width: "80px", align: "right",
       render: (r) => (r.pendingTag ? <Pill text={`${r.pendingTag} untagged`} cls="bg-amber-100 text-amber-800" /> : ""),
