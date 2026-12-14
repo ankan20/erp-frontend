@@ -1130,6 +1130,18 @@ export const routeMetaConfig = [
     breadcrumbs: ["Asset Management", "Rental & Utilization Management", "Details"],
   },
   {
+    basePath: "/asset-management/dashboard",
+    breadcrumbs: ["Asset Management", "Asset Dashboard"],
+  },
+  {
+    basePath: "/asset-management/reports",
+    breadcrumbs: ["Asset Management", "Asset Reports"],
+  },
+  {
+    basePath: "/asset-management/org-dashboard",
+    breadcrumbs: ["Asset Management", "Company Asset Dashboard"],
+  },
+  {
     basePath: "/asset-management/depreciation-disposal",
     breadcrumbs: ["Asset Management", "Asset Disposal"],
   },

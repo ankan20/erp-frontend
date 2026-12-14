@@ -7,7 +7,7 @@
 // a long-term placement (replaces "Site Allocation").
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
 import SearchSection from "@/components/common/SearchSection";
@@ -31,7 +31,8 @@ export default function Page() {
   const router = useRouter();
   const access = getPageAccess({ pageCode: "am_daily_issue_return", pageType: "LIST" });
   const projectCode = useProjectCode();
-  const [tab, setTab] = useState("open");
+  const params = useSearchParams();
+  const [tab, setTab] = useState(["overdue", "all"].includes(params.get("tab")) ? params.get("tab") : "open");
   const [rows, setRows] = useState([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);

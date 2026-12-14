@@ -1289,6 +1289,16 @@ export const API_ENDPOINTS = {
     MAINTENANCE: "/asset-management/maintenance",          // GET ?projectCode&status&unitId ; POST ; /:id GET|PUT
     MAINT_ACTION: (id, action) => `/asset-management/maintenance/${id}/${action}`, // close|reopen|cancel
     SETTINGS:    "/asset-management/settings",             // GET ; PUT {disposalLossCc} (admin)
+    DASHBOARD:     "/asset-management/dashboard",          // GET ?projectCode
+    ORG_DASHBOARD: "/asset-management/org-dashboard",      // GET (am_asset_reports_org)
+    REPORTS: {
+      ACCESS:         "/asset-management/reports/access",          // GET → {org}
+      HOLDINGS:       "/asset-management/reports/holdings",        // GET ?projectCode|scope=org &asOf
+      OUTSTANDING:    "/asset-management/reports/outstanding",     // GET ?projectCode|scope=org &overdue
+      MAINTENANCE:    "/asset-management/reports/maintenance",     // GET ?projectCode|scope=org &from&to&dueWithin
+      DISPOSALS:      "/asset-management/reports/disposals",       // GET ?projectCode|scope=org &from&to
+      RECONCILIATION: "/asset-management/reports/reconciliation",  // GET (org)
+    },
     DISPOSAL: {
       LIST:               "/asset-management/disposals/list",
       CREATE:             "/asset-management/disposals/create",

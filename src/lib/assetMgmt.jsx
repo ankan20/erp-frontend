@@ -22,7 +22,27 @@ export const AM_PATHS = {
   CUSTODY: "/asset-management/daily-issue-return",
   MAINTENANCE: "/asset-management/maintenance-repair",
   DISPOSAL: "/asset-management/depreciation-disposal",
+  DASHBOARD: "/asset-management/dashboard",
+  ORG_DASHBOARD: "/asset-management/org-dashboard",
+  REPORTS: "/asset-management/reports",
 };
+
+/** ₹ amount, no decimals ("₹1,20,000"); blank for null. */
+export const money = (v) =>
+  v == null || v === "" ? "" : `₹${Number(v).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+
+/**
+ * Download rows as an .xlsx file.
+ * cols: [{ header, value: (row) => cell }] — what the sheet shows, in order.
+ */
+export function downloadXlsx(fileName, sheetName, cols, rows) {
+  import("xlsx").then((XLSX) => {
+    const aoa = [cols.map((c) => c.header), ...rows.map((r) => cols.map((c) => c.value(r) ?? ""))];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), sheetName.slice(0, 31));
+    XLSX.writeFile(wb, `${fileName}.xlsx`);
+  });
+}
 
 export const CUSTODY_STATUS_STYLE = {
   OPEN: "bg-amber-100 text-amber-800",
@@ -55,6 +75,17 @@ export const BUCKET_LABEL = {
   MAINTENANCE: "Maintenance",
   DAMAGED: "Damaged",
 };
+
+/** Bucket colours for charts (same families as BUCKET_STYLE), in stacking order. */
+export const BUCKET_LEGEND = [
+  { key: "AVAILABLE", label: "Available", color: "#16a34a" },
+  { key: "IN_USE", label: "In use", color: "#d97706" },
+  { key: "MAINTENANCE", label: "Maintenance", color: "#ea580c" },
+  { key: "DAMAGED", label: "Damaged", color: "#dc2626" },
+  { key: "EARMARKED", label: "Earmarked", color: "#4f46e5" },
+  { key: "IN_TRANSIT", label: "In transit", color: "#2563eb" },
+  { key: "ALLOCATED", label: "Allocated", color: "#ca8a04" },
+];
 
 export const BUCKET_STYLE = {
   AVAILABLE: "bg-green-100 text-green-700",

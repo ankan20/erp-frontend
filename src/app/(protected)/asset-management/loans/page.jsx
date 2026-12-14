@@ -5,7 +5,7 @@
 // and Asset Code: opening, issued, received, returned, lost, closing).
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
 import SearchSection from "@/components/common/SearchSection";
@@ -31,12 +31,13 @@ export default function Page() {
   const router = useRouter();
   const access = getPageAccess({ pageCode: "am_asset_receipt", pageType: "LIST" });
   const projectCode = useProjectCode();
-  const [tab, setTab] = useState("lender");
+  const params = useSearchParams();
+  const [tab, setTab] = useState(params.get("role") === "borrower" ? "borrower" : "lender");
   const [rows, setRows] = useState([]);
   const [statement, setStatement] = useState([]);
   const [search, setSearch] = useState("");
   const [onlyOpen, setOnlyOpen] = useState(true);
-  const [onlyOverdue, setOnlyOverdue] = useState(false);
+  const [onlyOverdue, setOnlyOverdue] = useState(params.get("overdue") === "1");
   const [range, setRange] = useState({ from: "", to: "" });
   const [loading, setLoading] = useState(true);
 

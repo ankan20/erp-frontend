@@ -461,6 +461,12 @@ export const sidebarConfig = [
     basePath: "/asset-management",
     children: [
       {
+        title: "Asset Dashboard",
+        path: "/asset-management/dashboard",
+        activePaths: ["/asset-management/dashboard"],
+        permissionKey: "am_asset_register",
+      },
+      {
         title: "Asset Register",
         path: "/asset-management/asset-register",
         activePaths: ["/asset-management/asset-register"],
@@ -525,6 +531,18 @@ export const sidebarConfig = [
         path: "/asset-management/depreciation-disposal",
         activePaths: ["/asset-management/depreciation-disposal"],
         permissionKey: "am_depreciation_disposal",
+      },
+      {
+        title: "Asset Reports",
+        path: "/asset-management/reports",
+        activePaths: ["/asset-management/reports"],
+        permissionKey: "am_asset_register",
+      },
+      {
+        title: "Company Asset Dashboard",
+        path: "/asset-management/org-dashboard",
+        activePaths: ["/asset-management/org-dashboard"],
+        permissionKey: "am_asset_reports_org",
       },
     ],
   },
