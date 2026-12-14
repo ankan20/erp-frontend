@@ -131,6 +131,11 @@ export default function DateYearAutofill() {
         span.className = "date-year-ph";
         span.setAttribute("aria-hidden", "true");
         span.textContent = year;
+        // anchor the label to the date box's own wrapper, so it scrolls and is
+        // clipped together with the box (a far-away anchor left a stray "2026"
+        // behind when a table / panel scrolled, and widened narrow pages)
+        const host = el.parentElement;
+        if (host && getComputedStyle(host).position === "static") host.style.position = "relative";
         el.after(span);
         labels.set(el, span);
       }
@@ -175,7 +180,7 @@ export default function DateYearAutofill() {
       childList: true, subtree: true, attributes: true,
       attributeFilter: ["class", "style", "type", "value", "disabled", "readonly", "hidden", "open"],
     });
-    const events = ["input", "change", "focusin", "focusout", "reset", "transitionend", "animationend"];
+    const events = ["input", "change", "focusin", "focusout", "reset", "transitionend", "animationend", "scroll"];
     events.forEach((ev) => document.addEventListener(ev, schedule, true));
     window.addEventListener("resize", schedule);
     const ro = new ResizeObserver(schedule);

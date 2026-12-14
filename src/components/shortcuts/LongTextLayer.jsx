@@ -206,7 +206,7 @@ export default function LongTextLayer() {
 
       <Dialog open={!!modal} onOpenChange={(v) => !v && setModal(null)}>
         <DialogContent
-          className="sm:max-w-[640px]"
+          className="sm:max-w-[min(960px,calc(100%-2rem))]"
           data-sync-ignore
           onOpenAutoFocus={(e) => {
             const t = textRef.current;

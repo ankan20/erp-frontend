@@ -19,6 +19,14 @@
 //   Alt+R               remove the current line (same as its delete button)
 //   F2                  edit the cell: cursor to the end of the text
 //   Esc                 put back the value the cell had when you entered it
+//   Ctrl+A (twice)      first: the cell's text; again: the whole table
+//   PageUp / PageDown   10 lines up / down in the same column
+//   Alt+Shift+D         duplicate the line (copied into a new line at the end)
+//   Shift+F10 / Menu    the table menu (also right-click; Shift+right-click = browser menu)
+//
+// The menu and the selection status bar (lines × columns, Sum / Avg / Min / Max)
+// live in components/shortcuts/GridTools.jsx; this file tells it what happened
+// through "erp:grid-selection" and "erp:grid-notice" events.
 
 import {
   FIELD_SELECTOR,
@@ -49,13 +57,14 @@ import {
   tableFields,
   usableFieldOf,
 } from "./gridDom";
-import { recordChanges } from "@/lib/formHistory";
+import { recordChanges, undo as historyUndo, redo as historyRedo, canUndo, canRedo } from "@/lib/formHistory";
 
 const SEL_CLASS = "erp-cell-sel";
 
 // ── selection (a block of cells) ────────────────────────────────────────────
 
 let sel = null; // { table, anchor: {r,x}, focus: {r,x} }
+let keepSelection = false; // focus arriving from a right-click in the block / back from the table menu
 let painted = [];
 
 const rectOf = (s) => ({
@@ -99,9 +108,54 @@ function unmark(cells, fill, edgePrefix) {
 function paint() {
   unmark(painted, SEL_CLASS, "erp-sel-");
   painted = [];
-  if (!sel || !isBlock() || !sel.table.isConnected) return;
-  painted = markBlock(sel.table, rectOf(sel), SEL_CLASS, "erp-sel-");
+  if (sel && isBlock() && sel.table.isConnected) painted = markBlock(sel.table, rectOf(sel), SEL_CLASS, "erp-sel-");
+  emitSelection();
 }
+
+// ── feedback for the tools layer (selection status bar, notices) ──────────
+const NUM = /^-?\d+(\.\d+)?$/;
+export function selectionStats() {
+  if (!sel || !isBlock() || !sel.table.isConnected) return null;
+  const rowsOfCells = blockCells();
+  let filled = 0, n = 0, sum = 0, min = Infinity, max = -Infinity, decimals = 0, cells = 0;
+  rowsOfCells.forEach((row) =>
+    row.forEach((td) => {
+      // Sl No (first column without a field) is a line number, not a value
+      if (positionOf(td).x === 0 && !fieldOf(td)) return;
+      cells++;
+      const t = readCellText(td).replace(/,/g, "").replace(/^₹\s*/, "").trim();
+      if (!t || t === "-" || t === "—") return;
+      filled++;
+      // codes such as "001" are labels, not quantities
+      if (!NUM.test(t) || /^-?0\d/.test(t)) return;
+      const v = Number(t);
+      n++;
+      sum += v;
+      min = Math.min(min, v);
+      max = Math.max(max, v);
+      decimals = Math.max(decimals, (t.split(".")[1] || "").length);
+    }),
+  );
+  return {
+    lines: rowsOfCells.length,
+    columns: Math.max(0, ...rowsOfCells.map((r) => r.length)),
+    cells,
+    filled,
+    numbers: n,
+    sum,
+    avg: n ? sum / n : 0,
+    min: n ? min : 0,
+    max: n ? max : 0,
+    decimals: Math.min(decimals, 3),
+  };
+}
+function emitSelection() {
+  document.dispatchEvent(new CustomEvent("erp:grid-selection", { detail: selectionStats() }));
+}
+function notice(text, tone = "info") {
+  document.dispatchEvent(new CustomEvent("erp:grid-notice", { detail: { text, tone } }));
+}
+const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
 // ── copied block: dashed outline until the next change / Esc (Excel) ───────
 let copied = [];
@@ -180,6 +234,8 @@ async function writeCells(table, writes) {
     if (before === w.text) continue;
     if (setFieldValue(field, w.text, { restore: w.text === "" })) changes.push({ el: field, before, after: w.text });
   }
+  // the status bar shows the new totals
+  if (changes.length) requestAnimationFrame(emitSelection);
   return changes;
 }
 
@@ -267,7 +323,46 @@ export function handleGridKeyDown(e) {
   // block operations (copy is a separate event)
   if (handleBlockKeys(e, table)) return true;
 
+  // Ctrl+A: first press = the cell's text (native); again = the whole table
+  if (ctrl && !e.altKey && !e.shiftKey && e.code === "KeyA" && !multiLine) {
+    const empty = !readFieldText(field);
+    if (empty || allSelected(field)) {
+      e.preventDefault();
+      selectAllLines(table);
+      return true;
+    }
+    return false;
+  }
+  // Alt+Shift+D: duplicate the line
+  if (e.altKey && e.shiftKey && !ctrl && e.code === "KeyD") {
+    e.preventDefault();
+    duplicateLine(table, pos.r);
+    return true;
+  }
+  // Shift+F10 / context-menu key: the table menu at this cell
+  if ((e.key === "F10" && e.shiftKey && !ctrl && !e.altKey) || e.key === "ContextMenu") {
+    e.preventDefault();
+    openMenuAt(td);
+    return true;
+  }
+
   switch (e.key) {
+    case "PageUp":
+    case "PageDown": {
+      if (e.altKey || ctrl || native) return false;
+      const dir = e.key === "PageDown" ? 1 : -1;
+      let at = { r: pos.r, x: pos.x };
+      let hit = null;
+      for (let i = 0; i < 10; i++) {
+        const h = vertical(table, at, dir, false);
+        if (!h) break;
+        hit = h;
+        at = { r: h.r, x: pos.x };
+      }
+      e.preventDefault();
+      if (hit) focusField(hit.f);
+      return true;
+    }
     case "ArrowUp":
     case "ArrowDown": {
       if (e.altKey || native || handlesKeyItself(field, e.key, td)) return false;
@@ -376,7 +471,10 @@ function handleBlockKeys(e, table) {
         if (usableFieldOf(td)) writes.push({ ...positionOf(td), text: "" });
       }),
     );
-    writeCells(table, writes).then((ch) => remember(table, ch));
+    writeCells(table, writes).then((ch) => {
+      remember(table, ch);
+      notice(`Cleared ${plural(ch.length, "cell")}${ch.length ? " · Ctrl+Z to undo" : ""}`);
+    });
     return true;
   }
   if (e.key === "Escape" && copied.length) {
@@ -411,7 +509,9 @@ async function fillDown(table) {
     if (!above) return;
     writes.push({ r, x, text: readFieldText(above.f) });
   }
-  remember(table, await writeCells(table, writes));
+  const ch = await writeCells(table, writes);
+  remember(table, ch);
+  notice(ch.length ? `Filled ${plural(ch.length, "cell")} down · Ctrl+Z to undo` : "Nothing to fill — the values are already the same");
 }
 
 // ── mouse: Shift+click, drag, Sl No click ─────────────────────────────────
@@ -419,6 +519,17 @@ async function fillDown(table) {
 let dragFrom = null;
 
 export function handleGridMouseDown(e) {
+  // right-click inside the selected block: the click focuses that field, but the
+  // block must stay selected for the table menu
+  if (e.button === 2) {
+    const g = gridCellOf(e.target) || (e.target.closest?.("td") ? { td: e.target.closest("td"), table: e.target.closest("table") } : null);
+    if (g && sel && sel.table === g.table && isBlock()) {
+      const p = positionOf(g.td);
+      const { r1, r2, x1, x2 } = rectOf(sel);
+      if (p.r >= r1 && p.r <= r2 && p.x >= x1 && p.x <= x2) keepSelection = true;
+    }
+    return;
+  }
   if (e.button !== 0) return;
   const grid = gridCellOf(e.target);
   if (!grid) {
@@ -476,7 +587,14 @@ export function handleGridMouseUp() {
 }
 
 export function handleGridFocusIn(e) {
+  // the table menu takes the focus while it is open: the block stays selected
+  if (e.target.closest?.(".erp-grid-menu")) return;
   const grid = gridCellOf(e.target);
+  if (grid && keepSelection) {
+    keepSelection = false;
+    return;
+  }
+  keepSelection = false;
   if (!grid) {
     setActiveCell(null);
     setMultiCell(null);
@@ -543,6 +661,8 @@ export function handleGridCopy(e) {
   e.clipboardData.setData("text/plain", text);
   lastCopied = text;
   markCopied();
+  const st = selectionStats();
+  if (st) notice(`Copied ${plural(st.lines, "line")} × ${plural(st.columns, "column")} · paste here or in Excel`);
 }
 
 /** The cursor left the table (focusout to nowhere / another area). */
@@ -567,7 +687,10 @@ export function handleGridCut(e) {
       if (usableFieldOf(td)) writes.push({ ...positionOf(td), text: "" });
     }),
   );
-  writeCells(table, writes).then((ch) => remember(table, ch));
+  writeCells(table, writes).then((ch) => {
+    remember(table, ch);
+    notice(`Cut ${plural(ch.length, "cell")} · Ctrl+V to paste · Ctrl+Z to undo`);
+  });
 }
 
 const parseTSV = (text) => {
@@ -592,7 +715,10 @@ export function handleGridPaste(e) {
         if (usableFieldOf(td)) writes.push({ ...positionOf(td), text: data[0][0] });
       }),
     );
-    writeCells(grid.table, writes).then((ch) => remember(grid.table, ch));
+    writeCells(grid.table, writes).then((ch) => {
+      remember(grid.table, ch);
+      notice(`Pasted into ${plural(ch.length, "cell")} · Ctrl+Z to undo`);
+    });
     return;
   }
   if (!multi) return; // single value: the field pastes it itself (its own rules apply)
@@ -619,6 +745,7 @@ async function pasteBlock(table, start, data, sameLayout) {
   const rowsList = () => bodyRows(table);
   const dataList = () => dataRows(table);
   const changes = [];
+  let added = 0, pasted = 0, stopped = false;
   for (let i = 0; i < data.length; i++) {
     // need another line? press Add Row and wait for it
     let r = startRow + i;
@@ -626,21 +753,243 @@ async function pasteBlock(table, start, data, sameLayout) {
     const lastData = rowsList().indexOf(dataList()[dataList().length - 1]);
     if (r > lastData) {
       const add = addRowButtonFor(table);
-      if (!add || add.disabled) break;
+      if (!add || add.disabled) { stopped = true; break; }
       const before = dataList().length;
       add.click();
       const ok = await waitFor(() => dataList().length > before);
-      if (!ok) break;
+      if (!ok) { stopped = true; break; }
+      added++;
       r = rowsList().indexOf(dataList()[dataList().length - 1]);
     }
     if (r < firstData) continue;
     const writes = data[i].slice(0, cols.length).map((text, j) => ({ r, x: cols[j], text: text.trim() }));
     changes.push(...(await writeCells(table, writes)));
+    pasted++;
     await nextFrame();
   }
   remember(table, changes);
+  const width = Math.max(...data.map((d) => d.length));
+  const parts = [`Pasted ${plural(pasted, "line")} × ${plural(Math.min(width, cols.length), "column")}`];
+  if (added) parts.push(`${plural(added, "new line")} added`);
+  if (stopped) parts.push(`${plural(data.length - pasted, "line")} not pasted (this table cannot add more lines)`);
+  if (width > cols.length) parts.push(`${plural(width - cols.length, "column")} left out (no more editable columns)`);
+  parts.push("Ctrl+Z to undo");
+  notice(parts.join(" · "), stopped ? "warn" : "info");
   const s = { r: startRow, x: startX };
   sel = { table, anchor: s, focus: { r: startRow + data.length - 1, x: cols[Math.min(data[0].length, cols.length) - 1] ?? startX } };
   paint();
 }
 
+
+// ── whole-line actions (keys above and the table menu) ─────────────────────
+
+function selectAllLines(table) {
+  const rows = bodyRows(table);
+  const data = dataRows(table);
+  if (!data.length) return;
+  sel = {
+    table,
+    row: true,
+    anchor: { r: rows.indexOf(data[0]), x: 0 },
+    focus: { r: rows.indexOf(data[data.length - 1]), x: lastColumn(table) },
+  };
+  paint();
+}
+
+function selectLine(table, r) {
+  sel = { table, row: true, anchor: { r, x: 0 }, focus: { r, x: lastColumn(table) } };
+  paint();
+}
+
+async function duplicateLine(table, r) {
+  const tr = bodyRows(table)[r];
+  if (!tr || !dataRows(table).includes(tr)) return;
+  const values = rowCells(tr)
+    .filter((c) => usableFieldOf(c.td))
+    .map((c) => ({ x: c.x, text: readCellText(c.td) }));
+  const add = addRowButtonFor(table);
+  if (!add || add.disabled) {
+    notice("This table cannot add lines here", "warn");
+    return;
+  }
+  const before = dataRows(table).length;
+  add.click();
+  if (!(await waitFor(() => dataRows(table).length > before))) return;
+  const data = dataRows(table);
+  const nr = bodyRows(table).indexOf(data[data.length - 1]);
+  const ch = await writeCells(table, values.map((v) => ({ r: nr, x: v.x, text: v.text })));
+  remember(table, ch);
+  const from = dataRows(table).indexOf(tr) + 1;
+  notice(`Line ${from} copied to new line ${data.length} · Ctrl+Z to undo the values`);
+  const f = rowCells(bodyRows(table)[nr]).map((c) => usableFieldOf(c.td)).find(Boolean);
+  if (f) focusField(f);
+}
+
+function removeLine(table, r) {
+  const tr = bodyRows(table)[r];
+  const btn = tr && rowDeleteButton(tr);
+  if (!btn || btn.disabled) {
+    notice("This line cannot be removed", "warn");
+    return;
+  }
+  btn.click();
+}
+
+function openMenuAt(td) {
+  const b = td.getBoundingClientRect();
+  document.dispatchEvent(new CustomEvent("erp:grid-menu", { detail: { x: b.left + 12, y: b.bottom - 2 } }));
+}
+
+function headerTexts(table, x1, x2) {
+  const head = table.tHead?.rows[0];
+  if (!head) return null;
+  return rowCells(head)
+    .filter((c) => c.x + c.span - 1 >= x1 && c.x <= x2)
+    .map((c) => (c.td.innerText || "").replace(/\s+/g, " ").trim());
+}
+
+const usableWrites = (value) => {
+  const writes = [];
+  blockCells().forEach((row) =>
+    row.forEach((td) => {
+      if (usableFieldOf(td)) writes.push({ ...positionOf(td), text: value });
+    }),
+  );
+  return writes;
+};
+
+/**
+ * Actions for the table menu (components/shortcuts/GridTools.jsx). They work on
+ * the current selection: a block, a line, or the cell you are in.
+ */
+export const gridActions = {
+  /** Put the focus back where it was before the menu opened, keeping the block. */
+  restoreFocus(el) {
+    if (!el || !el.isConnected) return;
+    keepSelection = !!gridCellOf(el);
+    el.focus({ preventScroll: true });
+  },
+  /** Right-click: keep the block when you clicked inside it, else select that cell / line. */
+  prepare(td) {
+    keepSelection = false; // the right-click's own focus has landed by now
+    const table = td.closest("table");
+    const pos = positionOf(td);
+    if (pos.r < 0) return false;
+    if (sel && sel.table === table && isBlock()) {
+      const { r1, r2, x1, x2 } = rectOf(sel);
+      if (pos.r >= r1 && pos.r <= r2 && pos.x >= x1 && pos.x <= x2) return true;
+    }
+    const f = usableFieldOf(td);
+    if (f) {
+      focusField(f);
+      selectSingle(table, pos);
+      return true;
+    }
+    if (dataRows(table).includes(td.parentElement)) {
+      if (!table.hasAttribute("tabindex")) table.setAttribute("tabindex", "-1");
+      table.focus({ preventScroll: true });
+      selectLine(table, pos.r);
+      return true;
+    }
+    return false;
+  },
+  state() {
+    if (!sel || !sel.table.isConnected) return null;
+    const table = sel.table;
+    const line = bodyRows(table)[sel.focus.r];
+    const add = addRowButtonFor(table);
+    const del = line && rowDeleteButton(line);
+    return {
+      block: isBlock(),
+      onLine: !!line && dataRows(table).includes(line),
+      canAdd: !!add && !add.disabled,
+      canRemove: !!del && !del.disabled,
+      editable: tableFields(table).some((f) => !f.disabled && !f.readOnly),
+      canUndo: canUndo(),
+      canRedo: canRedo(),
+    };
+  },
+  async copy(withHeaders = false) {
+    if (!sel) return;
+    let text = blockTSV();
+    if (withHeaders) {
+      const { x1, x2 } = rectOf(sel);
+      const h = headerTexts(sel.table, x1, x2);
+      if (h) text = h.join("\t") + "\n" + text;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      notice("The browser did not allow copying — use Ctrl+C", "warn");
+      return false;
+    }
+    lastCopied = withHeaders ? null : text;
+    if (isBlock()) markCopied();
+    const st = selectionStats();
+    notice(
+      `Copied ${st ? `${plural(st.lines, "line")} × ${plural(st.columns, "column")}` : "the cell"}${withHeaders ? " with headings" : ""} · paste here or in Excel`,
+    );
+    return true;
+  },
+  async cut() {
+    if (!sel) return;
+    if (!(await gridActions.copy())) return;
+    const table = sel.table;
+    const ch = await writeCells(table, usableWrites(""));
+    remember(table, ch);
+    notice(`Cut ${plural(ch.length, "cell")} · Ctrl+V to paste · Ctrl+Z to undo`);
+  },
+  async paste() {
+    if (!sel) return;
+    let text;
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      notice("The browser did not allow reading the clipboard — use Ctrl+V", "warn");
+      return;
+    }
+    const table = sel.table;
+    const data = parseTSV(text);
+    const multi = data.length > 1 || data[0].length > 1;
+    if (!multi) {
+      const writes = isBlock() ? usableWrites(data[0][0]) : [{ ...sel.focus, text: data[0][0] }];
+      const ch = await writeCells(table, writes);
+      remember(table, ch);
+      notice(`Pasted into ${plural(ch.length, "cell")} · Ctrl+Z to undo`);
+      return;
+    }
+    await pasteBlock(table, sel.focus, data, text === lastCopied);
+  },
+  fillDown() {
+    if (sel) fillDown(sel.table);
+  },
+  async clear() {
+    if (!sel) return;
+    const table = sel.table;
+    const ch = await writeCells(table, usableWrites(""));
+    remember(table, ch);
+    notice(`Cleared ${plural(ch.length, "cell")}${ch.length ? " · Ctrl+Z to undo" : ""}`);
+  },
+  addLine() {
+    const add = sel && addRowButtonFor(sel.table);
+    if (add && !add.disabled) add.click();
+  },
+  duplicateLine() {
+    if (sel) duplicateLine(sel.table, sel.focus.r);
+  },
+  removeLine() {
+    if (sel) removeLine(sel.table, sel.focus.r);
+  },
+  selectLine() {
+    if (sel) selectLine(sel.table, sel.focus.r);
+  },
+  selectAll() {
+    if (sel) selectAllLines(sel.table);
+  },
+  undo() {
+    historyUndo();
+  },
+  redo() {
+    historyRedo();
+  },
+};

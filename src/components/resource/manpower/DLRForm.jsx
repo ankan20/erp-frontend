@@ -405,6 +405,7 @@ export default function DLRForm({
         <button
           type="button"
           onClick={() => setSidebarOpen((v) => !v)}
+            data-shortcut="panel"
           className="flex items-center gap-1 text-[12px] px-3 h-[28px] rounded border bg-sky-50 border-sky-300 text-sky-700 hover:bg-sky-100"
         >
           {sidebarOpen ? <PanelLeftClose className="w-3.5 h-3.5" /> : <PanelLeftOpen className="w-3.5 h-3.5" />}
@@ -412,11 +413,11 @@ export default function DLRForm({
         </button>
       </div>
 
-      <div className="flex flex-col xl:flex-row items-start gap-0">
+      <div className="erp-split-row-xl flex flex-col items-start gap-0">
 
         {/* ── LEFT PANEL ─────────────────────────────────────────────────── */}
         {sidebarOpen && (
-          <div className="flex flex-col gap-y-4 w-full xl:w-[410px] shrink-0 xl:overflow-y-auto xl:max-h-[calc(100vh-110px)] pb-4 xl:pb-0 border-b xl:border-b-0 border-gray-200 pr-1">
+          <div className="flex flex-col gap-y-4 w-full erp-split-panel-xl shrink-0 erp-split-scroll-xl pb-4 xl:pb-0 border-b xl:border-b-0 border-gray-200 pr-1">
 
             <div className="erp-panel flex flex-col gap-1">
               <span className="erp-panel-title">DLR Details:</span>
@@ -536,12 +537,13 @@ export default function DLRForm({
         )}
 
         {/* ── DIVIDER + COLLAPSE BUTTON (xl only) ────────────────────────── */}
-        <div className="hidden xl:flex flex-col items-center self-stretch mx-1">
+        <div className="erp-split-divider-xl flex-col items-center self-stretch mx-1">
           <div className="flex-1 w-px bg-sky-300" />
           <button
             type="button"
             onClick={() => setSidebarOpen((v) => !v)}
-            title={sidebarOpen ? "Collapse details panel" : "Expand details panel"}
+            data-shortcut="panel"
+            title={sidebarOpen ? "Collapse details panel (Alt+P)" : "Expand details panel (Alt+P)"}
             className={`flex items-center justify-center w-5 h-10 rounded border transition shrink-0 my-1 ${
               sidebarOpen
                 ? "bg-sky-100 border-sky-300 hover:bg-sky-200 text-sky-600"

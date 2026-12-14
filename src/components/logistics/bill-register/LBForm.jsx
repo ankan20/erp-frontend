@@ -374,9 +374,9 @@ export default function LBForm({
 
   return (
     <div className="p-3 bg-[#F3EEE4]/40 min-h-full">
-      <div className="flex flex-col lg:flex-row gap-3 items-start">
+      <div className="erp-split-row flex flex-col gap-3 items-start">
         {sidebarOpen && (
-          <div className="w-full lg:w-[400px] lg:shrink-0 flex flex-col gap-3">
+          <div className="w-full erp-split-panel flex flex-col gap-3" style={{ "--erp-panel-w": "400px" }}>
             <LBBasicSection
               form={form}
               disabled={disabled}
@@ -391,11 +391,12 @@ export default function LBForm({
           </div>
         )}
 
-        <div className="hidden lg:flex flex-col items-center self-stretch">
+        <div className="erp-split-divider flex-col items-center self-stretch">
           <div className="flex-1 w-px bg-sky-300" />
           <button
             type="button"
             onClick={() => setSidebarOpen((v) => !v)}
+            data-shortcut="panel"
             className={`flex items-center justify-center w-5 h-10 rounded border transition my-1 ${
               sidebarOpen ? "bg-sky-100 border-sky-300 text-sky-700" : "bg-[#144664] border-[#144664] text-white"
             }`}

@@ -179,7 +179,7 @@ export default function OrderBasicSection({
     "Party Name";
 
   return (
-    <div className="flex flex-col gap-y-4 w-full xl:w-[410px] shrink-0 xl:overflow-y-auto xl:max-h-[calc(100vh-110px)] pr-1 overflow-x-hidden">
+    <div className="flex flex-col gap-y-4 w-full erp-split-panel-xl shrink-0 erp-split-scroll-xl pr-1 overflow-x-hidden">
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-1 gap-4">
 
         {/* ── WITH / WITHOUT INDENT TOGGLE */}

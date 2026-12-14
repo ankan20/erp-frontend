@@ -1,5 +1,6 @@
 "use client";
 
+import FormWithDocuments, { DocumentsPanel } from "@/components/common/erp-form/FormWithDocuments";
 import { useState, useEffect } from "react";
 import { Controller } from "react-hook-form";
 import { Input } from "@/components/ui/input";
@@ -24,7 +25,7 @@ import {
   INDIAN_STATES,
   getStateCodeByName,
 } from "@/config/indianStates.config";
-import { activeLabelClass, getInputClass, labelClass } from "@/lib/formStyles";
+import { getInputClass, labelClass } from "@/lib/formStyles";
 
 // ---------------- SCHEMA ----------------
 
@@ -267,11 +268,54 @@ export default function CompanyDetailsPage() {
   return (
     <>
       <HeaderWrapper header={<PageHeader actions={actions} />}>
-        <div className="p-4 space-y-2">
+        <FormWithDocuments
+          documents={
+            <DocumentsPanel note="PDF, up to 5 MB each.">
+              <div className="erp-doc-block">
+            <FileUploadInline
+              label="PAN"
+              onChange={(file) => setPanFile(file)}
+              existingUrl={panUrl}
+              onClearExisting={() => setPanUrl("")}
+              disabled={!isEditing || isSubmitting}
+              resetKey={panResetKey}
+              accept={ACCEPT_PDF}
+              allowedTypes={TYPES_PDF}
+              maxSize={5 * 1024 * 1024}
+            />
+              </div>
+              <div className="erp-doc-block">
+            <FileUploadInline
+              label="GSTN"
+              onChange={(file) => setGstFile(file)}
+              existingUrl={gstUrl}
+              onClearExisting={() => setGstUrl("")}
+              disabled={!isEditing || isSubmitting}
+              resetKey={gstResetKey}
+              accept={ACCEPT_PDF}
+              allowedTypes={TYPES_PDF}
+              maxSize={5 * 1024 * 1024}
+            />
+              </div>
+            </DocumentsPanel>
+          }
+          actions={<>
+            <SaveButton
+              onClick={() => handleSubmit(onSubmit)()}
+              loading={isSubmitting}
+              disabled={!isEditing || isSubmitting}
+            />
+
+            <EditButton onClick={handleEdit} disabled={isSubmitting}>
+              {isEditing ? "Cancel" : "Edit"}
+            </EditButton>
+          </>}
+        >
           {/* COMPANY NAME */}
-          <div>
+          <div className="erp-panel space-y-1">
+            <span className="erp-panel-title">Company</span>
             <div className="md:flex md:items-center">
-              <div className={activeLabelClass}>Company Name</div>
+              <div className={labelClass}>Company Name</div>
 
               <Input
                 {...register("companyName")}
@@ -282,7 +326,8 @@ export default function CompanyDetailsPage() {
             {/* <p className={errorText}>{errors.companyName?.message}</p> */}
           </div>
 
-          <div className="mt-5">
+          <div className="erp-panel space-y-1">
+            <span className="erp-panel-title">Address</span>
             {/* REGISTERED ADDRESS */}
             <div>
               <div className="md:flex md:items-center">
@@ -310,57 +355,36 @@ export default function CompanyDetailsPage() {
             </div>
           </div>
 
-          <div className="mt-5">
+          <div className="erp-panel space-y-1">
+            <span className="erp-panel-title">Tax Registration</span>
             <div>
               {/* PAN */}
               <div>
-                <div className="md:flex md:items-center gap-8 lg:gap-28 xl:gap-56 flex-wrap">
+                <div>
                   <div className="md:flex md:items-center">
                     <div className={labelClass}>PAN</div>
                     <Input
                       {...register("pan")}
                       onChange={(e) => setValue("pan", e.target.value.toUpperCase())}
                       disabled={!isEditing || isSubmitting}
-                      className={`${getInputClass(errors.pan, !isEditing || isSubmitting)} w-65 -ml-px`}
+                      className={`${getInputClass(errors.pan, !isEditing || isSubmitting)} flex-1 -ml-px`}
                     />
                   </div>
-                  <FileUploadInline
-                    label="Attached PAN"
-                    onChange={(file) => setPanFile(file)}
-                    existingUrl={panUrl}
-                    onClearExisting={() => setPanUrl("")}
-                    disabled={!isEditing || isSubmitting}
-                    resetKey={panResetKey}
-                    accept={ACCEPT_PDF}
-                    allowedTypes={TYPES_PDF}
-                    maxSize={5 * 1024 * 1024}
-                  />
                 </div>
               </div>
 
               {/* GSTN */}
               <div>
-                <div className="md:flex md:items-center gap-8 lg:gap-28 xl:gap-56 flex-wrap">
+                <div>
                   <div className="md:flex md:items-center">
                     <div className={labelClass}>GSTN</div>
                     <Input
                       {...register("gstn")}
                       onChange={(e) => setValue("gstn", e.target.value.toUpperCase())}
                       disabled={!isEditing || isSubmitting}
-                      className={`${getInputClass(errors.gstn, !isEditing || isSubmitting)} w-65 -ml-px`}
+                      className={`${getInputClass(errors.gstn, !isEditing || isSubmitting)} flex-1 -ml-px`}
                     />
                   </div>
-                  <FileUploadInline
-                    label="Attached GSTN"
-                    onChange={(file) => setGstFile(file)}
-                    existingUrl={gstUrl}
-                    onClearExisting={() => setGstUrl("")}
-                    disabled={!isEditing || isSubmitting}
-                    resetKey={gstResetKey}
-                    accept={ACCEPT_PDF}
-                    allowedTypes={TYPES_PDF}
-                    maxSize={5 * 1024 * 1024}
-                  />
                 </div>
               </div>
             </div>
@@ -382,7 +406,7 @@ export default function CompanyDetailsPage() {
                     }}
                     className={`
                           ${getInputClass(errors.state, !isEditing || isSubmitting)}
-                          w-65 -ml-px
+                          flex-1 min-w-0 -ml-px
                           disabled:opacity-100
                           disabled:text-black
                           disabled:cursor-default
@@ -430,7 +454,7 @@ export default function CompanyDetailsPage() {
                     disabled={!isEditing || isSubmitting}
                     className={`
         ${getInputClass(errors.gstnType, !isEditing || isSubmitting)}
-        w-65 -ml-px
+        flex-1 min-w-0 -ml-px
         disabled:opacity-100
         disabled:text-black
         disabled:cursor-default
@@ -448,14 +472,15 @@ export default function CompanyDetailsPage() {
           </div>
 
           {/* CONTACT */}
-          <div className=" pt-3">
+          <div className="erp-panel space-y-1">
+            <span className="erp-panel-title">Contact</span>
             <div>
               <div className="md:flex md:items-center">
                 <div className={labelClass}>Contact Person</div>
                 <Input
                   {...register("contactPerson")}
                   disabled={!isEditing || isSubmitting}
-                  className={`${getInputClass(errors.contactPerson, !isEditing || isSubmitting)} w-65 -ml-px`}
+                  className={`${getInputClass(errors.contactPerson, !isEditing || isSubmitting)} flex-1 min-w-0 -ml-px`}
                 />
               </div>
               {/* <p className={errorText}>{errors.contactPerson?.message}</p> */}
@@ -473,7 +498,7 @@ export default function CompanyDetailsPage() {
                       disabled={!isEditing || isSubmitting}
                       hasError={!!errors.contactNumber}
                       outputFormat="e164"
-                      className="w-65 -ml-px"
+                      className="flex-1 min-w-0 -ml-px"
                     />
                   )}
                 />
@@ -492,7 +517,7 @@ export default function CompanyDetailsPage() {
                       disabled={!isEditing || isSubmitting}
                       hasError={!!errors.whatsappNumber}
                       outputFormat="e164"
-                      className="w-65 -ml-px"
+                      className="flex-1 min-w-0 -ml-px"
                     />
                   )}
                 />
@@ -505,26 +530,14 @@ export default function CompanyDetailsPage() {
                 <Input
                   {...register("email")}
                   disabled={!isEditing || isSubmitting}
-                  className={`${getInputClass(errors.email, !isEditing || isSubmitting)} w-65 -ml-px`}
+                  className={`${getInputClass(errors.email, !isEditing || isSubmitting)} flex-1 min-w-0 -ml-px`}
                 />
               </div>
               {/* <p className={errorText}>{errors.email?.message}</p> */}
             </div>
           </div>
 
-          {/* ACTION */}
-          <div className="flex justify-end gap-3  mt-5">
-            <SaveButton
-              onClick={() => handleSubmit(onSubmit)()}
-              loading={isSubmitting}
-              disabled={!isEditing || isSubmitting}
-            />
-
-            <EditButton onClick={handleEdit} disabled={isSubmitting}>
-              {isEditing ? "Cancel" : "Edit"}
-            </EditButton>
-          </div>
-        </div>
+        </FormWithDocuments>
       </HeaderWrapper>
     </>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
+import SaveButton from "@/components/common/SaveButton";
 import {
     Dialog,
     DialogContent,
@@ -19,48 +20,46 @@ export default function AddLocationDetailsModal({
                                                 }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-xl rounded-2xl p-8">
+            <DialogContent className="erp-dialog erp-dialog-md">
                 <DialogHeader>
-                    <DialogTitle className="text-2xl font-bold">
+                    <DialogTitle>
                         {isEdit ? "Edit Location Details" : "Add Location Details"}
                     </DialogTitle>
                 </DialogHeader>
 
-                <div className="space-y-6 mt-4">
-                    <h3><b>Add Store Location</b></h3>
-                    <Input
-                        placeholder="Store Location"
-                        value={newLocation.storeLocation}
-                        onChange={(e) =>
-                            setNewLocation((prev) => ({
-                                ...prev,
-                                storeLocation: e.target.value,
-                            }))
-                        }
-                        className="h-12"
-                    />
+                <div className="erp-dialog-form space-y-1.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+                        <div className="erp-label px-1 py-1 text-[13px] text-[#1c3a5e] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0">Store Location</div>
+                        <Input
+                            placeholder="Store Location"
+                            value={newLocation.storeLocation}
+                            onChange={(e) =>
+                                setNewLocation((prev) => ({
+                                    ...prev,
+                                    storeLocation: e.target.value,
+                                }))
+                            }
+                            className="h-[30px] flex-1 min-w-0 text-[13px]"
+                        />
+                    </div>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+                        <div className="erp-label px-1 py-1 text-[13px] text-[#1c3a5e] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0">Use Location</div>
+                        <Input
+                            placeholder="User Location"
+                            value={newLocation.useLocation}
+                            onChange={(e) =>
+                                setNewLocation((prev) => ({
+                                    ...prev,
+                                    useLocation: e.target.value,
+                                }))
+                            }
+                            className="h-[30px] flex-1 min-w-0 text-[13px]"
+                        />
+                    </div>
 
-                    <h3><b>Add User Location</b></h3>
-                    <Input
-                        placeholder="User Location"
-                        value={newLocation.useLocation}
-                        onChange={(e) =>
-                            setNewLocation((prev) => ({
-                                ...prev,
-                                useLocation: e.target.value,
-                            }))
-                        }
-                        className="h-12"
-                    />
-
-                    <button
-                        type="button"
-                        disabled={loading}
-                        onClick={onSave}
-                        className="bg-[#f7b183] hover:bg-[#f59b5f] border border-orange-500 text-black font-semibold px-16 py-3 rounded-md disabled:opacity-60"
-                    >
-                        {loading ? "Saving..." : "Save"}
-                    </button>
+                    <div className="flex erp-dialog-actions">
+                        <SaveButton onClick={onSave} loading={loading} disabled={loading} />
+                    </div>
                 </div>
             </DialogContent>
         </Dialog>

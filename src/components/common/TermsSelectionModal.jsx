@@ -494,7 +494,7 @@ export default function TermsSelectionModal({
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose?.(); }}>
-      <DialogContent className="min-w-[95vw] lg:min-w-[1100px] max-h-[90vh] p-0 gap-0 flex flex-col overflow-hidden">
+      <DialogContent className="max-w-[min(1240px,calc(100%-1rem))] max-h-[90vh] p-0 gap-0 flex flex-col overflow-hidden">
 
         <DialogHeader className="px-5 py-3 border-b bg-slate-50 shrink-0">
           <DialogTitle className="text-[15px] font-semibold">
@@ -503,10 +503,11 @@ export default function TermsSelectionModal({
           </DialogTitle>
         </DialogHeader>
 
-        <div className="flex flex-1 overflow-hidden">
+        {/* panes side by side from md; stacked (list on top) on phones */}
+        <div className="flex flex-col md:flex-row flex-1 min-h-0 overflow-hidden">
 
           {/* ── LEFT ── */}
-          <div className={`flex flex-col border-r overflow-hidden transition-all duration-200 ${leftCollapsed ? "w-0 min-w-0" : "flex-1"}`}>
+          <div className={`flex flex-col md:border-r overflow-hidden transition-all duration-200 ${leftCollapsed ? "hidden md:flex md:w-0 md:min-w-0" : "flex-1 min-h-0 min-w-0"}`}>
             {/* Search */}
             <div className="px-4 pt-3 pb-2 shrink-0 border-b border-gray-200">
               <div className="relative max-w-[280px]">
@@ -607,7 +608,7 @@ export default function TermsSelectionModal({
           </div>
 
           {/* ── RIGHT ── */}
-          <div className={`shrink-0 flex flex-col overflow-hidden transition-all duration-200 ${leftCollapsed ? "flex-1" : "w-[480px]"}`}>
+          <div className={`flex flex-col overflow-hidden transition-all duration-200 border-t md:border-t-0 ${leftCollapsed ? "flex-1 min-h-0" : "shrink-0 max-h-[40%] md:max-h-none w-full md:w-[min(480px,45%)]"}`}>
             <div className="px-3 py-2 border-b bg-gray-50 shrink-0 flex items-center gap-2">
               <button type="button" onClick={() => setLeftCollapsed((v) => !v)}
                 title={leftCollapsed ? "Show selection panel" : "Hide selection panel"}

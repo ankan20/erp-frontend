@@ -692,16 +692,17 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
       <button
         type="button"
         onClick={() => setSidebarOpen((o) => !o)}
-        title={sidebarOpen ? "Hide left panel" : "Show left panel"}
-        className="mb-2 hidden lg:inline-flex p-1 rounded hover:bg-gray-100 text-gray-500 transition"
+        title={sidebarOpen ? "Hide left panel (Alt+P)" : "Show left panel (Alt+P)"}
+        className="mb-2 erp-split-toggle p-1 rounded hover:bg-gray-100 text-gray-500 transition"
+        data-shortcut="panel"
       >
         {sidebarOpen ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
       </button>
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+      <div className="erp-split-row flex flex-col gap-3">
 
         {/* ── LEFT PANEL ──────────────────────────────────────────────────────── */}
-        <div className={`w-full lg:w-[385px] lg:shrink-0 space-y-2 ${!sidebarOpen ? "lg:hidden" : ""}`}>
+        <div className={`w-full erp-split-panel space-y-2 ${!sidebarOpen ? "erp-split-closed" : ""}`} style={{ "--erp-panel-w": "385px" }}>
           <PMSection title="Certified Bill Details:">
 
             <PMFormRow label="Order No" required labelWidth="sm:w-[140px] sm:min-w-[140px]">
@@ -890,7 +891,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
         </div>
 
         {/* ── RIGHT PANEL: TWO TABS ───────────────────────────────────────────── */}
-        <div className="w-full lg:flex-1 min-w-0">
+        <div className="w-full erp-split-main min-w-0">
 
           {false && (
           <div className="border border-[#b5b5b5]">

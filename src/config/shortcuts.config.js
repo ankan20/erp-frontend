@@ -220,12 +220,13 @@ export const SHORTCUTS = [
 
   {
     id: "panel",
-    group: "form",
+    group: "global",
     keys: ["Alt+P"],
     target: ["panel"],
     label: "Hide / show the left panel",
-    description: "Hides the details panel on the left to give the item table the full width; press again to bring it back. Remembered per form.",
-    example: "Indent with many columns: Alt+P → table uses the whole screen.",
+    description:
+      "On every page with a details panel beside a table (Indent, Order, GRN, GIN, SRN, BRR, Sale Order, Bills, Vouchers, Notes, Challans…): hides the panel so the table gets the full width; press again to bring it back. Also the small panel button (hover shows Alt+P). When the page is narrow (phone, split view, menu open on a small screen) the panel sits above the table instead and this key has nothing to hide.",
+    example: "Order with many columns: Alt+P → the table uses the whole width; Alt+P again → panel back.",
   },
   {
     id: "suggest",
@@ -517,6 +518,52 @@ export const SHORTCUTS = [
     label: "Cell to the left / right",
     description: "Moves when the cursor is at the start / end of the text (or the whole value is selected); otherwise it moves inside the text.",
     example: "Just arrived in Qty (value selected) → → goes to Rate.",
+  },
+  {
+    id: "gridPage",
+    group: "grid",
+    keys: ["PageUp", "PageDown"],
+    display: true,
+    label: "10 lines up / down",
+    description: "Same column, ten lines at a time (long Bills, BOQs).",
+    example: "In Qty of line 2, PageDown → Qty of line 12.",
+  },
+  {
+    id: "gridMenu",
+    group: "grid",
+    keys: ["Shift+F10"],
+    display: true,
+    label: "Table menu",
+    description:
+      "Cut, Copy, Copy with headings, Paste, Fill down, Clear, Add / Duplicate / Remove line, Select line, Select all, Undo, Redo — with ↑ ↓ and Enter. Right-click opens the same menu; Shift + right-click opens the browser's own menu.",
+    example: "Select Qty of lines 1–3, Shift+F10, ↓ to Fill down, Enter.",
+  },
+  {
+    id: "gridDuplicate",
+    group: "grid",
+    keys: ["Alt+Shift+D"],
+    display: true,
+    label: "Duplicate the line",
+    description: "Copies every value of the line into a new line at the end; the cursor goes to the new line. Ctrl+Z undoes the values.",
+    example: "Same item for two locations: Alt+Shift+D, then change Use To.",
+  },
+  {
+    id: "gridSelectAll",
+    group: "grid-block",
+    keys: ["Ctrl+A"],
+    display: true,
+    label: "Select the whole table (press twice)",
+    description: "First press selects the text of the cell; the second press selects all lines — then Ctrl+C copies the whole table for Excel.",
+  },
+  {
+    id: "gridStatus",
+    group: "grid-block",
+    keys: ["Shift+↓"],
+    display: true,
+    label: "Totals of the selection",
+    description:
+      "Selecting two or more cells shows a status bar at the bottom: lines × columns, and Sum / Avg / Min / Max of the numbers (item codes such as 001 are not counted).",
+    example: "Shift+↓ over Qty of 3 lines → Sum 39.75 · Avg 13.25 · Min 7.50 · Max 20.25.",
   },
   {
     id: "gridEdges",

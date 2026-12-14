@@ -353,7 +353,7 @@ export default function ExpandableTextField({
       >
         <DialogContent
           className="
-            sm:max-w-[650px]
+            sm:max-w-[min(960px,calc(100%-2rem))]
           "
           onOpenAutoFocus={(e) => {
             // cursor at the end of the text, ready to continue typing

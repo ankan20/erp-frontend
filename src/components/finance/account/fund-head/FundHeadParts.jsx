@@ -267,7 +267,7 @@ export function AdjustDialog({ head, projectCode, onClose, onSaved }) {
   if (!head) return null;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="w-[95vw] max-w-[460px] sm:max-w-[460px]">
+      <DialogContent className="w-[95vw] max-w-[640px] sm:max-w-[640px]">
         <DialogHeader><DialogTitle className="flex items-center gap-2 text-[15px]"><Scale className="h-4 w-4 text-indigo-500" />Adjust balance — {head.path}</DialogTitle></DialogHeader>
         <div className="grid grid-cols-3 gap-1 rounded-lg bg-gray-100 p-1 text-[12px]">
           {[["IN", "Add money"], ["OUT", "Reduce"], ["SET", "Set available to"]].map(([k, l]) => (
@@ -365,7 +365,7 @@ export function Adjustments({ bankId, projectCode, canEdit, refreshKey, onChange
       </div>
       {deleting && (
         <Dialog open onOpenChange={(o) => !o && setDeleting(null)}>
-          <DialogContent className="w-[95vw] max-w-[440px] sm:max-w-[440px]">
+          <DialogContent className="w-[95vw] max-w-[560px] sm:max-w-[560px]">
             <DialogHeader><DialogTitle className="flex items-center gap-2 text-[15px]"><Trash2 className="h-4 w-4 text-rose-500" />Delete {deleting.adjustmentNo}?</DialogTitle></DialogHeader>
             <p className="text-[13px] text-gray-700">
               <b className={deleting.direction === "IN" ? "text-emerald-600" : "text-rose-600"}>{deleting.direction === "IN" ? "+" : "−"}{rs(deleting.amount)}</b> on <b>{deleting.head}</b>.

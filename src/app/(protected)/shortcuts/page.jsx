@@ -17,6 +17,7 @@ import { getShortcutPages } from "@/lib/shortcuts";
 const SECTIONS = [
   ["start", "Start here"],
   ["entry", "Data entry (forms & tables)"],
+  ["tables", "Working with tables"],
   ["all", "All shortcuts"],
   ["codes", "Page codes"],
   ["search", "Search box"],
@@ -25,8 +26,63 @@ const SECTIONS = [
   ["notes", "Good to know"],
 ];
 
+// Everything an item table can do — what to press (Windows / Mac via <Kbd>) and the mouse way.
+// Mac: Kbd shows ⌘ for Ctrl and ⌥ for Alt automatically.
+const TABLE_TASKS = [
+  ["Moving", [
+    ["Next / previous cell", [["Enter"], ["Shift+Enter"]], "Tab / Shift+Tab also work", "At the end of a filled last line Enter adds a new line."],
+    ["Line above / below, same column", [["↑"], ["↓"]], "Click the cell", "Read-only cells and the total row are skipped."],
+    ["Cell left / right", [["←"], ["→"]], "Click the cell", "Moves when the cursor is at the start / end of the text."],
+    ["First / last line", [["Ctrl+↑"], ["Ctrl+↓"]], "Scroll and click", ""],
+    ["First / last cell of the table", [["Ctrl+Home"], ["Ctrl+End"]], "", "Mac laptops: fn + ← / → are Home / End."],
+    ["10 lines up / down", [["PageUp"], ["PageDown"]], "Scroll", "Mac laptops: fn + ↑ / ↓."],
+  ]],
+  ["Editing", [
+    ["Edit the cell (cursor to the end)", [["F2"]], "Double-click", "Mac: fn + F2 if the F-keys control brightness / sound."],
+    ["Put back the value the cell had", [["Esc"]], "", "Only while you are still in the cell."],
+    ["Pick from a list (item, unit, CC…)", [["F4"]], "Click the arrow", "Typing filters the list; Enter takes the highlighted one."],
+    ["Long text (notes, descriptions)", [["Alt+Z"]], "Click the expand icon", "Opens the full editor; Ctrl+Enter saves."],
+  ]],
+  ["Selecting", [
+    ["Select a block of cells", [["Shift+↓"], ["Shift+→"]], "Drag across cells, or Shift+click", "The status bar at the bottom shows Sum / Avg / Min / Max."],
+    ["Select a whole line", [], "Click its Sl No", "Shift+click another Sl No for several lines."],
+    ["Select the whole table", [["Ctrl+A"], ["Ctrl+A"]], "Menu → Select all lines", "First press selects the cell text, the second the table."],
+    ["Drop the selection", [["Esc"]], "Click any cell", ""],
+  ]],
+  ["Copy, paste, fill", [
+    ["Copy / cut the block", [["Ctrl+C"], ["Ctrl+X"]], "Right-click → Copy / Cut", "Pastes into Excel as rows and columns."],
+    ["Copy with column headings", [], "Right-click → Copy with headings", "For mail or a new Excel sheet."],
+    ["Paste from Excel or this table", [["Ctrl+V"]], "Right-click → Paste", "New lines are added as needed; amounts keep 2 decimals and quantities 3. The menu asks the browser for the clipboard the first time."],
+    ["One value into every selected cell", [["Ctrl+V"]], "", "Copy one value, select the block, paste."],
+    ["Fill down", [["Ctrl+D"]], "Right-click → Fill down", "Copies the top value of the block down (one cell: the value of the line above)."],
+    ["Clear the block", [["Delete"]], "Right-click → Clear cells", "Mac keyboards: fn + Delete, or Delete (⌫)."],
+  ]],
+  ["Lines", [
+    ["Add a line", [["Alt+I"]], "+ Add Row", ""],
+    ["Duplicate the line", [["Alt+Shift+D"]], "Right-click → Duplicate line", "Copies the line into a new line at the end."],
+    ["Remove the line", [["Alt+R"]], "Bin icon, or right-click → Remove line", ""],
+  ]],
+  ["Undo, menu, layout", [
+    ["Undo / redo", [["Ctrl+Z"], ["Ctrl+Y"]], "Right-click → Undo / Redo", "Redo also Ctrl+Shift+Z (⌘⇧Z on Mac). Paste, fill and clear are one step each."],
+    ["Table menu", [["Shift+F10"]], "Right-click a cell", "Mac: fn + Shift + F10, or Control+click. Shift + right-click opens the browser's own menu."],
+    ["Column width", [], "Drag the right edge of a heading", "Every column, the last one included."],
+    ["Long text in a cell", [], "Hover for the full text", "Alt+Z opens it in a window."],
+    ["Hide / show the left panel", [["Alt+P"]], "Panel button above the panel", "Gives the table the full width."],
+  ]],
+];
+
 // Worked examples: every step is one key press.
 const EXAMPLES = [
+  {
+    title: "Same quantities on many lines — copy, paste, fill",
+    steps: [
+      [["Shift+↓"], "In Qty of line 1, select down to the last line you need."],
+      [["Ctrl+D"], "Every selected Qty gets the value of line 1 (a notice confirms how many)."],
+      [["Ctrl+Z"], "Changed your mind? One undo puts all of them back."],
+      [["Ctrl+A"], "then", ["Ctrl+A"], "Select the whole table."],
+      [["Ctrl+C"], "Copied — paste into Excel with rows and columns intact."],
+    ],
+  },
   {
     title: "Create an Indent and submit it — without the mouse",
     steps: [
@@ -481,6 +537,48 @@ export default function ShortcutsGuidePage() {
                 </li>
                 <li>The number on each tab is how many documents you can see there.</li>
               </ul>
+            </div>
+          </Section>
+
+          {/* ── TABLES ─────────────────────────────────────────────────── */}
+          <Section id="tables" title="Working with tables">
+            <p className="mb-2 text-gray-700">
+              Every item table (Indent, Order, GRN, Bills, Vouchers, Notes…) works the same way, like Excel or Tally.
+              Keys are shown for your computer: on a Mac ⌘ is used for Ctrl and ⌥ for Alt. They are the same in Chrome, Edge,
+              Brave, Firefox and Safari; inside a table the app keeps the browser from using them (Ctrl+D does not bookmark the page).
+            </p>
+            <div className="grid gap-3 xl:grid-cols-2">
+              {TABLE_TASKS.map(([group, rows]) => (
+                <div key={group} className="overflow-hidden rounded-md border border-[#d8e1ea] bg-white">
+                  <div className="bg-[#3b6ea5] px-3 py-1.5 text-[13px] font-semibold text-white">{group}</div>
+                  <table className="w-full border-collapse text-[12.5px]" data-col-resize="off" data-grid="off">
+                    <thead>
+                      <tr className="bg-[#eef4f9] text-left text-[#1c3a5e]">
+                        <th className="w-[34%] px-3 py-1 font-semibold">To</th>
+                        <th className="w-[26%] px-3 py-1 font-semibold">Keys</th>
+                        <th className="px-3 py-1 font-semibold">Mouse / notes</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map(([task, keys, mouse, note]) => (
+                        <tr key={task} className="border-t border-[#e6edf3] align-top">
+                          <td className="px-3 py-1.5 text-[#1c2b3a]">{task}</td>
+                          <td className="px-3 py-1.5">
+                            <span className="inline-flex flex-wrap items-center gap-1">
+                              {keys.length ? keys.map((k, i) => <Kbd key={i} combo={k[0]} />) : <span className="text-gray-400">—</span>}
+                            </span>
+                          </td>
+                          <td className="px-3 py-1.5 text-gray-700">
+                            {mouse ? <span className="text-[#1c3a5e]">{mouse}</span> : null}
+                            {mouse && note ? <br /> : null}
+                            {note ? <span className="text-[11.5px] text-gray-500">{note}</span> : null}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
             </div>
           </Section>
 

@@ -132,7 +132,7 @@ const PMInput = forwardRef(function PMInput(
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogContent
             showCloseButton={false}
-            className="sm:max-w-[480px] p-0 gap-0 overflow-hidden"
+            className="sm:max-w-[720px] p-0 gap-0 overflow-hidden"
           >
             <DialogHeader className="flex flex-row items-center justify-between px-4 py-3 border-b bg-[#f5f9ff]">
               <DialogTitle className="text-[14px] font-semibold text-gray-800">

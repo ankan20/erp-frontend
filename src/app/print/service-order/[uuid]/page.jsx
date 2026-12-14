@@ -1,4 +1,5 @@
 "use client";
+import { amountToWordsIN } from "@/lib/amountToWords";
 import { DOCX_FONT } from "@/config/fonts.config";
 
 import { useEffect, useRef, useState } from "react";
@@ -18,23 +19,8 @@ function categoryLabel(data) {
   return "WORK ORDER";
 }
 
-function toWordsRupees(amount) {
-  const n = Math.round(Number(amount || 0));
-  if (!n) return "Zero Rupees Only";
-  const ones = ["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine",
-    "Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
-  const tens = ["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
-  function toWords(num) {
-    if (num === 0) return "";
-    if (num < 20) return ones[num] + " ";
-    if (num < 100) return tens[Math.floor(num/10)] + (num%10 ? " "+ones[num%10] : "") + " ";
-    if (num < 1000) return ones[Math.floor(num/100)] + " Hundred " + toWords(num%100);
-    if (num < 100000) return toWords(Math.floor(num/1000)) + "Thousand " + toWords(num%1000);
-    if (num < 10000000) return toWords(Math.floor(num/100000)) + "Lakh " + toWords(num%100000);
-    return toWords(Math.floor(num/10000000)) + "Crore " + toWords(num%10000000);
-  }
-  return "Rupees " + toWords(n).trim() + " Only";
-}
+// Amount in words, paise included (shared with every other screen / print)
+const toWordsRupees = (amount) => amountToWordsIN(amount);
 
 function fmtNum(n) {
   return Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

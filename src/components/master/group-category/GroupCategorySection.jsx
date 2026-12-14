@@ -1,5 +1,6 @@
 "use client";
 
+import { EdoxMark } from "@/components/common/EdoxLoader";
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -233,7 +234,7 @@ export default function GroupCategorySection({
           <tbody className="divide-y divide-gray-100">
             {loading ? (
               <tr>
-                <td colSpan={title === "Group" ? 6 : 4} className="text-center py-6 text-gray-400 text-xs">Loading…</td>
+                <td colSpan={title === "Group" ? 6 : 4} className="py-10"><div className="flex justify-center"><EdoxMark size={32} /></div></td>
               </tr>
             ) : data.length === 0 ? (
               <tr>
@@ -296,16 +297,16 @@ export default function GroupCategorySection({
 
       {/* MODAL */}
       <Dialog open={open} onOpenChange={(v) => !saving && setOpen(v)}>
-        <DialogContent className="w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="erp-dialog erp-dialog-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingItem ? "Edit" : "Add"} {title}</DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-3">
+          <div className="erp-dialog-form">
 
             {/* NAME */}
             <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 sm:items-center">
-              <div className="px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-full sm:w-[150px] shrink-0 text-sm">
+              <div className="erp-label px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-full sm:w-[150px] shrink-0 text-sm">
                 {title}
               </div>
 
@@ -315,13 +316,13 @@ export default function GroupCategorySection({
                   setForm((p) => ({ ...p, name: e.target.value }))
                 }
                 disabled={saving}
-                className={`${!form.name && "border-red-500"}`}
+                required
               />
             </div>
 
             {/* HEAD UNDER */}
             <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 sm:items-center">
-              <div className="px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-full sm:w-[150px] shrink-0 text-sm">
+              <div className="erp-label px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-full sm:w-[150px] shrink-0 text-sm">
                 Head Under
               </div>
 
@@ -331,7 +332,7 @@ export default function GroupCategorySection({
                   setForm((p) => ({ ...p, headUnder: e.target.value, plSection: "" }))
                 }
                 disabled={saving}
-                className={`border w-full p-2 text-sm min-w-0 ${!form.headUnder && "border-red-500"}`}
+                required className="w-full min-w-0"
               >
                 <option value="">Select</option>
                 {headOptions.map((h) => (
@@ -343,14 +344,14 @@ export default function GroupCategorySection({
             {/* P&L Section — Groups only */}
             {title === "Group" && form.headUnder === "Profit & Loss" && (
               <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 sm:items-center">
-                <div className="px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-full sm:w-[150px] shrink-0 text-sm">
+                <div className="erp-label px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-full sm:w-[150px] shrink-0 text-sm">
                   P&amp;L Section
                 </div>
                 <select
                   value={form.plSection}
                   onChange={(e) => setForm((p) => ({ ...p, plSection: e.target.value }))}
                   disabled={saving}
-                  className={`border w-full p-2 text-sm min-w-0 ${!form.plSection && "border-red-500"}`}
+                  required className="w-full min-w-0"
                 >
                   <option value="">Select section</option>
                   <option value="Income">Income</option>
@@ -362,7 +363,7 @@ export default function GroupCategorySection({
             {/* Budget Section — read-only, set by the system */}
             {title === "Group" && editingItem?.budgetSection && (
               <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 sm:items-start">
-                <div className="px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-full sm:w-[150px] shrink-0 text-sm">
+                <div className="erp-label px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-full sm:w-[150px] shrink-0 text-sm">
                   Budget Section
                 </div>
                 <div className="flex-1 min-w-0 pt-0.5">
@@ -375,11 +376,11 @@ export default function GroupCategorySection({
             )}
 
             {/* BUTTONS */}            {/* BUTTONS */}
-            <div className="flex flex-wrap justify-end gap-3 mt-4">
+            <div className="flex erp-dialog-actions">
               <button
                 onClick={() => setOpen(false)}
                 disabled={saving}
-                className="px-4 py-1 border rounded cursor-pointer"
+                className="erp-btn-quiet"
               >
                 Cancel
               </button>
@@ -398,7 +399,7 @@ export default function GroupCategorySection({
       </Dialog>
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(v) => { if (!v && !deleting) setDeleteTarget(null); }}>
-        <AlertDialogContent className="w-[95vw] max-w-sm">
+        <AlertDialogContent className="erp-dialog erp-dialog-sm">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-[14px]">Delete {title}?</AlertDialogTitle>
             <AlertDialogDescription className="text-[12px]">
@@ -420,7 +421,7 @@ export default function GroupCategorySection({
       </AlertDialog>
 
       <AlertDialog open={!!structuralWarning} onOpenChange={(v) => { if (!v) setStructuralWarning(null); }}>
-        <AlertDialogContent className="max-w-sm">
+        <AlertDialogContent className="erp-dialog erp-dialog-sm">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-[14px]">Confirm Structural Change</AlertDialogTitle>
             <AlertDialogDescription className="text-[12px]">

@@ -208,7 +208,7 @@ export default function BulkWorkflowTable({
       <DataTable {...tableProps} selection={selection} />
 
       <Dialog open={!!action} onOpenChange={(open) => { if (!open) closeDialog(); }}>
-        <DialogContent className="sm:max-w-[560px] p-0 overflow-hidden">
+        <DialogContent className="sm:max-w-[720px] p-0 overflow-hidden">
           <DialogHeader className="px-5 py-4 border-b">
             <DialogTitle className="text-[18px] font-semibold">
               {action ? `${APPROVAL_ACTIONS[action].label} ${ids.length} record${ids.length === 1 ? "" : "s"}` : ""}

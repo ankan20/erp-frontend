@@ -8,7 +8,7 @@
 // The browser's plain title tooltip is hidden while ours shows. Mounted once
 // (FormKeyboard); pages need nothing.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SHORTCUTS } from "@/config/shortcuts.config";
 import Kbd from "./Kbd";
 
@@ -58,6 +58,18 @@ export default function ShortcutTipLayer() {
   const [tip, setTip] = useState(null);
   const current = useRef(null);
   const timer = useRef(null);
+  const tipRef = useRef(null);
+
+  // centred on the button, but never past the window edges
+  useLayoutEffect(() => {
+    const node = tipRef.current;
+    if (!node || tip?.anchor == null) return;
+    const w = node.offsetWidth;
+    const left = Math.max(6, Math.min(tip.anchor - w / 2, window.innerWidth - w - 6));
+    node.style.left = `${left}px`;
+    node.style.transform = "none";
+    node.style.visibility = "visible";
+  }, [tip]);
 
   useEffect(() => {
     const restoreTitle = (el) => {
@@ -68,6 +80,7 @@ export default function ShortcutTipLayer() {
     };
     const hide = () => {
       clearTimeout(timer.current);
+      document.documentElement.classList.remove("erp-tip-own");
       restoreTitle(current.current);
       current.current = null;
       setTip(null);
@@ -82,11 +95,12 @@ export default function ShortcutTipLayer() {
       }
       const r = el.getBoundingClientRect();
       const below = window.innerHeight - r.bottom > 48;
-      const center = r.left + r.width / 2;
       setTip({
         ...t,
+        anchor: r.left + r.width / 2,
         style: {
-          left: Math.max(6, Math.min(center, window.innerWidth - 6)),
+          left: r.left + r.width / 2,
+          visibility: "hidden", // shown once measured and kept inside the window
           ...(below ? { top: r.bottom + 6 } : { bottom: window.innerHeight - r.top + 6 }),
         },
       });
@@ -102,6 +116,8 @@ export default function ShortcutTipLayer() {
       hide();
       if (!el) return;
       current.current = el;
+      // a button that also has its own tooltip: only ours (name + keys) shows
+      if (el.hasAttribute("data-tooltip-trigger")) document.documentElement.classList.add("erp-tip-own");
       timer.current = setTimeout(() => show(el), DELAY);
     };
     const onFocus = (e) => {
@@ -109,6 +125,7 @@ export default function ShortcutTipLayer() {
       if (!el || !el.matches(":focus-visible")) return;
       hide();
       current.current = el;
+      if (el.hasAttribute("data-tooltip-trigger")) document.documentElement.classList.add("erp-tip-own");
       timer.current = setTimeout(() => show(el), 150);
     };
     const onLeave = (e) => {
@@ -134,7 +151,7 @@ export default function ShortcutTipLayer() {
 
   if (!tip) return null;
   return (
-    <div className="erp-key-tip" style={tip.style} role="tooltip">
+    <div ref={tipRef} className="erp-key-tip" style={tip.style} role="tooltip">
       {tip.text && <span className="erp-key-tip-text">{tip.text}</span>}
       {tip.keys.map((k, i) => (
         <span key={k} className="inline-flex items-center gap-1">

@@ -334,7 +334,7 @@ export default function AddLocationModal({ open, onOpenChange, projectCode, proj
                                 ["Client Name",  projectData?.clientName  || ""],
                             ].map(([label, value]) => (
                                 <div key={label} className="flex items-center gap-2 min-w-0">
-                                    <div className="px-3 py-1 bg-[#d6e6f2] border border-[#8f8f8f] rounded-sm text-[12px] font-medium whitespace-nowrap shrink-0 h-[30px] flex items-center">
+                                    <div className="px-1 py-1 text-[#1c3a5e] text-[12px] font-medium whitespace-nowrap shrink-0 h-[30px] flex items-center">
                                         {label}
                                     </div>
                                     <div className="flex-1 min-w-0">
@@ -399,7 +399,7 @@ export default function AddLocationModal({ open, onOpenChange, projectCode, proj
 
             {/* Delete confirmation */}
             <AlertDialog open={!!deleteTarget} onOpenChange={(v) => { if (!v && !deleteLoading) setDeleteTarget(null); }}>
-                <AlertDialogContent className="max-w-sm">
+                <AlertDialogContent className="erp-dialog erp-dialog-sm">
                     <AlertDialogHeader>
                         <AlertDialogTitle className="text-[14px]">Delete Location</AlertDialogTitle>
                         <AlertDialogDescription className="text-[12px]">

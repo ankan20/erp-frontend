@@ -32,8 +32,10 @@ function NavTooltip({ label, children }) {
   return (
     <div className="relative group flex items-center justify-center">
       {children}
+      {/* not laid out until hover / focus, so a label under a right-hand icon can
+          never make the page wider than a narrow window */}
       <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-[9999]
-        opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+        hidden group-hover:block group-focus-within:block">
         <div className="bg-[#1e2a3a] text-white text-[11px] font-medium px-2.5 py-1.5 rounded-md
           whitespace-nowrap shadow-lg border border-[#2d3d52]">
           {label}

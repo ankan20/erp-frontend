@@ -9,7 +9,8 @@
 //   └───────────────┘ └────────────────────────────────────────┘
 //                                   [ Save as Draft ] [ Submit ] …
 //
-// Left panel: fixed width on large screens, full width (stacked) below lg.
+// Left panel beside the table when the page area is ≥ 900 px wide (container
+// query on .erp-page — menu, split view and phones included); stacked below.
 // Hide / show it with the button or Alt+P (data-shortcut="panel"); the choice
 // is remembered per form (storageKey).
 //
@@ -67,16 +68,21 @@ export default function ErpFormLayout({
         onClick={toggle}
         title={`${open ? "Hide" : "Show"} left panel (Alt+P)`}
         aria-expanded={open}
-        className="mb-2 hidden lg:inline-flex items-center gap-1 p-1 rounded text-gray-500 hover:bg-gray-100 transition"
+        className="mb-2 erp-split-toggle items-center gap-1 p-1 rounded text-gray-500 hover:bg-gray-100 transition"
       >
         {open ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
       </button>
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+      <div className="erp-split-row flex flex-col gap-3">
         {panel && (
-          <div className={cn("w-full lg:shrink-0 space-y-2", panelWidth, !open && "lg:hidden")}>{panel}</div>
+          <div
+            className={cn("w-full erp-split-panel space-y-2", !open && "erp-split-closed")}
+            style={{ "--erp-panel-w": `${String(panelWidth).match(/\d+/)?.[0] || 385}px` }}
+          >
+            {panel}
+          </div>
         )}
-        <div className="w-full lg:flex-1 min-w-0 space-y-4">{children}</div>
+        <div className="w-full erp-split-main min-w-0 space-y-4">{children}</div>
       </div>
 
       {actions && <div className="flex flex-wrap justify-end gap-3 mt-6">{actions}</div>}

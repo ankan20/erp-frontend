@@ -396,10 +396,10 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
 
             {/* Mode — radio on create, label on view/edit */}
             <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="text-[12.5px] font-semibold text-gray-600 whitespace-nowrap">Mode :</span>
                 {mode === "create" ? (
-                  <div className="flex items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     {MODES.map((m) => (
                       <label key={m.value} className="flex items-center gap-1.5 cursor-pointer">
                         <input

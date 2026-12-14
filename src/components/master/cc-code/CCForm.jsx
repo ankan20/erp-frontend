@@ -362,10 +362,10 @@ export default function CCForm({
 
   const inputClass = "border h-[30px] px-2 text-sm";
 
-  const label = "w-[220px] px-3 py-1 shrink-0 flex items-center gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0";
+  const label = "erp-label w-[220px] px-3 py-1 shrink-0 flex items-center gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0";
 
   return (
-    <div className="p-4 max-w-2xl">
+    <div className="p-3 flex flex-col gap-3 w-full max-w-[860px]">
       {isSystemCC && (
         <div className="mb-3 flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2">
           <span className="shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded bg-amber-200 text-amber-800 border border-amber-300">System</span>
@@ -465,12 +465,12 @@ export default function CCForm({
           </div>
         )}
 
+      </div>
+
         {/* ── BALANCE SHEET GROUP SECTION ── */}
-        <div className="pt-2">
-          <div className="erp-panel-title mb-1">
-            Balance Sheet Group
-          </div>
+        <div>
           <div className="erp-panel space-y-0.5">
+            <span className="erp-panel-title">Balance Sheet Group</span>
             {/* GROUP */}
             <div className="flex gap-2">
               <div className={label}>Group</div>
@@ -502,7 +502,7 @@ export default function CCForm({
         </div>
 
         {/* ── PROFIT & LOSS GROUP SECTION ── */}
-        <div className="pt-2">
+        <div className="erp-panel space-y-1">
           {/* Toggle row */}
           <div className="flex items-center justify-between gap-3 rounded-md bg-[#f3f7ff] border border-[#b5c7d8] px-3 py-2 mb-3">
             <span className="text-[13px] font-bold text-[#1c3a5e]">
@@ -525,7 +525,7 @@ export default function CCForm({
           </div>
 
           {plLinked && (
-            <div className="erp-panel space-y-0.5">
+            <div className="space-y-0.5 mt-1 pt-1 border-t border-[#9ab8cc]">
               <div className="erp-panel-title mb-1">
                 Profit &amp; Loss Group
               </div>
@@ -567,10 +567,10 @@ export default function CCForm({
           )}
         </div>
 
-      </div>
+
 
       {/* BUTTONS */}
-      <div className="flex justify-end gap-3 mt-10">
+      <div className="flex justify-end gap-3 mt-1">
         {mode === "edit" && !isViewMode && ccId && (
           <button
             type="button"
@@ -603,7 +603,7 @@ export default function CCForm({
 
       {/* Delete confirmation */}
       <AlertDialog open={confirmDelete} onOpenChange={(v) => { if (!v && !deleteLoading) setConfirmDelete(false); }}>
-        <AlertDialogContent className="max-w-sm">
+        <AlertDialogContent className="erp-dialog erp-dialog-sm">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-[14px]">Delete CC Code</AlertDialogTitle>
             <AlertDialogDescription className="text-[12px]">
@@ -631,7 +631,7 @@ export default function CCForm({
 
       {/* Structural change confirmation dialog */}
       <AlertDialog open={!!structuralWarning} onOpenChange={(v) => { if (!v) setStructuralWarning(null); }}>
-        <AlertDialogContent className="max-w-sm">
+        <AlertDialogContent className="erp-dialog erp-dialog-sm">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-[14px]">Confirm Structural Change</AlertDialogTitle>
             <AlertDialogDescription className="text-[12px]">

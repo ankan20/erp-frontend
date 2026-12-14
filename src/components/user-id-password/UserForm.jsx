@@ -1,5 +1,6 @@
 "use client";
 
+import FormWithDocuments from "@/components/common/erp-form/FormWithDocuments";
 import { useState, useRef, useEffect } from "react";
 import { X } from "lucide-react";
 import AuthImage from "@/components/common/AuthImage";
@@ -289,7 +290,146 @@ export default function UserForm({ mode = "create", data }) {
   const errorText = "text-red-500 text-[10px] h-[14px] mt-[2px]";
 
   return (
-    <div className="p-4 ">
+    <FormWithDocuments
+      documents={
+      <div className="erp-panel space-y-2">
+      <span className="erp-panel-title">Documents</span>
+      <div>
+        <div className="flex items-center gap-2">
+          <div className="w-[104px] shrink-0 min-h-[30px] py-1 text-[13px] text-[#1c3a5e] flex items-center">
+            Signature
+          </div>
+
+          <button
+            onClick={() => signatureRef.current.click()}
+            disabled={!isEditing || isSubmitting}
+            className="h-[28px] px-3 border border-[#93b5cc] bg-[#dce9f3] text-[#1c3a5e] text-[12px] font-medium rounded-[2px] hover:bg-[#c6daea] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            @
+          </button>
+
+          {signatureName && (
+            <span className="text-[10px]">{signatureName}</span>
+          )}
+
+          {previewSignature && (
+            <button
+              type="button"
+              title="Remove signature"
+              onClick={handleRemoveSignature}
+              disabled={!isEditing || isSubmitting}
+              className="p-1 rounded-sm border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <X size={14} />
+            </button>
+          )}
+
+          <input
+            ref={signatureRef}
+            type="file"
+            hidden
+            accept="image/png, image/jpeg, image/jpg"
+            onChange={(e) => handleFileChange(e.target.files?.[0])}
+          />
+        </div>
+
+        <p className={errorText}>{signatureError}</p>
+
+        {/* PREVIEW */}
+        {previewSignature && (
+          <div className="mt-4">
+            <AuthImage
+              src={previewSignature}
+              alt="Signature"
+              className="h-[120px]"
+              fallback={<p className="text-[11px] text-red-500">Signature uploaded but could not be loaded</p>}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* PROFILE PHOTO (upload only) */}
+      <div>
+        <div className="flex items-center gap-2">
+          <div className="w-[104px] shrink-0 min-h-[30px] py-1 text-[13px] text-[#1c3a5e] flex items-center">
+            Profile Photo
+          </div>
+
+          <button
+            type="button"
+            onClick={() => photoRef.current.click()}
+            disabled={!isEditing || isSubmitting}
+            className="h-[28px] px-3 border border-[#93b5cc] bg-[#dce9f3] text-[#1c3a5e] text-[12px] font-medium rounded-[2px] hover:bg-[#c6daea] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            @
+          </button>
+
+          {photoName && (
+            <span className="text-[10px]">{photoName}</span>
+          )}
+
+          {previewPhoto && (
+            <button
+              type="button"
+              title="Remove profile photo"
+              onClick={handleRemovePhoto}
+              disabled={!isEditing || isSubmitting}
+              className="p-1 rounded-sm border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <X size={14} />
+            </button>
+          )}
+
+          <input
+            ref={photoRef}
+            type="file"
+            hidden
+            accept="image/png, image/jpeg, image/jpg, image/webp"
+            onChange={(e) => handlePhotoChange(e.target.files?.[0])}
+          />
+        </div>
+
+        <p className={errorText}>{photoError}</p>
+
+        {/* PREVIEW */}
+        {previewPhoto && (
+          <div className="mt-2">
+            <AuthImage
+              src={previewPhoto}
+              alt="Profile photo"
+              className="h-[120px] w-[120px] object-cover rounded-full border border-[#cfcfcf]"
+              fallback={<p className="text-[11px] text-red-500">Photo uploaded but could not be loaded</p>}
+            />
+          </div>
+        )}
+      </div>
+
+      </div>
+      }
+      actions={<>
+        <SaveButton
+          onClick={() => handleSubmit(onSubmit)()}
+          loading={isSubmitting}
+          disabled={!isEditing || isSubmitting}
+        />
+
+        {mode === "edit" && (
+          <EditButton onClick={handleEdit} disabled={isSubmitting}>
+            {isEditing ? "Cancel" : "Edit"}
+          </EditButton>
+        )}
+      </>}
+      footer={
+      <div className="text-[12px] text-gray-600">
+        <p>(User Name | EC)</p>
+        <div className="border-t w-[200px] my-0.5" />
+        <p>(Authorised Signatory)</p>
+      </div>
+      }
+    >
+      {/* LOGIN (PM-style panel) */}
+      <div className="erp-panel space-y-1">
+      <span className="erp-panel-title">Login</span>
       {/* USERNAME + ROLE */}
       <div className="md:flex md:items-center">
         <div className={labelClass}>User Name</div>
@@ -297,7 +437,7 @@ export default function UserForm({ mode = "create", data }) {
         <Input
           {...register("username")}
           disabled={!isEditing || isSubmitting}
-          className={`${getInputClass(errors.username, !isEditing || isSubmitting)} w-[250px] -ml-px`}
+          className={`${getInputClass(errors.username, !isEditing || isSubmitting)} flex-1 min-w-0`}
         />
 
         <select
@@ -305,7 +445,7 @@ export default function UserForm({ mode = "create", data }) {
           disabled={!isEditing || isSubmitting}
           className={`
                 ${getInputClass(errors.role, !isEditing || isSubmitting)}
-                ml-4
+                ml-2 w-[160px] shrink-0
                 h-7.5
                 px-2
                 text-sm
@@ -344,7 +484,7 @@ export default function UserForm({ mode = "create", data }) {
         return (
           <div
             key={key}
-            className={`${key == "password" || key == "email" ? "mt-3" : ""}`}
+            className=""
           >
             <div className="md:flex md:items-center">
               <div className={labelClass}>{finalLabel}</div>
@@ -359,7 +499,7 @@ export default function UserForm({ mode = "create", data }) {
                     readOnly={locked}
                     disabled={!isEditing || isSubmitting}
                     title={locked ? "Employee code cannot be changed once saved" : undefined}
-                    className={`${getInputClass(errors[key], off)} w-[250px] -ml-px`}
+                    className={`${getInputClass(errors[key], off)} flex-1 min-w-0`}
                   />
                 );
               })()}
@@ -377,7 +517,7 @@ export default function UserForm({ mode = "create", data }) {
           <select
             {...register("status")}
             disabled={!isEditing || isSubmitting}
-            className={`${getInputClass(errors.status, !isEditing || isSubmitting)} w-62.5 -ml-px focus:ring-1 focus:ring-blue-400
+            className={`${getInputClass(errors.status, !isEditing || isSubmitting)} flex-1 min-w-0 focus:ring-1 focus:ring-blue-400
                 cursor-pointer
                  disabled:cursor-not-allowed`}
           >
@@ -389,8 +529,10 @@ export default function UserForm({ mode = "create", data }) {
         {/* <p className={errorText}>{errors.status?.message}</p> */}
       </div>
 
+      </div>
+
       {/* EMPLOYEE RECORD (link with HR > Employee Management) */}
-      <div className="mt-3 max-w-[640px]">
+      <div className="erp-panel">
         <div className="md:flex md:items-start">
           <div className={labelClass}>Employee Record</div>
           <div className="flex-1 border border-[#8f8f8f] rounded-sm bg-white px-2 py-1.5 -ml-px text-[13px] space-y-1">
@@ -450,138 +592,6 @@ export default function UserForm({ mode = "create", data }) {
         </div>
       </div>
 
-      {/* SIGNATURE */}
-      <div className="pt-2 mt-3">
-        <div className="flex items-center gap-2">
-          <div className="px-3 py-1 min-w-37.5 text-center bg-[#8e7cc3] text-white text-md rounded-sm">
-            Signature
-          </div>
-
-          <button
-            onClick={() => signatureRef.current.click()}
-            disabled={!isEditing || isSubmitting}
-            className="px-3 py-1 bg-[#f6c85f] text-sm rounded-sm cursor-pointer"
-          >
-            @
-          </button>
-
-          {signatureName && (
-            <span className="text-[10px]">{signatureName}</span>
-          )}
-
-          {previewSignature && (
-            <button
-              type="button"
-              title="Remove signature"
-              onClick={handleRemoveSignature}
-              disabled={!isEditing || isSubmitting}
-              className="p-1 rounded-sm border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <X size={14} />
-            </button>
-          )}
-
-          <input
-            ref={signatureRef}
-            type="file"
-            hidden
-            accept="image/png, image/jpeg, image/jpg"
-            onChange={(e) => handleFileChange(e.target.files?.[0])}
-          />
-        </div>
-
-        <p className={errorText}>{signatureError}</p>
-
-        {/* PREVIEW */}
-        {previewSignature && (
-          <div className="mt-4">
-            <AuthImage
-              src={previewSignature}
-              alt="Signature"
-              className="h-[120px]"
-              fallback={<p className="text-[11px] text-red-500">Signature uploaded but could not be loaded</p>}
-            />
-          </div>
-        )}
-      </div>
-
-      {/* PROFILE PHOTO (upload only) */}
-      <div className="pt-2 mt-1">
-        <div className="flex items-center gap-2">
-          <div className="px-3 py-1 min-w-37.5 text-center bg-[#6fa8dc] text-white text-md rounded-sm">
-            Profile Photo
-          </div>
-
-          <button
-            type="button"
-            onClick={() => photoRef.current.click()}
-            disabled={!isEditing || isSubmitting}
-            className="px-3 py-1 bg-[#f6c85f] text-sm rounded-sm cursor-pointer disabled:cursor-not-allowed"
-          >
-            @
-          </button>
-
-          {photoName && (
-            <span className="text-[10px]">{photoName}</span>
-          )}
-
-          {previewPhoto && (
-            <button
-              type="button"
-              title="Remove profile photo"
-              onClick={handleRemovePhoto}
-              disabled={!isEditing || isSubmitting}
-              className="p-1 rounded-sm border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <X size={14} />
-            </button>
-          )}
-
-          <input
-            ref={photoRef}
-            type="file"
-            hidden
-            accept="image/png, image/jpeg, image/jpg, image/webp"
-            onChange={(e) => handlePhotoChange(e.target.files?.[0])}
-          />
-        </div>
-
-        <p className={errorText}>{photoError}</p>
-
-        {/* PREVIEW */}
-        {previewPhoto && (
-          <div className="mt-2">
-            <AuthImage
-              src={previewPhoto}
-              alt="Profile photo"
-              className="h-[120px] w-[120px] object-cover rounded-full border border-[#cfcfcf]"
-              fallback={<p className="text-[11px] text-red-500">Photo uploaded but could not be loaded</p>}
-            />
-          </div>
-        )}
-      </div>
-
-      {/* FOOTER SIGN */}
-      <div className="pt-6 mt-14">
-        <p>(User Name | EC)</p>
-        <div className="border-t w-[200px]" />
-        <p>(Authorised Signatory)</p>
-      </div>
-
-      {/* BUTTONS */}
-      <div className="flex justify-end gap-3 mt-10">
-        <SaveButton
-          onClick={() => handleSubmit(onSubmit)()}
-          loading={isSubmitting}
-          disabled={!isEditing || isSubmitting}
-        />
-
-        {mode === "edit" && (
-          <EditButton onClick={handleEdit} disabled={isSubmitting}>
-            {isEditing ? "Cancel" : "Edit"}
-          </EditButton>
-        )}
-      </div>
-    </div>
+    </FormWithDocuments>
   );
 }

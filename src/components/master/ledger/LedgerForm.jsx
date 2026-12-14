@@ -219,7 +219,7 @@ export default function LedgerForm({
   }
 
   const label =
-    "w-[220px] px-3 py-1 flex items-center justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0";
+    "erp-label w-[220px] px-3 py-1 flex items-center justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0";
 
   const renderFile = (key, ref, labelText) => (
     <div className="flex items-center gap-2">
@@ -289,8 +289,8 @@ export default function LedgerForm({
   };
 
   return (
-    <div className="p-4 space-y-5">
-      <div className="erp-panel space-y-0.5 max-w-[980px]">
+    <div className="p-3 flex flex-col gap-3 w-full max-w-[860px]">
+      <div className="erp-panel space-y-0.5">
         {/* ROW 1 */}
         <div className="flex gap-2">
           <div className={label}>Ledger Code</div>
@@ -368,7 +368,7 @@ export default function LedgerForm({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10  ">
         {/* LEFT SIDE */}
         <div className="space-y-5">
-          <div className="erp-panel space-y-0.5 max-w-[980px]">
+          <div className="erp-panel space-y-0.5">
             {/* PAN */}
             <div className="flex flex-col">
               <div className="flex gap-2">
@@ -396,7 +396,7 @@ export default function LedgerForm({
             </div>
           </div>
 
-          <div className="erp-panel space-y-0.5 max-w-[980px]">
+          <div className="erp-panel space-y-0.5">
             {/* PRIMARY CONTACT PERSON */}
             <div className="flex flex-col">
               <div className="flex gap-2">
@@ -423,7 +423,7 @@ export default function LedgerForm({
               {/* <p className={error}>{errors.primaryContactNumber?.message}</p> */}
             </div>
           </div>
-          <div className="erp-panel space-y-0.5 max-w-[980px]">
+          <div className="erp-panel space-y-0.5">
             {/* BANK A/C */}
             <div className="flex flex-col">
               <div className="flex gap-2">
@@ -480,7 +480,7 @@ export default function LedgerForm({
 
         {/* RIGHT SIDE */}
         <div className="space-y-5">
-          <div className="erp-panel space-y-0.5 max-w-[980px]">
+          <div className="erp-panel space-y-0.5">
             {/* STATE CODE */}
             <div className="flex flex-col">
               <div className="flex gap-2">
@@ -521,7 +521,7 @@ export default function LedgerForm({
             </div>
           </div>
 
-          <div className="erp-panel space-y-0.5 max-w-[980px]">
+          <div className="erp-panel space-y-0.5">
             {/* DESIGNATION */}
             <div className="flex flex-col">
               <div className="flex gap-2">
@@ -560,7 +560,7 @@ export default function LedgerForm({
       </div>
 
       {/* BUTTONS */}
-      <div className="flex justify-end gap-3 mt-10">
+      <div className="flex justify-end gap-3 mt-1">
         {!isViewMode && (
           <SaveButton
             onClick={() => handleSubmit(onSubmit)()}

@@ -141,7 +141,7 @@ export default function ApprovalActionModal({
     >
       <DialogContent
         className="
-          sm:max-w-[560px]
+          sm:max-w-[720px]
           p-0
           overflow-hidden
         "

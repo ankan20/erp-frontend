@@ -393,7 +393,7 @@ function ActionDialog({ action, onClose, onDone }) {
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="w-[95vw] max-w-[460px] sm:max-w-[460px]">
+      <DialogContent className="w-[95vw] max-w-[640px] sm:max-w-[640px]">
         <DialogHeader><DialogTitle className="text-[15px] capitalize">{kind} {row.transferNo}</DialogTitle></DialogHeader>
         <div className="text-[13px] text-gray-700">
           {row.transferType} of <b>{rs(row.amount)}</b> from <b>{row.fromHead}</b> to <b>{row.toHead}</b>

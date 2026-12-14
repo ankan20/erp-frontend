@@ -195,7 +195,7 @@ export default function Page() {
       </div>
 
       <Dialog open={!!act} onOpenChange={(o) => { if (!o && !busy) setAct(null); }}>
-        <DialogContent className="sm:max-w-[480px] p-0 overflow-hidden">
+        <DialogContent className="sm:max-w-[720px] p-0 overflow-hidden">
           <DialogHeader className="px-5 py-4 border-b">
             <DialogTitle className="text-[18px] font-semibold">
               {act ? `${VERB[act.kind]} · ${act.row.recordNo}` : ""}

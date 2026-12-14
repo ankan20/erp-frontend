@@ -1,5 +1,6 @@
 "use client";
 
+import DialogField from "@/components/common/erp-form/DialogField";
 import { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -24,16 +25,7 @@ const EMPTY = {
   subGroup1Id: "",  // level-1 parent (for Sub Group 2 only)
 };
 
-function Field({ label, children }) {
-  return (
-    <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 sm:items-center">
-      <div className="px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-full sm:w-[140px] shrink-0 text-sm">
-        {label}
-      </div>
-      <div className="flex-1 min-w-0">{children}</div>
-    </div>
-  );
-}
+const Field = DialogField;
 
 export default function UnifiedAddModal({ open, onClose, onSuccess }) {
   const [form, setForm] = useState(EMPTY);
@@ -187,34 +179,34 @@ export default function UnifiedAddModal({ open, onClose, onSuccess }) {
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!saving && !v) onClose?.(); }}>
-      <DialogContent className="w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="erp-dialog erp-dialog-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             Add {form.type || "Group / Sub Group"}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-3 pt-1">
+        <div className="erp-dialog-form space-y-1.5 pt-1">
 
           {/* NAME */}
-          <Field label="Name">
+          <Field invalid={!form.name.trim()} label="Name">
             <Input
               value={form.name}
               onChange={(e) => set("name")(e.target.value)}
               disabled={saving}
               placeholder="Enter name"
-              className={!form.name.trim() ? "border-red-400" : ""}
+              
               autoFocus
             />
           </Field>
 
           {/* TYPE */}
-          <Field label="Type">
+          <Field invalid={!form.type} label="Type">
             <select
               value={form.type}
               onChange={(e) => set("type")(e.target.value)}
               disabled={saving}
-              className={`border w-full p-2 text-sm ${!form.type ? "border-red-400" : ""}`}
+              className="border border-[#8f8f8f] rounded-sm w-full h-[30px] px-2 text-[13px] bg-white"
             >
               <option value="">Select type</option>
               {TYPES.map((t) => (
@@ -225,7 +217,7 @@ export default function UnifiedAddModal({ open, onClose, onSuccess }) {
 
           {/* GROUP type → Head Under */}
           {form.type === "Group" && (
-            <Field label="Head Under">
+            <Field invalid={!form.headUnder} label="Head Under">
               <select
                 value={form.headUnder}
                 onChange={(e) => {
@@ -233,7 +225,7 @@ export default function UnifiedAddModal({ open, onClose, onSuccess }) {
                   if (e.target.value !== "Profit & Loss") set("plSection")("");
                 }}
                 disabled={saving}
-                className={`border w-full p-2 text-sm ${!form.headUnder ? "border-red-400" : ""}`}
+                className="border border-[#8f8f8f] rounded-sm w-full h-[30px] px-2 text-[13px] bg-white"
               >
                 <option value="">Select</option>
                 {HEAD_OPTIONS.map((h) => (
@@ -245,12 +237,12 @@ export default function UnifiedAddModal({ open, onClose, onSuccess }) {
 
           {/* P&L groups must specify Income or Expense */}
           {form.type === "Group" && form.headUnder === "Profit & Loss" && (
-            <Field label="P&L Section">
+            <Field invalid={!form.plSection} label="P&L Section">
               <select
                 value={form.plSection}
                 onChange={(e) => set("plSection")(e.target.value)}
                 disabled={saving}
-                className={`border w-full p-2 text-sm ${!form.plSection ? "border-red-400" : ""}`}
+                className="border border-[#8f8f8f] rounded-sm w-full h-[30px] px-2 text-[13px] bg-white"
               >
                 <option value="">Select section</option>
                 {PL_SECTIONS.map((s) => (
@@ -262,7 +254,7 @@ export default function UnifiedAddModal({ open, onClose, onSuccess }) {
 
           {/* SUB GROUP type → Group select */}
           {form.type === "Sub Group" && (
-            <Field label="Group">
+            <Field invalid={!form.groupId} label="Group">
               <SearchableSelect
                 options={groups}
                 value={form.groupId}
@@ -272,14 +264,14 @@ export default function UnifiedAddModal({ open, onClose, onSuccess }) {
                 labelKey="groupName"
                 valueKey="groupId"
                 searchKeys={["groupName", "headUnder"]}
-                className={!form.groupId ? "[&>button]:border-red-400" : ""}
+                
               />
             </Field>
           )}
 
           {/* SUB GROUP 1 / SUB GROUP 2 → Sub Group select */}
           {(form.type === "Sub Group 1" || form.type === "Sub Group 2") && (
-            <Field label="Sub Group">
+            <Field invalid={!form.subGroupId} label="Sub Group">
               <SearchableSelect
                 options={subGroups}
                 value={form.subGroupId}
@@ -290,14 +282,14 @@ export default function UnifiedAddModal({ open, onClose, onSuccess }) {
                 labelSeparator=" — "
                 valueKey="subGroupId"
                 searchKeys={["subGroupName", "groupName"]}
-                className={!form.subGroupId ? "[&>button]:border-red-400" : ""}
+                
               />
             </Field>
           )}
 
           {/* SUB GROUP 2 → Sub Group 1 select (filtered by selected Sub Group) */}
           {form.type === "Sub Group 2" && (
-            <Field label="Sub Group 1">
+            <Field invalid={!form.subGroup1Id} label="Sub Group 1">
               <SearchableSelect
                 options={subGroups1}
                 value={form.subGroup1Id}
@@ -313,7 +305,7 @@ export default function UnifiedAddModal({ open, onClose, onSuccess }) {
                 labelKey="subGroupName"
                 valueKey="subGroupId"
                 searchKeys={["subGroupName"]}
-                className={!form.subGroup1Id ? "[&>button]:border-red-400" : ""}
+                
               />
             </Field>
           )}
@@ -335,11 +327,11 @@ export default function UnifiedAddModal({ open, onClose, onSuccess }) {
           )}
 
           {/* ACTIONS */}
-          <div className="flex flex-wrap justify-end gap-3 pt-2">
+          <div className="erp-dialog-actions">
             <button
               onClick={onClose}
               disabled={saving}
-              className="px-4 py-1 border rounded cursor-pointer text-sm"
+              className="erp-btn-quiet"
             >
               Cancel
             </button>

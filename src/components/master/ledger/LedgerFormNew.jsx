@@ -1,5 +1,6 @@
 "use client";
 
+import FormWithDocuments, { DocumentsPanel, DocumentRow } from "@/components/common/erp-form/FormWithDocuments";
 import { useCallback, useEffect, useRef, useState, startTransition } from "react";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { Controller } from "react-hook-form";
@@ -135,7 +136,7 @@ function SuggestionItem({ supplier, onClick }) {
 
 // ─── Label helper ─────────────────────────────────────────────────────────────
 
-const labelCls = "w-full md:w-[220px] md:shrink-0 px-3 py-1 flex items-center justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-[13px]";
+const labelCls = "erp-label w-full md:w-[220px] md:shrink-0 px-3 py-1 flex items-center justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-[13px]";
 
 function Row({ label, children, alignStart }) {
   return (
@@ -473,19 +474,19 @@ export default function LedgerFormNew({
     window.addEventListener("focus", onFocus);
   };
 
+  // One document in the Documents side panel
   const renderFile = (key, ref, labelText) => (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="px-3 py-1 bg-[#8e7cc3] text-white min-w-[120px] rounded-sm text-[13px]">{labelText}</div>
-      {isEditing && (
-        <button type="button" onClick={() => openFilePicker(key, ref)} className="bg-[#f6c85f] px-3 py-1 rounded-sm cursor-pointer text-[13px]" disabled={isSubmitting}>@</button>
-      )}
-      {fileNames[key] ? (
-        <span className="text-[11px] text-gray-600 italic">{fileNames[key]}</span>
-      ) : fileUrls[key] ? (
-        <button type="button" onClick={() => window.open(fileUrls[key])} className="text-blue-500 underline text-[11px]">Download</button>
-      ) : null}
+    <DocumentRow
+      key={key}
+      label={labelText}
+      required={mode === "create" && !isDebtor && key !== "pan"}
+      fileName={fileNames[key]}
+      fileUrl={fileUrls[key]}
+      onPick={isEditing ? () => openFilePicker(key, ref) : undefined}
+      disabled={isSubmitting}
+    >
       <input type="file" hidden ref={ref} onChange={(e) => handleFileChange(key, e.target.files[0])} />
-    </div>
+    </DocumentRow>
   );
 
   // ── Cancel ─────────────────────────────────────────────────────────────────
@@ -569,7 +570,7 @@ export default function LedgerFormNew({
     <>
       {/* ── Supplier select confirmation ────────────────────────────── */}
       <AlertDialog open={!!pendingSupplierSelect} onOpenChange={(o) => !o && setPendingSupplierSelect(null)}>
-        <AlertDialogContent className="max-w-sm">
+        <AlertDialogContent className="erp-dialog erp-dialog-sm">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-[14px]">Link Supplier</AlertDialogTitle>
             <AlertDialogDescription className="text-[12px]">
@@ -590,7 +591,7 @@ export default function LedgerFormNew({
 
       {/* ── Name suggestion confirmation ────────────────────────────── */}
       <AlertDialog open={!!pendingSuggestion} onOpenChange={(o) => !o && setPendingSuggestion(null)}>
-        <AlertDialogContent className="max-w-sm">
+        <AlertDialogContent className="erp-dialog erp-dialog-sm">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-[14px]">Existing Supplier Found</AlertDialogTitle>
             <AlertDialogDescription className="text-[12px]">
@@ -608,11 +609,30 @@ export default function LedgerFormNew({
         </AlertDialogContent>
       </AlertDialog>
 
-      <div className="px-6 pt-2 pb-4 w-full">
+      <FormWithDocuments
+        documents={
+          <DocumentsPanel note={mode === "create" && !isDebtor ? "GSTN, Trade Licence and Bank A/c Copy are needed to save a supplier ledger." : null}>
+            {renderFile("pan",   panRef,   "PAN")}
+            {renderFile("gstn",  gstnRef,  "GSTN")}
+            {renderFile("trade", tradeRef, "Trade Licence")}
+            {renderFile("bank",  bankRef,  "Bank A/c Copy")}
+          </DocumentsPanel>
+        }
+        actions={<>
+          {!disabledProp && mode !== "create" && (
+            <EditButton onClick={isEditing ? handleCancel : () => setIsEditing(true)} disabled={isSubmitting}>
+              {isEditing ? "Cancel" : "Edit"}
+            </EditButton>
+          )}
+          {!disabledProp && isEditing && (
+            <SaveButton onClick={handleSubmit(onSubmit)} loading={isSubmitting} disabled={false} />
+          )}
+        </>}
+      >
 
         {/* ── Ledger Type Radio ────────────────────────────────────────── */}
-        <div className="flex items-center gap-6 mb-4 p-3 bg-[#f0f6fc] border border-[#b8c7da] rounded-sm">
-          <span className="text-[13px] font-semibold text-gray-700 mr-2">Ledger Type :</span>
+        <div className="erp-panel flex flex-wrap items-center gap-x-6 gap-y-1 mb-3">
+          <span className={labelCls}>Ledger Type</span>
           {[
             { value: false, label: "Sundry Creditor" },
             { value: true,  label: "Sundry Debtor"   },
@@ -657,7 +677,7 @@ export default function LedgerFormNew({
         )}
 
         {/* ── Ledger Code ─────────────────────────────────────────────── */}
-        <div className="flex items-center gap-2 mb-4">
+        <div className="erp-panel flex items-center gap-2 mb-3">
           <div className={labelCls}>Ledger Code</div>
           <Input value={ledgerCode} disabled placeholder="[Auto]" className={`${getInputClass(false, true)} w-40 font-mono`} />
         </div>
@@ -795,8 +815,8 @@ export default function LedgerFormNew({
           </Row>
         </Section>
 
-        {/* ── Trade Document + Account Details (two column) ────────────── */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10">
+        {/* ── Trade Document + Account Details ─────────────────────────── */}
+        <div>
 
           {/* LEFT */}
           <div>
@@ -860,22 +880,10 @@ export default function LedgerFormNew({
             </Section>
           </div>
 
-          {/* RIGHT — file uploads */}
-          <div className="flex flex-col justify-start gap-4 pt-6">
-            <div className="space-y-2">
-              {renderFile("pan",   panRef,   "PAN")}
-              {renderFile("gstn",  gstnRef,  "GSTN")}
-              {renderFile("trade", tradeRef, "Trade Licence")}
-            </div>
-            <div className="space-y-2 mt-2">
-              {renderFile("bank",  bankRef,  "Bank A/c Copy")}
-            </div>
-          </div>
         </div>
 
         {/* ── Linked Projects ──────────────────────────────────────────── */}
-        <div className="mt-4">
-          <div className="text-[13px] font-bold text-gray-800 border-b border-[#b8c7da] pb-0.5 mb-1">Linked Projects:</div>
+        <div>
           <ProjectSelect
             value={linkedProjectIds}
             onChange={setLinkedProjectIds}
@@ -885,18 +893,7 @@ export default function LedgerFormNew({
           />
         </div>
 
-        {/* ── Buttons ──────────────────────────────────────────────────── */}
-        <div className="flex justify-end gap-3 mt-6">
-          {!disabledProp && mode !== "create" && (
-            <EditButton onClick={isEditing ? handleCancel : () => setIsEditing(true)} disabled={isSubmitting}>
-              {isEditing ? "Cancel" : "Edit"}
-            </EditButton>
-          )}
-          {!disabledProp && isEditing && (
-            <SaveButton onClick={handleSubmit(onSubmit)} loading={isSubmitting} disabled={false} />
-          )}
-        </div>
-      </div>
+      </FormWithDocuments>
     </>
   );
 }

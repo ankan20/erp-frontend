@@ -1,5 +1,6 @@
 "use client";
 
+import { EdoxMark } from "@/components/common/EdoxLoader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
@@ -393,8 +394,8 @@ export default function GroupOrderPanel() {
   // ── render ────────────────────────────────────────────────────────────────
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-16 text-gray-400 text-sm">
-        Loading order…
+      <div className="flex items-center justify-center py-16">
+        <EdoxMark size={32} />
       </div>
     );
   }

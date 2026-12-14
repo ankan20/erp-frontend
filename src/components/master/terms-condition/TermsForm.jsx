@@ -36,7 +36,7 @@ import { pointPrefix } from "@/helper/termsHelpers";
 const TC = API_ENDPOINTS.MASTER.TERM;
 
 const labelCls =
-  "flex items-center h-[30px] px-3 justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-[13px] font-medium min-w-[160px]";
+  "erp-label flex items-center h-[30px] px-3 justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-[13px] font-medium";
 const inputCls = (err) =>
   `h-[30px] rounded-sm border text-[13px] px-2 w-full bg-white outline-none ${
     err ? "border-red-500 bg-red-50" : "border-[#8f8f8f]"
@@ -291,20 +291,18 @@ export default function TermsForm({ mode = "create", disabled = false, termId, i
   const subModuleOptions = TERMS_SUB_MODULES[module] || [];
 
   return (
-    <div className="p-4 max-w-4xl mx-auto flex flex-col gap-6">
+    <div className="p-3 flex flex-col gap-3 w-full max-w-[1100px]">
 
       {/* ── TOP SECTION: Module / Sub-Module / Type ── */}
-      <div className="erp-panel !p-0 overflow-hidden">
-        <div className="erp-panel-title px-3 pt-2 pb-1">
+      <div className="erp-panel">
+        <div className="erp-panel-title">
           Classification
         </div>
         <div className="flex flex-col">
           {/* Module */}
-          <div className="flex flex-wrap gap-2 items-center px-4 py-2 border-b border-gray-200">
-            <span className="text-[13px] font-semibold text-gray-700 min-w-[130px]">
-              Module <span className="text-red-500">*</span> :
-            </span>
-            <div className="flex-1 min-w-[180px] max-w-[320px]">
+          <div className="flex gap-2 items-center mb-[2px]">
+            <span className={labelCls}>Module <span className="text-red-500 ml-0.5">*</span></span>
+            <div className="flex-1 min-w-0">
               <Select value={module} onValueChange={handleModuleChange} disabled={fieldDisabled}>
                 <SelectTrigger className={`h-[30px] text-[13px] w-full ${errors.module ? "border-red-500 bg-red-50" : ""}`}>
                   <SelectValue placeholder="Select Module" />
@@ -319,11 +317,9 @@ export default function TermsForm({ mode = "create", disabled = false, termId, i
           </div>
 
           {/* Sub Module */}
-          <div className="flex flex-wrap gap-2 items-center px-4 py-2 border-b border-gray-200">
-            <span className="text-[13px] font-semibold text-gray-700 min-w-[130px]">
-              Sub Module <span className="text-red-500">*</span> :
-            </span>
-            <div className="flex-1 min-w-[180px] max-w-[320px]">
+          <div className="flex gap-2 items-center mb-[2px]">
+            <span className={labelCls}>Sub Module <span className="text-red-500 ml-0.5">*</span></span>
+            <div className="flex-1 min-w-0">
               <Select value={subModule} onValueChange={setSubModule} disabled={fieldDisabled || !module}>
                 <SelectTrigger className={`h-[30px] text-[13px] w-full ${errors.subModule ? "border-red-500 bg-red-50" : ""}`}>
                   <SelectValue placeholder={module ? "Select Sub Module" : "Select Module first"} />
@@ -338,11 +334,9 @@ export default function TermsForm({ mode = "create", disabled = false, termId, i
           </div>
 
           {/* Type */}
-          <div className="flex flex-wrap gap-2 items-center px-4 py-2">
-            <span className="text-[13px] font-semibold text-gray-700 min-w-[130px]">
-              Type <span className="text-red-500">*</span> :
-            </span>
-            <div className="flex-1 min-w-[180px] max-w-[320px]">
+          <div className="flex gap-2 items-center mb-[2px]">
+            <span className={labelCls}>Type <span className="text-red-500 ml-0.5">*</span></span>
+            <div className="flex-1 min-w-0">
               <Select value={termType} onValueChange={setTermType} disabled={fieldDisabled}>
                 <SelectTrigger className={`h-[30px] text-[13px] w-full ${errors.termType ? "border-red-500 bg-red-50" : ""}`}>
                   <SelectValue placeholder="Select Type" />
@@ -359,9 +353,9 @@ export default function TermsForm({ mode = "create", disabled = false, termId, i
       </div>
 
       {/* ── TERM GROUPS ── */}
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center">
-          <span className="text-[13px] font-semibold text-gray-700">
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center border-b border-[#9ab8cc] pb-1">
+          <span className="text-[13px] font-bold text-[#1c3a5e]">
             Term Groups
             {errors.groups && (
               <span className="ml-2 text-red-500 text-[12px] font-normal">{errors.groups}</span>
@@ -370,7 +364,7 @@ export default function TermsForm({ mode = "create", disabled = false, termId, i
         </div>
 
         {groups.length === 0 && (
-          <div className="text-[13px] text-gray-400 text-center py-6 border border-dashed border-gray-300 rounded-md">
+          <div className="text-[13px] text-[#5f6f80] text-center py-6 border border-dashed border-[#9ab8cc] bg-[#f4f8fb]">
             No term groups yet.{!fieldDisabled && " Click \"+ Add Term Group\" below to start."}
           </div>
         )}
@@ -380,19 +374,19 @@ export default function TermsForm({ mode = "create", disabled = false, termId, i
             key={group.groupId}
             ref={(el) => { groupRefs.current[group.groupId] = el; }}
             style={{ transition: "box-shadow 0.4s ease, border-color 0.4s ease" }}
-            className={`border rounded-md overflow-hidden ${
+            className={`erp-panel !p-0 overflow-hidden ${
               movedGroupId === group.groupId
                 ? "border-sky-400 shadow-[0_0_0_3px_rgba(56,189,248,0.3)]"
-                : "border-gray-300"
+                : "border-[#9ab8cc]"
             }`}
           >
             {/* Group header bar */}
             <div
-              className="flex items-center gap-2 bg-[#f0f7ff] px-3 py-1.5 border-b border-gray-200 cursor-pointer select-none"
+              className="flex items-center gap-2 bg-[#c5d9ea] px-3 py-1.5 border-b border-[#9ab8cc] cursor-pointer select-none"
               onClick={() => toggleCollapse(group.groupId)}
             >
               <GripVertical size={14} className="text-gray-400 shrink-0" onClick={(e) => e.stopPropagation()} />
-              <span className="text-[13px] font-semibold text-gray-700 flex-1">
+              <span className="text-[13px] font-semibold text-[#1c3a5e] flex-1">
                 {gi + 1}. {group.title || "Untitled Group"}
               </span>
               <ChevronDown
@@ -451,12 +445,10 @@ export default function TermsForm({ mode = "create", disabled = false, termId, i
               )}
             </div>
 
-            {!collapsedGroups.has(group.groupId) && <div className="p-4 flex flex-col gap-0">
+            {!collapsedGroups.has(group.groupId) && <div className="px-3 py-2 flex flex-col gap-[3px]">
               {/* Title */}
-              <div className="flex flex-wrap gap-2 items-center py-2 border-b border-gray-200">
-                <span className="text-[12px] text-gray-700 font-semibold min-w-[130px]">
-                  Title of Terms <span className="text-red-500">*</span> :
-                </span>
+              <div className="flex flex-wrap md:flex-nowrap gap-2 items-center">
+                <span className={labelCls}>Title of Terms <span className="text-red-500">*</span></span>
                 <input
                   type="text"
                   value={group.title}
@@ -468,10 +460,8 @@ export default function TermsForm({ mode = "create", disabled = false, termId, i
               </div>
 
               {/* Description */}
-              <div className="flex flex-wrap gap-2 items-start py-2 border-b border-gray-200">
-                <span className="text-[12px] text-gray-700 font-semibold min-w-[130px] mt-1">
-                  Terms Description <span className="text-red-500">*</span> :
-                </span>
+              <div className="flex flex-wrap md:flex-nowrap gap-2 items-start">
+                <span className={labelCls}>Terms Description <span className="text-red-500">*</span></span>
                 <ExpandableTextArea
                   value={group.description}
                   onChange={(v) => updateGroup(group.groupId, "description", v)}
@@ -487,9 +477,9 @@ export default function TermsForm({ mode = "create", disabled = false, termId, i
               </div>
 
               {/* Point style selector */}
-              <div className="flex flex-wrap gap-2 items-center py-2 border-b border-gray-200">
-                <span className="text-[12px] text-gray-700 font-semibold min-w-[130px]">Sub-point Style :</span>
-                <div className="flex-1 min-w-[180px]">
+              <div className="flex flex-wrap md:flex-nowrap gap-2 items-center">
+                <span className={labelCls}>Sub-point Style</span>
+                <div className="w-[200px] max-w-full">
                   <Select
                     value={group.pointStyle}
                     onValueChange={(v) => updateGroup(group.groupId, "pointStyle", v)}
@@ -607,7 +597,7 @@ export default function TermsForm({ mode = "create", disabled = false, termId, i
                 Delete
               </button>
             </AlertDialogTrigger>
-            <AlertDialogContent>
+            <AlertDialogContent className="erp-dialog erp-dialog-sm">
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete Term?</AlertDialogTitle>
                 <AlertDialogDescription>

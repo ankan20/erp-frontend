@@ -25,7 +25,7 @@ export default function BRRBillingLeftPanel({ form, disabled, billingType }) {
   const isGRN = billingType === "grn";
 
   return (
-    <div className="flex flex-col gap-y-3 w-full xl:w-[410px] shrink-0 xl:overflow-y-auto xl:max-h-[calc(100vh-110px)] pr-1">
+    <div className="flex flex-col gap-y-3 w-full erp-split-panel-xl shrink-0 erp-split-scroll-xl pr-1">
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-1 gap-3">
 
         {/* Billing type badge */}

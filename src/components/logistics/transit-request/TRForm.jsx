@@ -346,11 +346,11 @@ export default function TRForm({
 
   return (
     <div className="p-3 bg-[#F3EEE4]/40 min-h-full">
-      <div className="flex flex-col lg:flex-row gap-3 items-start">
+      <div className="erp-split-row flex flex-col gap-3 items-start">
 
         {/* LEFT: info panel (two stacked sections) */}
         {sidebarOpen && (
-          <div className="w-full lg:w-[380px] lg:shrink-0 flex flex-col gap-3">
+          <div className="w-full erp-split-panel flex flex-col gap-3" style={{ "--erp-panel-w": "380px" }}>
             <TRBasicSection
               form={form}
               disabled={disabled}
@@ -371,12 +371,13 @@ export default function TRForm({
         )}
 
         {/* COLLAPSE TAB */}
-        <div className="hidden lg:flex flex-col items-center self-stretch">
+        <div className="erp-split-divider flex-col items-center self-stretch">
           <div className="flex-1 w-px bg-sky-300" />
           <button
             type="button"
             onClick={() => setSidebarOpen((v) => !v)}
-            title={sidebarOpen ? "Hide details" : "Show details"}
+            data-shortcut="panel"
+            title={sidebarOpen ? "Hide details (Alt+P)" : "Show details (Alt+P)"}
             className={`flex items-center justify-center w-5 h-10 rounded border transition my-1 ${
               sidebarOpen
                 ? "bg-sky-100 border-sky-300 hover:bg-sky-200 text-sky-700"

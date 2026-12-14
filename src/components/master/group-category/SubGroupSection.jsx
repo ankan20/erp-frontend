@@ -1,5 +1,7 @@
 "use client";
 
+import DialogField from "@/components/common/erp-form/DialogField";
+import { EdoxMark } from "@/components/common/EdoxLoader";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -36,16 +38,8 @@ const EMPTY_FORM = {
 // Typed code: trim, spaces -> "_", CAPITALS
 const normalizeCode = (v) => (v || "").replace(/\s+/g, "_").toUpperCase();
 
-// One form row: label left on wide screens, label on top on small screens.
-// min-w-0 lets long values shrink instead of overflowing the popup.
-function Field({ label, children, alignTop = false }) {
-  return (
-    <div className={`flex flex-col sm:flex-row gap-1 sm:gap-2 ${alignTop ? "sm:items-start" : "sm:items-center"}`}>
-      <div className="px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-full sm:w-[150px] shrink-0">{label}</div>
-      <div className="flex-1 min-w-0">{children}</div>
-    </div>
-  );
-}
+// One form row (shared dialog row: label column, "*", red after leaving empty)
+const Field = DialogField;
 
 // Sub Group tree: Group -> Sub Group -> Sub Group 1 -> Sub Group 2.
 // Category is chosen on the CC code, not here.
@@ -450,7 +444,7 @@ export default function SubGroupSection({ refreshTrigger }) {
           <tbody className="divide-y divide-gray-100">
             {loading ? (
               <tr>
-                <td colSpan={9} className="text-center py-8 text-gray-400 text-xs">Loading…</td>
+                <td colSpan={9} className="py-10"><div className="flex justify-center"><EdoxMark size={32} /></div></td>
               </tr>
             ) : data.length === 0 ? (
               <tr>
@@ -465,7 +459,7 @@ export default function SubGroupSection({ refreshTrigger }) {
 
       {/* MODAL */}
       <Dialog open={open} onOpenChange={(v) => !saving && setOpen(v)}>
-        <DialogContent className="w-[95vw] sm:max-w-xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="erp-dialog erp-dialog-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {editingItem ? "Edit" : "Add"} {LEVEL_LABELS[newLevel] || "Sub Group"}
@@ -473,7 +467,7 @@ export default function SubGroupSection({ refreshTrigger }) {
           </DialogHeader>
 
           <div className="space-y-3">
-            <Field label="Group">
+            <Field label="Group" invalid={!form.groupId}>
               <SearchableSelect
                 options={groups}
                 value={form.groupId}
@@ -484,7 +478,6 @@ export default function SubGroupSection({ refreshTrigger }) {
                 labelSeparator=" - "
                 valueKey="groupId"
                 searchKeys={["groupName", "headUnder"]}
-                className={!form.groupId ? "[&>button]:border-red-500" : ""}
               />
             </Field>
 
@@ -503,12 +496,12 @@ export default function SubGroupSection({ refreshTrigger }) {
               />
             </Field>
 
-            <Field label={LEVEL_LABELS[newLevel] || "Sub Group"}>
+            <Field label={LEVEL_LABELS[newLevel] || "Sub Group"} invalid={!form.subGroupName}>
               <Input
                 value={form.subGroupName}
                 onChange={set("subGroupName")}
                 disabled={saving}
-                className={`w-full ${!form.subGroupName ? "border-red-500" : ""}`}
+                className="w-full"
               />
             </Field>
 
@@ -553,7 +546,7 @@ export default function SubGroupSection({ refreshTrigger }) {
 
             {editingItem && (
               <Field label="Status">
-                <select value={form.status} onChange={set("status")} disabled={saving || !!editingItem?.budgetSection} className="border w-full p-2 text-sm"
+                <select value={form.status} onChange={set("status")} disabled={saving || !!editingItem?.budgetSection} className="w-full"
                   title={editingItem?.budgetSection ? "Feeds a Budget section — stays Active" : undefined}>
                   <option value="Active">Active</option>
                   <option value="Inactive">Inactive</option>
@@ -561,8 +554,8 @@ export default function SubGroupSection({ refreshTrigger }) {
               </Field>
             )}
 
-            <div className="flex flex-wrap justify-end gap-3 mt-4">
-              <button onClick={() => setOpen(false)} disabled={saving} className="px-4 py-1 border rounded cursor-pointer">
+            <div className="erp-dialog-actions">
+              <button onClick={() => setOpen(false)} disabled={saving} className="erp-btn-quiet">
                 Cancel
               </button>
               <SaveButton onClick={handleSave} disabled={!isFormValid || saving}>
@@ -575,7 +568,7 @@ export default function SubGroupSection({ refreshTrigger }) {
 
       {/* Delete confirmation */}
       <AlertDialog open={!!deleteTarget} onOpenChange={(v) => { if (!v && !deleteLoading) setDeleteTarget(null); }}>
-        <AlertDialogContent className="max-w-sm">
+        <AlertDialogContent className="erp-dialog erp-dialog-sm">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-[14px]">Delete {deleteTarget?.levelLabel || "Sub Group"}</AlertDialogTitle>
             <AlertDialogDescription className="text-[12px]">

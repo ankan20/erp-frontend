@@ -359,3 +359,136 @@ Master has no date, quantity, amount or file-upload fields, so nothing to conver
 
 **Checked:** all 19 Master routes compile (HTTP 200). All 7 forms rendered through a temporary preview page (create mode, nothing saved, page deleted afterwards): panels and labels as in the other modules. CC Code with real keys: Enter CC Code → CC Name → Category → Group, Shift+Tab back, focus mark on every field. Category/Group with real data: blue table header.
 **Not checked:** the real `/master/*/new` and record pages — this account gets "Access Denied" there; needs an admin login. ESLint: 2 errors in `BankCashForm.jsx` were already there before (in data-loading effects; my changes there are class names only).
+
+---
+
+## 16. Round 14 — Master & Settings layout, ERP dialog windows
+
+**Why the Master labels looked stretched:** the shared rule that widens `w-[220px]` field slots inside panels also caught the labels, so each row split 50/50. Labels now carry `erp-label` → fixed 210 px label column (`app/erp-theme.css`); on phones the label sits above the field.
+
+**Master forms** (Unit, Item, Asset, Ledger, Bank/Cash, CC Code, Terms): 860 px form column, panels on one width, every field starting on the same line, Save right-aligned under the panels. Item/Asset lower block is one column; Bank/Cash and CC "Balance Sheet Group" titles sit inside their panels; CC's group panels are no longer nested; Ledger's Ledger Type / Ledger Code rows have their own panels; Terms' Classification uses the label column.
+
+**Category & Group:** table loading uses the Edox loader (`EdoxMark`) like other pages (Group, Category, Sub Group, Report Order).
+
+**Settings:**
+- Project Code — panels per section, two aligned columns, fields fill their column, dates full width, address block in a panel.
+- User ID — Login / Employee Record / Attachments panels; Signature and Profile Photo use normal labels and quiet upload buttons.
+- Company Details — Company / Address / Tax Registration / Contact panels; the huge PAN/GSTN gaps removed.
+- Role & Designation — boxed labels → PM labels; Add Designation and Delete dialogs rebuilt.
+- Location Details dialog rebuilt.
+
+**ERP dialog window** (opt-in: `<DialogContent className="erp-dialog erp-dialog-md">`): PM-blue title bar with white title and close, label column ("Label :", required `*`), 30 px fields, footer strip with actions on the right. Sizes: `erp-dialog-sm` 420 · `md` 560 · `lg` 760 · `xl` 1040 — chosen per modal, never past the window. Shared row: `components/common/erp-form/DialogField.jsx` — a required field turns red only after you have been in it and left it empty. Applied to: Add Group/Sub Group, Group/Category edit, Sub Group add/edit, all Master/Settings delete confirmations, Add Designation, Delete Designation, Location Details.
+
+**Fixed regression:** an earlier rule forced every dialog's max-width to the window width, so all modals app-wide opened almost full width. Removed; dialogs use their own size again. Wide pickers (e.g. Order Items) keep 8 px clear of the window edges.
+
+**Checked:** Master forms and Project Code / User ID forms through a temporary preview page (create mode, nothing saved, page deleted): label column 210 px, all field starts equal, panel right edge = Save right edge. Category & Group with real data: Edox loader, Add modal 512→560 px window style, Edit Sub Group modal (closed without saving), red only after leaving a required field. Order Items picker 1264 of 1280 px.
+**Not checked:** Company Details and Role & Designation pages (Access Denied for this account), saving any Master/Settings record. ESLint errors left: 2 in `BankCashForm.jsx`, 2 in `AddLocationModal.jsx` — already there, not in changed lines.
+
+---
+
+## 17. Round 15 — Documents side panel, Terms layout
+
+**Documents beside the fields** (`components/common/erp-form/FormWithDocuments.jsx`, CSS `.erp-form-host` in `app/erp-theme.css`): fields stay in the 860 px column; a 300 px **Documents** panel sits to the right when the form area is ≥ 1180 px wide (container query — follows the space the form really has, not the window) and stays in view while the fields scroll; narrower: Documents under the fields, then Save. Each document row: name (with `*` when needed), state ("Not attached" / chosen file name / View), attach button (paperclip). Same upload logic and validation as before.
+- Ledger: PAN, GSTN, Trade Licence, Bank A/c Copy (purple / yellow pills replaced); duplicate "Linked Projects:" heading removed.
+- Company Details: PAN / GSTN uploads moved from the Tax Registration rows to the panel; Company Name uses the normal label; fixed-width fields fill their column.
+- User ID: Signature / Profile Photo panel → Documents side panel.
+
+**Terms & Conditions:** kept left-aligned (lines up with the breadcrumb and menu like every other ERP form); widened to 1100 px for long text; term-group cards restyled as PM panels (light-blue group strip, same 210 px label column as Classification, compact rows); Sub-point Style select kept short.
+
+**Checked** (temporary preview page, create mode, nothing saved, deleted after): Ledger at 1600 px — panel beside fields (tops aligned), stays in view after scrolling 600 px; at 1024 px — panel below the fields, Save below it. User ID and Company Details at 1600 px. Terms with one term group added (not saved). All four routes compile (HTTP 200).
+**Not checked:** attaching a real file (opens the system file picker), saving.
+
+---
+
+## 18. Round 16 — modal widths by use case (all modules)
+
+**What went wrong:** the base dialog (`components/ui/dialog.jsx`) had a hidden `sm:max-w-sm` (384 px). It beats any plain `max-w-…` a modal sets, so many modals used `min-w-…` instead. An earlier global `min-width: 0` (added so pop-ups never overflow small screens) cancelled those → e.g. Select Terms & Conditions opened at 384 px and showed only its "Selected" pane.
+
+**Fix:**
+- Base dialog: the 384 px default is removed. A modal with no width of its own is wide (window minus a margin) like before; plain `max-w-…` now works. Confirm pop-ups (AlertDialog) keep their own small size.
+- Sized by what each modal holds (audit of all 59 dialogs):
+  - long-text editors — note box (Alt+Z / expand), text-area expand, read-only long value: **960 px**
+  - forms with a remarks / reason box — approve/reject, bulk workflow, reback, issue tracker done, to-do done: **720 px**; fund-head adjust / transfer action **640 px**, delete-with-reason **560 px**
+  - item / terms pickers with tables: wide (Select Terms **1240 px**, item pickers up to 1360–1400 px)
+  - short confirmations / one-field prompts (asset allocation, rental, profile photo): small, unchanged
+  - Master / Settings ERP dialogs: their own sizes (sm 420 · md 560 · lg 760 · xl 1040)
+- Select Terms & Conditions is responsive: the two panes sit side by side from 768 px; on phones they stack (terms list on top, Selected below, max 40 % height).
+
+**Checked:** Select Terms at 1440 px → 1240 px, both panes; at 900 px → both panes; at 390 px → fits the screen (no sideways scroll), list on top, Selected below. Indent note editor (Alt+Z) → 960 px. Order Items picker unchanged (wide, 8 px margin).
+
+---
+
+## 19. Amount in words — paise included
+
+`lib/amountToWords.js` → `amountToWordsIN` dropped everything after the decimal point (24,600.40 → "…Six Hundred Only"). It now works in whole paise: "Rupees Twenty Four Thousand Six Hundred and Forty Paise Only"; whole amounts are unchanged ("… Only"); amounts are rounded to 2 decimals first (0.1 + 0.2 → "Thirty Paise", 99.999 → "One Hundred"). It feeds every screen and print that shows amount in words (account summaries, Sale/Purchase bills, Credit/Debit notes, Order & BRR summaries, payment/receipt/journal/contra/petty-cash prints). The Order and Service Order prints had their own copy that rounded to whole rupees — they now use the shared function.
+
+**Checked:** 12 sample amounts (incl. 0.75, 1,23,45,678.05, 101.01, 0) via node; Sale Invoice 2627DH010PC0001 (24,600.40) shows the paise in the browser.
+
+---
+
+## 20. Table features — compared with Excel / SAP / Tally grids
+
+| Feature | Status |
+|---|---|
+| ↑ ↓ ← →, Enter / Shift+Enter, new line at the end, Ctrl+↑↓ / Ctrl+Home/End | had |
+| **PageUp / PageDown** — 10 lines in the same column | **new** |
+| Block select (Shift+arrows, drag, Shift+click, Sl No click = line) | had |
+| **Ctrl+A twice** — cell text, then the whole table | **new** |
+| Copy / Cut / Paste with Excel (rows × columns, new lines added) | had |
+| **Copy with headings** (menu) | **new** |
+| Fill down (Ctrl+D), Clear block (Delete), Esc revert, F2 edit | had |
+| Undo / Redo (Ctrl+Z / Ctrl+Y; paste, fill, clear = one step) | had |
+| Add line (Alt+I), Remove line (Alt+R) | had |
+| **Duplicate line** (Alt+Shift+D) | **new** |
+| **Right-click table menu** + **Shift+F10 / Menu key** (keyboard, ↑ ↓ Enter, Esc returns to the cell; Shift+right-click = browser menu) | **new** |
+| **Selection status bar** — lines × columns, Sum / Avg / Min / Max (codes such as 001 not counted; updates after typing, paste, fill, undo) | **new** |
+| **Notices** after paste / fill / clear / cut / copy / duplicate ("Pasted 3 lines × 1 column · Ctrl+Z to undo", warns when lines could not be added or columns were left out) | **new** |
+| Insert a line *between* lines | not added — each table keeps its lines in its own list and only appends; needs per-module changes |
+
+Files: `components/erp-grid/gridKeyboard.js` (keys, stats, notices, `gridActions`), new `components/shortcuts/GridTools.jsx` (menu, status bar, notices; mounted in FormKeyboard), `app/erp-theme.css` (menu: panel border, active item = yellow + red bar like a focused cell; status: navy strip, tabular figures, Sum bright; warnings amber), `config/shortcuts.config.js` (5 new guide entries — shown on /shortcuts and in the ? help).
+
+**Checked on Indent (PC0001, real items, nothing saved):** Duplicate line ×2 (3 lines, values copied, focus on the new line, notice); Excel paste of 3 quantities (notice "Pasted 3 lines × 1 column"); Shift+↓ block → "Sum 39.75 · Avg 13.25 · Min 7.50 · Max 20.25"; right-click on the block keeps it selected, menu items enabled per state (Redo off), ↓×4 + Enter = Fill down (12, 12, 12; status Sum 36); Ctrl+Z restores; Shift+F10 opens the menu, Esc returns to the cell; Ctrl+A twice → 3 lines × 7 columns, 3 of 18 numbers. Guide page lists the 5 new entries.
+**Not checked:** menu Paste / Copy reading the real clipboard (the browser asks for permission the first time), other modules' tables (same shared engine).
+
+---
+
+## 21. Left panel toggle everywhere + layouts that follow the page width
+
+**Alt+P on every page with a details panel.** 28 forms (Indent, Material / Service Order, GRN, GIN, SRN, BRR, DLR, Delivery Challan, Bill Register, Transit Request, Sale Order, Extra Work, Budget, Sale Certified / Claim Bill, Uncertain Allocation, Sale / Purchase Bill, Receipt, Receipt Billing, Payment, Journal, Contra, Credit / Debit Note, Petty-cash Budget / Docket) — their panel button now carries `data-shortcut="panel"`, so Alt+P works and hovering shows "Hide / show the left panel ⌥ P" (Alt+P on Windows). The guide lists it under *Everywhere*.
+
+**Why panels broke on smaller screens / split view.** Side-by-side was decided by the **window** width (`lg` / `xl`), not by the space the page has: with the 240 px menu open, in split view (the main page shares the window) or zoomed browsers the table got squeezed. Now the content area (`.erp-page`, `components/split-view/SplitWorkspace.jsx`) is a CSS container and the forms use container rules (`app/erp-theme.css`):
+- PM / Finance forms: panel beside the table when the page area is ≥ 900 px, else above it;
+- Resource / Logistics forms (wider tables): ≥ 1040 px (what a 1280 px window with the menu open gave before); the 410 px panel scrolls on its own only side by side.
+Wide screens look exactly as before (checked: Sale Order at 1440 px — panel 385 px beside the table).
+
+**Why the page shifted sideways on narrow windows (screenshot).** The navbar's hover labels ("Keyboard shortcuts (?)", "Reback requests") were laid out invisibly past the right edge → the document became 424 px wide in a 400 px window → the whole page scrolled sideways / phones zoomed out, cutting the panel on the left. The labels are now laid out only on hover, and `html, body { overflow-x: clip }` keeps the page itself from ever scrolling sideways (wide tables still scroll inside their own box).
+
+**Guide (/shortcuts):** new **Working with tables** section — every table task with the keys (shown as ⌘ / ⌥ on Mac), the mouse way, and notes for Mac laptops (fn for F-keys, Home / End, PageUp / PageDown, Delete) and browsers; plus a step-by-step example (select → fill down → undo → select all → copy to Excel).
+
+**More fixes found by measuring every page at phone width:**
+- Sale Order "CC for all" dropdown ran past its box → the Items header wraps, the dropdown shrinks to fit.
+- Journal entry "Mode" options (New Voucher / Bulk Docket / Adjustment) were cut → they wrap.
+- Resource left panels (Order, Service Order, GRN, GIN, SRN, BRR, DLR) on a page ≤ 520 px: "Label :" above a full-width field (a 160 px label + a date field with Today did not fit); fixed-size switches (With / Without Indent) keep their width.
+- `components/common/DateYearAutofill.jsx` (draws the "2026" year in empty date boxes): the label was anchored to a far-away box, so it was left behind when a panel / table scrolled (the stray "2026" seen earlier) and widened GRN / SRN / Log-entry pages on phones by up to 144 px. It is now anchored to the date box's own wrapper and re-measured on scroll.
+
+**Checked:**
+- All **215** pages at **390 px**: no page or document scrolls sideways (24 of them are "Access Denied" for this account, so only their frame was measured). 55 entry forms also checked for controls cut off inside their boxes — the three above were fixed; none left.
+- 6 main forms at **768 px**: no overflow.
+- Sale Order 1440 px: panel 385 px beside the table, Alt+P hides / shows it, hover shows "Hide / show the left panel ⌥ P"; 1100 px with the menu closed: side by side; with the menu open (860 px page): stacked, no overflow.
+- Material Order 1440 px: 410 px panel beside the table, own scroll, divider with the Alt+P toggle; 390 px: stacked, labels above fields.
+- Split view (Sale Bill page box at 700 px in a 1440 px window): stacked, no overflow; back at full width: side by side.
+- Guide /shortcuts: "Working with tables" — 6 groups, 28 tasks; Alt+P listed under Everywhere.
+
+**Not checked:** real phones / Safari / Firefox (Chrome device emulation only); pages behind "Access Denied" beyond their frame; record (detail / edit) pages with data at phone width — they use the same layouts as the "new" pages.
+
+---
+
+## 22. One hover tip per button, tips stay on screen, no box inside table cells
+
+- **Double tips (breadcrumb toolbar: History, Approve, Home, Back, Download, Print, Copy from…):** those buttons have their own tooltip (Radix) and the shortcut tip. The shared `TooltipTrigger` now marks its button (`data-tooltip-trigger`); while the shortcut tip (name + keys) shows for such a button, the other one is hidden (`html.erp-tip-own`). Buttons without a shortcut keep their own tooltip as before. (`components/ui/tooltip.jsx`, `components/shortcuts/ShortcutTipLayer.jsx`, `app/erp-theme.css`)
+- **Tips past the screen edge:** a tip was centred on its button, so near the right edge half of it ran off screen. It is now measured after it appears and kept 6 px inside the window on both sides.
+- **Box inside a cell (Journal lines Particulars / amounts):** the section field look (border + fill for every field in a PM section) also reached fields inside table cells. Inside a cell, fields now keep their table's own look (`revert-layer`), and searchable lists in such cells have no inner border or fill — the chevron stays, a light border shows on hover, the cell's focus mark shows where you are. Same for Credit / Debit Note tables.
+
+**Checked (Journal → New, 1440 px):** CC Code / Vendor lists and Dr amount: border transparent, no fill; Copy-from tip shown alone at 1223–1413 px of 1440, other tooltip hidden; Print (disabled on a new record) shows none.
+
+**Follow-up:** buttons without a shortcut (e.g. Split view) still used the old rounded tooltip with an arrow. The shared tooltip (`components/ui/tooltip.jsx`, "icon" variant used across the app) now has the shortcut-tip look — ink blue `#1c3a5e`, 3 px corners, 11.5 px text, no arrow — and stays 6 px inside the window (`collisionPadding`). Checked: Split view tooltip, right edge at 1434 of 1440 px. The light hover border on lists inside Journal cells was removed too.

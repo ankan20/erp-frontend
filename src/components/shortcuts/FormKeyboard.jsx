@@ -50,6 +50,7 @@ import {
 } from "@/components/erp-grid/gridKeyboard";
 import { startTableResizeLayer } from "@/components/erp-grid/tableResizeLayer";
 import LongTextLayer from "./LongTextLayer";
+import GridTools from "./GridTools";
 import ShortcutTipLayer from "./ShortcutTipLayer";
 import { gridCellOf } from "@/components/erp-grid/gridDom";
 import { canRedo, canUndo, clearHistory, fieldName, recordChanges, redo, undo } from "@/lib/formHistory";
@@ -469,6 +470,7 @@ export default function FormKeyboard() {
     <>
       <KeyHintBar field={focusEl} />
       <LongTextLayer />
+      <GridTools />
       <ShortcutTipLayer />
     </>
   );

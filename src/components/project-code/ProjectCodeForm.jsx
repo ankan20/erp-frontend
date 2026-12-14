@@ -194,23 +194,23 @@ export default function ProjectForm({ mode = "create", data, projectId }) {
 
   //  STYLES
   const labelClass =
-    "px-3 py-1 flex items-center justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-sm min-w-[180px]";
+    "px-3 py-1 flex items-center justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-sm w-[180px] min-w-[180px] shrink-0";
 
   //  UI
   return (
-    <div className="p-4  space-y-2">
+    <div className="p-3 flex flex-col gap-3 w-full max-w-[1120px]">
       {/* TOP ROW */}
-      <div>
-        <div className="flex justify-between flex-wrap">
+      <div className="erp-panel space-y-1">
+        <div className="grid md:grid-cols-2 gap-x-6 gap-y-1">
           {/* PROJECT CODE */}
           <div className="flex flex-col">
-            <div className="flex items-center ">
+            <div className="flex items-center">
               <div className={labelClass}>Project Code</div>
 
               <Input
                 {...register("projectCode")}
                 disabled={!isEditing || isSubmitting}
-                className={`w-[200px] ${getInputClass(errors.projectCode, !isEditing || isSubmitting)}`}
+                className={`flex-1 min-w-0 ${getInputClass(errors.projectCode, !isEditing || isSubmitting)}`}
                 placeholder="Text"
               />
             </div>
@@ -228,7 +228,7 @@ export default function ProjectForm({ mode = "create", data, projectId }) {
               <select
                 {...register("status")}
                 disabled={!isEditing || isSubmitting}
-                className={`w-[200px] ${getInputClass(errors.status, !isEditing || isSubmitting)}  
+                className={`flex-1 min-w-0 ${getInputClass(errors.status, !isEditing || isSubmitting)}  
     `}
               >
                 <option value="">Select</option>
@@ -263,7 +263,7 @@ export default function ProjectForm({ mode = "create", data, projectId }) {
                 </p> */}
         </div>
 
-        <div className="flex flex-wrap gap-4">
+        <div className="grid md:grid-cols-2 gap-x-6 gap-y-1">
           {/* GSTN */}
           <div className="flex flex-col">
             <div className="flex items-center">
@@ -272,7 +272,7 @@ export default function ProjectForm({ mode = "create", data, projectId }) {
               <Input
                 {...register("gstn")}
                 disabled={!isEditing || isSubmitting}
-                className={`w-[200px] ${getInputClass(errors.gstn, !isEditing || isSubmitting)}`}
+                className={`flex-1 min-w-0 ${getInputClass(errors.gstn, !isEditing || isSubmitting)}`}
                 onChange={(e) => setValue("gstn", e.target.value.toUpperCase(), { shouldValidate: true })}
               />
             </div>
@@ -284,7 +284,7 @@ export default function ProjectForm({ mode = "create", data, projectId }) {
 
           {/* STATE */}
           <div className="flex flex-col">
-            <div className="flex items-center ">
+            <div className="flex items-center">
               <div className={labelClass}>State</div>
 
               <select
@@ -298,7 +298,7 @@ export default function ProjectForm({ mode = "create", data, projectId }) {
                   setValue("stateCode", getStateCodeByName(selectedState));
                 }}
                 className={`
-        w-[220px]
+        flex-1 min-w-0
         ${getInputClass(errors.state, !isEditing || isSubmitting)}
         disabled:opacity-100
         disabled:text-black
@@ -325,7 +325,7 @@ export default function ProjectForm({ mode = "create", data, projectId }) {
                 {...register("stateCode")}
                 readOnly
                 disabled
-                className={`w-[120px] ${getInputClass(errors.stateCode, true)}`}
+                className={`flex-1 min-w-0 ${getInputClass(errors.stateCode, true)}`}
               />
             </div>
           </div>
@@ -391,7 +391,7 @@ export default function ProjectForm({ mode = "create", data, projectId }) {
       </div>
 
       {/* MANAGERS */}
-      <div className="grid md:grid-cols-2 gap-3">
+      <div className="erp-panel grid md:grid-cols-2 gap-x-6 gap-y-1">
         {/* PM */}
         <div>
           {/* NAME */}
@@ -515,9 +515,9 @@ export default function ProjectForm({ mode = "create", data, projectId }) {
           </div>
         </div>
       </div>
-      <div>
+      <div className="erp-panel space-y-1">
         {/* VALUES */}
-        <div className="grid md:grid-cols-2 gap-3">
+        <div className="grid md:grid-cols-2 gap-x-6 gap-y-1">
           <div className="flex flex-col">
             <div className="flex ">
               <div className={labelClass}>Initial Order Value(Cr)</div>
@@ -586,7 +586,7 @@ export default function ProjectForm({ mode = "create", data, projectId }) {
         </div>
 
         {/* DATES */}
-        <div className="grid md:grid-cols-2 gap-x-3">
+        <div className="grid md:grid-cols-2 gap-x-6 gap-y-1">
           {[
             ["Schedule Start Date", "scheduleDate"],
             ["Original Start Date", "originalStartDate"],
@@ -600,10 +600,10 @@ export default function ProjectForm({ mode = "create", data, projectId }) {
                 <DateField
                   {...register(key)}
                   disabled={!isEditing || isSubmitting}
-                  className={getInputClass(
+                  className={`w-full ${getInputClass(
                     errors[key],
                     !isEditing || isSubmitting,
-                  )}
+                  )}`}
                 />
               </div>
 
@@ -614,7 +614,7 @@ export default function ProjectForm({ mode = "create", data, projectId }) {
           ))}
         </div>
       </div>
-      <div>
+      <div className="erp-panel space-y-[2px]">
         {/* ADDRESS BLOCK */}
         {[
           ["BADD", "Sale Billing Address", "billingAddress"],
@@ -626,7 +626,7 @@ export default function ProjectForm({ mode = "create", data, projectId }) {
           <div key={key} className="flex flex-col">
             <div className="flex  items-center">
               {/* SHORT LABEL */}
-              <div className={`${labelClass} min-w-[80px] text-center`}>
+              <div className={`${labelClass} !w-[72px] !min-w-[72px] font-semibold`}>
                 {short}
               </div>
 
@@ -651,7 +651,7 @@ export default function ProjectForm({ mode = "create", data, projectId }) {
       </div>
 
       {/* SITE LOCATION (Daily Progress Report photo check) */}
-      <div className="flex flex-col mt-2">
+      <div className="erp-panel flex flex-col">
         <div className="flex flex-wrap items-center gap-y-1">
           <div className={`${labelClass} min-w-[80px] text-center`}>SITE</div>
           <div className={`${labelClass} min-w-[180px]`}>Site Location (lat, long, radius m)</div>
@@ -699,7 +699,7 @@ export default function ProjectForm({ mode = "create", data, projectId }) {
       </div>
 
       {/* BUTTONS */}
-      <div className="flex justify-end gap-3 mt-10">
+      <div className="flex justify-end gap-3 mt-1">
         <SaveButton
           onClick={() => handleSubmit(onSubmit)()}
           loading={isSubmitting}

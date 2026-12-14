@@ -50,7 +50,7 @@ export default function ExpandableTextArea({
   maxInlineRows,
   modalRows    = 10,
   className    = "",
-  modalWidth   = "sm:max-w-[640px]",
+  modalWidth   = "sm:max-w-[min(960px,calc(100%-2rem))]",
   maxLength,
 }) {
   const [open,       setOpen]       = useState(false);

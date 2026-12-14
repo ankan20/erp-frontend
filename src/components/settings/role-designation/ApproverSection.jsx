@@ -406,7 +406,7 @@ export default function ApproverSection({ projectCode, projectData, refetchKey =
   return (
     <>
       <AlertDialog open={confirmSave} onOpenChange={setConfirmSave}>
-        <AlertDialogContent className="max-w-sm">
+        <AlertDialogContent className="erp-dialog erp-dialog-sm">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-[14px]">Save Approval Path</AlertDialogTitle>
             <AlertDialogDescription className="text-[12px]">

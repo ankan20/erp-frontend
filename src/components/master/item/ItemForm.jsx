@@ -215,14 +215,15 @@ export default function ItemForm({
   };
 
   const label =
-    "w-[220px] px-3 py-1 flex items-center justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-sm";
+    "erp-label w-[220px] px-3 py-1 flex items-center justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-sm";
 
   const inputClass =
     "border border-[#8f8f8f] h-[30px] text-[14px] font-normal rounded-sm px-2 placeholder:text-[14px] placeholder:font-normal";
 
   return (
-    // PM-style panel (same look as every other module's forms)
-    <div className="m-3 erp-panel flex flex-col gap-2 max-w-[980px]">
+    // PM-style panel (same look as every other module's forms), Save under it
+    <div className="p-3 flex flex-col gap-3 w-full max-w-[860px]">
+    <div className="erp-panel flex flex-col gap-1">
       {/* ITEM CODE */}
       <div className="flex gap-2">
         <div className={label}>Item Code</div>
@@ -317,7 +318,7 @@ export default function ItemForm({
       </div>
 
       {/* BOTTOM SECTION */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 mt-7">
+      <div className="grid grid-cols-1 gap-y-1 mt-1">
         <div className="space-y-1">
           {/* UNIT */}
           <div className="flex flex-col">
@@ -382,7 +383,9 @@ export default function ItemForm({
       </div>
 
       {/* BUTTONS */}
-      <div className="flex justify-end gap-3 mt-4">
+      </div>
+
+      <div className="flex justify-end gap-3 mt-1">
         {!isViewMode && (
           <SaveButton
             onClick={() => handleSubmit(onSubmit)()}

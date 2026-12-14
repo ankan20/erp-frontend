@@ -211,11 +211,12 @@ export default function AssetForm({
   };
 
   const label =
-    "w-[220px] h-[30px] flex items-center px-3 justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-sm";
+    "erp-label w-[220px] h-[30px] flex items-center px-3 justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-sm";
 
   return (
-    // PM-style panel (same look as every other module's forms)
-    <div className="m-3 erp-panel flex flex-col gap-2 max-w-[980px]">
+    // PM-style panel (same look as every other module's forms), Save under it
+    <div className="p-3 flex flex-col gap-3 w-full max-w-[860px]">
+    <div className="erp-panel flex flex-col gap-1">
       {/* CODE */}
       <div className="flex gap-2">
         <div className={label}>Asset Code</div>
@@ -286,7 +287,7 @@ export default function AssetForm({
       </div>
 
       {/* BOTTOM */}
-      <div className="grid md:grid-cols-2 gap-x-10 mt-7">
+      <div className="grid grid-cols-1 gap-y-1 mt-1">
         <div className="space-y-1">
           {/* <div className="flex gap-2">
             <div className={label}>Unit</div>
@@ -391,7 +392,9 @@ export default function AssetForm({
       </div>
 
       {/* BUTTONS */}
-      <div className="flex justify-end gap-3 mt-10">
+      </div>
+
+      <div className="flex justify-end gap-3 mt-1">
         {!isViewMode && (
           <SaveButton
             onClick={() => handleSubmit(onSubmit)()}

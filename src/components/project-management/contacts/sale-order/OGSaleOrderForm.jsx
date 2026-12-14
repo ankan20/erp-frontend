@@ -472,16 +472,17 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
       <button
         type="button"
         onClick={() => setSidebarOpen((o) => !o)}
-        title={sidebarOpen ? "Hide left panel" : "Show left panel"}
-        className="mb-2 hidden lg:inline-flex p-1 rounded hover:bg-gray-100 text-gray-500 transition"
+        title={sidebarOpen ? "Hide left panel (Alt+P)" : "Show left panel (Alt+P)"}
+        className="mb-2 erp-split-toggle p-1 rounded hover:bg-gray-100 text-gray-500 transition"
+        data-shortcut="panel"
       >
         {sidebarOpen ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
       </button>
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+      <div className="erp-split-row flex flex-col gap-3">
 
         {/* ── LEFT PANEL ─────────────────────────────────────────────────────── */}
-        <div className={`w-full lg:w-[385px] lg:shrink-0 space-y-2 ${!sidebarOpen ? "lg:hidden" : ""}`}>
+        <div className={`w-full erp-split-panel space-y-2 ${!sidebarOpen ? "erp-split-closed" : ""}`} style={{ "--erp-panel-w": "385px" }}>
 
           {/* SECTION 1 — Order Details */}
           <PMSection title="Order Details:">
@@ -624,16 +625,16 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
         </div>
 
         {/* ── RIGHT PANEL: Unified Items Table ────────────────────────────────── */}
-        <div className="w-full lg:flex-1 min-w-0 space-y-4">
+        <div className="w-full erp-split-main min-w-0 space-y-4">
 
           <div className="border border-[#b5b5b5]">
-            <div className="bg-[#d6e4f5] px-3 py-1.5 border-b border-[#b5b5b5] font-bold text-[15px] text-[#1c3a5e] flex items-center gap-2">
+            <div className="bg-[#d6e4f5] px-3 py-1.5 border-b border-[#b5b5b5] font-bold text-[15px] text-[#1c3a5e] flex flex-wrap items-center gap-x-2 gap-y-1">
               Items
               {/* Bulk CC selector — applies same CC to all items */}
               {revenueCCs.length > 0 && (
-                <div className="ml-4 flex items-center gap-1.5 font-normal">
+                <div className="sm:ml-4 flex items-center gap-1.5 font-normal min-w-0 max-w-full">
                   <span className="text-[11px] text-[#1c3a5e] font-semibold whitespace-nowrap">CC for all:</span>
-                  <div className="w-[260px]">
+                  <div className="w-[260px] max-w-full min-w-0">
                     <SearchableSelect
                       options={revenueCCs}
                       value={bulkCcCode}

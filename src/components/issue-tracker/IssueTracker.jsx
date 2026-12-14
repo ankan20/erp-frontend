@@ -249,7 +249,7 @@ function DoneDialog({ item, onClose, onSaved }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-[720px]">
         <DialogHeader>
           <DialogTitle>{item.isDone ? "Done — details" : "Mark as done"}</DialogTitle>
         </DialogHeader>

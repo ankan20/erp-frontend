@@ -532,7 +532,7 @@ export default function ProjectRolePage() {
         <div className="p-4 space-y-2">
           {/* TOP ROW */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="px-3 py-1 bg-[#d6e6f2] border rounded-sm w-[180px] shrink-0 text-sm">
+            <div className="px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-[180px] shrink-0 text-sm">
               Project Code
             </div>
 
@@ -638,7 +638,7 @@ export default function ProjectRolePage() {
 
             {/* AUTO FIELDS */}
             <div className="flex flex-wrap items-center gap-2">
-              <div className="px-3 py-1 bg-[#d6e6f2] border rounded-sm w-[180px] shrink-0">
+              <div className="px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-[180px] shrink-0">
                 Project Name
               </div>
               <Input
@@ -649,7 +649,7 @@ export default function ProjectRolePage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="px-3 py-1 bg-[#d6e6f2] border rounded-sm w-[180px] shrink-0">
+              <div className="px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-[180px] shrink-0">
                 Client Name
               </div>
               <Input
@@ -725,45 +725,54 @@ export default function ProjectRolePage() {
               open={openModal}
               onOpenChange={(v) => !loadingModal && setOpenModal(v)}
           >
-            <DialogContent>
+            <DialogContent className="erp-dialog erp-dialog-md">
               <DialogHeader>
                 <DialogTitle>Add Designation</DialogTitle>
               </DialogHeader>
 
-              <div className="space-y-3">
-                <Input
-                    placeholder="Designation Name"
-                    value={newDesignation.designationName}
-                    onChange={(e) =>
-                        setNewDesignation((p) => ({
-                          ...p,
-                          designationName: e.target.value,
-                        }))
-                    }
-                />
-
-                <select
-                    value={newDesignation.teamId}
-                    onChange={(e) =>
-                        setNewDesignation((p) => ({
-                          ...p,
-                          teamId: Number(e.target.value),
-                        }))
-                    }
-                    className="border w-full p-2"
-                >
-                  <option value="">Select Team</option>
-                  <option value={"2"}>Site</option>
-                  <option value={"1"}>HO</option>
-                </select>
-
-                <Input value={projectCode} disabled />
-
-                <SaveButton
-                    onClick={handleAddDesignation}
-                    loading={loadingModal}
-                    disabled={loadingModal}
-                />
+              <div className="erp-dialog-form space-y-1.5">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+                  <div className="erp-label px-1 py-1 text-[13px] text-[#1c3a5e] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0">Designation <span className="text-red-500">*</span></div>
+                  <Input
+                      placeholder="Designation Name"
+                      value={newDesignation.designationName}
+                      onChange={(e) =>
+                          setNewDesignation((p) => ({
+                            ...p,
+                            designationName: e.target.value,
+                          }))
+                      }
+                      className="h-[30px] flex-1 min-w-0 text-[13px]"
+                  />
+                </div>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+                  <div className="erp-label px-1 py-1 text-[13px] text-[#1c3a5e] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0">Team <span className="text-red-500">*</span></div>
+                  <select
+                      value={newDesignation.teamId}
+                      onChange={(e) =>
+                          setNewDesignation((p) => ({
+                            ...p,
+                            teamId: Number(e.target.value),
+                          }))
+                      }
+                      className="h-[30px] w-full border border-[#8f8f8f] rounded-sm px-2 text-[13px] bg-white flex-1 min-w-0"
+                  >
+                    <option value="">Select Team</option>
+                    <option value={"2"}>Site</option>
+                    <option value={"1"}>HO</option>
+                  </select>
+                </div>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+                  <div className="erp-label px-1 py-1 text-[13px] text-[#1c3a5e] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0">Project Code</div>
+                  <Input value={projectCode} disabled className="h-[30px] flex-1 min-w-0 text-[13px]" />
+                </div>
+                <div className="flex erp-dialog-actions">
+                  <SaveButton
+                      onClick={handleAddDesignation}
+                      loading={loadingModal}
+                      disabled={loadingModal}
+                  />
+                </div>
               </div>
             </DialogContent>
           </Dialog>
@@ -785,13 +794,13 @@ export default function ProjectRolePage() {
               }
             }}
         >
-          <DialogContent className="sm:max-w-md">
+          <DialogContent className="erp-dialog erp-dialog-sm">
             <DialogHeader>
               <DialogTitle>Delete Designation</DialogTitle>
             </DialogHeader>
 
-            <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">
+            <div>
+              <p className="text-[13px] text-[#334155]">
                 Are you sure you want to delete{" "}
                 <span className="font-semibold text-black">
                 {deleteItem?.designationName}
@@ -799,12 +808,12 @@ export default function ProjectRolePage() {
                 ?
               </p>
 
-              <div className="flex justify-end gap-2">
+              <div className="erp-dialog-actions">
                 <button
                     type="button"
                     disabled={deleteLoading}
                     onClick={() => setDeleteItem(null)}
-                    className="border px-4 py-2 rounded-md text-sm"
+                    className="erp-btn-quiet"
                 >
                   Cancel
                 </button>
@@ -813,7 +822,8 @@ export default function ProjectRolePage() {
                     type="button"
                     disabled={deleteLoading}
                     onClick={handleDeleteDesignation}
-                    className="bg-red-500 text-white px-4 py-2 rounded-md text-sm hover:bg-red-600"
+                    data-shortcut="confirm"
+                    className="h-[30px] bg-red-600 text-white px-4 rounded-sm text-[13px] font-medium hover:bg-red-700 disabled:opacity-60"
                 >
                   {deleteLoading ? "Deleting..." : "Delete"}
                 </button>

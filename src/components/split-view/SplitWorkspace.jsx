@@ -325,7 +325,7 @@ export default function SplitWorkspace({ children, disabled = false }) {
         <div
           ref={mainRef}
           data-sync-root
-          className={active ? "min-h-0 min-w-0 overflow-auto bg-[#f5f5f5]" : "flex-1 overflow-auto"}
+          className={active ? "erp-page min-h-0 min-w-0 overflow-auto bg-[#f5f5f5]" : "erp-page flex-1 overflow-auto"}
           style={mainStyle}
         >
           {children}

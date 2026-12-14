@@ -330,7 +330,7 @@ export default function BRRBillingForm({ mode = "create", billingType, brrId, bi
 
   return (
     <>
-      <div className="flex flex-col xl:flex-row items-start gap-5 p-3">
+      <div className="erp-split-row-xl flex flex-col items-start gap-5 p-3">
         {/* LEFT PANEL */}
         {sidebarOpen && (
           <BRRBillingLeftPanel
@@ -341,12 +341,13 @@ export default function BRRBillingForm({ mode = "create", billingType, brrId, bi
         )}
 
         {/* COLLAPSE DIVIDER */}
-        <div className="hidden xl:flex flex-col items-center self-stretch">
+        <div className="erp-split-divider-xl flex-col items-center self-stretch">
           <div className="flex-1 w-px bg-sky-300" />
           <button
             type="button"
             onClick={() => setSidebarOpen((v) => !v)}
-            title={sidebarOpen ? "Collapse panel" : "Expand panel"}
+            data-shortcut="panel"
+            title={sidebarOpen ? "Collapse panel (Alt+P)" : "Expand panel (Alt+P)"}
             className={`flex items-center justify-center w-5 h-10 rounded border transition shrink-0 my-1
               ${sidebarOpen
                 ? "bg-sky-100 border-sky-300 hover:bg-sky-200 text-sky-600"
