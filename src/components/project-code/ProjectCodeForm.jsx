@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/common/DateField";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import SaveButton from "@/components/common/SaveButton";
@@ -193,7 +194,7 @@ export default function ProjectForm({ mode = "create", data, projectId }) {
 
   //  STYLES
   const labelClass =
-    "px-3 py-1 bg-[#d6e6f2] border border-[#6f7f8f] text-sm rounded-sm min-w-[180px]";
+    "px-3 py-1 flex items-center justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-sm min-w-[180px]";
 
   //  UI
   return (
@@ -596,8 +597,7 @@ export default function ProjectForm({ mode = "create", data, projectId }) {
               <div className="flex items-center">
                 <div className={labelClass}>{label}</div>
 
-                <Input
-                  type="date"
+                <DateField
                   {...register(key)}
                   disabled={!isEditing || isSubmitting}
                   className={getInputClass(

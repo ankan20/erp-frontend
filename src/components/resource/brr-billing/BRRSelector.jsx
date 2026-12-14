@@ -92,7 +92,7 @@ export default function BRRSelector({ onSelect }) {
         </div>
       ) : (
         <div className="border border-[#9e9e9e] overflow-x-auto">
-          <table ref={tableRef} className="border-collapse text-[12px] min-w-[900px] w-full">
+          <table ref={tableRef} className="erp-skin border-collapse text-[12px] min-w-[900px] w-full">
             <thead>
               <tr>
                 <TH>BRR No.</TH>

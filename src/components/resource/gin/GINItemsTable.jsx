@@ -86,7 +86,7 @@ export default function GINItemsTable({ items, onItemChange, disabled, storeLoca
   return (
     <div className="border border-[#b7bcc5] overflow-hidden">
       <div className="overflow-x-auto overflow-y-auto max-h-[840px] w-full">
-        <table ref={tableRef} className="border-collapse text-[12px] min-w-[1300px] w-full">
+        <table ref={tableRef} className="erp-skin border-collapse text-[12px] min-w-[1300px] w-full">
           <thead>
             <tr>
               <TH w="50px"  center>SL no</TH>

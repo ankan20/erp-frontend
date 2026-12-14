@@ -35,7 +35,7 @@ export default function BRRBillingSummaryTab({ form }) {
           <h2 className="text-[15px] font-semibold">BASIC</h2>
         </div>
         <div className="max-h-[295px] overflow-y-auto">
-          <table ref={tableRef1} className="w-full border-collapse">
+          <table ref={tableRef1} className="erp-skin w-full border-collapse">
             <thead>
               <tr className="bg-[#D3D3D3]">
                 <th className="border px-2 py-1 text-sm w-[90px]">Sl no</th>
@@ -83,7 +83,7 @@ export default function BRRBillingSummaryTab({ form }) {
         <div className="w-full bg-[#F5E4D7] border-b border-gray-300 px-4 py-1">
           <h2 className="text-[15px] font-semibold">GST</h2>
         </div>
-        <table ref={tableRef2} className="w-full border-collapse">
+        <table ref={tableRef2} className="erp-skin w-full border-collapse">
           <thead>
             <tr className="bg-[#D3D3D3]">
               <th className="border px-2 py-1 text-sm w-[120px]">Select</th>

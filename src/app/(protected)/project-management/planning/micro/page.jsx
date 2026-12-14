@@ -3,6 +3,7 @@
 // Micro Planning: split the month's approved targets into weeks (Mon–Sun),
 // with who is responsible and where. No approval — the monthly plan carries it.
 
+import QtyInput from "@/components/common/QtyInput";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -170,7 +171,7 @@ export default function Page() {
                       <td className={`${tdCls} text-right tabular-nums`}>{qty(r.monthTarget)} <span className="text-gray-400">{r.unit}</span></td>
                       {r.cells.map((c, wi) => (
                         <td key={c.weekStart} className={tdCls}>
-                          <input type="number" min="0" step="any" className={`${inputCls} min-w-[80px] text-right`} disabled={!canEdit || busy}
+                          <QtyInput min="0" className={`${inputCls} min-w-[80px] text-right`} disabled={!canEdit || busy}
                             value={c.targetQty} onChange={(e) => setCell(i, wi, e.target.value)} aria-label={`${r.itemName} week ${c.weekStart}`} />
                           <div className={`text-right text-[11px] tabular-nums ${c.achievedQty >= (num(c.targetQty) || Infinity) ? "text-green-700" : "text-gray-500"}`}>
                             done {qty(c.achievedQty)}

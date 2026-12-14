@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/common/DateField";
 import { useEffect, useRef, useState } from "react";
 import { Controller } from "react-hook-form";
 import { toast } from "sonner";
@@ -296,7 +297,8 @@ export default function GRNLeftPanel({
       {/* Groups: 1-col on mobile, 2-col on lg (tablet/laptop), 1-col on xl (side panel) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-1 gap-4">
         {/* ── GROUP 1: CATEGORY ────────────────────────────────────────────── */}
-        <div className="flex flex-col gap-[2px]">
+        <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">Category:</span>
           {/* Received Category */}
           <div className="flex items-center">
             <div className={LABEL}>Received Category</div>
@@ -415,7 +417,8 @@ export default function GRNLeftPanel({
         </div>
 
         {/* ── GROUP 2: GRN INFO ─────────────────────────────────────────────── */}
-        <div className="flex flex-col gap-[2px]">
+        <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">GRN Details:</span>
           <div className="flex items-center">
             <div className={LABEL}>GRN No</div>
             <Input
@@ -427,8 +430,7 @@ export default function GRNLeftPanel({
           </div>
           <div className="flex items-center">
             <div className={LABEL}>GRN Date</div>
-            <Input
-              type="date"
+            <DateField
               {...register("grnDate")}
               disabled={disabled}
               className={`${getInputClass(!!errors.grnDate, disabled)} w-[220px] h-[30px]`}
@@ -440,7 +442,8 @@ export default function GRNLeftPanel({
         </div>
 
         {/* ── GROUP 3: PARTY ────────────────────────────────────────────────── */}
-        <div className="flex flex-col gap-[2px]">
+        <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">Party:</span>
           {/* Party Name */}
           <div className="flex items-center">
             <div className={LABEL}>Party Name</div>
@@ -517,7 +520,8 @@ export default function GRNLeftPanel({
         </div>
 
         {/* ── GROUP 4: ORDER ────────────────────────────────────────────────── */}
-        <div className="flex flex-col gap-[2px]">
+        <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">Order:</span>
           {/* Order No — select from vendor orders */}
           <div className="flex items-center">
             <div className={LABEL}>Order No</div>
@@ -582,7 +586,8 @@ export default function GRNLeftPanel({
         </div>
 
         {/* ── GROUP 5: SITE + ADDRESSES ─────────────────────────────────────── */}
-        <div className="flex flex-col gap-[2px]">
+        <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">Site & Addresses:</span>
           {/* Site */}
           <div className="flex items-center">
             <div className={LABEL}>Site</div>
@@ -658,7 +663,8 @@ export default function GRNLeftPanel({
         </div>
 
         {/* ── GROUP 6: CHALLAN / BILL ───────────────────────────────────────── */}
-        <div className="flex flex-col gap-[2px]">
+        <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">Challan / Bill:</span>
           {/* Challan No */}
           <div className="flex items-center">
             <div className={LABEL}>Challan No</div>
@@ -673,8 +679,7 @@ export default function GRNLeftPanel({
           {/* Challan Date */}
           <div className="flex items-center">
             <div className={LABEL}>Challan Date</div>
-            <Input
-              type="date"
+            <DateField
               {...register("challanDate")}
               disabled={disabled}
               className={`${getInputClass(false, disabled)} w-[220px] h-[30px]`}
@@ -695,8 +700,7 @@ export default function GRNLeftPanel({
           {/* Party Bill Date */}
           <div className="flex items-center">
             <div className={LABEL}>Party Bill Date</div>
-            <Input
-              type="date"
+            <DateField
               {...register("partyBillDate")}
               disabled={disabled}
               className={`${getInputClass(false, disabled)} w-[220px] h-[30px]`}
@@ -705,7 +709,8 @@ export default function GRNLeftPanel({
         </div>
 
         {/* ── GROUP 7: DELIVERY & VERIFICATION — spans both cols on lg ──────── */}
-        <div className="flex flex-col gap-[2px] lg:col-span-2 xl:col-span-1">
+        <div className="erp-panel flex flex-col gap-[2px] lg:col-span-2 xl:col-span-1">
+          <span className="erp-panel-title">Delivery & Verification:</span>
           {/* Deliver Vehicle No */}
           <div className="flex items-center">
             <div className={LABEL}>Deliver Vehicle No</div>

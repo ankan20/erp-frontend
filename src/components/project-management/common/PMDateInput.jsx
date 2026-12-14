@@ -53,7 +53,9 @@ const PMDateInput = forwardRef(function PMDateInput(
     const el = innerRef.current;
     if (!el) return;
 
-    const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
+    // local date (toISOString() is UTC: before 5:30 AM in India it gave yesterday)
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
     // Use the native setter so React's synthetic event system picks up the
     // change correctly (same technique as @testing-library/user-event).

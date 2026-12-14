@@ -3,6 +3,7 @@
 // Job Achievement: the site enters the quantity done each day per L1 activity
 // ("Daily entry"); "Report" compares it with the L1 plan and the month / week targets.
 
+import QtyInput from "@/components/common/QtyInput";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -135,7 +136,7 @@ function DailyEntry({ projectCode, canEdit }) {
                   </td>
                   {canEdit && (
                     <td className={tdCls}>
-                      <input type="number" min="0" step="any" className={`${inputCls} min-w-[90px] text-right`} value={inputs[r.activityKey]?.qty || ""}
+                      <QtyInput min="0" className={`${inputCls} min-w-[90px] text-right`} value={inputs[r.activityKey]?.qty || ""}
                         onChange={(e) => setIn(r.activityKey, "qty", e.target.value)} aria-label={`Qty for ${r.itemName}`} />
                     </td>
                   )}

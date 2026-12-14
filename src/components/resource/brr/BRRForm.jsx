@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/common/DateField";
 import { useEffect, useState } from "react";
 import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
@@ -368,7 +369,8 @@ export default function BRRForm({ mode = "create", brrId, onDataLoaded, onAfterS
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-1">
 
           {/* ── LEFT COLUMN ── */}
-          <div className="flex flex-col gap-[3px]">
+          <div className="erp-panel flex flex-col gap-[3px]">
+            <span className="erp-panel-title">Bill & Party:</span>
 
             {/* BRR info */}
             <div className="flex flex-col gap-[2px] mb-3">
@@ -450,7 +452,7 @@ export default function BRRForm({ mode = "create", brrId, onDataLoaded, onAfterS
                   className={`${getInputClass(false, disabled)} w-full h-[34px]`} />
               </FieldRow>
               <FieldRow label="Submission Date">
-                <Input type="date" {...register("submissionDate")} disabled={disabled}
+                <DateField {...register("submissionDate")} disabled={disabled}
                   className={`${getInputClass(false, disabled)} w-full h-[34px]`} />
               </FieldRow>
               <FieldRow label="Received Through">
@@ -465,7 +467,8 @@ export default function BRRForm({ mode = "create", brrId, onDataLoaded, onAfterS
           </div>
 
           {/* ── RIGHT COLUMN ── */}
-          <div className="flex flex-col gap-[3px]">
+          <div className="erp-panel flex flex-col gap-[3px]">
+            <span className="erp-panel-title">Order & Amount:</span>
 
             {/* Order info */}
             <div className="flex flex-col gap-[2px] mb-3">
@@ -525,7 +528,7 @@ export default function BRRForm({ mode = "create", brrId, onDataLoaded, onAfterS
                   className={`${getInputClass(errors.partyBillNo, disabled)} w-full h-[34px]`} />
               </FieldRow>
               <FieldRow label="Party Date" required>
-                <Input type="date" {...register("partyDate")} disabled={disabled}
+                <DateField {...register("partyDate")} disabled={disabled}
                   className={`${getInputClass(errors.partyDate, disabled)} w-full h-[34px]`} />
               </FieldRow>
             </div>

@@ -642,7 +642,7 @@ export default function TermsSelectionModal({
             Cancel
           </button>
           {!disabled && (
-            <button type="button" onClick={handleConfirm}
+            <button type="button" data-shortcut="primary" title="Ctrl+Enter" onClick={handleConfirm}
               className="h-8 px-4 rounded-sm border border-[#d97a2b] bg-[#f4b183] text-black text-[13px] font-medium hover:bg-[#eea36e] transition flex items-center gap-1.5">
               <Check size={13} /> Add Selected ({tempSelected.filter((t) => (t.termGroups || []).length > 0).length})
             </button>

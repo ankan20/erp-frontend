@@ -335,7 +335,7 @@ export default function BRRExpandableTable({
     <TooltipProvider>
       <div className="border border-[#9e9e9e] overflow-x-auto relative">
         <div className="max-h-[65vh] overflow-y-auto">
-          <table ref={tableRef} className="w-full min-w-max border-collapse text-xs">
+          <table ref={tableRef} className="erp-skin w-full min-w-max border-collapse text-xs">
             <thead className="bg-[#144664] sticky top-0 z-10 text-white">
               <tr>
                 <th className="border border-[#9e9e9e] px-2 py-1.5 font-semibold w-[48px] text-center text-sm">Sl.</th>

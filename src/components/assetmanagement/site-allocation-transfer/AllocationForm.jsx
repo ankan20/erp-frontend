@@ -294,7 +294,7 @@ export default function AllocationForm({ mode = "create", docId }) {
           <p className="text-sm text-gray-600 mt-2">Confirm that the asset has been dispatched to the destination.</p>
           <div className="flex justify-end gap-2 mt-4">
             <button onClick={() => setConfirmDispatch(false)} className="px-4 py-2 text-sm border rounded hover:bg-gray-100 cursor-pointer">Cancel</button>
-            <button onClick={() => { handleAction("Dispatched"); setConfirmDispatch(false); toast.success("Marked as dispatched"); }} className="px-4 py-2 text-sm bg-amber-500 text-white rounded hover:bg-amber-600 cursor-pointer">Confirm</button>
+            <button data-shortcut="confirm" onClick={() => { handleAction("Dispatched"); setConfirmDispatch(false); toast.success("Marked as dispatched"); }} className="px-4 py-2 text-sm bg-amber-500 text-white rounded hover:bg-amber-600 cursor-pointer">Confirm</button>
           </div>
         </DialogContent>
       </Dialog>

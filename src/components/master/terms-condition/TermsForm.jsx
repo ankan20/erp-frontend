@@ -36,7 +36,7 @@ import { pointPrefix } from "@/helper/termsHelpers";
 const TC = API_ENDPOINTS.MASTER.TERM;
 
 const labelCls =
-  "flex items-center h-[30px] px-3 bg-[#d6e6f2] border border-black rounded-sm text-[13px] font-medium min-w-[160px]";
+  "flex items-center h-[30px] px-3 justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-[13px] font-medium min-w-[160px]";
 const inputCls = (err) =>
   `h-[30px] rounded-sm border text-[13px] px-2 w-full bg-white outline-none ${
     err ? "border-red-500 bg-red-50" : "border-[#8f8f8f]"
@@ -294,8 +294,8 @@ export default function TermsForm({ mode = "create", disabled = false, termId, i
     <div className="p-4 max-w-4xl mx-auto flex flex-col gap-6">
 
       {/* ── TOP SECTION: Module / Sub-Module / Type ── */}
-      <div className="border border-gray-300 rounded-md overflow-hidden">
-        <div className="bg-[#d6e6f2] px-4 py-2 text-[13px] font-semibold border-b border-gray-300">
+      <div className="erp-panel !p-0 overflow-hidden">
+        <div className="erp-panel-title px-3 pt-2 pb-1">
           Classification
         </div>
         <div className="flex flex-col">
@@ -583,6 +583,7 @@ export default function TermsForm({ mode = "create", disabled = false, termId, i
             <button
               type="button"
               onClick={addGroup}
+              data-shortcut="add-row"
               className="flex items-center gap-1 px-3 h-[28px] text-[12px] font-medium bg-sky-100 border border-sky-400 text-sky-700 rounded-sm hover:bg-sky-200 transition"
             >
               <Plus size={13} /> Add Term Group
@@ -600,6 +601,7 @@ export default function TermsForm({ mode = "create", disabled = false, termId, i
               <button
                 type="button"
                 disabled={isSaving}
+                data-shortcut="delete"
                 className="h-8 px-4 rounded-md border border-red-400 bg-red-100 text-black text-sm font-medium hover:bg-red-200 transition disabled:opacity-60"
               >
                 Delete

@@ -1,5 +1,7 @@
 "use client";
 
+import AmountInput from "@/components/common/AmountInput";
+import DateField from "@/components/common/DateField";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
@@ -60,17 +62,15 @@ const emptyFileState = () =>
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const LBL = `${labelClass} w-full sm:w-[260px] sm:min-w-[260px] sm:max-w-[260px] text-[13px] shrink-0`;
-const INPUT_W = "w-full sm:w-[280px] shrink-0";
+const INPUT_W = "w-full sm:w-[240px] shrink-0";
 const FILE_LABEL_CLS = "min-w-[90px]";
 
 // ─── Layout helpers ───────────────────────────────────────────────────────────
 
 function Section({ title, children }) {
   return (
-    <div className="mb-5">
-      <div className="text-[13px] font-semibold text-[#2e5a7a] border-b border-[#b8c7da] pb-0.5 mb-3">
-        {title}:
-      </div>
+    <div className="erp-panel mb-3">
+      <span className="erp-panel-title">{title}:</span>
       <div className="flex flex-col gap-2">{children}</div>
     </div>
   );
@@ -83,8 +83,8 @@ function FieldRow({ label, required, fileWidget, children }) {
         {label}{required && <span className="text-red-500 ml-0.5">*</span>}
       </div>
       {fileWidget ? (
-        <div className="flex items-center flex-wrap gap-2 min-w-0">
-          {children}
+        <div className="flex-1 min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 sm:flex-none">{children}</div>
           <div className="shrink-0">{fileWidget}</div>
         </div>
       ) : (
@@ -110,7 +110,7 @@ export default function PMIdForm({ mode = "create", recordId, initialData }) {
   const fieldDisabled = !isEditing || saving;
 
   const {
-    register, handleSubmit, formState: { errors }, reset,
+    register, watch, handleSubmit, formState: { errors }, reset,
   } = useForm({ resolver: zodResolver(schema), defaultValues });
 
   useEffect(() => {
@@ -252,29 +252,29 @@ export default function PMIdForm({ mode = "create", recordId, initialData }) {
         <FieldRow label="Registration Number" fileWidget={fw("registrationFile")}>
           <Input {...register("registrationNumber")} disabled={fieldDisabled} placeholder="Number"
             className={inp()} />
-          <Input type="date" {...register("registrationDate")} disabled={fieldDisabled}
-            className={`${getInputClass(false, fieldDisabled)} w-full sm:w-[150px] shrink-0`} />
+          <DateField {...register("registrationDate")} disabled={fieldDisabled}
+            className={`${getInputClass(false, fieldDisabled)} w-full sm:w-[214px] shrink-0`} />
         </FieldRow>
 
         <FieldRow label="Insurance Number" fileWidget={fw("insuranceFile")}>
           <Input {...register("insuranceNumber")} disabled={fieldDisabled} placeholder="Number"
             className={inp()} />
-          <Input type="date" {...register("insuranceDate")} disabled={fieldDisabled}
-            className={`${getInputClass(false, fieldDisabled)} w-full sm:w-[150px] shrink-0`} />
+          <DateField {...register("insuranceDate")} disabled={fieldDisabled}
+            className={`${getInputClass(false, fieldDisabled)} w-full sm:w-[214px] shrink-0`} />
         </FieldRow>
 
         <FieldRow label="PUC Certification Number" fileWidget={fw("pucFile")}>
           <Input {...register("pucCertNumber")} disabled={fieldDisabled} placeholder="Number"
             className={inp()} />
-          <Input type="date" {...register("pucDate")} disabled={fieldDisabled}
-            className={`${getInputClass(false, fieldDisabled)} w-full sm:w-[150px] shrink-0`} />
+          <DateField {...register("pucDate")} disabled={fieldDisabled}
+            className={`${getInputClass(false, fieldDisabled)} w-full sm:w-[214px] shrink-0`} />
         </FieldRow>
 
         <FieldRow label="Road Tax Number" fileWidget={fw("roadTaxFile")}>
           <Input {...register("roadTaxNumber")} disabled={fieldDisabled} placeholder="Number"
             className={inp()} />
-          <Input type="date" {...register("roadTaxDate")} disabled={fieldDisabled}
-            className={`${getInputClass(false, fieldDisabled)} w-full sm:w-[150px] shrink-0`} />
+          <DateField {...register("roadTaxDate")} disabled={fieldDisabled}
+            className={`${getInputClass(false, fieldDisabled)} w-full sm:w-[214px] shrink-0`} />
         </FieldRow>
 
         <FieldRow label="Fuel Consumption / Unit Reading">
@@ -285,10 +285,11 @@ export default function PMIdForm({ mode = "create", recordId, initialData }) {
 
       <Section title="Purchase Details">
         <FieldRow label="Purchased Bill Amount" fileWidget={fw("purchasedBillFile")}>
-          <Input type="number" {...register("purchasedBillAmount")} disabled={fieldDisabled} placeholder="Amount"
+          <AmountInput value={watch("purchasedBillAmount") ?? ""}
+            {...register("purchasedBillAmount")} disabled={fieldDisabled} placeholder="Amount"
             className={inp()} />
-          <Input type="date" {...register("purchasedBillDate")} disabled={fieldDisabled}
-            className={`${getInputClass(false, fieldDisabled)} w-full sm:w-[150px] shrink-0`} />
+          <DateField {...register("purchasedBillDate")} disabled={fieldDisabled}
+            className={`${getInputClass(false, fieldDisabled)} w-full sm:w-[214px] shrink-0`} />
         </FieldRow>
       </Section>
 

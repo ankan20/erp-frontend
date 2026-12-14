@@ -297,7 +297,7 @@ export default function BrrPickerModal({
             >
               Cancel
             </button>
-            <button
+            <button data-shortcut="primary"
               type="button"
               onClick={handleConfirm}
               disabled={!selectedBrr}

@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/common/DateField";
 import { useEffect, useState } from "react";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { Controller } from "react-hook-form";
@@ -195,7 +196,7 @@ export default function LogBookForm({ mode = "create", logBookId, onAfterSubmit 
 
   return (
     <>
-      <div className="p-4 space-y-3 max-w-[620px]">
+      <div className="erp-panel m-3 p-4 space-y-3 max-w-[620px]">
 
         {/* Group 1 */}
         <div className=" rounded-sm p-2 space-y-1">
@@ -205,8 +206,7 @@ export default function LogBookForm({ mode = "create", logBookId, onAfterSubmit 
           </div>
           <div className="flex items-center gap-2">
             <div className={labelClass}>Create Date</div>
-            <Input
-              type="date"
+            <DateField
               {...register("createDate")}
               disabled={disabled}
               className={getInputClass(!!errors.createDate, disabled)}

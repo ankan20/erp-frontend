@@ -908,7 +908,7 @@ function GrnCard({ g, expanded, busy, disabled, groupSize, onToggle, onField, on
 
           <ItemsTable items={g.items} backfill={backfill} onCell={onItem} onDel={onDelItem} />
           <div className="flex items-center gap-3">
-            <button type="button" onClick={onAddItem} className="inline-flex items-center gap-1 text-[12px] text-blue-600 hover:underline">
+            <button data-shortcut="add-row" type="button" onClick={onAddItem} className="inline-flex items-center gap-1 text-[12px] text-blue-600 hover:underline">
               <Plus className="w-3.5 h-3.5" /> Add item
             </button>
             <span className="ml-auto text-[12px] text-gray-600 tabular-nums">

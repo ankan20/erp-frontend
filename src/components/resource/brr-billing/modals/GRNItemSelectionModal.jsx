@@ -1,5 +1,6 @@
 "use client";
 
+import QtyInput from "@/components/common/QtyInput";
 import React, { useEffect, useMemo, useState } from "react";
 import { Check, Pencil, Search } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
@@ -225,7 +226,7 @@ export default function GRNItemSelectionModal({ open, onClose, form, brrId, init
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose?.(); }}>
-      <DialogContent className="w-[95vw] max-w-[95vw] lg:max-w-[1200px] p-0 gap-0 max-h-[95vh] flex flex-col">
+      <DialogContent className="w-[95vw] max-w-[95vw] lg:max-w-[min(1360px,96vw)] p-0 gap-0 max-h-[95vh] flex flex-col">
         <DialogHeader className="px-6 py-3 border-b bg-slate-50">
           <DialogTitle className="text-[15px] font-semibold">Select GRN Items</DialogTitle>
         </DialogHeader>
@@ -268,7 +269,7 @@ export default function GRNItemSelectionModal({ open, onClose, form, brrId, init
           )}
 
           {!loading && filteredGroups.length > 0 && (
-            <table ref={tableRef} className="w-full border-collapse text-[12px]">
+            <table ref={tableRef} className="erp-skin w-full border-collapse text-[12px]">
               <thead className="sticky top-0 z-10 bg-[#d9d9d9]">
                 <tr>
                   <th className="border border-[#bbb] p-2 w-[44px]" />
@@ -369,11 +370,9 @@ export default function GRNItemSelectionModal({ open, onClose, form, brrId, init
                               {item.effectiveAvailableQty}
                             </td>
                             <td className="border border-[#ddd] p-1 text-center bg-amber-50/60">
-                              <Input
-                                type="number"
+                              <QtyInput
                                 inputMode="decimal"
                                 min="0"
-                                step="any"
                                 max={item.effectiveAvailableQty}
                                 value={item.selected ? item.billingQty : ""}
                                 placeholder={String(item.effectiveAvailableQty)}
@@ -430,7 +429,7 @@ export default function GRNItemSelectionModal({ open, onClose, form, brrId, init
           <div className="flex gap-3">
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
             <Button
-              type="button"
+              type="button" data-shortcut="primary" title="Ctrl+Enter"
               onClick={handleSubmit}
               disabled={totalSelected === 0 || groups.some((g) => g.items.some((i) => qtyError(i)))}
             >

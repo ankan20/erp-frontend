@@ -3,6 +3,7 @@ import { Toaster } from "@/components/ui/sonner";
 import CommRoot from "@/components/communication/CommRoot";
 import DateYearAutofill from "@/components/common/DateYearAutofill";
 import "./globals.css";
+import "./erp-theme.css";
 
 export const metadata = {
   title: "Edox",

@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/common/DateField";
 import { useEffect, useMemo, useState } from "react";
 import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
@@ -463,7 +464,8 @@ export default function PaymentRequestForm({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-1">
 
           {/* ── LEFT COLUMN ── */}
-          <div className="flex flex-col gap-[3px]">
+          <div className="erp-panel flex flex-col gap-[3px]">
+            <span className="erp-panel-title">Request Details:</span>
 
             {/* Request info */}
             <div className="flex flex-col gap-[2px] mb-3">
@@ -641,7 +643,7 @@ export default function PaymentRequestForm({
                 )} />
               </FieldRow>
               <FieldRow label="Required By Date">
-                <Input type="date" {...register("requiredByDate")} disabled={disabled}
+                <DateField {...register("requiredByDate")} disabled={disabled}
                   className={`${getInputClass(errors.requiredByDate, disabled)} w-full h-[34px]`} />
               </FieldRow>
               <FieldRow label="Remarks">
@@ -661,7 +663,8 @@ export default function PaymentRequestForm({
           </div>
 
           {/* ── RIGHT COLUMN ── */}
-          <div className="flex flex-col gap-[3px]">
+          <div className="erp-panel flex flex-col gap-[3px]">
+            <span className="erp-panel-title">Amounts:</span>
 
             {/* Advance: what has been paid from Account › Payment */}
             {isAdvance && mode !== "create" && advance && (
@@ -765,7 +768,7 @@ export default function PaymentRequestForm({
               Other Payment Requests on {isJournal ? `Journal ${summary?.voucherNo || ""} (${summary?.partyName || "-"})` : `BRR ${summary?.brrNo || ""}`}
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-[11px]">
+              <table className="erp-skin w-full border-collapse text-[11px]">
                 <thead>
                   <tr className="bg-[#e8f4f7]">
                     {["PR No", "Date", "Type", "Requested", "Net Payable", "Status"].map((h) => (
@@ -813,7 +816,7 @@ export default function PaymentRequestForm({
           </div>
           {advance.payments.length > 0 ? (
             <div className="overflow-x-auto mt-2">
-              <table className="w-full border-collapse text-[11px]">
+              <table className="erp-skin w-full border-collapse text-[11px]">
                 <thead>
                   <tr className="bg-[#e8f4f7]">
                     {["Payment No", "Date", "Mode", "UTR / Voc. No", "Amount", "Status"].map((h) => (

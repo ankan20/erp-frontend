@@ -1,5 +1,6 @@
 "use client";
 
+import QtyInput from "@/components/common/QtyInput";
 import { Input } from "@/components/ui/input";
 import ExpandableTextField from "@/components/common/ExpandableTextField";
 import SearchableSelect from "@/components/common/SearchableSelect";
@@ -104,7 +105,7 @@ export default function GRNItemsTable({
       >
         <table
           ref={tableRef}
-          className="
+          className="erp-skin 
             border-collapse
             text-[12px]
             min-w-[1050px]
@@ -271,11 +272,9 @@ export default function GRNItemsTable({
 
                   {/* CURRENT */}
                   <TD>
-                    <Input
-                      type="number"
+                    <QtyInput
                       value={currQty ?? ""}
                       min="0"
-                      step="any"
                       disabled={disabled}
                       onChange={(e) =>
                         onItemChange(

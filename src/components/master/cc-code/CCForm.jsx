@@ -362,7 +362,7 @@ export default function CCForm({
 
   const inputClass = "border h-[30px] px-2 text-sm";
 
-  const label = "w-[220px] bg-[#d6e6f2] px-3 py-1 border rounded-md shrink-0";
+  const label = "w-[220px] px-3 py-1 shrink-0 flex items-center gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0";
 
   return (
     <div className="p-4 max-w-2xl">
@@ -374,7 +374,7 @@ export default function CCForm({
           </span>
         </div>
       )}
-      <div className="space-y-0.5">
+      <div className="erp-panel space-y-0.5">
 
         {/* LEDGER TYPE */}
         {showLedgerType && (
@@ -467,10 +467,10 @@ export default function CCForm({
 
         {/* ── BALANCE SHEET GROUP SECTION ── */}
         <div className="pt-2">
-          <div className="text-[13px] font-semibold text-[#1c3a5e] uppercase tracking-wide pb-1 border-b border-[#1c3a5e] mb-3">
+          <div className="erp-panel-title mb-1">
             Balance Sheet Group
           </div>
-          <div className="space-y-0.5">
+          <div className="erp-panel space-y-0.5">
             {/* GROUP */}
             <div className="flex gap-2">
               <div className={label}>Group</div>
@@ -505,7 +505,7 @@ export default function CCForm({
         <div className="pt-2">
           {/* Toggle row */}
           <div className="flex items-center justify-between gap-3 rounded-md bg-[#f3f7ff] border border-[#b5c7d8] px-3 py-2 mb-3">
-            <span className="text-[13px] font-semibold text-[#1c3a5e] uppercase tracking-wide">
+            <span className="text-[13px] font-bold text-[#1c3a5e]">
               Also in Profit &amp; Loss
             </span>
             <button
@@ -525,8 +525,8 @@ export default function CCForm({
           </div>
 
           {plLinked && (
-            <div className="space-y-0.5">
-              <div className="text-[13px] font-semibold text-[#1c3a5e] uppercase tracking-wide pb-1 border-b border-[#1c3a5e] mb-3">
+            <div className="erp-panel space-y-0.5">
+              <div className="erp-panel-title mb-1">
                 Profit &amp; Loss Group
               </div>
 

@@ -186,7 +186,7 @@ export default function UnitForm({ mode = "create",disabled=false, unitId, initi
   };
 
   const label =
-    "w-[240px] h-[30px] flex items-center px-3 bg-[#d6e6f2] border border-black rounded-sm text-[13px]";
+    "w-[240px] h-[30px] flex items-center px-3 justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-[13px]";
 
   const inputClass =
     "border border-[#8f8f8f] h-[30px] text-[13px] font-normal rounded-sm px-2 placeholder:text-[13px] placeholder:font-normal";
@@ -194,7 +194,7 @@ export default function UnitForm({ mode = "create",disabled=false, unitId, initi
   return (
     <div className="p-4 flex flex-col gap-7">
       {/* TOP */}
-      <div className="space-y-1">
+      <div className="erp-panel space-y-1 max-w-[980px]">
         {/* UNIT NAME */}
         <div className="flex gap-2">
           <div className={label}>Unit Name</div>
@@ -236,7 +236,7 @@ export default function UnitForm({ mode = "create",disabled=false, unitId, initi
       </div>
 
       {/* BOTTOM */}
-      <div className="space-y-1">
+      <div className="erp-panel space-y-1 max-w-[980px]">
         {/* CATEGORY */}
         <div className="flex gap-2 items-start">
           <div className={label}>Unit Category</div>

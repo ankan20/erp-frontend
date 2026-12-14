@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/common/DateField";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
@@ -277,7 +278,8 @@ export default function BatchingPlantForm({ mode = "create", docketId, onAfterSu
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-5">
 
         {/* ── LEFT COLUMN ── */}
-        <div className="space-y-5">
+        <div className="erp-panel space-y-5">
+          <span className="erp-panel-title">Production:</span>
 
           {/* Docket */}
           <div>
@@ -287,7 +289,7 @@ export default function BatchingPlantForm({ mode = "create", docketId, onAfterSu
                 <Input value={despatchNo || "[Auto]"} disabled className={getInputClass(false, true)} />
               </FieldRow>
               <FieldRow label="Production Date">
-                <Input type="date" {...register("productionDate")} disabled={disabled}
+                <DateField {...register("productionDate")} disabled={disabled}
                   className={getInputClass(false, disabled)} />
               </FieldRow>
             </div>
@@ -329,7 +331,7 @@ export default function BatchingPlantForm({ mode = "create", docketId, onAfterSu
                   className={getInputClass(false, disabled)} />
               </FieldRow>
               <FieldRow label="Date">
-                <Input type="date" {...register("requisitionDate")} disabled={disabled}
+                <DateField {...register("requisitionDate")} disabled={disabled}
                   className={getInputClass(false, disabled)} />
               </FieldRow>
               <FieldRow label="Time">
@@ -342,7 +344,8 @@ export default function BatchingPlantForm({ mode = "create", docketId, onAfterSu
         </div>
 
         {/* ── RIGHT COLUMN ── */}
-        <div className="space-y-5">
+        <div className="erp-panel space-y-5">
+          <span className="erp-panel-title">Despatch & Timing:</span>
 
           {/* Supplier Details */}
           <div>

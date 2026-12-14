@@ -6,6 +6,7 @@
 //   tagged-unit codes → tick the tags to send (qty = number of tags)
 // The server checks everything again at save and, under lock, at approval.
 
+import QtyInput from "@/components/common/QtyInput";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -98,7 +99,7 @@ export default function GINAssetLines({ lines, onChange, disabled, projectCode, 
         <Link className="font-semibold underline" href={AM_PATHS.RECEIPTS}>Asset Receipts</Link>.
       </div>
       <div className="overflow-auto rounded border border-gray-200 bg-white">
-        <table className="w-full border-collapse">
+        <table className="erp-skin w-full border-collapse">
           <thead>
             <tr>
               <th className={`${thCls} w-[36px]`}>#</th>
@@ -202,7 +203,7 @@ export default function GINAssetLines({ lines, onChange, disabled, projectCode, 
                   </td>
                   <td className={`${tdCls} text-right`}>{free === undefined ? "—" : qty(free)}</td>
                   <td className={tdCls}>
-                    <input type="number" min="0" step="any" className={`${inputCls} text-right`}
+                    <QtyInput min="0" className={`${inputCls} text-right`}
                       disabled={disabled || individual || !l.assetCode} value={l.issueQty}
                       onChange={(e) => set(i, { issueQty: e.target.value })} aria-label="Lend quantity" />
                   </td>

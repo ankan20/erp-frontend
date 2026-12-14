@@ -26,15 +26,18 @@ const MIN_COL_PX = 40;
  *  - data-col-resize-last="true"  give the LAST column a handle too (normally it has none)
  *  - data-col-min="108"           minimum width in px for that column (default 40)
  */
-export function useColumnResize() {
-  const cleanupRef = useRef(null);
-
-  const tableRef = useCallback((table) => {
-    if (cleanupRef.current) { cleanupRef.current(); cleanupRef.current = null; }
-    if (!table) return;
-
-    const thead = table.querySelector("thead");
-    if (!thead) return;
+/**
+ * Attach column resizing to one table (no React needed). Returns a cleanup
+ * function. Safe to call twice: an earlier attachment on the same table is
+ * removed first. Used by the hook below and by the page-wide layer
+ * (components/erp-grid/TableResizeLayer) that gives every table resizable
+ * columns. A table (or a parent) with data-col-resize="off" is left alone.
+ */
+export function attachColumnResize(table) {
+  if (!table) return () => {};
+  if (table.__colResizeCleanup) table.__colResizeCleanup();
+  const thead = table.querySelector("thead");
+  if (!thead) return () => {};
 
     // ── Leaf-header discovery ─────────────────────────────────────────────────
     /**
@@ -261,8 +264,9 @@ export function useColumnResize() {
 
       const leaves = getLeafHeaders();
       leaves.forEach(({ th, colIdx }, i) => {
-        // last column gets no handle, unless the table opts in for it
-        if (i === leaves.length - 1 && th.dataset.colResizeLast !== "true") return;
+        // every column, the last one too (the table grows / shrinks with it);
+        // a table can still opt out for its last column: data-col-resize-last="false"
+        if (i === leaves.length - 1 && th.dataset.colResizeLast === "false") return;
         handleCleanups.push(attachHandle(th, colIdx));
       });
     }
@@ -275,7 +279,7 @@ export function useColumnResize() {
       mo.observe(row, { childList: true });
     });
 
-    cleanupRef.current = () => {
+    const cleanup = () => {
       mo.disconnect();
       handleCleanups.forEach(fn => fn());
       document.removeEventListener("mousemove", onMouseMove);
@@ -283,7 +287,19 @@ export function useColumnResize() {
       document.body.style.userSelect = "";
       if (indicator?.parentNode) indicator.parentNode.removeChild(indicator);
       resetSizing();
+      if (table.__colResizeCleanup === cleanup) delete table.__colResizeCleanup;
     };
+    table.__colResizeCleanup = cleanup;
+    return cleanup;
+}
+
+export function useColumnResize() {
+  const cleanupRef = useRef(null);
+
+  const tableRef = useCallback((table) => {
+    if (cleanupRef.current) { cleanupRef.current(); cleanupRef.current = null; }
+    if (!table) return;
+    cleanupRef.current = attachColumnResize(table);
   }, []);
 
   return { tableRef };

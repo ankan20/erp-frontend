@@ -10,6 +10,7 @@
  *              approve · reback · reject (level-wise approval, module fund_head).
  *   Loans      what each head still owes another.
  */
+import { shortcutForLabel } from "@/lib/shortcuts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -107,6 +108,7 @@ const statusCls = (s) => STATUS_CLS[s] || (String(s).startsWith("Pending") ? "bg
 function Btn({ children, className = "", ...p }) {
   return (
     <button type="button" {...p}
+      data-shortcut={p["data-shortcut"] ?? shortcutForLabel(children)}
       className={`inline-flex h-[28px] items-center gap-1 rounded-sm px-2.5 text-[12px] disabled:opacity-50 ${className}`}>
       {children}
     </button>

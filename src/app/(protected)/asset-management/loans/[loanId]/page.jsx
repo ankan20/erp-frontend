@@ -5,6 +5,7 @@
 // Lender resolves disputed (short) quantity here; the borrower raises
 // returns / incidents from here.
 
+import QtyInput from "@/components/common/QtyInput";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -168,7 +169,7 @@ export default function Page() {
                   <option value="LOST">Lost in transit</option>
                 </select>
                 {!l.unitId && (
-                  <input type="number" min="0" className={`${inputBase} w-[80px] text-right`} placeholder={String(l.disputed)}
+                  <QtyInput min="0" className={`${inputBase} w-[80px] text-right`} placeholder={String(l.disputed)}
                     value={resolve[l.id]?.qty || ""} onChange={(e) => setR(l.id, "qty", e.target.value)} aria-label="Quantity" />
                 )}
                 <input className={`${inputBase} min-w-[240px]`} placeholder="Remark" value={resolve[l.id]?.remark || ""}

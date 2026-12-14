@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/common/DateField";
 import { useEffect, useState } from "react";
 import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import { Controller } from "react-hook-form";
@@ -29,7 +30,7 @@ const COST_HEAD_OPTIONS = {
 };
 
 // labelClass has w-[250px] baked in — define our own to keep visual style but use fluid width
-const LABEL = "w-[160px] shrink-0 px-3 h-[34px] flex items-center bg-[#d6e6f2] border border-[#6f7f8f] text-sm rounded-sm";
+const LABEL = "w-[160px] shrink-0 px-3 h-[34px] flex items-center flex items-center justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-sm";
 const INPUT_W = "flex-1 min-w-0";
 
 export default function OrderBasicSection({
@@ -182,7 +183,7 @@ export default function OrderBasicSection({
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-1 gap-4">
 
         {/* ── WITH / WITHOUT INDENT TOGGLE */}
-        <div className="flex items-center break-inside-avoid">
+        <div className="erp-panel flex items-center break-inside-avoid">
           <div className={LABEL}>Indent Type</div>
           <div className="flex rounded-sm border border-[#8f8f8f] overflow-hidden text-sm shrink-0">
             {[
@@ -211,7 +212,8 @@ export default function OrderBasicSection({
         </div>
 
         {/* ── CATEGORY SECTION */}
-        <div className="flex flex-col gap-[2px] break-inside-avoid">
+        <div className="erp-panel flex flex-col gap-[2px] break-inside-avoid">
+          <span className="erp-panel-title">Category:</span>
 
           {/* Category */}
           <div className="flex items-center">
@@ -292,23 +294,25 @@ export default function OrderBasicSection({
         </div>
 
         {/* ── ORDER SECTION */}
-        <div className="flex flex-col gap-[2px] break-inside-avoid">
+        <div className="erp-panel flex flex-col gap-[2px] break-inside-avoid">
+          <span className="erp-panel-title">Order:</span>
           <div className="flex items-center">
             <div className={LABEL}>Order No</div>
             <Input {...register("orderNo")} disabled placeholder="[Auto]" className={`${getInputClass(false, true)} ${INPUT_W} h-[34px]`} />
           </div>
           <div className="flex items-center">
             <div className={LABEL}>Order Date</div>
-            <Input type="date" {...register("orderDate")} disabled={disabled} className={`${getInputClass(errors.orderDate, disabled)} ${INPUT_W} h-[34px]`} />
+            <DateField {...register("orderDate")} disabled={disabled} className={`${getInputClass(errors.orderDate, disabled)} ${INPUT_W} h-[34px]`} />
           </div>
           <div className="flex items-center">
             <div className={LABEL}>Order Validity</div>
-            <Input type="date" {...register("validityDate")} disabled={disabled} className={`${getInputClass(errors.validityDate, disabled)} ${INPUT_W} h-[34px]`} />
+            <DateField {...register("validityDate")} disabled={disabled} className={`${getInputClass(errors.validityDate, disabled)} ${INPUT_W} h-[34px]`} />
           </div>
         </div>
 
         {/* ── PARTY SECTION — conditional by category */}
-        <div className="flex flex-col gap-[2px] break-inside-avoid">
+        <div className="erp-panel flex flex-col gap-[2px] break-inside-avoid">
+          <span className="erp-panel-title">Party:</span>
 
           {/* Party Name / Client Name / Transfer Site */}
           <div className="flex items-center">
@@ -434,7 +438,8 @@ export default function OrderBasicSection({
         </div>
 
         {/* ── PROJECT / SITE SECTION */}
-        <div className="flex flex-col gap-[2px] break-inside-avoid">
+        <div className="erp-panel flex flex-col gap-[2px] break-inside-avoid">
+          <span className="erp-panel-title">Project / Site:</span>
           <div className="flex items-center">
             <div className={LABEL}>Site</div>
             <Input value={projectInfo?.projectCode || ""} disabled placeholder="[Auto]" className={`${getInputClass(false, true)} ${INPUT_W} h-[34px]`} />
@@ -472,7 +477,8 @@ export default function OrderBasicSection({
         </div>
 
         {/* ── CONTACT SECTION */}
-        <div className="flex flex-col gap-[2px] break-inside-avoid">
+        <div className="erp-panel flex flex-col gap-[2px] break-inside-avoid">
+          <span className="erp-panel-title">Contact:</span>
           <div className="flex items-center">
             <div className={LABEL}>Contact Person</div>
             <Input {...register("contactPerson")} disabled={disabled} placeholder="Text" className={`${getInputClass(errors.contactPerson, disabled)} ${INPUT_W} h-[34px]`} />
@@ -484,19 +490,21 @@ export default function OrderBasicSection({
         </div>
 
         {/* ── QUOTATION SECTION */}
-        <div className="flex flex-col gap-[2px] break-inside-avoid">
+        <div className="erp-panel flex flex-col gap-[2px] break-inside-avoid">
+          <span className="erp-panel-title">Quotation:</span>
           <div className="flex items-center">
             <div className={LABEL}>Quotation No</div>
             <Input {...register("quotationNo")} disabled={disabled} className={`${getInputClass(errors.quotationNo, disabled)} ${INPUT_W} h-[34px]`} />
           </div>
           <div className="flex items-center">
             <div className={LABEL}>Quotation Date</div>
-            <Input type="date" {...register("quotationDate")} disabled={disabled} className={`${getInputClass(errors.quotationDate, disabled)} ${INPUT_W} h-[34px]`} />
+            <DateField {...register("quotationDate")} disabled={disabled} className={`${getInputClass(errors.quotationDate, disabled)} ${INPUT_W} h-[34px]`} />
           </div>
         </div>
 
         {/* ── ORDER MESSAGE */}
-        <div>
+        <div className="erp-panel">
+          <span className="erp-panel-title">Order Message:</span>
           <div className="flex items-start">
             <div className={LABEL}>Order Message</div>
             <div className={`${INPUT_W} overflow-hidden break-words`}>

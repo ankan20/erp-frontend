@@ -76,7 +76,7 @@ export default function DLRSummaryTab({ items = [], serverData = null, loading =
         <div className={`${HEADER_BG} border border-gray-300 px-3 py-1 mb-0`}>
           <span className="text-[13px] font-semibold text-[#1a3a5c]">Summary</span>
         </div>
-        <table ref={tableRef} className="min-w-full border-collapse border border-gray-300">
+        <table ref={tableRef} className="erp-skin min-w-full border-collapse border border-gray-300">
           <thead>
             <tr className={COL_HDR}>
               <th className={th}>Sl No</th>

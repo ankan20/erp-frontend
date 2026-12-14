@@ -6,6 +6,7 @@
 // Confirm what arrived; on a loan, anything short needs a remark and the
 // lender resolves it on the loan page.
 
+import QtyInput from "@/components/common/QtyInput";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -139,12 +140,12 @@ export default function Page() {
                           <td className={tdCls}>{l.unitTag ? `${l.unitTag}${l.serialNo ? ` · ${l.serialNo}` : ""}` : l.batchNo}</td>
                           <td className={`${tdCls} text-right`}>{qty(l.qtyPending)}</td>
                           <td className={tdCls}>
-                            <input type="number" min="0" step={l.unitId ? "1" : "any"} className={`${inputBase} w-full text-right`}
+                            <QtyInput min="0" className={`${inputBase} w-full text-right`}
                               value={e.got} onChange={(ev) => set(d, l, "got", ev.target.value)} aria-label="Received" />
                           </td>
                           {isLoan && (
                             <td className={tdCls}>
-                              <input type="number" min="0" step={l.unitId ? "1" : "any"} className={`${inputBase} w-full text-right`}
+                              <QtyInput min="0" className={`${inputBase} w-full text-right`}
                                 value={e.short} onChange={(ev) => set(d, l, "short", ev.target.value)} aria-label="Short" />
                             </td>
                           )}

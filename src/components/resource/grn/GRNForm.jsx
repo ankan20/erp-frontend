@@ -495,7 +495,7 @@ export default function GRNForm({ mode = "create", grnId, onUuid, onAfterSubmit 
         <div className="w-full flex-1 min-w-0 flex flex-col gap-4">
           <div>
             {/* BASIC SECTION HEADER */}
-            <div className="bg-[#d8e0d1] border border-[#c7cfbf] px-3 py-1  text-[#1a3a5c] ">
+            <div className="bg-[#d6e4f5] border border-[#b5b5b5] text-[#1c3a5e] px-3 py-1  text-[#1a3a5c] ">
               <h2
                 className="text-[15px]
               font-semibold"

@@ -1,5 +1,6 @@
 "use client";
 
+import QtyInput from "@/components/common/QtyInput";
 import { Pencil } from "lucide-react";
 import ExpandableTextField from "@/components/common/ExpandableTextField";
 import { getInputClass } from "@/lib/formStyles";
@@ -71,11 +72,9 @@ function BillQtyCell({ item, disabled, onChange }) {
   if (disabled) return <ReadCell value={item.billingQty} />;
   return (
     <div>
-      <input
-        type="number"
+      <QtyInput
         inputMode="decimal"
         min="0"
-        step="any"
         max={max}
         value={item.billingQty ?? ""}
         title={err || `Up to ${max}`}
@@ -143,7 +142,7 @@ export default function BRRBillingDetailsTab({
         </div>
         <div className="overflow-x-auto overflow-y-auto max-h-[680px] w-full">
           {isGRN ? (
-            <table ref={tableRef1} className="border-collapse text-[12px] min-w-[1400px] w-full">
+            <table ref={tableRef1} className="erp-skin border-collapse text-[12px] min-w-[1400px] w-full">
               <thead>
                 <tr>
                   <TH w="50px"  center>Sl.</TH>
@@ -252,7 +251,7 @@ export default function BRRBillingDetailsTab({
               </tfoot>
             </table>
           ) : (
-            <table ref={tableRef2} className="border-collapse text-[12px] min-w-[1300px] w-full">
+            <table ref={tableRef2} className="erp-skin border-collapse text-[12px] min-w-[1300px] w-full">
               <thead>
                 <tr>
                   <TH w="50px"  center>Sl.</TH>

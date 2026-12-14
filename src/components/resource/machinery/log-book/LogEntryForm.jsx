@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/common/DateField";
 import { useEffect, useState } from "react";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { Controller } from "react-hook-form";
@@ -48,9 +49,7 @@ const defaultValues = {
 };
 
 const SectionTitle = ({ children }) => (
-  <div className="text-[13px] font-semibold text-gray-600 pt-3 pb-1 border-b border-gray-200 mb-1">
-    {children}
-  </div>
+  <div className="erp-panel-title pt-3 border-b border-[#9ab8cc] mb-1">{children}</div>
 );
 
 export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }) {
@@ -214,7 +213,9 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
 
   return (
     <>
-      <div className="p-4 space-y-0.5 max-w-[620px]">
+      {/* sections in PM-style panels: two columns on wide screens, stacked below */}
+      <div className="p-3 grid grid-cols-1 xl:grid-cols-2 gap-3 max-w-[1200px] items-start">
+      <div className="erp-panel flex flex-col gap-0.5">
 
         {/* LOG UID — always auto */}
         <div className="flex items-center gap-2">
@@ -223,7 +224,7 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
         </div>
 
         {/* ── MACHINERY DETAILS ── */}
-        <SectionTitle>Machinery Details:</SectionTitle>
+        <span className="erp-panel-title pt-2">Machinery Details:</span>
 
         <div className="flex items-center gap-2">
           <div className={labelClass}>Log Book No</div>
@@ -269,11 +270,13 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
         </div>
 
         {/* ── RUNNING DETAILS ── */}
-        <SectionTitle>Running Details:</SectionTitle>
+      </div>
+      <div className="erp-panel flex flex-col gap-0.5">
+        <span className="erp-panel-title">Running Details:</span>
 
         <div className="flex items-center gap-2">
           <div className={labelClass}>Running Date</div>
-          <Input type="date" {...register("runningDate")} disabled={disabled} className={getInputClass(false, disabled)} />
+          <DateField {...register("runningDate")} disabled={disabled} className={getInputClass(false, disabled)} />
         </div>
 
         <div className="flex items-center gap-2">
@@ -287,7 +290,9 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
         </div>
 
         {/* ── JOB LOCATION ── */}
-        <SectionTitle>Job Location:</SectionTitle>
+      </div>
+      <div className="erp-panel flex flex-col gap-0.5">
+        <span className="erp-panel-title">Job Location:</span>
 
         <div className="flex items-center gap-2">
           <div className={labelClass}>Project Sub-Location</div>
@@ -300,7 +305,9 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
         </div>
 
         {/* ── HANDLING RECORD ── */}
-        <SectionTitle>Handling Record:</SectionTitle>
+      </div>
+      <div className="erp-panel flex flex-col gap-0.5">
+        <span className="erp-panel-title">Handling Record:</span>
 
         <div className="flex items-center gap-2">
           <div className={labelClass}>Work Monitoring By</div>
@@ -312,6 +319,7 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
           <Input {...register("operatorName")} disabled={disabled} placeholder="Text" className={getInputClass(false, disabled)} />
         </div>
 
+      </div>
       </div>
 
       {mode !== "view" && mode !== "approver" && (

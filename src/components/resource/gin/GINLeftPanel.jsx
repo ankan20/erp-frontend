@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/common/DateField";
 import { useEffect, useRef, useState } from "react";
 import { Controller } from "react-hook-form";
 import { toast } from "sonner";
@@ -343,7 +344,8 @@ export default function GINLeftPanel({
       {/* Groups: 1-col on mobile, 2-col on lg (tablet/laptop), 1-col on xl (side panel) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-1 gap-4">
         {/* ── GROUP 1: GIN INFO ────────────────────────────────────────────── */}
-        <div className="flex flex-col gap-[2px]">
+        <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">GIN Details:</span>
           {/* GIN No */}
           <div className="flex items-center">
             <div className={LABEL}>GIN No</div>
@@ -358,8 +360,7 @@ export default function GINLeftPanel({
           {/* GIN Date */}
           <div className="flex items-center">
             <div className={LABEL}>GIN Date</div>
-            <Input
-              type="date"
+            <DateField
               {...register("ginDate")}
               disabled={disabled}
               className={`${getInputClass(!!errors.ginDate, disabled)} w-[220px] h-[30px]`}
@@ -371,7 +372,8 @@ export default function GINLeftPanel({
         </div>
 
         {/* ── GROUP 2: CATEGORY ────────────────────────────────────────────── */}
-        <div className="flex flex-col gap-[2px]">
+        <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">Category:</span>
           {/* Issue Category */}
           <div className="flex items-center">
             <div className={LABEL}>Issue Category</div>
@@ -518,8 +520,7 @@ export default function GINLeftPanel({
             </div>
             <div className="flex items-center">
               <div className={LABEL}>Expected Return</div>
-              <Input
-                type="date"
+              <DateField
                 {...register("expectedReturnDate")}
                 disabled={disabled}
                 className={`${getInputClass(false, disabled)} w-[220px] h-[30px]`}
@@ -530,7 +531,8 @@ export default function GINLeftPanel({
 
         {/* ── GROUP 3: STORE LOCATION (stock-based categories) ────────────── */}
         {!needsPO && !assetLoan && issueCategory && (
-          <div className="flex flex-col gap-[2px]">
+          <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">Store Location:</span>
             <div className="flex items-center">
               <div className={LABEL}>Store Location</div>
               <div className="w-[220px]">
@@ -560,7 +562,8 @@ export default function GINLeftPanel({
 
         {/* ── GROUP 3b: PARTY (PO-based categories) ──────────────────────── */}
         {needsPO && (
-          <div className="flex flex-col gap-[2px]">
+          <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">Party:</span>
             <div className="flex items-center">
               <div className={LABEL}>Party Name</div>
               <div className="w-[220px]">
@@ -633,7 +636,8 @@ export default function GINLeftPanel({
 
         {/* ── GROUP 4: ORDER (PO-based categories only) ────────────────────── */}
         {needsPO && (
-          <div className="flex flex-col gap-[2px]">
+          <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">Order:</span>
             <div className="flex items-center">
               <div className={LABEL}>Order No</div>
               <div className="w-[220px]">
@@ -692,7 +696,8 @@ export default function GINLeftPanel({
         )}
 
         {/* ── GROUP 5: SITE & ADDRESSES ─────────────────────────────────────── */}
-        <div className="flex flex-col gap-[2px]">
+        <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">Site & Addresses:</span>
           {/* Site — auto */}
           <div className="flex items-center">
             <div className={LABEL}>Site</div>
@@ -751,7 +756,8 @@ export default function GINLeftPanel({
         </div>
 
         {/* ── GROUP 6: ADDITIONAL DETAILS ───────────────────────────────────── */}
-        <div className="flex flex-col gap-[2px]">
+        <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">Additional Details:</span>
           {/* Recommendation By */}
           <div className="flex items-center">
             <div className={LABEL}>Recommendation By</div>

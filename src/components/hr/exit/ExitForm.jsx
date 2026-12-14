@@ -1,5 +1,6 @@
 "use client";
 
+import AmountInput from "@/components/common/AmountInput";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { X as XIcon } from "lucide-react";
@@ -325,7 +326,7 @@ export default function ExitForm({ id }) {
                         <td className={td}><input value={l.head || ""} disabled={!editHead || !canEdit} onChange={(e) => setLine(i, "head", e.target.value)} className={cell} /></td>
                         <td className={td}><input value={l.basis || ""} disabled={!editHead || !canEdit} onChange={(e) => setLine(i, "basis", e.target.value)} className={cell} /></td>
                         <td className={td}>
-                          <input type="number" value={l.amount ?? ""} disabled={!editHead || !canEdit} onChange={(e) => setLine(i, "amount", e.target.value)} className={`${cell} text-right ${l.kind === "Deduction" ? "text-red-700" : ""}`} />
+                          <AmountInput value={l.amount ?? ""} disabled={!editHead || !canEdit} onChange={(e) => setLine(i, "amount", e.target.value)} className={`${cell} text-right ${l.kind === "Deduction" ? "text-red-700" : ""}`} />
                         </td>
                         <td className={`${td} text-center`}>
                           {editHead && canEdit && (

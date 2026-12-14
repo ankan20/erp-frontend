@@ -86,7 +86,7 @@ export default function TeamTaskPanel({ task, busy, run, confirm }) {
                 <div className="space-y-1.5">
                   <textarea rows={2} value={partText} onChange={(e) => setPartText(e.target.value)} className={area} aria-label="Part" />
                   <div className="flex gap-2">
-                    <button className={primary} disabled={busy} onClick={() => act(() => misTaskApi.editPart(task.id, m.id, partText), "Part updated")}>Save</button>
+                    <button data-shortcut="save" className={primary} disabled={busy} onClick={() => act(() => misTaskApi.editPart(task.id, m.id, partText), "Part updated")}>Save</button>
                     <button className={secondary} onClick={() => setEditFor(null)}>Cancel</button>
                   </div>
                 </div>

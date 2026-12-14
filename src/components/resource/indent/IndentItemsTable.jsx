@@ -14,6 +14,10 @@ import QtyInput from "@/components/common/QtyInput";
 import { useColumnResize } from "@/hooks/useColumnResize";
 import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import ItemTraceModal from "@/components/resource/indent/item-trace/ItemTraceModal";
+import ErpTableShell, {
+  ERP_TABLE, ERP_THEAD, ERP_HEAD_ROW, ERP_TH, ERP_TH_C, ERP_TH_R,
+  ERP_TD, ERP_TD_PAD, ERP_TD_SL, ERP_TD_RO, ERP_FOOT_ROW, ERP_TD_FOOT, erpRowClass,
+} from "@/components/common/erp-form/ErpTableShell";
 
 export default function IndentItemsTable({
   fields,
@@ -85,37 +89,33 @@ export default function IndentItemsTable({
 
   return (
     <div className="flex-1 min-w-0">
-      <div className="border border-[#b5b5b5]">
-        {/* HEADER */}
-        <div className="bg-[#e8f0df] px-2 py-1 border-b border-[#b5b5b5] font-bold text-[18px]">
-          BASIC
-        </div>
-
-        {/* TABLE */}
-        <div
-          ref={scrollRef}
-          className="overflow-auto max-h-[calc(100vh-300px)]"
-        >
-          <table ref={tableRef} className="w-full border-collapse text-sm min-w-[1000px]">
+      <ErpTableShell ref={scrollRef} title="Items" extra={isEditing ? "Enter: next cell · Alt+I: add line · Alt+R: remove line" : null}>
+          <table ref={tableRef} className={`${ERP_TABLE} min-w-[1000px]`}>
             {/* HEADER */}
-            <thead className="sticky top-0 z-20 bg-[#d9d9d9]">
-              <tr>
-                <th className="border border-[#b5b5b5] px-2 py-1 text-sm min-w-[50px] text-center">Sl no</th>
-                <th className="border border-[#b5b5b5] px-2 py-1 text-sm min-w-[100px] text-left">Item Code</th>
-                <th className="border border-[#b5b5b5] px-2 py-1 text-sm min-w-[160px] text-left">Item Name</th>
-                <th className="border border-[#b5b5b5] px-2 py-1 text-sm min-w-[100px] text-left">Note</th>
-                <th className="border border-[#b5b5b5] px-2 py-1 text-sm min-w-[70px] text-center">Unit</th>
-                <th className="border border-[#b5b5b5] px-2 py-1 text-sm min-w-[90px] text-center">Qty</th>
+            <thead className={ERP_THEAD}>
+              <tr className={ERP_HEAD_ROW}>
+                <th className={`${ERP_TH_C} w-[52px] min-w-[52px]`}>Sl No</th>
+                <th className={`${ERP_TH} min-w-[110px]`}>Item Code</th>
+                <th className={`${ERP_TH} min-w-[300px]`}>
+                  Item Name{isEditing && <span className="text-red-300 ml-0.5">*</span>}
+                  <span className="font-normal text-white/80"> &amp; Note</span>
+                </th>
+                <th className={`${ERP_TH_C} min-w-[70px]`}>Unit</th>
+                <th className={`${ERP_TH_R} min-w-[110px]`}>
+                  Qty{isEditing && <span className="text-red-300 ml-0.5">*</span>}
+                </th>
                 {/* <th className="border border-[#b5b5b5] px-2 py-1 text-sm min-w-[140px] text-center">Ammenmend Qty</th> */}
-                <th className="border border-[#b5b5b5] px-2 py-1 text-sm min-w-[130px] text-left">Use To</th>
+                <th className={`${ERP_TH} min-w-[150px]`}>
+                  Use To{isEditing && <span className="text-red-300 ml-0.5">*</span>}
+                </th>
                 {isEditing && (
-                  <th className="border border-[#b5b5b5] px-2 py-1 text-sm min-w-[50px] text-center">Action</th>
+                  <th className={`${ERP_TH_C} w-[46px] min-w-[46px]`}>Del</th>
                 )}
                 {showTrack && (
                   <th
                     data-col-resize-last="true"
                     data-col-min="108"
-                    className="border border-[#b5b5b5] px-2 py-1 text-sm w-[112px] min-w-[112px] text-center"
+                    className={`${ERP_TH_C} w-[112px] min-w-[112px]`}
                   >
                     Track
                   </th>
@@ -132,14 +132,14 @@ export default function IndentItemsTable({
                 const isAsset = watch(`items.${index}.isAsset`);
 
                 return (
-                  <tr key={field.id}>
+                  <tr key={field.id} className={erpRowClass(index)}>
                     {/* SL */}
-                    <td className="border border-[#b5b5b5] px-2 py-[2px] text-center bg-[#f7f7f7]">
+                    <td className={ERP_TD_SL} title="Click to select the line (Shift+click for more)">
                       {index + 1}
                     </td>
 
                     {/* ITEM CODE */}
-                    <td className="border border-[#b5b5b5] px-2 py-[2px] overflow-hidden">
+                    <td className={`${ERP_TD_RO} overflow-hidden`}>
                       <div className="flex items-center gap-1">
                         <Input
                           {...register(`items.${index}.itemCode`)}
@@ -154,38 +154,37 @@ export default function IndentItemsTable({
                       </div>
                     </td>
 
-                    {/* ITEM NAME */}
-                    <td className="border border-[#b5b5b5] p-0">
+                    {/* ITEM NAME + NOTE — one column (item on top, note under it, like Sale Order) */}
+                    <td className={`${ERP_TD} align-top`}>
                       <SearchableSelect
                         options={itemsOptions}
                         value={selectedItemDisplayCode}
                         disabled={!isEditing || isSubmitting}
                         onChange={(value, item) => handleItemSelect(index, value, item)}
                         placeholder="Select Item"
+                        hasError={!!errors?.items?.[index]?.itemCode}
                         labelKey="itemName"
                         valueKey="itemDisplayCode"
                         searchKeys={["itemName", "itemDisplayCode"]}
                       />
-                    </td>
-
-                    {/* NOTE */}
-                    <td className="border border-[#b5b5b5] p-0 align-top overflow-hidden">
-                      <div className="min-w-[80px] overflow-hidden">
+                      <div className="border-t border-[#e0e0e0]" />
+                      <div className="min-w-0 overflow-hidden">
                         <ExpandableTextField
                           value={noteValue || ""}
                           onChange={(v) => setValue(`items.${index}.note`, v, { shouldDirty: true })}
                           disabled={!isEditing || isSubmitting}
                           title="Note"
-                          placeholder="Enter detailed note..."
+                          placeholder={!isEditing || isSubmitting ? "" : "Note (optional)…"}
                           subHeader="Add detailed note information below."
-                          minHeight="min-h-[36px]"
+                          minHeight="min-h-[26px]"
                           modalHeight="min-h-[220px]"
+                          className="!py-1 !text-[12px] text-gray-600"
                         />
                       </div>
                     </td>
 
                     {/* UNIT */}
-                    <td className="border border-[#b5b5b5] px-2 py-[2px] text-center">
+                    <td className={`${ERP_TD_RO} text-center`}>
                       <Input
                         {...register(`items.${index}.unit`)}
                         disabled
@@ -194,13 +193,14 @@ export default function IndentItemsTable({
                     </td>
 
                     {/* QTY */}
-                    <td className="border border-[#b5b5b5] px-2 py-[2px]">
+                    <td className={ERP_TD_PAD}>
                       <div className="flex items-center gap-1">
                       <QtyInput
                         {...register(`items.${index}.qty`)}
                         value={watch(`items.${index}.qty`)}
                         disabled={!isEditing || isSubmitting}
-                        className={getInputClass(errors?.items?.[index]?.qty, !isEditing || isSubmitting)}
+                        className={`${getInputClass(errors?.items?.[index]?.qty, !isEditing || isSubmitting)} text-right`}
+                        aria-label={`Qty line ${index + 1}`}
                       />
                       <HistorySuggestButton
                         context="item_indent"
@@ -222,7 +222,7 @@ export default function IndentItemsTable({
                     </td> */}
 
                     {/* USE TO (LOCATION) */}
-                    <td className="border border-[#b5b5b5] p-0">
+                    <td className={ERP_TD}>
                       <SearchableSelect
                         options={useLocations}
                         value={locationValue}
@@ -231,6 +231,7 @@ export default function IndentItemsTable({
                           setValue(`items.${index}.location`, value, { shouldDirty: true })
                         }
                         placeholder="Select location"
+                        hasError={!!errors?.items?.[index]?.location}
                         labelKey="locationName"
                         valueKey="locationName"
                         searchKeys={["locationName"]}
@@ -239,7 +240,7 @@ export default function IndentItemsTable({
 
                     {/* TRACK ITEM */}
                     {showTrack && (
-                      <td className="border border-[#b5b5b5] px-1.5 py-[2px] text-center whitespace-nowrap overflow-hidden">
+                      <td className={`${ERP_TD_PAD} text-center whitespace-nowrap overflow-hidden`}>
                         {watch(`items.${index}.indentItemId`) ? (
                           <button
                             type="button"
@@ -265,12 +266,15 @@ export default function IndentItemsTable({
 
                     {/* DELETE */}
                     {isEditing && (
-                      <td className="border border-[#b5b5b5] px-2 py-[2px] text-center">
+                      <td className={`${ERP_TD_PAD} text-center`}>
                         <button
                           type="button"
+                          data-shortcut="delete-row"
                           disabled={fields.length === 1}
                           onClick={() => remove(index)}
-                          className="inline-flex items-center justify-center"
+                          title="Remove this line (Alt+R)"
+                          aria-label={`Remove line ${index + 1}`}
+                          className="inline-flex items-center justify-center p-1 rounded hover:bg-red-50 disabled:opacity-30 disabled:cursor-not-allowed"
                         >
                           <Trash2 className="w-4 h-4 text-red-500" />
                         </button>
@@ -281,23 +285,22 @@ export default function IndentItemsTable({
               })}
 
               {/* TOTAL ROW */}
-              <tr className="bg-[#d9d9d9] font-semibold">
-                <td colSpan={4} className="border border-[#b5b5b5] px-2 py-1 text-sm text-center">TOTAL</td>
-                <td className="border border-[#b5b5b5]" />
-                <td className="border border-[#b5b5b5] px-2 py-1 text-sm text-center">
+              <tr className={ERP_FOOT_ROW}>
+                <td colSpan={3} className={`${ERP_TD_FOOT} text-center`}>TOTAL</td>
+                <td className={ERP_TD_FOOT} />
+                <td className={`${ERP_TD_FOOT} text-right`}>
                   {formatQtyDisplay(totalQty)}
                 </td>
                 {/* <td className="border border-[#b5b5b5] px-2 py-1 text-sm text-center">
                   {formatQtyDisplay(totalAmmenmendQty)}
                 </td> */}
-                <td className="border border-[#b5b5b5]" />
-                {isEditing && <td className="border border-[#b5b5b5]" />}
-                {showTrack && <td className="border border-[#b5b5b5]" />}
+                <td className={ERP_TD_FOOT} />
+                {isEditing && <td className={ERP_TD_FOOT} />}
+                {showTrack && <td className={ERP_TD_FOOT} />}
               </tr>
             </tbody>
           </table>
-        </div>
-      </div>
+      </ErpTableShell>
 
       <ItemTraceModal
         open={!!traceRow}
@@ -308,8 +311,8 @@ export default function IndentItemsTable({
 
       {/* ADD ROW */}
       {isEditing && (
-        <div className="mt-5 flex justify-end">
-          <button data-shortcut="add-row" title="Shortcut: Alt+I"
+        <div className="mt-3 flex justify-end">
+          <button data-shortcut="add-row" title="Add a line (Alt+I, or Enter at the end of the last line)"
             type="button"
             onClick={() => {
               append(defaultItemRow);

@@ -398,7 +398,7 @@ export default function CompanyDetailsPage() {
                   </select>
 
                   <div
-                    className={`w-[100px] px-3 py-1 bg-[#d6e6f2] border border-[#6f7f8f] text-sm rounded-sm md:ml-4`}
+                    className={`w-[100px] px-3 py-1 flex items-center justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-sm md:ml-4`}
                   >
                     State Code
                   </div>

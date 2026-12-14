@@ -7,6 +7,7 @@
 //   tagged-unit codes → tick the tags (qty = number of tags)
 // The server checks again on save and, under lock, when quantity moves.
 
+import QtyInput from "@/components/common/QtyInput";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import SearchableSelect from "@/components/common/SearchableSelect";
@@ -168,7 +169,7 @@ export default function HeldAssetLines({ projectCode, lines, onChange, buckets =
                 </td>
                 <td className={`${tdCls} text-right`}>{l.assetCode ? qty(free ?? 0) : ""}</td>
                 <td className={tdCls}>
-                  <input type="number" min="0" step="any" className={`${inputCls} text-right`} aria-label={qtyLabel}
+                  <QtyInput min="0" className={`${inputCls} text-right`} aria-label={qtyLabel}
                     disabled={individual} value={individual ? l.unitIds.length || "" : l.qty}
                     onChange={(e) => set(i, { qty: e.target.value })} />
                 </td>
@@ -191,7 +192,7 @@ export default function HeldAssetLines({ projectCode, lines, onChange, buckets =
       </table>
       {!single && (
         <div className="border-t px-3 py-2">
-          <button type="button" className="text-[13px] font-semibold text-blue-700 hover:underline"
+          <button data-shortcut="add-row" type="button" className="text-[13px] font-semibold text-blue-700 hover:underline"
             onClick={() => onChange([...lines, blankHeldLine(buckets[0])])}>+ Add line</button>
         </div>
       )}

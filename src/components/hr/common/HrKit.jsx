@@ -4,6 +4,7 @@
 // rest of the ERP (Indent, Receipt …): blue label boxes beside inputs, green
 // section strips, grey table headers, teal / amber / orange buttons.
 
+import { shortcutForLabel } from "@/lib/shortcuts";
 import { useEffect } from "react";
 import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -75,7 +76,7 @@ export function Section({ title, right, children, className = "", bodyClass = "p
 
 // Label box + control, like the Indent form.
 export const LABEL =
-  "w-[150px] shrink-0 px-3 min-h-[30px] flex items-center bg-[#d6e6f2] border border-[#6f7f8f] text-[13px] rounded-sm leading-tight";
+  "w-[150px] shrink-0 px-3 min-h-[30px] flex items-center flex items-center justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-[13px] leading-tight";
 
 export function Field({ label, required, children, hint, labelWidth }) {
   return (
@@ -162,6 +163,8 @@ const BTN = {
 };
 
 export function Btn({ kind = "primary", size = "md", loading, disabled, children, className = "", ...rest }) {
+  // Save / Submit / Edit get their keyboard shortcut (and hover tip) from the label
+  const sc = rest["data-shortcut"] ?? shortcutForLabel(children);
   const sz = size === "sm" ? "h-6 px-2 text-[12px]" : "h-[30px] px-4 text-[13px] min-w-[90px]";
   return (
     <button
@@ -169,6 +172,7 @@ export function Btn({ kind = "primary", size = "md", loading, disabled, children
       disabled={disabled || loading}
       className={`${sz} rounded-sm border text-black inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${BTN[kind]} ${className}`}
       {...rest}
+      data-shortcut={sc}
     >
       {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
       {children}

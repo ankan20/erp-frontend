@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Download, X, FileText, FileSpreadsheet, ImageIcon, Paperclip } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Download, Eye, X, FileText, FileSpreadsheet, ImageIcon, Paperclip } from "lucide-react";
+import { FilePreviewModal, isPreviewable } from "./FileUpload";
 import { toast } from "sonner";
 import { FromDriveButton, SaveToDriveButton } from "@/components/edox-drive/DriveButtons";
 
@@ -148,6 +149,14 @@ export default function FileUploadInline({
   const existingMime = mimeFromUrl(existingUrl);
   const existingName = nameFromUrl(existingUrl);
   const { Icon: ExIcon, cls: exCls } = resolveIcon(existingMime);
+
+  // in-app preview (same pop-up as FileUpload: image / PDF + Download) instead of a new tab
+  const [preview, setPreview] = useState(null); // { url, name, mimeType }
+  const newUrl = useMemo(
+    () => (selectedFile && isPreviewable(selectedFile.type) ? URL.createObjectURL(selectedFile) : ""),
+    [selectedFile],
+  );
+  useEffect(() => () => newUrl && URL.revokeObjectURL(newUrl), [newUrl]);
   const { Icon: NewIcon, cls: newCls } = selectedFile
     ? resolveIcon(selectedFile.type)
     : { Icon: FileText, cls: "text-gray-400" };
@@ -194,9 +203,20 @@ export default function FileUploadInline({
         <div className="inline-flex items-center gap-1 h-[28px] pl-1.5 pr-1
                         rounded border border-gray-200 bg-gray-50 max-w-[180px]">
           <NewIcon className={`w-3 h-3 shrink-0 ${newCls}`} />
-          <span className="text-[11.5px] text-gray-700 truncate flex-1" title={selectedFile.name}>
-            {selectedFile.name}
-          </span>
+          {newUrl ? (
+            <button
+              type="button"
+              onClick={() => setPreview({ url: newUrl, name: selectedFile.name, mimeType: selectedFile.type })}
+              className="text-[11.5px] text-blue-700 truncate flex-1 text-left hover:underline cursor-pointer"
+              title={`Preview ${selectedFile.name}`}
+            >
+              {selectedFile.name}
+            </button>
+          ) : (
+            <span className="text-[11.5px] text-gray-700 truncate flex-1" title={selectedFile.name}>
+              {selectedFile.name}
+            </span>
+          )}
           {selectedFile.size > 0 && (
             <span className="text-[10px] text-gray-400 shrink-0 ml-0.5">
               {formatBytes(selectedFile.size)}
@@ -219,19 +239,34 @@ export default function FileUploadInline({
       {/* ── Existing file — download link + remove */}
       {showExisting && (
         <div className="inline-flex items-center gap-1">
+          {/* click = preview in the app (image / PDF); other types download */}
           <a
             href={existingUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={(e) => {
+              if (!isPreviewable(existingMime)) return;
+              e.preventDefault();
+              setPreview({ url: existingUrl, name: existingName || label, mimeType: existingMime });
+            }}
             className="inline-flex items-center gap-1 h-[28px] px-2
                        rounded border border-blue-200 bg-blue-50
                        text-[11.5px] text-blue-700 font-medium
                        hover:bg-blue-100 transition-colors max-w-[180px]"
-            title={existingName}
+            title={isPreviewable(existingMime) ? `Preview ${existingName}` : existingName}
           >
             <ExIcon className={`w-3 h-3 shrink-0 ${exCls}`} />
             <span className="truncate">{existingName || "Download"}</span>
-            <Download className="w-3 h-3 shrink-0 ml-0.5 text-blue-500" />
+            {isPreviewable(existingMime) && <Eye className="w-3 h-3 shrink-0 ml-0.5 text-blue-500" />}
+          </a>
+          <a
+            href={existingUrl}
+            download={existingName || true}
+            className="shrink-0 inline-flex items-center justify-center h-[28px] w-[28px] rounded border border-blue-200 bg-white text-blue-600 hover:bg-blue-50 transition-colors"
+            title="Download"
+            aria-label="Download"
+          >
+            <Download className="w-3.5 h-3.5" />
           </a>
           <SaveToDriveButton compact url={existingUrl} name={existingName} />
           {!disabled && (
@@ -247,6 +282,15 @@ export default function FileUploadInline({
             </button>
           )}
         </div>
+      )}
+
+      {preview && (
+        <FilePreviewModal
+          url={preview.url}
+          name={preview.name}
+          mimeType={preview.mimeType}
+          onClose={() => setPreview(null)}
+        />
       )}
 
       {/* ── No file */}

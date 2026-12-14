@@ -1,5 +1,6 @@
 "use client";
 
+import AmountInput from "@/components/common/AmountInput";
 import { useEffect, useMemo, useState } from "react";
 import { X, Loader2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
@@ -211,7 +212,7 @@ export default function AdvanceAdjustModal({
 
               <div className="px-4 py-2 flex flex-wrap items-center gap-2 text-[12px] border-b bg-[#fafbfd]">
                 <span className="text-gray-600 font-medium">Auto-fill amount</span>
-                <input type="number" min="0" step="0.01" value={amount}
+                <AmountInput min="0" value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   className="border rounded-sm px-2 py-1 w-32 text-right tabular-nums" />
                 <button type="button" onClick={autoFill}
@@ -244,7 +245,7 @@ export default function AdvanceAdjustModal({
                         <td className="border border-[#dde] px-2 py-1 text-right tabular-nums">{formatAmount(r.adjustedAmount)}</td>
                         <td className="border border-[#dde] px-2 py-1 text-right tabular-nums">{formatAmount(r.balanceAmount)}</td>
                         <td className="border border-[#dde] px-1 py-0.5 text-right">
-                          <input type="number" min="0" step="0.01" value={r.amount}
+                          <AmountInput min="0" value={r.amount}
                             disabled={Number(r.balanceAmount) <= 0}
                             onChange={(e) => setRowAmount(r.key, e.target.value)}
                             className={`w-28 border rounded-sm px-1.5 py-0.5 text-right tabular-nums ${bad ? "border-red-500 bg-red-50" : ""}`} />

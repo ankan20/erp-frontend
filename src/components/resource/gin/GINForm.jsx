@@ -566,7 +566,7 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
         {/* RIGHT PANEL — items table */}
         <div className="w-full flex-1 min-w-0">
           {/* BASIC SECTION HEADER */}
-          <div className="bg-[#d8e0d1] border border-[#c7cfbf] px-3 py-1">
+          <div className="bg-[#d6e4f5] border border-[#b5b5b5] text-[#1c3a5e] px-3 py-1">
             <h2 className="text-[15px] font-semibold text-[#1a3a5c]">BASIC</h2>
           </div>
 

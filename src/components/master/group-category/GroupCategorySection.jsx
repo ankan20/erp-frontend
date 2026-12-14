@@ -214,7 +214,7 @@ export default function GroupCategorySection({
 
       {/* TABLE */}
       <div className="border rounded overflow-hidden max-h-[320px] overflow-y-auto">
-        <table ref={tableRef} className="w-full text-sm">
+        <table ref={tableRef} className="erp-skin w-full text-sm">
           <thead className="bg-[#e8f4fd] text-[#1c3a5e] sticky top-0 z-10">
             <tr>
               <th className="border-b border-[#c5dbed] px-3 py-2 text-left font-semibold whitespace-nowrap">{title} Name</th>
@@ -305,7 +305,7 @@ export default function GroupCategorySection({
 
             {/* NAME */}
             <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 sm:items-center">
-              <div className="px-3 py-1 bg-[#d6e6f2] border w-full sm:w-[150px] shrink-0 text-sm">
+              <div className="px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-full sm:w-[150px] shrink-0 text-sm">
                 {title}
               </div>
 
@@ -321,7 +321,7 @@ export default function GroupCategorySection({
 
             {/* HEAD UNDER */}
             <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 sm:items-center">
-              <div className="px-3 py-1 bg-[#d6e6f2] border w-full sm:w-[150px] shrink-0 text-sm">
+              <div className="px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-full sm:w-[150px] shrink-0 text-sm">
                 Head Under
               </div>
 
@@ -343,7 +343,7 @@ export default function GroupCategorySection({
             {/* P&L Section — Groups only */}
             {title === "Group" && form.headUnder === "Profit & Loss" && (
               <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 sm:items-center">
-                <div className="px-3 py-1 bg-[#d6e6f2] border w-full sm:w-[150px] shrink-0 text-sm">
+                <div className="px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-full sm:w-[150px] shrink-0 text-sm">
                   P&amp;L Section
                 </div>
                 <select
@@ -362,7 +362,7 @@ export default function GroupCategorySection({
             {/* Budget Section — read-only, set by the system */}
             {title === "Group" && editingItem?.budgetSection && (
               <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 sm:items-start">
-                <div className="px-3 py-1 bg-[#d6e6f2] border w-full sm:w-[150px] shrink-0 text-sm">
+                <div className="px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-full sm:w-[150px] shrink-0 text-sm">
                   Budget Section
                 </div>
                 <div className="flex-1 min-w-0 pt-0.5">

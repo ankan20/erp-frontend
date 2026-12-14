@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/common/DateField";
 import { Controller } from "react-hook-form";
 import { Input } from "@/components/ui/input";
 import ExpandableTextField from "@/components/common/ExpandableTextField";
@@ -35,7 +36,7 @@ export default function BRRBillingLeftPanel({ form, disabled, billingType }) {
         </div>
 
         {/* BRR + BRB identifiers — all read-only */}
-        <div className="flex flex-col gap-[2px] break-inside-avoid">
+        <div className="erp-panel flex flex-col gap-[2px] break-inside-avoid">
           <Row label="BRR No">
             <Input {...register("brrNo")} disabled placeholder="[Auto]" className={`${getInputClass(false, true)} w-full h-[34px]`} />
           </Row>
@@ -43,13 +44,13 @@ export default function BRRBillingLeftPanel({ form, disabled, billingType }) {
             <Input {...register("billingNo")} disabled placeholder="[Auto]" className={`${getInputClass(false, true)} w-full h-[34px]`} />
           </Row>
           <Row label="BRB Date">
-            <Input type="date" {...register("billingDate")} disabled={disabled}
+            <DateField {...register("billingDate")} disabled={disabled}
               className={`${getInputClass(errors.billingDate, disabled)} w-full h-[34px]`} />
           </Row>
         </div>
 
         {/* Party info — read-only (from BRR → Order chain) */}
-        <div className="flex flex-col gap-[2px] break-inside-avoid">
+        <div className="erp-panel flex flex-col gap-[2px] break-inside-avoid">
           <Row label="Party Name">
             <Input {...register("partyName")} disabled placeholder="[Auto]" className={`${getInputClass(false, true)} w-full h-[34px]`} />
           </Row>
@@ -66,7 +67,7 @@ export default function BRRBillingLeftPanel({ form, disabled, billingType }) {
         </div>
 
         {/* Order info — read-only */}
-        <div className="flex flex-col gap-[2px] break-inside-avoid">
+        <div className="erp-panel flex flex-col gap-[2px] break-inside-avoid">
           <Row label="Order Category">
             <Input {...register("orderCategory")} disabled placeholder="[Auto]" className={`${getInputClass(false, true)} w-full h-[34px]`} />
           </Row>
@@ -79,19 +80,19 @@ export default function BRRBillingLeftPanel({ form, disabled, billingType }) {
         </div>
 
         {/* Party bill info — editable */}
-        <div className="flex flex-col gap-[2px] break-inside-avoid">
+        <div className="erp-panel flex flex-col gap-[2px] break-inside-avoid">
           <Row label="Party Bill No">
             <Input {...register("partyBillNo")} disabled placeholder="[Auto from BRR]"
               className={`${getInputClass(false, true)} w-full h-[34px]`} />
           </Row>
           <Row label="Party Bill Date">
-            <Input type="date" {...register("partyDate")} disabled
+            <DateField {...register("partyDate")} disabled
               className={`${getInputClass(false, true)} w-full h-[34px]`} />
           </Row>
         </div>
 
         {/* Site + Addresses — all read-only (derived from BRR → Order chain, not editable on BRB) */}
-        <div className="flex flex-col gap-[2px] break-inside-avoid">
+        <div className="erp-panel flex flex-col gap-[2px] break-inside-avoid">
           <Row label="Site">
             <Input value={projectCode || ""} disabled placeholder="[Auto]" className={`${getInputClass(false, true)} w-full h-[34px]`} />
           </Row>
@@ -124,7 +125,7 @@ export default function BRRBillingLeftPanel({ form, disabled, billingType }) {
         </div>
 
         {/* Item category + cost head — read-only (auto from BRR) */}
-        <div className="flex flex-col gap-[2px] break-inside-avoid">
+        <div className="erp-panel flex flex-col gap-[2px] break-inside-avoid">
           <Row label="Item Category">
             <Input
               {...register("itemCategory")}

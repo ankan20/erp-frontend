@@ -338,11 +338,11 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged }) {
                     )}
                     {canEdit && (
                       <>
-                        <button type="button" onClick={() => setEditor({ mode: "edit", amd: a })} disabled={busyId === a.id}
+                        <button data-shortcut="edit" type="button" onClick={() => setEditor({ mode: "edit", amd: a })} disabled={busyId === a.id}
                           className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md border text-[12px] text-gray-700 hover:bg-gray-50 disabled:opacity-40">
                           <Pencil className="w-3.5 h-3.5" /> Edit
                         </button>
-                        <button type="button" onClick={() => submit(a)} disabled={busyId === a.id}
+                        <button data-shortcut="submit" type="button" onClick={() => submit(a)} disabled={busyId === a.id}
                           className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md bg-blue-600 text-white text-[12px] hover:bg-blue-700 disabled:opacity-40">
                           {busyId === a.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />} Submit
                         </button>
@@ -721,7 +721,7 @@ function AmendmentEditor({ saleOrderId, editor, onClose, onSaved }) {
           </table>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => setLines((p) => [...p, { ...EMPTY_LINE, type: p[p.length - 1]?.type || "non-boq" }])}
+          <button data-shortcut="add-row" type="button" onClick={() => setLines((p) => [...p, { ...EMPTY_LINE, type: p[p.length - 1]?.type || "non-boq" }])}
             className="inline-flex items-center gap-1 text-[12.5px] text-blue-600 hover:underline">
             <Plus className="w-3.5 h-3.5" /> Add item
           </button>
@@ -738,7 +738,7 @@ function AmendmentEditor({ saleOrderId, editor, onClose, onSaved }) {
         <DialogFooter>
           <button type="button" onClick={onClose} disabled={saving}
             className="h-9 px-4 rounded-md border text-[13px] text-gray-700 hover:bg-gray-50 disabled:opacity-50">Cancel</button>
-          <button type="button" onClick={() => save(false)} disabled={saving}
+          <button data-shortcut="draft" type="button" onClick={() => save(false)} disabled={saving}
             className="h-9 px-4 rounded-md border border-[#1e3a5f] text-[13px] text-[#1e3a5f] hover:bg-[#edf4fb] disabled:opacity-50">
             Save as Draft
           </button>

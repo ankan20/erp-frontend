@@ -684,7 +684,7 @@ function VoucherCard({ v, expanded, busy, disabled, clientName, onToggle, onCell
               </tbody>
             </table>
           </div>
-          <button type="button" onClick={onAddRow} className="inline-flex items-center gap-1 text-[12px] text-blue-600 hover:underline">
+          <button data-shortcut="add-row" type="button" onClick={onAddRow} className="inline-flex items-center gap-1 text-[12px] text-blue-600 hover:underline">
             <Plus className="w-3.5 h-3.5" /> Add line
           </button>
         </div>

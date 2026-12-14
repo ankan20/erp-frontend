@@ -164,7 +164,7 @@ export default function PMTextarea({
               Cancel
             </button>
             {!disabled && (
-              <button type="button" onClick={handleSave} className="h-8 px-4 rounded-sm border border-[#d97a2b] bg-[#f4b183] text-black text-[13px] font-medium hover:bg-[#eea36e] transition flex items-center gap-1.5">
+              <button data-shortcut="save" type="button" onClick={handleSave} className="h-8 px-4 rounded-sm border border-[#d97a2b] bg-[#f4b183] text-black text-[13px] font-medium hover:bg-[#eea36e] transition flex items-center gap-1.5">
                 <Check size={13} /> Save
               </button>
             )}

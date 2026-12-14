@@ -213,7 +213,7 @@ export default function LBChallanTable({
                     ))}
                     {!disabled && (
                       <td className="px-0 py-0 border-r border-[#E5ECF0] align-middle text-center">
-                        <button
+                        <button data-shortcut="delete-row"
                           type="button"
                           onClick={() => onRemove(idx)}
                           className="w-full h-full py-1.5 px-2 text-[#4B5A66] hover:text-rose-600 hover:bg-rose-50 transition-colors"

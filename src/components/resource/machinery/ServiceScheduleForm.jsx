@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/common/DateField";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
@@ -130,7 +131,7 @@ export default function ServiceScheduleForm({ mode = "create", recordId, initial
   };
 
   return (
-    <div className="px-4 py-4">
+    <div className="erp-panel m-3 px-4 py-4">
       {/* P&M ID selector */}
       <div className="mb-4 flex flex-col gap-2">
         <FieldRow label="P&M ID" required>
@@ -164,7 +165,7 @@ export default function ServiceScheduleForm({ mode = "create", recordId, initial
             className={`${getInputClass(!!errors.serviceType, fieldDisabled)} ${INPUT_W}`} />
         </FieldRow>
         <FieldRow label="Service Date">
-          <Input type="date" {...register("serviceDate")} disabled={fieldDisabled}
+          <DateField {...register("serviceDate")} disabled={fieldDisabled}
             className={`${getInputClass(false, fieldDisabled)} ${INPUT_W}`} />
         </FieldRow>
         <FieldRow label="Reading Under">

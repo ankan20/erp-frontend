@@ -215,13 +215,14 @@ export default function ItemForm({
   };
 
   const label =
-    "w-[220px] px-3 py-1 bg-[#d6e6f2] border border-black rounded-sm text-sm";
+    "w-[220px] px-3 py-1 flex items-center justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-sm";
 
   const inputClass =
     "border border-[#8f8f8f] h-[30px] text-[14px] font-normal rounded-sm px-2 placeholder:text-[14px] placeholder:font-normal";
 
   return (
-    <div className="p-4 flex flex-col gap-7">
+    // PM-style panel (same look as every other module's forms)
+    <div className="m-3 erp-panel flex flex-col gap-2 max-w-[980px]">
       {/* ITEM CODE */}
       <div className="flex gap-2">
         <div className={label}>Item Code</div>

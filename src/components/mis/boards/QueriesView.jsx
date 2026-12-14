@@ -182,7 +182,7 @@ export default function QueriesView({ projectCode, sprints, users, onOpen, refre
             <button onClick={() => setColPicker(true)} className={btnSecondary}><Columns3 size={14} /> Columns</button>
             {activeSaved?.canEdit && (
               <>
-                <button onClick={() => setSaveDlg({ id: activeSaved.id, name: activeSaved.name, isShared: activeSaved.isShared })} className={btnSecondary}><Save size={14} /> Save</button>
+                <button data-shortcut="save" onClick={() => setSaveDlg({ id: activeSaved.id, name: activeSaved.name, isShared: activeSaved.isShared })} className={btnSecondary}><Save size={14} /> Save</button>
                 <button onClick={doDelete} className={`${btnSecondary} text-red-600`}><Trash2 size={14} /> Delete</button>
               </>
             )}

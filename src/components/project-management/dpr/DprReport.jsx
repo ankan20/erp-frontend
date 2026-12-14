@@ -187,7 +187,7 @@ export default function DprReport({ projectCode, date, report, photos, canEdit, 
           )}
           {editable && (
             <>
-              <button
+              <button data-shortcut="draft"
                 type="button"
                 onClick={async () => (await save()) && onChanged?.()}
                 disabled={!dirty || !!busy}
@@ -195,7 +195,7 @@ export default function DprReport({ projectCode, date, report, photos, canEdit, 
               >
                 {busy === "save" ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />} Save
               </button>
-              <button
+              <button data-shortcut="submit"
                 type="button"
                 onClick={submit}
                 disabled={!!busy}
@@ -219,7 +219,7 @@ export default function DprReport({ projectCode, date, report, photos, canEdit, 
       <Section
         title="Work done"
         right={editable && (
-          <button type="button" onClick={() => set("work_done", [...draft.work_done, { area: "", description: "", photo_ids: [] }])}
+          <button data-shortcut="add-row" type="button" onClick={() => set("work_done", [...draft.work_done, { area: "", description: "", photo_ids: [] }])}
             className="inline-flex items-center gap-0.5 text-[12px] text-blue-600"><Plus size={13} /> Add</button>
         )}
       >
@@ -298,7 +298,7 @@ export default function DprReport({ projectCode, date, report, photos, canEdit, 
       <Section
         title="Issues & hindrances"
         right={editable && (
-          <button type="button" onClick={() => set("issues", [...draft.issues, ""])} className="inline-flex items-center gap-0.5 text-[12px] text-blue-600">
+          <button data-shortcut="add-row" type="button" onClick={() => set("issues", [...draft.issues, ""])} className="inline-flex items-center gap-0.5 text-[12px] text-blue-600">
             <Plus size={13} /> Add
           </button>
         )}

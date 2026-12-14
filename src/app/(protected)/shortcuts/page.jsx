@@ -11,11 +11,12 @@ import PageHeader from "@/components/layout/PageHeader";
 import { getPageActions } from "@/components/common/PageActionButtons";
 import Kbd from "@/components/shortcuts/Kbd";
 import { useShortcuts } from "@/components/shortcuts/ShortcutProvider";
-import { SHORTCUT_GROUPS, SHORTCUTS, DOC_PREFIXES, MASTER_PREFIXES } from "@/config/shortcuts.config";
+import { SHORTCUT_CATEGORIES, SHORTCUT_GROUPS, SHORTCUTS, DOC_PREFIXES, MASTER_PREFIXES } from "@/config/shortcuts.config";
 import { getShortcutPages } from "@/lib/shortcuts";
 
 const SECTIONS = [
   ["start", "Start here"],
+  ["entry", "Data entry (forms & tables)"],
   ["all", "All shortcuts"],
   ["codes", "Page codes"],
   ["search", "Search box"],
@@ -30,7 +31,7 @@ const EXAMPLES = [
     title: "Create an Indent and submit it — without the mouse",
     steps: [
       [["N"], "then", ["I"], ["N"], "The new Indent form opens (N = new, IN = Indent)."],
-      [["Tab"], "Move from field to field and fill the form."],
+      [["Enter"], "Move from field to field and fill the form (Shift+Enter goes back)."],
       [["Ctrl+S"], "“Save Draft?” appears."],
       [["Ctrl+Enter"], "Draft is saved. The Indent now has a number."],
       [["Ctrl+Enter"], "“Submit Indent?” appears."],
@@ -67,6 +68,27 @@ const EXAMPLES = [
       [["↓"], "First row is highlighted. Press ↓ again to move down."],
       [["Enter"], "The highlighted GRN opens."],
       [["Alt+L"], "Back to the GRN list."],
+    ],
+  },
+  {
+    title: "Fill an Indent's items without the mouse",
+    steps: [
+      [["N"], "then", ["I"], ["N"], "New Indent — the cursor is already in the first field."],
+      [["Enter"], "Fill each field and press Enter to go to the next one, down to the item table."],
+      [["type"], "In Item Name type “cem” — matching items appear. ↓ to choose."],
+      [["Enter"], "Item taken, cursor moves to the next cell. Type the Qty, Enter."],
+      [["Enter"], "After the last cell of the line a new line opens on Item. Repeat."],
+      [["Enter"], "On the empty last line Enter leaves the table. Ctrl+S saves the draft."],
+    ],
+    note: "Made a mistake? Shift+Enter goes back one cell, Esc puts back the old value, Alt+R removes the line.",
+  },
+  {
+    title: "Paste 30 lines from Excel into an item table",
+    steps: [
+      [["Ctrl+C"], "In Excel, copy the columns Item name and Qty for the 30 lines."],
+      [["Ctrl+V"], "Click the Item cell of the first empty line and paste. New lines are added and items are matched by name or code."],
+      [["Ctrl+D"], "Select Use To of all lines (Shift+↓), Ctrl+D fills the first value down."],
+      [["Ctrl+Z"], "Not right? Ctrl+Z undoes the paste or fill."],
     ],
   },
   {
@@ -167,9 +189,41 @@ export default function ShortcutsGuidePage() {
             </div>
           </Section>
 
+          {/* ── DATA ENTRY ─────────────────────────────────────────────── */}
+          <Section id="entry" title="Data entry — forms, drop-downs and item tables">
+            <div className="grid gap-3 md:grid-cols-3">
+              <Card
+                keys={["Enter"]}
+                title="Enter = next field"
+                text="In every create / edit form Enter moves forward like Tally (Shift+Enter goes back). On the last field the cursor lands on Save Draft — Enter there saves."
+              />
+              <Card
+                keys={["type"]}
+                title="Drop-downs: just type"
+                text="Item, vendor, ledger and other drop-downs are text boxes: type part of the name or code, pick with ↑ ↓, Enter takes it and moves on."
+              />
+              <Card
+                keys={["↑", "↓", "Ctrl+V"]}
+                title="Item tables work like Excel"
+                text="Arrows move between cells, Enter at the end of a filled last line adds a new line, Ctrl+C / Ctrl+V copy and paste rows to and from Excel."
+              />
+            </div>
+            <div className="mt-3 rounded-md border border-[#d8e1ea] bg-[#f6f8fa] px-3 py-2">
+              <p className="font-semibold text-[#144664]">Numbers stay exact</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                <li>Amounts and rates keep at most 2 decimals, quantities at most 3 — also when pasted or filled down.</li>
+                <li>Pasted “₹1,20,000.00” becomes 120000.00; extra decimals are cut, never rounded up.</li>
+                <li>Every paste, fill or clear goes through the same box you type in, so totals, GST and checks update as usual.</li>
+              </ul>
+            </div>
+          </Section>
+
           {/* ── ALL SHORTCUTS ──────────────────────────────────────────── */}
           <Section id="all" title="All shortcuts">
-            {SHORTCUT_GROUPS.map((group) => (
+            {SHORTCUT_CATEGORIES.map((cat) => (
+              <div key={cat.id} className="mb-6">
+                <h2 className="mb-2 border-b-2 border-[#144664] pb-0.5 text-[16px] font-semibold text-[#144664]">{cat.title}</h2>
+            {SHORTCUT_GROUPS.filter((g) => g.category === cat.id).map((group) => (
               <div key={group.id} className="mb-4">
                 <h3 className="text-[14px] font-semibold text-[#144664]">{group.title}</h3>
                 <p className="mb-1 text-[12px] text-gray-500">{group.note}</p>
@@ -191,7 +245,7 @@ export default function ShortcutsGuidePage() {
                               {(s.keyLabels || s.keys).map((k, n) => (
                                 <span key={k} className="flex items-center gap-1">
                                   {n > 0 && <span className="text-[11px] text-gray-400">or</span>}
-                                  <Kbd combo={k} />
+                                  <Kbd combo={k} macControl={s.macControl} />
                                 </span>
                               ))}
                             </span>
@@ -204,6 +258,8 @@ export default function ShortcutsGuidePage() {
                     </tbody>
                   </table>
                 </div>
+              </div>
+            ))}
               </div>
             ))}
           </Section>
@@ -491,7 +547,15 @@ export default function ShortcutsGuidePage() {
                 <b>Split windows:</b> shortcuts work in the window you last clicked in.
               </li>
               <li>
-                <b>Mac:</b> use <b>Cmd</b> in place of Ctrl and <b>Option</b> in place of Alt.
+                <b>Mac:</b> the keys on this page show as ⌘ (Cmd), ⌥ (Option) and ⇧ (Shift). History /
+                suggestions is <b>⌃Q</b> with the Control key, because ⌘Q would quit the browser. Redo is ⌘⇧Z
+                (⌘Y opens the browser history in some browsers).
+              </li>
+              <li>
+                <b>Browser keys are never taken over:</b> new tab / window, close tab, switch tab (Ctrl+Tab,
+                Ctrl+1…9), reload, find (Ctrl+F), address bar, zoom and back / forward keep working as usual. Keys
+                such as Ctrl+D (fill down) or Ctrl+Z only act inside an item table or form field; elsewhere the
+                browser gets them.
               </li>
             </ul>
           </Section>

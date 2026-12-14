@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/common/DateField";
 import { useEffect, useState } from "react";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -417,7 +418,8 @@ export default function DLRForm({
         {sidebarOpen && (
           <div className="flex flex-col gap-y-4 w-full xl:w-[410px] shrink-0 xl:overflow-y-auto xl:max-h-[calc(100vh-110px)] pb-4 xl:pb-0 border-b xl:border-b-0 border-gray-200 pr-1">
 
-            <div className="flex flex-col gap-1">
+            <div className="erp-panel flex flex-col gap-1">
+              <span className="erp-panel-title">DLR Details:</span>
               {/* DLR No */}
               <div className="flex flex-col sm:flex-row sm:items-center gap-0.5">
                 <div className={LABEL}>DLR No</div>
@@ -432,8 +434,7 @@ export default function DLRForm({
               {/* Date */}
               <div className="flex flex-col sm:flex-row sm:items-center gap-0.5">
                 <div className={LABEL}>Date <span className="text-red-500">*</span></div>
-                <Input
-                  type="date"
+                <DateField
                   {...register("dlrDate")}
                   disabled={fieldDisabled}
                   className={`${getInputClass(!!errors.dlrDate, fieldDisabled)} w-full sm:w-[220px] h-[30px]`}

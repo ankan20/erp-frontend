@@ -273,7 +273,7 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
                 <button disabled={uploading} onClick={() => fileRef.current?.click()} className="text-xs px-2.5 py-1 rounded-sm border border-[#8f8f8f] bg-white text-black hover:bg-gray-50 disabled:opacity-60">
                   {uploading ? "Reading CV…" : c.resume_url ? "Replace CV" : "Upload CV"}
                 </button>
-                <button onClick={() => onEdit(c)} className="text-xs px-2.5 py-1 rounded-sm border border-[#8f8f8f] bg-white text-black hover:bg-gray-50">Edit</button>
+                <button data-shortcut="edit" onClick={() => onEdit(c)} className="text-xs px-2.5 py-1 rounded-sm border border-[#8f8f8f] bg-white text-black hover:bg-gray-50">Edit</button>
               </div>
             </div>
             {c.cv_summary && <p className="text-[13px] text-gray-800 border-l-4 border-[#6d9dc5] bg-[#eef5fb] px-2 py-1 mb-3">{c.cv_summary}</p>}

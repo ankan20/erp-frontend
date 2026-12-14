@@ -4,6 +4,7 @@
 // New plan → pick the month → rows come pre-filled with a catch-up suggestion
 // (plan due by month end minus what is already done). Draft → Submit → approval.
 
+import QtyInput from "@/components/common/QtyInput";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -202,7 +203,7 @@ export default function MonthlyForm({ id, mode, canEdit, onChanged }) {
                     </td>
                   )}
                   <td className={tdCls}>
-                    <input type="number" min="0" step="any" className={`${inputCls} min-w-[90px] text-right`} disabled={disabled}
+                    <QtyInput min="0" className={`${inputCls} min-w-[90px] text-right`} disabled={disabled}
                       value={r.targetQty ?? ""} onChange={(e) => set(i, "targetQty", e.target.value)} aria-label={`Target for ${r.itemName}`} />
                   </td>
                   {viewing && <td className={`${tdCls} text-right tabular-nums`}>{formatAmount(r.targetValue || 0)}</td>}

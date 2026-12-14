@@ -451,6 +451,8 @@ export default function CertifiedBillPickerModal({
             </button>
             <button
               type="button"
+              data-shortcut="primary"
+              title="Ctrl+Enter"
               onClick={handleConfirm}
               disabled={selectedBillIds.size === 0}
               className="px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[13px] font-medium transition disabled:opacity-50 disabled:cursor-not-allowed"

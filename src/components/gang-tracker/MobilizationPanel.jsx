@@ -393,7 +393,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
     {
       header: "", accessor: "_save", sortable: false, filterable: false,
       render: (r) => isDirty(r) ? (
-        <button type="button" onClick={(e) => { stop(e); saveDraft(r); }} disabled={savingRow === r.id} title="Save pending and remark"
+        <button data-shortcut="save" type="button" onClick={(e) => { stop(e); saveDraft(r); }} disabled={savingRow === r.id} title="Save pending and remark"
           className="h-7 px-2.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-50">
           {savingRow === r.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />} Save
         </button>

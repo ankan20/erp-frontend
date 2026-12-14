@@ -1,0 +1,380 @@
+/*
+ * PRAX ERP — data-entry theme (one place for every module)
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Change a token here and every form, table, drop-down and tooltip follows.
+ * A page / section can override any token locally, e.g.
+ *     <div style={{ "--erp-focus-bg": "#fff8d6" }}> … </div>
+ *
+ * Look: the Project Management forms (blue sections, "Label :" rows, pale-yellow
+ * focus with red corner ticks — the field the cursor is in reads like Tally's
+ * highlighted field). Motion only answers a user action and is switched off
+ * for people who ask the system for reduced motion.
+ *
+ * Keep selectors simple (no :has() inside :not()) — the CSS build drops a file
+ * it cannot compile and keeps serving the previous version.
+ */
+
+:root {
+  --erp-ink: #1c3a5e;            /* labels, titles */
+  --erp-panel-bg: #d8e6f0;       /* section background */
+  --erp-panel-border: #9ab8cc;
+  --erp-row-line: #c2cdd4;       /* line under a label / field row */
+  --erp-head-bg: #3b6ea5;        /* table header */
+  --erp-head-border: #2a5080;
+  --erp-zebra: #f5f8fc;
+  --erp-sl-bg: #edf4fb;          /* Sl No column */
+  --erp-total-bg: #d6e4f5;       /* total row, table title bar */
+  --erp-readonly-bg: #edf8ed;    /* read-only value */
+  --erp-focus-bg: #fffce0;       /* field / cell with the cursor */
+  --erp-focus-mark: #c0392b;     /* its corner ticks */
+  --erp-sel: 43 120 197;         /* selected cells (rgb triplet) */
+  --erp-tip-bg: #ffffff;
+  --erp-tip-border: #9ab8cc;
+  --erp-ease: cubic-bezier(0.2, 0, 0, 1);
+  --erp-fast: 120ms;
+}
+
+/* ── The focus mark: pale-yellow fill + four red corner ticks ────────────── */
+/* Applied by FormKeyboard to the field the cursor is in (class erp-focus) and,
+   inside item tables, to the active cell. One look for text, date, select,
+   searchable select and note fields. */
+.erp-focus,
+table tr > td.erp-cell-active.erp-cell-active {
+  background-color: var(--erp-focus-bg) !important;
+  background-image:
+    linear-gradient(var(--erp-focus-mark), var(--erp-focus-mark)),
+    linear-gradient(var(--erp-focus-mark), var(--erp-focus-mark)),
+    linear-gradient(var(--erp-focus-mark), var(--erp-focus-mark)),
+    linear-gradient(var(--erp-focus-mark), var(--erp-focus-mark)),
+    linear-gradient(var(--erp-focus-mark), var(--erp-focus-mark)),
+    linear-gradient(var(--erp-focus-mark), var(--erp-focus-mark)),
+    linear-gradient(var(--erp-focus-mark), var(--erp-focus-mark)),
+    linear-gradient(var(--erp-focus-mark), var(--erp-focus-mark)) !important;
+  background-size: 7px 2px, 2px 7px, 7px 2px, 2px 7px, 7px 2px, 2px 7px, 7px 2px, 2px 7px !important;
+  background-position: left top, left top, right top, right top, left bottom, left bottom, right bottom, right bottom !important;
+  background-repeat: no-repeat !important;
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: var(--erp-panel-border) !important;
+}
+/* the field inside an active cell shows the cell's fill */
+table tr > td.erp-cell-active.erp-cell-active input,
+table tr > td.erp-cell-active.erp-cell-active textarea,
+table tr > td.erp-cell-active.erp-cell-active .expandable-field {
+  background-color: transparent !important;
+}
+
+input, select, textarea, [role="combobox"], .expandable-field, td {
+  transition: background-color var(--erp-fast) var(--erp-ease), box-shadow var(--erp-fast) var(--erp-ease);
+}
+
+/* ── Item tables ──────────────────────────────────────────────────────────── */
+/* numbers line up like a ledger and never hide under the cell edge */
+table.erp-skin input[inputmode="decimal"],
+table.erp-skin input[inputmode="numeric"],
+table.erp-skin input[type="number"] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  min-width: 72px;
+  text-overflow: ellipsis;
+}
+table.erp-skin td { font-variant-numeric: tabular-nums; }
+
+/* long plain text never widens the table: one line with "…"; hover shows it,
+   Alt+Z opens it (LongTextLayer) */
+table.erp-skin > tbody > tr > td.erp-clip {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* selected block of cells: soft fill, one crisp outline around the block */
+td.erp-cell-sel {
+  background-color: rgb(var(--erp-sel) / 0.13) !important;
+  box-shadow: none;
+}
+td.erp-sel-t { box-shadow: inset 0 2px 0 rgb(var(--erp-sel)); }
+td.erp-sel-b { box-shadow: inset 0 -2px 0 rgb(var(--erp-sel)); }
+td.erp-sel-l { box-shadow: inset 2px 0 0 rgb(var(--erp-sel)); }
+td.erp-sel-r { box-shadow: inset -2px 0 0 rgb(var(--erp-sel)); }
+td.erp-sel-t.erp-sel-l { box-shadow: inset 2px 2px 0 rgb(var(--erp-sel)); }
+td.erp-sel-t.erp-sel-r { box-shadow: inset -2px 2px 0 rgb(var(--erp-sel)); }
+td.erp-sel-b.erp-sel-l { box-shadow: inset 2px -2px 0 rgb(var(--erp-sel)); }
+td.erp-sel-b.erp-sel-r { box-shadow: inset -2px -2px 0 rgb(var(--erp-sel)); }
+td.erp-sel-t.erp-sel-b { box-shadow: inset 0 2px 0 rgb(var(--erp-sel)), inset 0 -2px 0 rgb(var(--erp-sel)); }
+td.erp-sel-l.erp-sel-r { box-shadow: inset 2px 0 0 rgb(var(--erp-sel)), inset -2px 0 0 rgb(var(--erp-sel)); }
+td.erp-sel-t.erp-sel-b.erp-sel-l { box-shadow: inset 2px 2px 0 rgb(var(--erp-sel)), inset 0 -2px 0 rgb(var(--erp-sel)); }
+td.erp-sel-t.erp-sel-b.erp-sel-r { box-shadow: inset -2px 2px 0 rgb(var(--erp-sel)), inset 0 -2px 0 rgb(var(--erp-sel)); }
+td.erp-sel-l.erp-sel-r.erp-sel-t { box-shadow: inset 2px 2px 0 rgb(var(--erp-sel)), inset -2px 0 0 rgb(var(--erp-sel)); }
+td.erp-sel-l.erp-sel-r.erp-sel-b { box-shadow: inset 2px -2px 0 rgb(var(--erp-sel)), inset -2px 0 0 rgb(var(--erp-sel)); }
+
+/* copied block: dashed outline until the next action (Excel) */
+td.erp-cp-t { border-top: 1.5px dashed rgb(var(--erp-sel)) !important; }
+td.erp-cp-b { border-bottom: 1.5px dashed rgb(var(--erp-sel)) !important; }
+td.erp-cp-l { border-left: 1.5px dashed rgb(var(--erp-sel)) !important; }
+td.erp-cp-r { border-right: 1.5px dashed rgb(var(--erp-sel)) !important; }
+
+/* column resize handle (hooks/useColumnResize) — visible on hover */
+th [data-col-resize] { transition: background-color var(--erp-fast) var(--erp-ease); }
+th [data-col-resize]:hover { background-color: rgb(255 255 255 / 0.45); }
+
+/* ── Searchable drop-down list: short fade, answers the user's key / click ─ */
+.erp-listbox {
+  animation: erp-pop 100ms var(--erp-ease);
+  transform-origin: top left;
+}
+@keyframes erp-pop {
+  from { opacity: 0; transform: translateY(-2px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ── Long-text tooltip (LongTextLayer) ───────────────────────────────────── */
+.erp-tip {
+  position: fixed;
+  z-index: 1000000;
+  max-width: min(440px, calc(100vw - 16px));
+  max-height: 240px;
+  overflow: hidden;
+  padding: 6px 9px 5px;
+  background: var(--erp-tip-bg);
+  border: 1px solid var(--erp-tip-border);
+  border-left: 3px solid var(--erp-head-bg);
+  border-radius: 2px;
+  color: var(--erp-ink);
+  font-size: 12.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  box-shadow: 0 4px 14px rgb(28 58 94 / 0.16);
+  pointer-events: none;
+  animation: erp-pop 90ms var(--erp-ease);
+}
+.erp-tip-hint {
+  display: block;
+  margin-top: 4px;
+  padding-top: 3px;
+  border-top: 1px solid #e3ebf2;
+  color: #5b7086;
+  font-size: 11px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erp-listbox, .erp-tip { animation: none; }
+  input, select, textarea, [role="combobox"], .expandable-field, td,
+  th [data-col-resize] { transition: none; }
+}
+
+/* ── One field look in every form section (round 5) ──────────────────────────
+   .erp-panel = legacy-form section, .erp-fields = PMSection (PM kit).
+   Same border, radius and height for text, date, number, select, Radix
+   select, searchable select and note fields; read-only fields share one tint. */
+:root {
+  --erp-field-border: #a9bccb;
+  --erp-field-radius: 2px;
+  --erp-readonly-border: #a7c4a7;
+}
+.erp-panel input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+.erp-panel select,
+.erp-panel textarea,
+.erp-panel button[data-slot="select-trigger"],
+.erp-panel .expandable-field,
+.erp-fields input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+.erp-fields select,
+.erp-fields textarea,
+.erp-fields button[data-slot="select-trigger"],
+.erp-fields .expandable-field {
+  border: 1px solid var(--erp-field-border) !important;
+  border-radius: var(--erp-field-radius) !important;
+  box-shadow: none !important;
+  min-height: 30px;
+}
+.erp-panel input:disabled,
+.erp-panel input:read-only:not([type="date"]):not([role="combobox"]),
+.erp-panel select:disabled,
+.erp-panel button[data-slot="select-trigger"]:disabled,
+.erp-panel .expandable-field[aria-disabled="true"],
+.erp-fields input:disabled,
+.erp-fields select:disabled,
+.erp-fields .expandable-field[aria-disabled="true"] {
+  border-color: var(--erp-readonly-border) !important;
+  background-color: var(--erp-readonly-bg) !important;
+}
+
+/* Radix / shadcn select never grows past its slot (long values end with "…") */
+button[data-slot="select-trigger"] {
+  max-width: 100%;
+  min-width: 0;
+}
+button[data-slot="select-trigger"] > [data-slot="select-value"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+
+/* text selection inside fields: the theme blue, clearly visible */
+input::selection,
+textarea::selection {
+  background-color: rgb(var(--erp-sel) / 0.3);
+}
+
+/* ── Item-selection pop-ups & item tables: the row being worked on ──────── */
+table.erp-skin > tbody > tr:hover > td {
+  background-color: #eef5fb;
+}
+table.erp-skin > tbody > tr:focus-within > td {
+  background-color: #dbe9f7 !important;
+}
+table.erp-skin > tbody > tr:focus-within > td:first-child {
+  box-shadow: inset 3px 0 0 var(--erp-head-bg);
+}
+/* a ticked row in a selection list stays marked */
+table.erp-skin > tbody > tr:has(button[role="checkbox"][data-state="checked"]) > td {
+  background-color: #e3eefa;
+}
+
+/* Field slots inside a section fill what the label leaves (no fixed 220 px that
+   pushes past the panel edge); every select / input stretches to its slot so a
+   column of fields lines up on both edges. */
+.erp-panel .w-\[220px\],
+.erp-panel .w-\[200px\],
+.erp-panel .w-\[240px\] {
+  width: auto !important;
+  flex: 1 1 0%;
+  min-width: 0;
+  max-width: 100%;
+}
+.erp-panel .min-w-\[220px\] { min-width: 0 !important; }
+.erp-panel .max-w-\[220px\] { max-width: 100% !important; }
+.erp-panel button[data-slot="select-trigger"],
+.erp-fields button[data-slot="select-trigger"] {
+  width: 100% !important;
+}
+
+/* Note / long-text boxes inside table cells never set the column width from
+   their full text (one line with "…"; hover / Alt+Z shows it all) */
+:root { --erp-cell-text-max: 320px; }
+td .expandable-field,
+td .expandable-field + textarea {
+  max-width: var(--erp-cell-text-max);
+}
+td > div.relative.min-w-0 { max-width: var(--erp-cell-text-max); }
+
+/* A pop-up never grows past the window: wide tables scroll inside it */
+[data-slot="dialog-content"],
+[data-slot="alert-dialog-content"] {
+  max-width: calc(100vw - 16px) !important;
+  min-width: 0 !important; /* a fixed min-width would beat the cap above */
+}
+[data-slot="dialog-content"] > *,
+[data-slot="alert-dialog-content"] > * {
+  min-width: 0;
+}
+
+/* ── Note box edited in place (ExpandableTextField) ─────────────────────────
+   Takes the box's place: same width, wraps any long text (also one long word),
+   grows taller with the text so its section / table row grows too (nothing is
+   covered or cut off); common focus mark. */
+.erp-inline-edit {
+  box-sizing: border-box;
+  max-width: calc(100vw - 24px);
+  border: 1px solid var(--erp-panel-border) !important;
+  border-radius: var(--erp-field-radius, 2px);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  overflow-y: auto;
+  box-shadow: none !important;
+  background-color: var(--erp-focus-bg) !important;
+  background-image:
+    linear-gradient(var(--erp-focus-mark), var(--erp-focus-mark)),
+    linear-gradient(var(--erp-focus-mark), var(--erp-focus-mark)),
+    linear-gradient(var(--erp-focus-mark), var(--erp-focus-mark)),
+    linear-gradient(var(--erp-focus-mark), var(--erp-focus-mark)),
+    linear-gradient(var(--erp-focus-mark), var(--erp-focus-mark)),
+    linear-gradient(var(--erp-focus-mark), var(--erp-focus-mark)),
+    linear-gradient(var(--erp-focus-mark), var(--erp-focus-mark)),
+    linear-gradient(var(--erp-focus-mark), var(--erp-focus-mark));
+  background-size: 7px 2px, 2px 7px, 7px 2px, 2px 7px, 7px 2px, 2px 7px, 7px 2px, 2px 7px;
+  background-position: left top, left top, right top, right top, left bottom, left bottom, right bottom, right bottom;
+  background-repeat: no-repeat;
+  animation: erp-pop 90ms var(--erp-ease);
+}
+td .erp-inline-edit { max-width: none; } /* the column keeps its width, the row grows */
+/* long words in the (not editing) note box never push it wider */
+.expandable-field p { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .erp-inline-edit { animation: none; } }
+
+/* ── Shortcut tooltip on buttons (ShortcutTipLayer) ────────────────────────── */
+.erp-key-tip {
+  position: fixed;
+  z-index: 1000001;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(360px, calc(100vw - 12px));
+  padding: 4px 7px;
+  background: var(--erp-ink);
+  color: #fff;
+  border-radius: 3px;
+  font-size: 11.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgb(28 58 94 / 0.25);
+  pointer-events: none;
+  animation: erp-pop 90ms var(--erp-ease);
+}
+.erp-key-tip-text { overflow: hidden; text-overflow: ellipsis; }
+.erp-key-tip kbd { height: 18px !important; min-width: 18px; font-size: 10.5px !important; }
+@media (prefers-reduced-motion: reduce) { .erp-key-tip { animation: none; } }
+
+/* An error always shows, also in the cell / field the cursor is in:
+   light red instead of the yellow focus fill (e.g. received qty above balance) */
+table tr > td.erp-cell-active.erp-cell-active:has(.has-error, [aria-invalid="true"]) {
+  background-color: rgb(254 226 226) !important;
+}
+table.erp-skin > tbody > tr > td:has(input.has-error),
+table.erp-skin > tbody > tr > td:has([aria-invalid="true"]) {
+  background-color: rgb(254 226 226) !important;
+}
+.erp-focus.has-error,
+.erp-focus[aria-invalid="true"] {
+  background-color: rgb(254 226 226) !important;
+}
+
+/* one focus mark per place: when the whole cell carries it, the in-place editor
+   inside does not draw a second frame */
+table tr > td.erp-cell-active .erp-inline-edit {
+  background-image: none !important;
+  border-color: transparent !important;
+  background-color: transparent !important;
+}
+/* a field marked on its own inside a multi-field cell: mark inside its box */
+td .erp-focus {
+  outline: none !important;
+}
+
+/* ── Cell with several fields (Item + Note, Name + Description…) ─────────────
+   cell: light tint (which line / column); the field you are in: focus mark
+   + a bar on its left edge (which of the fields); the other field stays plain */
+table tr > td.erp-cell-multi.erp-cell-multi.erp-cell-multi {
+  background-color: rgb(var(--erp-sel) / 0.07) !important;
+  outline: none !important;
+}
+/* the field you are in shows the focus fill even where cell rules make fields
+   transparent (note boxes, inputs in cells) */
+table tr > td.erp-cell-multi.erp-cell-multi .erp-focus {
+  background-color: var(--erp-focus-bg) !important;
+}
+table tr > td.erp-cell-multi .erp-focus,
+table tr > td.erp-cell-multi .erp-inline-edit {
+  box-shadow: inset 3px 0 0 var(--erp-focus-mark) !important;
+  position: relative;
+  z-index: 1;
+}
+table tr > td.erp-cell-multi .searchable-select:has(.erp-focus) {
+  background-color: var(--erp-focus-bg);
+}

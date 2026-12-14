@@ -54,7 +54,7 @@ const defaultValues = {
 };
 
 const label =
-  "w-[240px] min-w-[240px] h-[30px] flex items-center px-3 bg-[#d6e6f2] border border-black rounded-sm text-[13px]";
+  "w-[240px] min-w-[240px] h-[30px] flex items-center px-3 justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-[13px]";
 
 const BC = API_ENDPOINTS.MASTER.BANK_CASH;
 
@@ -314,7 +314,7 @@ export default function BankCashForm({ mode = "create", disabled = false, record
     <div className="p-4 flex flex-col gap-6">
 
       {/* TYPE + CODE */}
-      <div className="space-y-1">
+      <div className="erp-panel space-y-1 max-w-[980px]">
         <div className="flex gap-2 items-center">
           <div className={label}>Type</div>
           <Controller
@@ -346,7 +346,7 @@ export default function BankCashForm({ mode = "create", disabled = false, record
       </div>
 
       {/* HOLDER + BANK DETAILS */}
-      <div className="space-y-1">
+      <div className="erp-panel space-y-1 max-w-[980px]">
         <div className="flex gap-2 items-center">
           <div className={label}>Bank/Cash Holder Name</div>
           <Input {...register("bankHolderName")} disabled={fieldDisabled} placeholder="Text"
@@ -416,7 +416,7 @@ export default function BankCashForm({ mode = "create", disabled = false, record
 
       {/* BRANCH MANAGER */}
       {!isCash && (
-        <div className="space-y-1">
+        <div className="erp-panel space-y-1 max-w-[980px]">
           <div className="flex gap-2 items-center">
             <div className={label}>Branch Manager Name</div>
             <Input {...register("branchManagerName")} disabled={fieldDisabled} placeholder="Text"
@@ -442,7 +442,7 @@ export default function BankCashForm({ mode = "create", disabled = false, record
         <div className="text-[13px] font-semibold text-[#1c3a5e] uppercase tracking-wide pb-1 border-b border-[#1c3a5e] mb-3">
           Balance Sheet Group
         </div>
-        <div className="space-y-1">
+        <div className="erp-panel space-y-1 max-w-[980px]">
           <div className="flex gap-2 items-center">
             <div className={label}>Group</div>
             <select

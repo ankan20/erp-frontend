@@ -96,6 +96,7 @@ const PMInput = forwardRef(function PMInput(
         ref={setRefs}
         type={type}
         disabled={disabled}
+        aria-invalid={isErr || undefined}
         onFocus={(e) => { setIsFocused(true);  onFocus?.(e); }}
         onBlur={(e)  => { setIsFocused(false); onBlur?.(e);  }}
         className={cn(

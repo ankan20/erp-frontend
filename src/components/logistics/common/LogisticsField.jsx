@@ -3,6 +3,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // LOGISTICS FORM PRIMITIVES
 //
+// Since the keyboard / UI update these primitives use the Project Management
+// look (blue section, "Label :" rows, pale-yellow focus) like every other module.
+// The original amber "shipping manifest" theme is in git history.
+//
 // Design brief: modern-classic ERP logistics. Not a SaaS card kit.
 // The signature detail is the field row — it looks like a line on a
 // shipping manifest: tan paper-strip label with a hi-viz amber tick,
@@ -53,7 +57,7 @@ export function LogisticsField({ label, required, error, children, className = "
     // ExpandableTextField — its clickable surface is a div[role="button"]
     "[&>div[role='button']]:!border-0 [&>div[role='button']]:!rounded-none [&>div[role='button']]:!shadow-none",
     "[&>div[role='button']]:!bg-transparent [&>div[role='button']]:!min-h-[32px] [&>div[role='button']]:!px-2 [&>div[role='button']]:!text-[13px]",
-    "[&>div[role='button']]:hover:!bg-[#FFFCF5]",
+    "[&>div[role='button']]:hover:!bg-[#fffce0]",
   ].join(" ");
 
   return (
@@ -62,7 +66,7 @@ export function LogisticsField({ label, required, error, children, className = "
         "flex flex-col sm:flex-row items-stretch",
         "border-t border-[#CBD5DD] first:border-t-0",
         error ? "bg-rose-50/40" : "",
-        "focus-within:bg-[#FFFCF5]",
+        "focus-within:bg-[#fffce0]",
         className,
       ].filter(Boolean).join(" ")}
     >
@@ -71,21 +75,21 @@ export function LogisticsField({ label, required, error, children, className = "
         className={[
           "relative flex items-center",
           "sm:w-[160px] sm:shrink-0",
-          "bg-[#F5E9D9] sm:border-r border-[#CBD5DD]",
-          "pl-4 pr-2 py-1.5 sm:py-0",
+          "bg-transparent sm:border-r border-[#c2cdd4]",
+          "pl-2 pr-2 py-1.5 sm:py-0",
+          "after:content-[':'] after:ml-auto after:pl-1 after:text-[#1c3a5e]",
           "min-h-[34px]",
         ].join(" ")}
       >
         {/* Hi-viz amber tick */}
-        <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-[#C97B2E]" aria-hidden="true" />
-        <span className="text-[12.5px] font-medium text-[#0F2A3C] leading-tight">
+        <span className="text-[13px] text-[#1c3a5e] leading-tight">
           {label}
         </span>
         {required ? (
           <span
-            className="inline-block ml-1.5 w-1.5 h-1.5 rounded-full bg-[#C97B2E]"
+            className="ml-0.5 text-red-500 text-[13px] leading-none"
             aria-label="required"
-          />
+          >*</span>
         ) : null}
       </div>
 
@@ -93,7 +97,7 @@ export function LogisticsField({ label, required, error, children, className = "
       <div
         className={[
           "flex-1 min-w-0 flex items-stretch bg-white",
-          "focus-within:ring-1 focus-within:ring-[#C97B2E] focus-within:ring-inset",
+          "focus-within:ring-1 focus-within:ring-[#2b78c5] focus-within:ring-inset",
           cellInputReset,
         ].join(" ")}
       >
@@ -107,30 +111,24 @@ export function LogisticsField({ label, required, error, children, className = "
 // Pass `seq={1|2|3…}` to show the small amber number in the top-right.
 export function LogisticsSection({ title, icon: Icon, children, right, seq }) {
   return (
-    <section className="bg-[#FBFAF6] border border-[#CBD5DD]">
-      <header className="flex items-center justify-between px-3 py-2 bg-white border-b border-[#CBD5DD]">
+    <section className="bg-[#d8e6f0] border border-[#9ab8cc]">
+      <header className="flex items-center justify-between px-3 pt-2 pb-1">
         <div className="flex items-center gap-2.5">
-          {/* Three amber tally squares — module signature */}
-          <span className="flex items-center gap-[2px]" aria-hidden="true">
-            <span className="w-[6px] h-[6px] bg-[#C97B2E]" />
-            <span className="w-[6px] h-[6px] bg-[#C97B2E]" />
-            <span className="w-[6px] h-[6px] bg-[#C97B2E]" />
-          </span>
-          {Icon ? <Icon className="w-3.5 h-3.5 text-[#0F2A3C]" /> : null}
-          <h3 className="text-[11px] font-bold tracking-[0.15em] uppercase text-[#0F2A3C]">
+          {Icon ? <Icon className="w-3.5 h-3.5 text-[#1c3a5e]" /> : null}
+          <h3 className="text-[13px] font-bold tracking-wide uppercase text-[#1c3a5e]">
             {title}
           </h3>
         </div>
         <div className="flex items-center gap-3">
           {right}
           {seq != null && (
-            <span className="font-mono text-[11px] tabular-nums text-[#C97B2E] font-bold">
+            <span className="font-mono text-[11px] tabular-nums text-[#3b6ea5] font-bold">
               {String(seq).padStart(2, "0")}
             </span>
           )}
         </div>
       </header>
-      <div className="flex flex-col">{children}</div>
+      <div className="flex flex-col mx-3 mb-3 bg-white border border-[#c2cdd4]">{children}</div>
     </section>
   );
 }
@@ -144,7 +142,7 @@ export function LogisticsSection({ title, icon: Icon, children, right, seq }) {
 
 export const LOGISTICS_INPUT =
   "w-full h-[28px] px-1 text-[13px] bg-transparent border-0 " +
-  "focus:outline-none focus:ring-1 focus:ring-[#C97B2E] focus:ring-inset " +
+  "focus:outline-none focus:ring-1 focus:ring-[#2b78c5] focus:ring-inset " +
   "disabled:text-[#0F2A3C]/90 tabular-nums";
 
 export const LOGISTICS_INPUT_ERR =

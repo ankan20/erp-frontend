@@ -318,7 +318,7 @@ function InvoicePickerModal({ open, onClose, onConfirm, projectCode, currentInvo
               >
                 Cancel
               </button>
-              <button
+              <button data-shortcut="primary"
                 type="button"
                 onClick={handleConfirm}
                 disabled={!selectedInv}

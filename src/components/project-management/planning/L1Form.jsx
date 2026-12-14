@@ -4,6 +4,7 @@
 // planned qty, start and finish (+ location). Draft → Submit → approval path.
 // Approved = locked; a change is a Revise (new revision, old one stays history).
 
+import QtyInput from "@/components/common/QtyInput";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -255,7 +256,7 @@ export default function L1Form({ id, mode, canEdit, onChanged }) {
                   <td className={`${tdCls} text-right tabular-nums`}>{qty(l.orderQty)}</td>
                   <td className={`${tdCls} text-right tabular-nums`}>{formatAmount(l.rate || 0)}</td>
                   <td className={tdCls}>
-                    <input type="number" min="0" step="any" className={`${inputCls} min-w-[90px] text-right`} disabled={off}
+                    <QtyInput min="0" className={`${inputCls} min-w-[90px] text-right`} disabled={off}
                       value={l.plannedQty ?? ""} onChange={(e) => set(i, "plannedQty", e.target.value)} aria-label="Planned qty" />
                   </td>
                   <td className={tdCls}>

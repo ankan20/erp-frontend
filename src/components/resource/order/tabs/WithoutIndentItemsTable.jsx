@@ -91,7 +91,7 @@ export default function WithoutIndentItemsTable({ form, disabled, itemOptions = 
 
         {!!fields.length && (
           <div ref={scrollRef} className="overflow-auto max-h-[680px]">
-            <table ref={tableRef} className="w-full border-collapse min-w-[900px]">
+            <table ref={tableRef} className="erp-skin w-full border-collapse min-w-[900px]">
               <thead className="sticky top-0 z-10 bg-[#D3D3D3]">
                 <tr>
                   <th className="border px-2 py-1 text-sm w-[44px]">Sl no</th>

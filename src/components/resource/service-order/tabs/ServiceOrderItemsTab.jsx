@@ -45,7 +45,7 @@ export default function ServiceOrderItemsTab({ form, disabled, openItemModal, se
 
         {!!fields.length && (
           <div className="overflow-auto max-h-[680px]">
-            <table ref={tableRef} className="w-full border-collapse min-w-[1100px]">
+            <table ref={tableRef} className="erp-skin w-full border-collapse min-w-[1100px]">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-[#D3D3D3]">
                   <th className="border px-2 py-1 text-sm min-w-[44px]">Sl No</th>

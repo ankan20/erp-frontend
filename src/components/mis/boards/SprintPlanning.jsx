@@ -122,7 +122,7 @@ export default function SprintPlanning({ sprint, projectCode, sprints, users, on
           <header className="flex items-center justify-between px-4 py-2.5 border-b border-gray-200">
             <h3 className="text-sm font-semibold text-gray-800 inline-flex items-center gap-1.5"><Users size={15} /> Capacity</h3>
             {canManage && (
-              <button onClick={saveCap} disabled={!dirty || saving} className={`${btnPrimary} py-1.5`}>
+              <button data-shortcut="save" onClick={saveCap} disabled={!dirty || saving} className={`${btnPrimary} py-1.5`}>
                 {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save
               </button>
             )}

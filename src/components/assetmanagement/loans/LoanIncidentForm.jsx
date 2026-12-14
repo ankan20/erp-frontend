@@ -7,6 +7,8 @@
 //   LOST    → WRITE_OFF (loan closes for that qty; responsibility on borrower)
 //             or REPLACE (stays outstanding; borrower returns an equivalent).
 
+import DateField from "@/components/common/DateField";
+import QtyInput from "@/components/common/QtyInput";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -162,11 +164,11 @@ export default function LoanIncidentForm({ id, mode, canEdit, onChanged }) {
           </Field>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Date">
-              <input type="date" className={inputCls} value={f.incidentDate} disabled={disabled}
+              <DateField className={inputCls} value={f.incidentDate} disabled={disabled}
                 onChange={(e) => set({ incidentDate: e.target.value })} />
             </Field>
             <Field label="Qty">
-              <input type="number" min="0" step="any" className={`${inputCls} text-right`} aria-label="Qty"
+              <QtyInput min="0" className={`${inputCls} text-right`} aria-label="Qty"
                 disabled={disabled || !!line?.unitId} value={line?.unitId ? "1" : f.qty}
                 onChange={(e) => set({ qty: e.target.value })} />
             </Field>

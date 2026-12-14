@@ -135,7 +135,7 @@ function SuggestionItem({ supplier, onClick }) {
 
 // ─── Label helper ─────────────────────────────────────────────────────────────
 
-const labelCls = "w-full md:w-[220px] md:shrink-0 px-3 py-1 bg-[#d6e6f2] border border-[#6f7f8f] text-[13px] rounded-sm";
+const labelCls = "w-full md:w-[220px] md:shrink-0 px-3 py-1 flex items-center justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-[13px]";
 
 function Row({ label, children, alignStart }) {
   return (
@@ -148,9 +148,10 @@ function Row({ label, children, alignStart }) {
 
 function Section({ title, children }) {
   return (
-    <div className="mb-4">
-      <div className="text-[13px] font-bold text-gray-800 border-b border-[#b8c7da] pb-0.5 mb-1">{title}:</div>
-      <div className="space-y-0">{children}</div>
+    // PM-style section panel (same look as every other module's forms)
+    <div className="erp-panel mb-3">
+      <span className="erp-panel-title">{title}:</span>
+      <div className="space-y-[2px]">{children}</div>
     </div>
   );
 }

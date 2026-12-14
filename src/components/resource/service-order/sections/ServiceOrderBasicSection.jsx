@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/common/DateField";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import FileUpload, { ACCEPT_PDF, TYPES_PDF } from "@/components/common/FileUpload";
@@ -16,7 +17,7 @@ import { API_ENDPOINTS } from "@/config/api.config";
 import { getInputClass } from "@/lib/formStyles";
 
 // labelClass has w-[250px] baked in — define fluid version to prevent horizontal scroll
-const LABEL = "w-[160px] shrink-0 px-3 h-[34px] flex items-center bg-[#d6e6f2] border border-[#6f7f8f] text-sm rounded-sm";
+const LABEL = "w-[160px] shrink-0 px-3 h-[34px] flex items-center flex items-center justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-sm";
 const INPUT_W = "flex-1 min-w-0";
 import { getLocalStorage } from "@/lib/localStorage";
 
@@ -180,7 +181,8 @@ export default function ServiceOrderBasicSection({
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-1 gap-4">
 
       {/* CATEGORY SECTION */}
-      <div className="flex flex-col gap-[2px] break-inside-avoid">
+      <div className="erp-panel flex flex-col gap-[2px] break-inside-avoid">
+          <span className="erp-panel-title">Category:</span>
 
         {/* CATEGORY */}
         <div className="flex items-center">
@@ -304,23 +306,25 @@ export default function ServiceOrderBasicSection({
       </div>
 
       {/* ORDER SECTION */}
-      <div className="flex flex-col gap-[2px] break-inside-avoid">
+      <div className="erp-panel flex flex-col gap-[2px] break-inside-avoid">
+          <span className="erp-panel-title">Order:</span>
         <div className="flex items-center">
           <div className={LABEL}>Order No</div>
           <Input {...register("orderNo")} disabled placeholder="[Auto]" className={`${getInputClass(false, true)} flex-1 min-w-0 h-[34px]`} />
         </div>
         <div className="flex items-center">
           <div className={LABEL}>Order Date</div>
-          <Input type="date" {...register("orderDate")} disabled={disabled} className={`${getInputClass(errors.orderDate, disabled)} flex-1 min-w-0 h-[34px]`} />
+          <DateField {...register("orderDate")} disabled={disabled} className={`${getInputClass(errors.orderDate, disabled)} flex-1 min-w-0 h-[34px]`} />
         </div>
         <div className="flex items-center">
           <div className={LABEL}>Order Validity</div>
-          <Input type="date" {...register("validityDate")} disabled={disabled} className={`${getInputClass(errors.validityDate, disabled)} flex-1 min-w-0 h-[34px]`} />
+          <DateField {...register("validityDate")} disabled={disabled} className={`${getInputClass(errors.validityDate, disabled)} flex-1 min-w-0 h-[34px]`} />
         </div>
       </div>
 
       {/* PARTY SECTION */}
-      <div className="flex flex-col gap-[2px] break-inside-avoid">
+      <div className="erp-panel flex flex-col gap-[2px] break-inside-avoid">
+          <span className="erp-panel-title">Party:</span>
         <div className="flex items-center">
           <div className={LABEL}>Party Name</div>
           <div className={INPUT_W}>
@@ -372,7 +376,8 @@ export default function ServiceOrderBasicSection({
       </div>
 
       {/* PROJECT SECTION */}
-      <div className="flex flex-col gap-[2px] break-inside-avoid">
+      <div className="erp-panel flex flex-col gap-[2px] break-inside-avoid">
+          <span className="erp-panel-title">Project / Site:</span>
         <div className="flex items-center">
           <div className={LABEL}>Site</div>
           <Input value={projectInfo?.projectCode || ""} disabled placeholder="[Auto]" className={`${getInputClass(false, true)} flex-1 min-w-0 h-[34px]`} />
@@ -410,7 +415,8 @@ export default function ServiceOrderBasicSection({
       </div>
 
       {/* CONTACT SECTION */}
-      <div className="flex flex-col gap-[2px] break-inside-avoid">
+      <div className="erp-panel flex flex-col gap-[2px] break-inside-avoid">
+          <span className="erp-panel-title">Contact:</span>
         <div className="flex items-center">
           <div className={LABEL}>Contact Person</div>
           <Input {...register("contactPerson")} disabled={disabled} placeholder="Text" className={`${getInputClass(errors.contactPerson, disabled)} flex-1 min-w-0 h-[34px]`} />
@@ -422,19 +428,21 @@ export default function ServiceOrderBasicSection({
       </div>
 
       {/* QUOTATION SECTION */}
-      <div className="flex flex-col gap-[2px] break-inside-avoid">
+      <div className="erp-panel flex flex-col gap-[2px] break-inside-avoid">
+          <span className="erp-panel-title">Quotation:</span>
         <div className="flex items-center">
           <div className={LABEL}>Quotation No</div>
           <Input {...register("quotationNo")} disabled={disabled} className={`${getInputClass(errors.quotationNo, disabled)} flex-1 min-w-0 h-[34px]`} />
         </div>
         <div className="flex items-center">
           <div className={LABEL}>Quotation Date</div>
-          <Input type="date" {...register("quotationDate")} disabled={disabled} className={`${getInputClass(errors.quotationDate, disabled)} flex-1 min-w-0 h-[34px]`} />
+          <DateField {...register("quotationDate")} disabled={disabled} className={`${getInputClass(errors.quotationDate, disabled)} flex-1 min-w-0 h-[34px]`} />
         </div>
       </div>
 
       {/* ORDER MESSAGE */}
-      <div>
+      <div className="erp-panel">
+          <span className="erp-panel-title">Order Message:</span>
         <div className="flex items-start">
           <div className={LABEL}>Order Message</div>
           <div className={`${INPUT_W} overflow-hidden break-words`}>

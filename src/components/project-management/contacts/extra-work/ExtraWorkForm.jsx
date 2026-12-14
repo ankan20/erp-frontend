@@ -1,5 +1,7 @@
 "use client";
 
+import AmountInput from "@/components/common/AmountInput";
+import QtyInput from "@/components/common/QtyInput";
 import { useEffect, useState, useCallback } from "react";
 import { useFieldArray, Controller } from "react-hook-form";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
@@ -628,10 +630,9 @@ export default function ExtraWorkForm({ mode = "create", extraWorkId, onAfterSub
 
                         {/* ORDER QTY */}
                         <td className="border border-[#ccc] p-0 align-middle">
-                          <input
-                            type="number"
+                          <QtyInput
                             min={0}
-                            step="any"
+                            value={watch(`items.${index}.orderQty`) ?? ""}
                             {...register(`items.${index}.orderQty`, {
                               onChange: (e) => { if (Number(e.target.value) < 0) e.target.value = 0; },
                             })}
@@ -646,11 +647,10 @@ export default function ExtraWorkForm({ mode = "create", extraWorkId, onAfterSub
 
                         {/* RATE */}
                         <td className="border border-[#ccc] p-0 align-middle">
-                          <input
-                            type="number"
+                          <AmountInput
                             min={0}
-                            step="any"
-                            {...register(`items.${index}.rate`, {
+                            value={watch(`items.${index}.rate`) ?? ""}
+            {...register(`items.${index}.rate`, {
                               onChange: (e) => { if (Number(e.target.value) < 0) e.target.value = 0; },
                             })}
                             disabled={disabled}

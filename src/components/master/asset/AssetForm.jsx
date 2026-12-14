@@ -211,10 +211,11 @@ export default function AssetForm({
   };
 
   const label =
-    "w-[220px] h-[30px] flex items-center px-3 bg-[#d6e6f2] border border-black rounded-sm text-sm";
+    "w-[220px] h-[30px] flex items-center px-3 justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-sm";
 
   return (
-    <div className="p-4 flex flex-col gap-7">
+    // PM-style panel (same look as every other module's forms)
+    <div className="m-3 erp-panel flex flex-col gap-2 max-w-[980px]">
       {/* CODE */}
       <div className="flex gap-2">
         <div className={label}>Asset Code</div>

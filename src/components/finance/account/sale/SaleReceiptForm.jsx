@@ -1,5 +1,6 @@
 "use client";
 
+import AmountInput from "@/components/common/AmountInput";
 import { useCallback, useEffect, useState } from "react";
 import { Controller, useFieldArray }        from "react-hook-form";
 import { useFormWithToast as useForm }      from "@/hooks/useFormWithToast";
@@ -612,9 +613,9 @@ export default function SaleReceiptForm({ mode = "create", receiptId, onAfterSub
                             {fmt(balance)}
                           </td>
                           <td className="border border-gray-200 p-0.5">
-                            <input
-                              type="number" min="0" step="0.01"
-                              {...register(`items.${idx}.currentAmount`)}
+                            <AmountInput min="0"
+                              value={watch(`items.${idx}.currentAmount`) ?? ""}
+            {...register(`items.${idx}.currentAmount`)}
                               disabled={disabled}
                               placeholder="0.00"
                               className={`w-full h-[26px] text-[12px] px-1.5 text-right outline-none rounded-sm border-0 ${
@@ -683,9 +684,9 @@ export default function SaleReceiptForm({ mode = "create", receiptId, onAfterSub
                           {line.bookedAmount > 0 ? fmt(balance) : "-"}
                         </td>
                         <td className="border border-gray-200 p-0.5">
-                          <input
-                            type="number" min="0" step="0.01"
-                            {...register(`gstLines.${idx}.currentAmount`)}
+                          <AmountInput min="0"
+                            value={watch(`gstLines.${idx}.currentAmount`) ?? ""}
+            {...register(`gstLines.${idx}.currentAmount`)}
                             disabled={disabled || !line.isSelected}
                             placeholder="0.00"
                             className={`w-full h-[26px] text-[12px] px-1.5 text-right outline-none rounded-sm border-0 ${

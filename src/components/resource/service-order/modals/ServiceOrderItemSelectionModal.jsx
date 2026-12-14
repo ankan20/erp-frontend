@@ -183,7 +183,7 @@ export default function ServiceOrderItemSelectionModal({ open, onClose, form }) 
 
   return (
     <Dialog open={open} onOpenChange={(val) => { if (!val) onClose?.(); }}>
-      <DialogContent className="min-w-[95vw] max-w-[95vw] lg:min-w-[1100px] lg:max-w-[1100px] p-0 gap-0">
+      <DialogContent className="min-w-[95vw] max-w-[95vw] lg:min-w-[min(1360px,96vw)] lg:max-w-[min(1360px,96vw)] p-0 gap-0">
         <DialogHeader className="px-6 py-4 border-b bg-slate-50">
           <DialogTitle className="text-lg font-semibold">Select Service Order Items</DialogTitle>
         </DialogHeader>
@@ -196,7 +196,7 @@ export default function ServiceOrderItemSelectionModal({ open, onClose, form }) 
         </div>
 
         <div className="overflow-auto max-h-[65vh]">
-          <table ref={tableRef} className="w-full border-collapse">
+          <table ref={tableRef} className="erp-skin w-full border-collapse">
             <thead className="sticky top-0 z-10 bg-gray-100">
               <tr>
                 <th className="border p-2 min-w-[60px]">
@@ -266,7 +266,7 @@ export default function ServiceOrderItemSelectionModal({ open, onClose, form }) 
 
         <div className="flex justify-end gap-3 border-t px-6 py-4">
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="button" onClick={handleSubmit}>
+          <Button type="button" data-shortcut="primary" title="Ctrl+Enter" onClick={handleSubmit}>
             <Check className="w-4 h-4 mr-1" />
             Add Selected Items
           </Button>

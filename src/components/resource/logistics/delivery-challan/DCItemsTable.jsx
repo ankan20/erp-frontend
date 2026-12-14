@@ -182,7 +182,7 @@ export default function DCItemsTable({ items, onItemChange, disabled, projectCod
         </header>
 
         <div className="overflow-x-auto max-h-[400px] overflow-y-auto">
-          <table ref={tableRef} className="w-full border-collapse min-w-[760px]">
+          <table ref={tableRef} className="erp-skin w-full border-collapse min-w-[760px]">
             <thead>
               <tr>
                 {columnOrder.map((colId) => {

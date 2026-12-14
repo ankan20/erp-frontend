@@ -13,18 +13,65 @@
 // nearest  : true = when the page has several such buttons, press the one in
 //            the section the cursor is in, and leave the cursor where it is.
 // example  : shown on the guide page.
+// macControl: on a Mac use the real Control key (⌃), not Cmd — for keys whose
+//            Cmd version belongs to the browser / system (Cmd+Q quits).
+//
+// Mac: "Ctrl" means Cmd (⌘) and "Alt" means Option (⌥) everywhere else; the key
+// captions (components/shortcuts/Kbd.jsx) show the Mac symbols on a Mac.
+
+// category : the four headings of the guide — global navigation, form shortcuts,
+//            table / grid shortcuts and component navigation.
+export const SHORTCUT_CATEGORIES = [
+  { id: "nav", title: "Global navigation" },
+  { id: "form", title: "Form shortcuts" },
+  { id: "grid", title: "Table / grid shortcuts" },
+  { id: "component", title: "Component navigation" },
+];
 
 export const SHORTCUT_GROUPS = [
-  { id: "global", title: "Everywhere", note: "Work on every page." },
-  { id: "list", title: "List pages", note: "Pages that show a table of records (Indent list, Order list…)." },
-  { id: "form", title: "Create / edit forms", note: "While filling a new entry or editing a draft." },
-  { id: "record", title: "Opened record", note: "While viewing a saved record (detail page)." },
-  { id: "approval", title: "Approval", note: "On a record that is waiting for your approval." },
-  { id: "dialog", title: "Pop-ups and confirmations", note: "Whenever a pop-up window is open." },
+  { id: "global", category: "nav", title: "Everywhere", note: "Work on every page." },
+  { id: "list", category: "nav", title: "List pages", note: "Pages that show a table of records (Indent list, Order list…)." },
+  { id: "record", category: "nav", title: "Opened record", note: "While viewing a saved record (detail page)." },
   {
     id: "deep",
+    category: "nav",
     title: "360 view (vendor / ledger / item)",
     note: "The page that opens from “/v name” or “/i name” in the search box.",
+  },
+  { id: "form", category: "form", title: "Create / edit forms", note: "While filling a new entry or editing a draft." },
+  {
+    id: "fields",
+    category: "form",
+    title: "Moving between fields",
+    note: "In every create / edit form (a screen with Save or Save Draft). Works like Tally: Enter takes you forward.",
+  },
+  { id: "approval", category: "form", title: "Approval", note: "On a record that is waiting for your approval." },
+  {
+    id: "grid",
+    category: "grid",
+    title: "Item tables (grid)",
+    note: "Any table of line items you are filling (Indent items, Order items, Bill lines…). Works like Excel.",
+  },
+  {
+    id: "grid-block",
+    category: "grid",
+    title: "Selecting, copying and pasting cells",
+    note: "Copy to and from Excel keeps rows and columns. Amounts keep 2 decimals and quantities 3 — pasted values follow the same rules as typed ones.",
+  },
+  {
+    id: "select",
+    category: "component",
+    title: "Searchable drop-downs (Item, Vendor, Ledger, Project…)",
+    note: "The field looks like a text box: put the cursor in it and type.",
+  },
+  { id: "date", category: "component", title: "Date fields", note: "Any date box." },
+  { id: "note", category: "component", title: "Note / description boxes", note: "Boxes with the ⤢ sign that open a bigger editor." },
+  { id: "dialog", category: "component", title: "Pop-ups and confirmations", note: "Whenever a pop-up window is open." },
+  {
+    id: "picker",
+    category: "component",
+    title: "Item-selection pop-ups",
+    note: "Select Order Items, Select Service Order Items, GRN / SRN items, Terms, Certified bills.",
   },
 ];
 
@@ -164,9 +211,21 @@ export const SHORTCUTS = [
   },
 
   {
+    id: "panel",
+    group: "form",
+    keys: ["Alt+P"],
+    target: ["panel"],
+    label: "Hide / show the left panel",
+    description: "Hides the details panel on the left to give the item table the full width; press again to bring it back. Remembered per form.",
+    example: "Indent with many columns: Alt+P → table uses the whole screen.",
+  },
+  {
     id: "suggest",
     group: "form",
     keys: ["Ctrl+Q"],
+    // Mac: Cmd+Q quits the browser and cannot be blocked, so this one is the
+    // real Control key there (⌃Q)
+    macControl: true,
     target: ["suggest"],
     nearest: true,
     label: "History / suggestions for this row",
@@ -301,6 +360,393 @@ export const SHORTCUTS = [
     label: "Close / cancel",
     description: "Closes the pop-up without doing anything.",
     example: "Opened the delete pop-up by mistake? Press Esc.",
+  },
+
+  // ── Moving between fields (components/shortcuts/FormKeyboard.jsx) ─────────
+  {
+    id: "fieldNext",
+    group: "fields",
+    keys: ["Enter"],
+    display: true,
+    label: "Next field",
+    description:
+      "Moves to the next field you can fill, skipping read-only ones. On the last field the cursor goes to the Save Draft / Save button — Enter there saves (the confirmation still opens).",
+    example: "Indent: type the date, Enter → Project, Enter → Remarks… Enter on the last field → Save Draft button.",
+  },
+  {
+    id: "fieldPrev",
+    group: "fields",
+    keys: ["Shift+Enter"],
+    display: true,
+    label: "Previous field",
+    description: "Goes back one field.",
+    example: "Typed a wrong vendor? Shift+Enter returns to the Vendor field.",
+  },
+  {
+    id: "fieldSections",
+    group: "fields",
+    keys: ["Ctrl+↑", "Ctrl+↓", "Ctrl+Home", "Ctrl+End"],
+    display: true,
+    label: "Jump between sections",
+    description:
+      "Ctrl+↑ / Ctrl+↓ go to the first field of the previous / next section of the form (Category, Party, Order…); Ctrl+Home / Ctrl+End to the first / last field. In item tables these keys keep their table meaning.",
+    example: "In Shipping To, Ctrl+↑ → first field of Category.",
+  },
+  {
+    id: "fieldTabWrap",
+    group: "fields",
+    keys: ["Tab", "Shift+Tab"],
+    keyLabels: ["Tab"],
+    display: true,
+    label: "Tab stays in the form",
+    description:
+      "Tab after the last button goes back to the first field (Shift+Tab the other way), so the cursor never leaves the form for the page header, side menu or browser bar.",
+    example: "Tab from Submit → first field of the form.",
+  },
+  {
+    id: "fieldEditKeys",
+    group: "fields",
+    keys: ["F2", "Ctrl+A", "Ctrl+Backspace", "Shift+Home", "Shift+End"],
+    display: true,
+    label: "Edit a value without retyping",
+    description:
+      "Arriving in a field with Enter / Tab selects its value (typing replaces it, like Tally). F2 keeps the value and puts the cursor at the end. Ctrl+A selects all, Ctrl+Backspace / Ctrl+Delete delete one word (⌥⌫ on a Mac), Shift+Home / Shift+End select to the start / end, Ctrl+Z undoes your typing.",
+    example: "Rate 450 → F2 → type 0 → 4500.",
+  },
+  {
+    id: "fieldTab",
+    group: "fields",
+    keys: ["Tab", "Shift+Tab"],
+    display: true,
+    label: "Next / previous (also buttons)",
+    description: "Like Enter, but also stops on buttons and icons (history, attach, delete row).",
+    example: "Tab from Qty reaches the history (clock) button of the row.",
+  },
+  {
+    id: "fieldUndo",
+    group: "fields",
+    keys: ["Esc"],
+    display: true,
+    label: "Undo the change of this field",
+    description: "Puts back the value the field had when you entered it. In a pop-up, Esc closes the pop-up instead.",
+    example: "Changed the rate from 450 to 4500 by mistake → Esc → 450 again.",
+  },
+  {
+    id: "fieldHistory",
+    group: "fields",
+    keys: ["Ctrl+Z", "Ctrl+Y"],
+    keyLabels: ["Ctrl+Z", "Ctrl+Y", "Ctrl+Shift+Z"],
+    display: true,
+    label: "Undo / redo changes",
+    description:
+      "Takes back the last finished change on this screen — a typed value, a drop-down pick, a saved note, or a whole paste / fill / clear in a table — one step at a time, and goes to that field. Ctrl+Y (or Ctrl+Shift+Z) redoes it. While you are still typing in a field, Ctrl+Z first undoes your typing as usual.",
+    example: "Picked the wrong vendor and moved on → Ctrl+Z → old vendor back, cursor in the Vendor field.",
+  },
+  {
+    id: "fieldHints",
+    group: "fields",
+    keys: ["?"],
+    display: true,
+    label: "Key hints bar",
+    description:
+      "A slim bar at the bottom shows the keys for the field you are in (form, table, drop-down, date). Hide it with its ✕; switch it back on in the quick help (?).",
+    example: "Click a Qty cell → the bar shows Enter, ↑ ↓, Ctrl+D, Alt+R…",
+  },
+  {
+    id: "fieldLongText",
+    group: "fields",
+    keys: ["Alt+Z"],
+    display: true,
+    label: "See / edit long text",
+    description:
+      "Any field or table cell whose text does not fit shows “…” and keeps its size. Hover it (or put the cursor in it) to see the full text; Alt+Z opens it in a window — editable in edit mode (Ctrl+Enter saves), read-only in view mode.",
+    example: "Long item description in a table: click the cell, Alt+Z → full text, Esc closes.",
+  },
+  {
+    id: "fieldFirstFocus",
+    group: "fields",
+    keys: ["—"],
+    display: true,
+    label: "Cursor starts in the first field",
+    description: "On a new-entry screen the cursor is already in the first field, so you can start typing at once.",
+    example: "N then I N → new Indent opens with the cursor in its first field.",
+  },
+  {
+    id: "fieldError",
+    group: "fields",
+    keys: ["Ctrl+S", "Ctrl+Enter"],
+    display: true,
+    label: "Jump to the missing field",
+    description: "If saving stops because something is missing or wrong, the cursor goes to the first such field.",
+    example: "Ctrl+S with no vendor chosen → message, cursor in the Vendor field.",
+  },
+
+  // ── Item tables (components/erp-grid/gridKeyboard.js) ─────────────────────
+  {
+    id: "gridEnter",
+    group: "grid",
+    keys: ["Enter", "Shift+Enter"],
+    display: true,
+    label: "Next / previous cell",
+    description:
+      "Moves along the line, then to the next line. Enter after the last cell of a filled last line adds a new line (same as Add Row). On an empty last line the cursor leaves the table.",
+    example: "Item → Enter → Qty → Enter → Use To → Enter → new line opens with the cursor on Item.",
+  },
+  {
+    id: "gridUpDown",
+    group: "grid",
+    keys: ["↑", "↓"],
+    display: true,
+    label: "Same column, line above / below",
+    description: "Read-only cells and total rows are skipped.",
+    example: "In Qty of line 3, ↓ → Qty of line 4.",
+  },
+  {
+    id: "gridLeftRight",
+    group: "grid",
+    keys: ["←", "→"],
+    display: true,
+    label: "Cell to the left / right",
+    description: "Moves when the cursor is at the start / end of the text (or the whole value is selected); otherwise it moves inside the text.",
+    example: "Just arrived in Qty (value selected) → → goes to Rate.",
+  },
+  {
+    id: "gridEdges",
+    group: "grid",
+    keys: ["Ctrl+↑", "Ctrl+↓", "Ctrl+Home", "Ctrl+End"],
+    display: true,
+    label: "First / last line, first / last cell",
+    description: "Jumps to the first or last line in the same column, or to the very first / last cell of the table.",
+    example: "Ctrl+↓ in Qty → Qty of the last line.",
+  },
+  {
+    id: "gridAddRow",
+    group: "grid",
+    keys: ["Alt+I"],
+    display: true,
+    label: "Add a line",
+    description: "Adds a line to the table you are in (same as Add Row).",
+    example: "Alt+I → empty line at the bottom.",
+  },
+  {
+    id: "gridRemoveRow",
+    group: "grid",
+    keys: ["Alt+R"],
+    display: true,
+    label: "Remove this line",
+    description: "Presses the delete (bin) button of the line the cursor is in. The cursor stays on the same line number.",
+    example: "Cursor anywhere in line 4, Alt+R → line 4 removed.",
+  },
+  {
+    id: "gridEdit",
+    group: "grid",
+    keys: ["F2"],
+    display: true,
+    label: "Edit the cell",
+    description: "Puts the cursor at the end of the value to change it (in a table F2 does not cancel the form edit).",
+    example: "In Rate 450, F2 then type 0 → 4500.",
+  },
+  {
+    id: "gridEsc",
+    group: "grid",
+    keys: ["Esc"],
+    display: true,
+    label: "Undo the cell change",
+    description: "Puts back the value the cell had when you entered it.",
+    example: "Typed 1000 instead of 100 → Esc → 100.",
+  },
+  {
+    id: "gridSelect",
+    group: "grid-block",
+    keys: ["Shift+↑", "Shift+↓", "Shift+←", "Shift+→"],
+    display: true,
+    label: "Select a block of cells",
+    description: "Marks cells in blue. Also: drag over cells with the mouse, Shift+click a cell, or click the Sl No cell to select the whole line (Shift+click another Sl No for several lines).",
+    example: "In Qty of line 1, Shift+↓ ↓ → Qty of lines 1–3 selected.",
+  },
+  {
+    id: "gridCopy",
+    group: "grid-block",
+    keys: ["Ctrl+C", "Ctrl+X"],
+    display: true,
+    label: "Copy / cut cells",
+    description: "Copies the selected block as rows and columns (paste into Excel, or back into a table). A dashed outline marks what was copied until you paste or press Esc. Cut also empties the cells you can edit.",
+    example: "Select lines 1–5 by their Sl No, Ctrl+C, open Excel, Ctrl+V.",
+  },
+  {
+    id: "gridPaste",
+    group: "grid-block",
+    keys: ["Ctrl+V"],
+    display: true,
+    label: "Paste rows and columns",
+    description:
+      "Pastes from Excel or another table starting at the cursor. Columns copied from Excel go into the editable columns from there to the right (read-only columns are skipped); new lines are added when needed. Items / vendors are matched by name or code. One value pasted on a selected block fills every cell.",
+    example: "Copy “Item | Qty” for 20 lines in Excel, click Item of line 1, Ctrl+V → 20 lines filled.",
+  },
+  {
+    id: "gridFill",
+    group: "grid-block",
+    keys: ["Ctrl+D"],
+    display: true,
+    label: "Fill down",
+    description: "Copies the top value of the selected block into the cells below it. With one cell selected, copies the value of the line above.",
+    example: "Use To of line 1 = Store; select Use To of lines 1–8, Ctrl+D → all Store.",
+  },
+  {
+    id: "gridClear",
+    group: "grid-block",
+    keys: ["Delete"],
+    display: true,
+    label: "Clear the selected cells",
+    description: "Empties the editable cells of the block (read-only cells stay).",
+    example: "Select Qty of lines 2–4, Delete.",
+  },
+  {
+    id: "gridUndo",
+    group: "grid-block",
+    keys: ["Ctrl+Z", "Ctrl+Y"],
+    display: true,
+    label: "Undo paste / fill / clear",
+    description: "A paste, fill down, cut or clear is one undo step: Ctrl+Z puts every cell back (Ctrl+Y redoes). While typing in a cell, Ctrl+Z undoes your typing as usual.",
+    example: "Pasted into the wrong lines → Ctrl+Z.",
+  },
+
+  // ── Searchable drop-downs (components/common/SearchCombobox.jsx) ──────────
+  {
+    id: "selectType",
+    group: "select",
+    keys: ["type"],
+    display: true,
+    label: "Find while typing",
+    description:
+      "Start typing in the field: matching entries appear under it, best matches first, matched letters in bold. Several words narrow it down and can be in any order.",
+    example: "Item field: type “cem 53” → Cement OPC 53 Grade.",
+  },
+  {
+    id: "selectPick",
+    group: "select",
+    keys: ["↑", "↓", "Enter"],
+    display: true,
+    label: "Choose and move on",
+    description: "Arrow keys move in the list (PgUp / PgDn jump 8). Enter takes the highlighted entry and goes to the next field. Tab also takes it after typing.",
+    example: "Type “shar”, ↓, Enter → Sharma Traders chosen, cursor in the next field.",
+  },
+  {
+    id: "selectOpen",
+    group: "select",
+    keys: ["F4", "Alt+↓", "↓"],
+    display: true,
+    label: "Show the full list",
+    description:
+      "F4 (as in SAP / Excel) or Alt+↓ opens the list of any drop-down the cursor is in — searchable, normal or simple; F4 again closes it. Works inside item tables too (↓ alone moves to the next line there). F4 does nothing outside a drop-down. With the mouse: the first click puts the cursor in the field like a text box, a second click or the ▾ shows the list.",
+    example: "Cost Head: F4 → list opens, ↓ ↓ Enter → picked, cursor moves on.",
+  },
+  {
+    id: "selectEsc",
+    group: "select",
+    keys: ["Esc"],
+    display: true,
+    label: "Close the list, keep the old value",
+    description: "Closes only the list — the pop-up the field sits in stays open.",
+    example: "Typed in the Vendor field by mistake → Esc → old vendor back.",
+  },
+  {
+    id: "selectCreate",
+    group: "select",
+    keys: ["Alt+N"],
+    display: true,
+    label: "Create a new master",
+    description: "Where the field offers “Create new …” at the bottom of the list, Alt+N opens it with the name you typed.",
+    example: "Type a name that is not in the list → Alt+N.",
+  },
+
+  // ── Date fields ───────────────────────────────────────────────────────────
+  {
+    id: "dateToday",
+    group: "date",
+    keys: ["T"],
+    display: true,
+    label: "Today",
+    description: "Fills today's date (or the nearest allowed date).",
+    example: "Bill Date: press T.",
+  },
+  {
+    id: "datePlusMinus",
+    group: "date",
+    keys: ["＋", "−"],
+    display: true,
+    label: "Next / previous day",
+    description: "Moves the date one day forward or back (the = key also works for +).",
+    example: "Date is today, press − → yesterday.",
+  },
+  {
+    id: "dateType",
+    group: "date",
+    keys: ["0 – 9", "↑", "↓"],
+    display: true,
+    label: "Type the date / change a part",
+    description: "Type day, month, year; the year starts as the current year. ↑ / ↓ change the part the cursor is on, ← / → move between parts.",
+    example: "Type 1 5 0 3 → 15/03/current year.",
+  },
+  {
+    id: "dateCalendarF4",
+    group: "date",
+    keys: ["F4"],
+    display: true,
+    label: "Open the calendar (F4)",
+    description: "Same as Alt+↓ on a date box.",
+    example: "Delivery Date: F4.",
+  },
+  {
+    id: "dateCalendar",
+    group: "date",
+    keys: ["Alt+↓"],
+    display: true,
+    label: "Open the calendar",
+    description: "Shows the calendar to pick a date with the mouse or arrow keys.",
+    example: "Alt+↓ in Delivery Date.",
+  },
+
+  // ── Note boxes (components/common/ExpandableTextField.jsx) ────────────────
+  {
+    id: "noteOpen",
+    group: "note",
+    keys: ["type", "F2", "click"],
+    display: true,
+    label: "Type straight into the box",
+    description:
+      "Typing, F2 or a click edits the text right in the box. The box (and its table line) grows taller with the text, long words wrap. Enter saves and goes to the next field, Shift+Enter or Alt+Enter starts a new line, Esc cancels, Tab saves and moves on, leaving the box saves. While typing, Alt+Z or the ⤢ button opens the big editor with what you typed.",
+    example: "Remarks: type “Urgent – site stopped”, Enter → saved, cursor in the next field.",
+  },
+  {
+    id: "noteBig",
+    group: "note",
+    keys: ["Alt+Z", "Alt+↓", "double-click"],
+    display: true,
+    label: "Open the big editor",
+    description: "For long text: opens the full-size editor (also the ⤢ button in the box). In view mode it shows the text read-only.",
+    example: "Order Message: Alt+Z → full editor, Ctrl+Enter saves.",
+  },
+  {
+    id: "noteSave",
+    group: "note",
+    keys: ["Ctrl+Enter", "Esc"],
+    display: true,
+    label: "Save / close the editor",
+    description: "Ctrl+Enter saves the text into the box; Esc closes without changing it. The cursor returns to the box.",
+    example: "Type the note, Ctrl+Enter, then Enter to continue to the next field.",
+  },
+
+  // ── Item-selection pop-ups ────────────────────────────────────────────────
+  {
+    id: "pickerKeys",
+    group: "picker",
+    keys: ["↓", "Space", "Enter", "Ctrl+Enter"],
+    display: true,
+    label: "Pick items from the keyboard",
+    description:
+      "The cursor starts in Search: type to filter, ↓ goes into the list. ↑ ↓ move between lines (the line you are on is marked dark blue, ticked lines light blue), Space ticks / unticks, Enter goes to the quantity, Ctrl+Enter adds the selected items. Esc closes without adding.",
+    example: "Search “cement”, ↓, Space, Enter, type 25, Ctrl+Enter → added to the order.",
   },
 
   // ── 360 view ──────────────────────────────────────────────────────────────

@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/common/DateField";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -290,7 +291,7 @@ export default function RentalForm({ mode = "create", docId }) {
         <DialogContent className="sm:max-w-[400px] p-5">
           <DialogTitle>Process Asset Return</DialogTitle>
           <div className="mt-3 space-y-3">
-            <div><label className="text-xs font-medium text-gray-500">Actual Return Date</label><input type="date" value={returnDate} onChange={(e) => setReturnDate(e.target.value)} className="w-full border rounded px-3 py-1.5 text-sm mt-1 outline-none focus:border-blue-400" /></div>
+            <div><label className="text-xs font-medium text-gray-500">Actual Return Date</label><DateField value={returnDate} onChange={(e) => setReturnDate(e.target.value)} className="w-full border rounded px-3 py-1.5 text-sm mt-1 outline-none focus:border-blue-400" /></div>
           </div>
           <div className="flex justify-end gap-2 mt-4">
             <button onClick={() => setReturnConfirm(false)} className="px-4 py-2 text-sm border rounded hover:bg-gray-100 cursor-pointer">Cancel</button>
@@ -305,7 +306,7 @@ export default function RentalForm({ mode = "create", docId }) {
           <DialogTitle>Extend Rental Period</DialogTitle>
           <div className="mt-3 space-y-3">
             <div><label className="text-xs font-medium text-gray-500">Current End Date</label><p className="text-sm font-medium mt-1">{form.endDate || "—"}</p></div>
-            <div><label className="text-xs font-medium text-gray-500">New End Date</label><input type="date" value={newEndDate} onChange={(e) => setNewEndDate(e.target.value)} min={form.endDate} className="w-full border rounded px-3 py-1.5 text-sm mt-1 outline-none focus:border-blue-400" /></div>
+            <div><label className="text-xs font-medium text-gray-500">New End Date</label><DateField value={newEndDate} onChange={(e) => setNewEndDate(e.target.value)} min={form.endDate} className="w-full border rounded px-3 py-1.5 text-sm mt-1 outline-none focus:border-blue-400" /></div>
           </div>
           <div className="flex justify-end gap-2 mt-4">
             <button onClick={() => setExtendConfirm(false)} className="px-4 py-2 text-sm border rounded hover:bg-gray-100 cursor-pointer">Cancel</button>

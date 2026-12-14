@@ -19,6 +19,7 @@ import {
   findShortcutTarget,
   waitForElement,
   getShortcutPages,
+  isClaimedByFocus,
 } from "@/lib/shortcuts";
 import CommandPalette from "./CommandPalette";
 import ShortcutHelpDialog from "./ShortcutHelpDialog";
@@ -28,7 +29,10 @@ const ShortcutContext = createContext({ openPalette: () => {}, openHelp: () => {
 export const useShortcuts = () => useContext(ShortcutContext);
 
 // shortcuts that the engine listens for (display-only rows are skipped)
-const ACTIVE = SHORTCUTS.filter((s) => !s.display).map((s) => ({ ...s, combos: s.keys.map(parseCombo) }));
+const ACTIVE = SHORTCUTS.filter((s) => !s.display).map((s) => ({
+  ...s,
+  combos: s.keys.map((k) => ({ ...parseCombo(k), literalCtrl: !!s.macControl })),
+}));
 
 // a combination that cannot be normal typing: has Ctrl / Alt, or is a function key
 const safeWhileTyping = (c) => c.ctrl || c.alt || /^F\d+$/.test(c.key || "");
@@ -197,6 +201,8 @@ export default function ShortcutProvider({ children }) {
         for (const combo of s.combos) {
           if (!matchesCombo(e, combo)) continue;
           if (typing && (s.typing === false || !safeWhileTyping(combo))) continue;
+          // the focused field / table / list uses this key itself (contextual keys win)
+          if (isClaimedByFocus(e, combo)) return;
           return run(s, e);
         }
       }

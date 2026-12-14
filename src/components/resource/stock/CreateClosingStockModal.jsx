@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/common/DateField";
 import { useState, useEffect } from "react";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
@@ -123,7 +124,7 @@ export default function CreateClosingStockModal({ projectCode, onClose, onCreate
           {/* Closing Date */}
           <div>
             <label className="block text-xs font-medium text-gray-700 mb-1">Closing Date *</label>
-            <input type="date" value={closingDate} onChange={(e) => setClosingDate(e.target.value)}
+            <DateField value={closingDate} onChange={(e) => setClosingDate(e.target.value)}
               className="w-full border border-[#8f8f8f] rounded-sm px-2 py-1.5 text-xs outline-none focus:border-[#4d8ea3]" />
             <p className="text-[10px] text-gray-400 mt-0.5">Usually the FY end date (31 Mar). Stock values are computed as of this date.</p>
           </div>

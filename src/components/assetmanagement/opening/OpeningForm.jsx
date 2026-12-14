@@ -6,6 +6,9 @@
 // the Asset Register. Tagged-unit codes can carry serial numbers per line
 // (one per unit) or be tagged later on the Tag Units page.
 
+import AmountInput from "@/components/common/AmountInput";
+import DateField from "@/components/common/DateField";
+import QtyInput from "@/components/common/QtyInput";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -261,7 +264,7 @@ export default function OpeningForm({ id, mode, canEdit, onChanged }) {
       <div className="grid gap-3 rounded border border-gray-200 bg-white p-3 md:grid-cols-[220px_1fr_auto]">
         <div className="space-y-2">
           <label className="block text-[11px] font-semibold uppercase text-gray-500">Registration Date</label>
-          <input type="date" className={inputCls} value={regDate} disabled={disabled} onChange={(e) => setRegDate(e.target.value)} />
+          <DateField className={inputCls} value={regDate} disabled={disabled} onChange={(e) => setRegDate(e.target.value)} />
           <label className="block text-[11px] font-semibold uppercase text-gray-500">Project</label>
           <div className="text-[13px] font-semibold">{doc?.projectCode || projectCode}</div>
         </div>
@@ -341,11 +344,11 @@ export default function OpeningForm({ id, mode, canEdit, onChanged }) {
                     {pr.length > 0 && <div className="mt-0.5 text-[11px] text-red-600">{pr.join(" · ")}</div>}
                   </td>
                   <td className={tdCls}>
-                    <input type="number" min="0" step={individual ? "1" : "any"} className={`${inputCls} text-right`} disabled={disabled}
+                    <QtyInput min="0" className={`${inputCls} text-right`} disabled={disabled}
                       value={l.qty} onChange={(e) => set(i, "qty", e.target.value)} aria-label="Qty" />
                   </td>
                   <td className={tdCls}>
-                    <input type="number" min="0" step="any" className={`${inputCls} text-right`} disabled={disabled}
+                    <AmountInput min="0" className={`${inputCls} text-right`} disabled={disabled}
                       value={l.unitCost} onChange={(e) => set(i, "unitCost", e.target.value)} aria-label="Unit cost" />
                   </td>
                   <td className={tdCls}>

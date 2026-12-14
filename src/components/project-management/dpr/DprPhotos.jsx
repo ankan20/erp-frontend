@@ -301,7 +301,7 @@ export function PhotoViewer({ photo, canEdit, locations, onClose, onChanged }) {
 
             {canEdit && (
               <div className="flex flex-wrap gap-2">
-                <button
+                <button data-shortcut="save"
                   type="button"
                   disabled={!dirty || !!busy}
                   onClick={() => call("save", { url: `${DPR.PHOTOS}/${photo.id}`, method: "PUT", data: { caption, subLocation } })}

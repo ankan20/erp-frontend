@@ -4,6 +4,7 @@
 // damaged), reverse a wrong return, or cancel the whole slip (only while no
 // return stands).
 
+import QtyInput from "@/components/common/QtyInput";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -167,7 +168,7 @@ export default function Page() {
                     {canEdit && live && <>
                       <td className={tdCls}>
                         {l.outstanding > 0 && (
-                          <input type="number" min="0" step="any" className={`${inputCls} text-right`} aria-label="Return qty"
+                          <QtyInput min="0" className={`${inputCls} text-right`} aria-label="Return qty"
                             value={v.qty} max={l.outstanding} disabled={busy}
                             onChange={(e) => setVal(l, { qty: l.unitId ? (e.target.value ? "1" : "") : e.target.value })} />
                         )}
@@ -195,7 +196,7 @@ export default function Page() {
               <input className={`${inputCls} max-w-[420px]`} placeholder="Return remarks (optional)" value={retRemarks}
                 onChange={(e) => setRetRemarks(e.target.value)} />
               <span className="ml-auto" />
-              <Btn onClick={saveReturn} disabled={busy}>Record return</Btn>
+              <Btn data-shortcut="submit" onClick={saveReturn} disabled={busy}>Record return</Btn>
             </div>
           )}
         </div>

@@ -6,11 +6,15 @@ import { useFieldArray } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import FileUpload, { ACCEPT_ALL, TYPES_ALL } from "@/components/common/FileUpload";
 
-import { Input } from "@/components/ui/input";
+import ErpFormLayout, { ERP_LABEL_WIDTH } from "@/components/common/erp-form/ErpFormLayout";
+import PMSection from "@/components/project-management/common/PMSection";
+import PMFormRow from "@/components/project-management/common/PMFormRow";
+import PMInput from "@/components/project-management/common/PMInput";
+import PMSelect from "@/components/project-management/common/PMSelect";
+import PMDateInput from "@/components/project-management/common/PMDateInput";
 
 import SaveButton from "@/components/common/SaveButton";
 import EditButton from "@/components/common/EditButton";
@@ -20,7 +24,6 @@ import DeleteRequestButton from "@/components/common/DeleteRequestButton";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { CATEGORY_OPTIONS } from "@/config/categoryOptions.config";
-import { getInputClass } from "@/lib/formStyles";
 import { getLocalStorage } from "@/lib/localStorage";
 
 import IndentItemsTable from "@/components/resource/indent/IndentItemsTable";
@@ -108,7 +111,6 @@ export default function IndentForm({
   const [isSubmitted, setIsSubmitted] = useState(false);
 
   const [allowSubmit, setAllowSubmit] = useState(mode === "edit");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   const router = useRouter();
 
@@ -504,198 +506,153 @@ export default function IndentForm({
     );
   }
 
-  const labelClass =
-    "w-[160px] shrink-0 px-3 h-[34px] flex items-center bg-[#d6e6f2] border border-[#6f7f8f] text-sm rounded-sm";
+  const L = ERP_LABEL_WIDTH;
+
+  const panel = (
+    <>
+      <PMSection title="Indent Details:">
+        <PMFormRow label="Category" required={!disabled} labelWidth={L}>
+          <PMSelect
+            value={watch("categoryCode")}
+            disabled={disabled}
+            onChange={(e) => handleCategoryChange(e.target.value)}
+            hasError={errors.categoryCode}
+            aria-label="Category"
+          >
+            <option value="">Select Category</option>
+            {CATEGORY_OPTIONS.itemCategory.map((item) => (
+              <option key={item.value} value={item.value}>{item.label}</option>
+            ))}
+          </PMSelect>
+        </PMFormRow>
+
+        <PMFormRow label="Indent No" labelWidth={L}>
+          <PMInput {...register("indentNo")} disabled placeholder="[Auto]" expandable={false} />
+        </PMFormRow>
+
+        <PMFormRow label="Indent Date" required={!disabled} labelWidth={L}>
+          <PMDateInput {...register("indentDate")} disabled={disabled} hasError={errors.indentDate} label="Indent Date" />
+        </PMFormRow>
+
+        <PMFormRow label="Priority" required={!disabled} labelWidth={L}>
+          <PMSelect {...register("priority")} disabled={disabled} hasError={errors.priority} aria-label="Priority">
+            <option value="">Select Priority</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+          </PMSelect>
+        </PMFormRow>
+
+        <PMFormRow label="Required Within" required={!disabled} labelWidth={L}>
+          <PMDateInput {...register("requiredWithin")} disabled={disabled} hasError={errors.requiredWithin} label="Required Within" />
+        </PMFormRow>
+      </PMSection>
+
+      <PMSection title="Reference:">
+        <PMFormRow label="Indent Placed By" required={!disabled} labelWidth={L}>
+          <PMInput {...register("indentPlacedBy")} disabled={disabled} hasError={errors.indentPlacedBy} fieldLabel="Indent Placed By" aria-label="Indent Placed By" />
+        </PMFormRow>
+
+        <PMFormRow label="Site Reg Serial No" required={!disabled} labelWidth={L}>
+          <PMInput {...register("siteRegSerialNo")} disabled={disabled} hasError={errors.siteRegSerialNo} fieldLabel="Site Reg Serial No" aria-label="Site Reg Serial No" />
+        </PMFormRow>
+
+        <PMFormRow label="Sale Order No" required={!disabled} labelWidth={L}>
+          <PMInput {...register("saleOrderNo")} disabled={disabled} hasError={errors.saleOrderNo} fieldLabel="Sale Order No" aria-label="Sale Order No" />
+        </PMFormRow>
+
+        <div className="pt-1">
+          <span className="text-[13px] text-[#1c3a5e]">Remarks</span>
+          <ExpandableTextField
+            value={watch("remarks")}
+            onChange={(val) => setValue("remarks", val)}
+            disabled={disabled}
+            error={errors.remarks}
+            title="Remarks"
+            placeholder="Enter remarks"
+            subHeader="Provide additional remarks or important notes."
+            minHeight="min-h-[36px]"
+            modalHeight="min-h-[220px]"
+          />
+        </div>
+      </PMSection>
+
+      <PMSection title="Attachment:">
+        <FileUpload
+          label="Attached Indent Slip"
+          onChange={(file) => setAttachedFile(file)}
+          existingUrl={existingFileUrl}
+          onClearExisting={() => setExistingFileUrl("")}
+          disabled={disabled}
+          resetKey={fileResetKey}
+          accept={ACCEPT_ALL}
+          allowedTypes={TYPES_ALL}
+          showImagePreview
+        />
+      </PMSection>
+    </>
+  );
+
+  const actions = !isViewMode && (
+    <>
+      {((mode === "create" && isEditing) ||
+        (mode === "edit" && isEditing && !isSubmitted)) && (
+        <SaveDraftButton
+          onClick={() => handleSubmit(handleSaveDraft)()}
+          loading={isSubmitting}
+          disabled={isSubmitting}
+          requireConfirmation
+        />
+      )}
+
+      <SaveButton
+        onClick={() => handleSubmit(onSubmit)()}
+        loading={isSubmitting}
+        disabled={
+          !allowSubmit ||
+          isEditing ||
+          isSubmitted ||
+          isSubmitting ||
+          mode === "create"
+        }
+        requireConfirmation
+        confirmationTitle="Submit Indent?"
+        confirmationMessage="Once submitted, this indent will be processed."
+      >
+        Submit
+      </SaveButton>
+
+      {mode === "edit" && !isSubmitted && (
+        <EditButton onClick={handleEdit} disabled={isSubmitting}>
+          {isEditing ? "Cancel" : "Edit"}
+        </EditButton>
+      )}
+
+      {mode === "edit" && !isEditing && (
+        <DeleteRequestButton
+          moduleCode="INDENT"
+          recordId={Number(indentId)}
+          onDeleted={() => router.back()}
+        />
+      )}
+    </>
+  );
 
   return (
-    <div className="p-3 ">
-      <div className="md:flex gap-3 items-start">
-        {/* LEFT PANEL */}
-        {sidebarOpen && (
-        <div className="w-full md:w-[400px] shrink-0 bg-[#f7f7f7] p-3 pl-0 pt-0 overflow-x-hidden">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 gap-y-0">
-
-          {/* CATEGORY */}
-          <div className="flex items-center">
-            <div className={labelClass}>Category</div>
-            <select
-              value={watch("categoryCode")}
-              disabled={disabled}
-              onChange={(e) => handleCategoryChange(e.target.value)}
-              className={`${getInputClass(errors.categoryCode, disabled)} flex-1 min-w-0 disabled:opacity-100 disabled:text-black`}
-            >
-              <option value="">Select Category</option>
-              {CATEGORY_OPTIONS.itemCategory.map((item) => (
-                <option key={item.value} value={item.value}>{item.label}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* INDENT NO */}
-          <div className="flex items-center">
-            <div className={labelClass}>Indent No</div>
-            <Input {...register("indentNo")} disabled className={`${getInputClass(false, true)} flex-1 min-w-0`} />
-          </div>
-
-          {/* INDENT DATE */}
-          <div className="flex items-center">
-            <div className={labelClass}>Indent Date</div>
-            <Input type="date" {...register("indentDate")} disabled={disabled} className={`${getInputClass(errors.indentDate, disabled)} flex-1 min-w-0`} />
-          </div>
-
-          {/* PRIORITY */}
-          <div className="flex items-center">
-            <div className={labelClass}>Priority</div>
-            <select
-              {...register("priority")}
-              disabled={disabled}
-              className={`${getInputClass(errors.priority, disabled)} flex-1 min-w-0 disabled:opacity-100 disabled:text-black`}
-            >
-              <option value="">Select Priority</option>
-              <option value="High">High</option>
-              <option value="Medium">Medium</option>
-            </select>
-          </div>
-
-          {/* REQUIRED WITHIN */}
-          <div className="flex items-center">
-            <div className={labelClass}>Required Within</div>
-            <Input type="date" {...register("requiredWithin")} disabled={disabled} className={`${getInputClass(errors.requiredWithin, disabled)} flex-1 min-w-0`} />
-          </div>
-
-          {/* INDENT PLACED BY */}
-          <div className="flex items-center">
-            <div className={labelClass}>Indent Placed By</div>
-            <Input {...register("indentPlacedBy")} disabled={disabled} className={`${getInputClass(errors.indentPlacedBy, disabled)} flex-1 min-w-0`} />
-          </div>
-
-          {/* SITE REG SERIAL */}
-          <div className="flex items-center">
-            <div className={labelClass}>Site Reg Serial No</div>
-            <Input {...register("siteRegSerialNo")} disabled={disabled} className={`${getInputClass(errors.siteRegSerialNo, disabled)} flex-1 min-w-0`} />
-          </div>
-
-          {/* SALE ORDER */}
-          <div className="flex items-center">
-            <div className={labelClass}>Sale Order No</div>
-            <Input {...register("saleOrderNo")} disabled={disabled} className={`${getInputClass(errors.saleOrderNo, disabled)} flex-1 min-w-0`} />
-          </div>
-
-          {/* REMARKS */}
-          <div className="flex items-start">
-            <div className={labelClass}>Remarks</div>
-            <div className="flex-1 min-w-0">
-              <ExpandableTextField
-                value={watch("remarks")}
-                onChange={(val) => setValue("remarks", val)}
-                disabled={disabled}
-                error={errors.remarks}
-                title="Remarks"
-                placeholder="Enter remarks"
-                subHeader="Provide additional remarks or important notes."
-                minHeight="min-h-[36px]"
-                modalHeight="min-h-[220px]"
-              />
-            </div>
-          </div>
-
-          </div>{/* end grid */}
-
-          {/* ATTACHMENT */}
-          <div className="mt-4">
-            <FileUpload
-              label="Attached Indent Slip"
-              onChange={(file) => setAttachedFile(file)}
-              existingUrl={existingFileUrl}
-              onClearExisting={() => setExistingFileUrl("")}
-              disabled={disabled}
-              resetKey={fileResetKey}
-              accept={ACCEPT_ALL}
-              allowedTypes={TYPES_ALL}
-              showImagePreview
-            />
-          </div>
-        </div>
-        )}
-
-        {/* DIVIDER + COLLAPSE BUTTON — md only */}
-        <div className="hidden md:flex flex-col items-center self-stretch">
-          <div className="flex-1 w-px bg-sky-300" />
-          <button
-            type="button"
-            onClick={() => setSidebarOpen((v) => !v)}
-            title={sidebarOpen ? "Collapse details panel" : "Expand details panel"}
-            className={`flex items-center justify-center w-5 h-10 rounded border transition shrink-0 my-1 ${
-              sidebarOpen
-                ? "bg-sky-100 border-sky-300 hover:bg-sky-200 text-sky-600"
-                : "bg-[#7fc3d4] border-[#4a9fb5] hover:bg-[#6ab8cb] text-white"
-            }`}
-          >
-            {sidebarOpen ? <PanelLeftClose className="w-3.5 h-3.5" /> : <PanelLeftOpen className="w-3.5 h-3.5" />}
-          </button>
-          <div className="flex-1 w-px bg-sky-300" />
-        </div>
-
-        <IndentItemsTable
-          fields={fields}
-          register={register}
-          setValue={setValue}
-          watch={watch}
-          append={append}
-          remove={remove}
-          errors={errors}
-          isEditing={isEditing}
-          isSubmitting={isSubmitting || isSubmitted}
-          itemsOptions={itemsOptions}
-          projectCode={projectCode}
-          indentId={mode === "create" ? undefined : indentId}
-        />
-      </div>
-
-      {!isViewMode && (
-        <div className="flex justify-end gap-3 mt-6">
-          {((mode === "create" && isEditing) ||
-            (mode === "edit" && isEditing && !isSubmitted)) && (
-            <SaveDraftButton
-              onClick={() => handleSubmit(handleSaveDraft)()}
-              loading={isSubmitting}
-              disabled={isSubmitting}
-              requireConfirmation
-            />
-          )}
-
-          <SaveButton
-            onClick={() => handleSubmit(onSubmit)()}
-            loading={isSubmitting}
-            disabled={
-              !allowSubmit ||
-              isEditing ||
-              isSubmitted ||
-              isSubmitting ||
-              mode === "create"
-            }
-            requireConfirmation
-            confirmationTitle="Submit Indent?"
-            confirmationMessage="Once submitted, this indent will be processed."
-          >
-            Submit
-          </SaveButton>
-
-          {mode === "edit" && !isSubmitted && (
-            <EditButton onClick={handleEdit} disabled={isSubmitting}>
-              {isEditing ? "Cancel" : "Edit"}
-            </EditButton>
-          )}
-
-          {mode === "edit" && !isEditing && (
-            <DeleteRequestButton
-              moduleCode="INDENT"
-              recordId={Number(indentId)}
-              onDeleted={() => router.back()}
-            />
-          )}
-        </div>
-      )}
-    </div>
+    <ErpFormLayout panel={panel} actions={actions} storageKey="indent">
+      <IndentItemsTable
+        fields={fields}
+        register={register}
+        setValue={setValue}
+        watch={watch}
+        append={append}
+        remove={remove}
+        errors={errors}
+        isEditing={isEditing}
+        isSubmitting={isSubmitting || isSubmitted}
+        itemsOptions={itemsOptions}
+        projectCode={projectCode}
+        indentId={mode === "create" ? undefined : indentId}
+      />
+    </ErpFormLayout>
   );
 }

@@ -8,6 +8,8 @@
 // On final approval the goods go in transit to the lender, who confirms them
 // under Asset Receipts.
 
+import DateField from "@/components/common/DateField";
+import QtyInput from "@/components/common/QtyInput";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -218,7 +220,7 @@ export default function LoanReturnForm({ id, mode, canEdit, onChanged }) {
             </div>
           )}
           <label className="block text-[11px] font-semibold uppercase text-gray-500">Return Date</label>
-          <input type="date" className={inputCls} value={returnDate} disabled={disabled} onChange={(e) => setReturnDate(e.target.value)} />
+          <DateField className={inputCls} value={returnDate} disabled={disabled} onChange={(e) => setReturnDate(e.target.value)} />
         </div>
         <div className="space-y-2">
           <label className="block text-[11px] font-semibold uppercase text-gray-500">Remarks</label>
@@ -341,7 +343,7 @@ export default function LoanReturnForm({ id, mode, canEdit, onChanged }) {
                     )}
                   </td>
                   <td className={tdCls}>
-                    <input type="number" min="0" step="any" className={`${inputCls} text-right`} aria-label="Qty"
+                    <QtyInput min="0" className={`${inputCls} text-right`} aria-label="Qty"
                       disabled={disabled || !!(s?.unitId && l.mode === "ORIGINAL")} value={l.qty}
                       onChange={(e) => set(i, { qty: e.target.value })} />
                   </td>

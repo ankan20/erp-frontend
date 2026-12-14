@@ -1,5 +1,7 @@
 "use client";
 
+import AmountInput from "@/components/common/AmountInput";
+import QtyInput from "@/components/common/QtyInput";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -199,7 +201,7 @@ export default function MaintenanceForm({ mode = "create", docId }) {
 
           {/* Spare Parts */}
           <SectionCard title="Spare Parts & Costs"
-            action={isEditing && <button onClick={addPart} className="flex items-center gap-1 px-3 py-1 bg-white/20 text-white rounded text-xs hover:bg-white/30 cursor-pointer"><Plus size={13} /> Add Part</button>}
+            action={isEditing && <button data-shortcut="add-row" onClick={addPart} className="flex items-center gap-1 px-3 py-1 bg-white/20 text-white rounded text-xs hover:bg-white/30 cursor-pointer"><Plus size={13} /> Add Part</button>}
           >
             {spareParts.length === 0 && !isEditing && <p className="text-sm text-gray-400">No spare parts recorded</p>}
             {spareParts.length > 0 && (
@@ -221,11 +223,11 @@ export default function MaintenanceForm({ mode = "create", docId }) {
                           {isEditing ? <input value={p.item} onChange={(e) => updatePart(i, "item", e.target.value)} className="w-full border-b border-gray-200 bg-transparent outline-none text-sm focus:border-blue-400" /> : p.item}
                         </td>
                         <td className="px-3 py-1 text-center">
-                          {isEditing ? <input type="number" value={p.qty} onChange={(e) => updatePart(i, "qty", e.target.value)} className="w-full text-center border-b border-gray-200 bg-transparent outline-none text-sm" /> : p.qty}
+                          {isEditing ? <QtyInput value={p.qty} onChange={(e) => updatePart(i, "qty", e.target.value)} className="w-full text-center border-b border-gray-200 bg-transparent outline-none text-sm" /> : p.qty}
                         </td>
                         <td className="px-3 py-1 text-center">{p.unit}</td>
                         <td className="px-3 py-1 text-right">
-                          {isEditing ? <input type="number" value={p.cost} onChange={(e) => updatePart(i, "cost", e.target.value)} className="w-full text-right border-b border-gray-200 bg-transparent outline-none text-sm" /> : <span className="text-sm">₹ {formatAmount(p.cost)}</span>}
+                          {isEditing ? <AmountInput value={p.cost} onChange={(e) => updatePart(i, "cost", e.target.value)} className="w-full text-right border-b border-gray-200 bg-transparent outline-none text-sm" /> : <span className="text-sm">₹ {formatAmount(p.cost)}</span>}
                         </td>
                         {isEditing && <td className="px-2 py-1 text-center"><button onClick={() => removePart(i)} className="text-red-400 hover:text-red-600 cursor-pointer"><Trash2 size={13} /></button></td>}
                       </tr>

@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/common/DateField";
 import { Input } from "@/components/ui/input";
 import { getInputClass } from "@/lib/formStyles";
 import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
@@ -83,8 +84,7 @@ export function SelectInput({ value, onChange, options = [], placeholder, disabl
 // ─── Date input — uses project Input + getInputClass ─────────────────────────
 export function DateInput({ value, onChange, disabled, min, max, hasError }) {
   return (
-    <Input
-      type="date"
+    <DateField
       value={value ?? ""}
       min={min}
       max={max}

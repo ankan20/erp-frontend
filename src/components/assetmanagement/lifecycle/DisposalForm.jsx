@@ -7,6 +7,8 @@
 // Sale money is billed through the normal Sales Invoice. A disposal drafted
 // from a loan write-off is accounting-only (its quantity already left).
 
+import AmountInput from "@/components/common/AmountInput";
+import DateField from "@/components/common/DateField";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -156,7 +158,7 @@ export default function DisposalForm({ id, mode, canEdit, onChanged }) {
             </div>
           </Field>
           <Field label="Date">
-            <input type="date" className={inputCls} disabled={disabled} value={f.disposalDate}
+            <DateField className={inputCls} disabled={disabled} value={f.disposalDate}
               onChange={(e) => set({ disposalDate: e.target.value })} />
           </Field>
           {f.disposalType === "SALE" && (
@@ -166,7 +168,7 @@ export default function DisposalForm({ id, mode, canEdit, onChanged }) {
                   onChange={(e) => set({ buyerName: e.target.value })} />
               </Field>
               <Field label="Expected proceeds">
-                <input type="number" min="0" step="any" className={`${inputCls} text-right`} disabled={disabled}
+                <AmountInput min="0" className={`${inputCls} text-right`} disabled={disabled}
                   value={f.expectedProceeds} aria-label="Expected proceeds" onChange={(e) => set({ expectedProceeds: e.target.value })} />
               </Field>
               <div className="col-span-2 text-[11px] text-gray-500">Bill the buyer through the normal Sales Invoice.</div>

@@ -49,7 +49,7 @@ function nameFromUrl(url) {
   return decodeURIComponent(url.split("?")[0].split("/").pop() ?? "");
 }
 
-function isPreviewable(mimeType) {
+export function isPreviewable(mimeType) {
   return !!mimeType && (mimeType.startsWith("image/") || mimeType === "application/pdf");
 }
 
@@ -478,7 +478,7 @@ function FileCard({ meta, name, size, maxSize, status, downloadUrl, onRemove, th
 
 // ─── FilePreviewModal ─────────────────────────────────────────────────────────
 
-function FilePreviewModal({ url, name, mimeType, onClose }) {
+export function FilePreviewModal({ url, name, mimeType, onClose }) {
   const isImage = mimeType?.startsWith("image/");
   const isPdf   = mimeType === "application/pdf";
 

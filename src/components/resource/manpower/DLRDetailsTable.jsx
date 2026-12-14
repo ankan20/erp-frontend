@@ -287,7 +287,7 @@ function MassModal({ open, onClose, mode, labourList, alreadyInTableIds, checked
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto border border-gray-200 rounded min-h-0">
-              <table ref={tableRef} className="min-w-full text-[12px] border-collapse">
+              <table ref={tableRef} className="erp-skin min-w-full text-[12px] border-collapse">
                 <thead className="sticky top-0 z-10">
                   <tr className="bg-[#d9d9d9]">
                     <th className="w-[40px] border-b border-gray-300 px-2 py-1.5 text-center">
@@ -449,13 +449,13 @@ export default function DLRDetailsTable({
 
       <div className="w-full min-w-0">
         {/* Section label */}
-        <div className="bg-[#d8e0d1] border border-[#c7cfbf] px-3 py-1">
+        <div className="bg-[#d6e4f5] border border-[#b5b5b5] text-[#1c3a5e] px-3 py-1">
           <span className="text-[13px] font-semibold text-[#1a3a5c]">DLR DETAILS</span>
         </div>
 
         {/* Table */}
         <div className="overflow-auto max-h-[490px] border border-gray-300">
-          <table ref={tableRef} className="min-w-full text-[12px] border-collapse">
+          <table ref={tableRef} className="erp-skin min-w-full text-[12px] border-collapse">
             <thead className="sticky top-0 z-10">
               <tr className="bg-[#d9d9d9] font-bold text-gray-800">
                 {!disabled && <th className={`${cellCls} w-[30px]`} />}

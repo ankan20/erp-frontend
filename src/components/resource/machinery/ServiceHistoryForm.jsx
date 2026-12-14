@@ -1,5 +1,7 @@
 "use client";
 
+import AmountInput from "@/components/common/AmountInput";
+import DateField from "@/components/common/DateField";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
@@ -77,7 +79,7 @@ export default function ServiceHistoryForm({ mode = "create", recordId, initialD
   const fieldDisabled = !isEditing || saving;
 
   const {
-    register, handleSubmit, reset, formState: { errors },
+    register, watch, handleSubmit, reset, formState: { errors },
   } = useForm({ resolver: zodResolver(schema), defaultValues });
 
   // Fetch PM ID list for the dropdown
@@ -158,7 +160,7 @@ export default function ServiceHistoryForm({ mode = "create", recordId, initialD
   };
 
   return (
-    <div className="px-4 py-4">
+    <div className="erp-panel m-3 px-4 py-4">
       {/* P&M ID selector */}
       <div className="mb-4 flex flex-col gap-2">
         <FieldRow label="P&M ID" required>
@@ -194,11 +196,12 @@ export default function ServiceHistoryForm({ mode = "create", recordId, initialD
             className={`${getInputClass(!!errors.serviceType, fieldDisabled)} ${INPUT_W}`} />
         </FieldRow>
         <FieldRow label="Service Date">
-          <Input type="date" {...register("serviceDate")} disabled={fieldDisabled}
+          <DateField {...register("serviceDate")} disabled={fieldDisabled}
             className={`${getInputClass(false, fieldDisabled)} ${INPUT_W}`} />
         </FieldRow>
         <FieldRow label="Bill Amount">
-          <Input type="number" {...register("billAmount")} disabled={fieldDisabled}
+          <AmountInput value={watch("billAmount") ?? ""}
+            {...register("billAmount")} disabled={fieldDisabled}
             className={`${getInputClass(false, fieldDisabled)} ${INPUT_W}`} />
         </FieldRow>
         <FieldRow

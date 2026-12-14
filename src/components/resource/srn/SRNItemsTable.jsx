@@ -1,5 +1,6 @@
 "use client";
 
+import QtyInput from "@/components/common/QtyInput";
 import { Input } from "@/components/ui/input";
 import ExpandableTextField from "@/components/common/ExpandableTextField";
 import SearchableSelect from "@/components/common/SearchableSelect";
@@ -75,7 +76,7 @@ export default function SRNItemsTable({
   return (
     <div className="border border-[#b7bcc5] overflow-hidden">
       <div className="overflow-x-auto overflow-y-auto max-h-[840px] w-full">
-        <table ref={tableRef} className="border-collapse text-[12px] min-w-[1050px] w-full">
+        <table ref={tableRef} className="erp-skin border-collapse text-[12px] min-w-[1050px] w-full">
           <thead>
             <tr>
               <TH w="50px"  center>SL no</TH>
@@ -156,11 +157,9 @@ export default function SRNItemsTable({
 
                   {/* CURRENT RECEIVED QTY */}
                   <TD>
-                    <Input
-                      type="number"
+                    <QtyInput
                       value={currQty ?? ""}
                       min="0"
-                      step="any"
                       disabled={disabled}
                       onChange={(e) => onItemChange(index, "currentReceivedQty", e.target.value)}
                       title={qtyError ? `Max allowed: ${effectiveMax}` : undefined}

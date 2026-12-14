@@ -395,7 +395,7 @@ export default function OrderItemSelectionModal({
         >
           <table
           ref={tableRef}
-            className="
+            className="erp-skin 
               w-full
               border-collapse
             "
@@ -627,7 +627,7 @@ export default function OrderItemSelectionModal({
             Cancel
           </Button>
 
-          <Button type="button" onClick={handleSubmit}>
+          <Button type="button" data-shortcut="primary" title="Ctrl+Enter" onClick={handleSubmit}>
             <Check
               className="
                 w-4

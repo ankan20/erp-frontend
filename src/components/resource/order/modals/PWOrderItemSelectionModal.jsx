@@ -210,7 +210,7 @@ export default function PWOrderItemSelectionModal({ open, onClose, form }) {
       <DialogContent
         className="
           min-w-[95vw] max-w-[95vw]
-          lg:min-w-[1100px] lg:max-w-[1100px]
+          lg:min-w-[min(1360px,96vw)] lg:max-w-[min(1360px,96vw)]
           p-0 gap-0
         "
       >
@@ -236,7 +236,7 @@ export default function PWOrderItemSelectionModal({ open, onClose, form }) {
 
         {/* TABLE */}
         <div className="overflow-auto max-h-[65vh]">
-          <table ref={tableRef} className="w-full border-collapse">
+          <table ref={tableRef} className="erp-skin w-full border-collapse">
             <thead className="sticky top-0 z-10 bg-gray-100">
               <tr>
                 <th className="border p-2 min-w-[60px]">
@@ -355,7 +355,7 @@ export default function PWOrderItemSelectionModal({ open, onClose, form }) {
           <Button type="button" variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="button" onClick={handleSubmit}>
+          <Button type="button" data-shortcut="primary" title="Ctrl+Enter" onClick={handleSubmit}>
             <Check className="w-4 h-4 mr-1" />
             Add Selected Items
           </Button>

@@ -42,6 +42,7 @@ const PMSelect = forwardRef(function PMSelect(
       <select
         ref={ref}
         disabled={disabled}
+        aria-invalid={isErr || undefined}
         onFocus={(e) => { setIsFocused(true);  onFocus?.(e); }}
         onBlur={(e)  => { setIsFocused(false); onBlur?.(e);  }}
         className={cn(

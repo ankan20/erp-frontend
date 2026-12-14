@@ -498,7 +498,7 @@ export default function ConversationsPanel({ people, refreshPeople, memberFilter
           <div className="flex gap-2 items-center">
             <input value={editHead.topic} onChange={(e) => setEditHead((h) => ({ ...h, topic: e.target.value }))} className={`${inputCls} font-semibold`} maxLength={300} />
             <ProjectPicker value={editHead.project} onChange={(v) => setEditHead((h) => ({ ...h, project: v }))} placeholder="Project" className="max-w-52" buttonClassName="h-[34px] rounded-lg border-gray-300 px-3 text-xs" />
-            <button onClick={saveHead} disabled={saving} className={btnPrimary}>Save</button>
+            <button data-shortcut="save" onClick={saveHead} disabled={saving} className={btnPrimary}>Save</button>
             <button onClick={() => setEditHead(null)} className="text-xs text-gray-400 hover:text-gray-600">Cancel</button>
           </div>
         ) : (

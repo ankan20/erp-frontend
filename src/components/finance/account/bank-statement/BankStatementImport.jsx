@@ -569,7 +569,7 @@ function TransactionsTab({ account, canEdit }) {
             <div className="text-[11.5px] text-gray-500">The change is recorded in the audit trail. Only DR lines with a site can be picked in a petty cash docket.</div>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setEdit(null)} disabled={edit.saving} className="h-8 px-3 rounded-md border text-[12.5px]">Cancel</button>
-              <button type="button" onClick={saveSite} disabled={edit.saving || (edit.site || "") === (edit.txn.site || "")}
+              <button data-shortcut="save" type="button" onClick={saveSite} disabled={edit.saving || (edit.site || "") === (edit.txn.site || "")}
                 className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-md bg-blue-600 text-white text-[12.5px] font-medium hover:bg-blue-700 disabled:opacity-40">
                 {edit.saving && <Loader2 className="w-4 h-4 animate-spin" />} Save
               </button>

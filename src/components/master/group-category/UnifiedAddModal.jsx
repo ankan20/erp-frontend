@@ -27,7 +27,7 @@ const EMPTY = {
 function Field({ label, children }) {
   return (
     <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 sm:items-center">
-      <div className="px-3 py-1 bg-[#d6e6f2] border w-full sm:w-[140px] shrink-0 text-sm">
+      <div className="px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-full sm:w-[140px] shrink-0 text-sm">
         {label}
       </div>
       <div className="flex-1 min-w-0">{children}</div>

@@ -16,7 +16,15 @@ export const getInputClass = (
    }`;
 
 
+// Field label in the Project Management look ("Label  :" on the section's
+// blue panel, thin line under the row) — used by every legacy form that
+// imports labelClass, so they all match the PM forms (PMFormRow).
+// The previous boxed label is kept as legacyLabelClass: switch back by
+// renaming it here.
 export const labelClass =
+  "w-[250px] min-h-[30px] px-1 py-1 text-[13px] leading-tight text-[#1c3a5e] flex items-center justify-start gap-0.5 border-b border-[#c2cdd4] after:content-[':'] after:text-[#1c3a5e] after:ml-auto after:pl-1 after:shrink-0";
+
+export const legacyLabelClass =
   "w-[250px] px-3 py-1 bg-[#d6e6f2] border border-[#6f7f8f] text-md rounded-sm";
   
 

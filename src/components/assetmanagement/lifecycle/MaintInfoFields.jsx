@@ -3,6 +3,8 @@
 // Information fields of a maintenance record (type, who, PO ref, cost…).
 // No quantity effect — editable while the record is not cancelled.
 
+import AmountInput from "@/components/common/AmountInput";
+import DateField from "@/components/common/DateField";
 import { inputCls } from "@/lib/assetMgmt";
 
 export const Field = ({ label, children, className = "" }) => (
@@ -53,7 +55,7 @@ export default function MaintInfoFields({ f, set, disabled, closing = false }) {
       )}
       {closing && <>
         <Field label="Cost (info only)">
-          <input type="number" min="0" step="any" className={`${inputCls} text-right`} disabled={disabled} value={f.cost ?? ""}
+          <AmountInput min="0" className={`${inputCls} text-right`} disabled={disabled} value={f.cost ?? ""}
             aria-label="Cost" onChange={(e) => set({ cost: e.target.value })} />
         </Field>
         <Field label="Downtime (hours)">
@@ -62,7 +64,7 @@ export default function MaintInfoFields({ f, set, disabled, closing = false }) {
             onChange={(e) => set({ downtimeHours: e.target.value })} />
         </Field>
         <Field label="Next service due">
-          <input type="date" className={inputCls} disabled={disabled} value={f.nextServiceDue || ""} aria-label="Next service due"
+          <DateField className={inputCls} disabled={disabled} value={f.nextServiceDue || ""} aria-label="Next service due"
             onChange={(e) => set({ nextServiceDue: e.target.value })} />
         </Field>
       </>}

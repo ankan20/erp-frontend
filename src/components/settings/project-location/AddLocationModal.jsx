@@ -87,7 +87,7 @@ function LocationSection({
                                         placeholder="Location name"
                                         className="flex-1 min-w-[80px] h-[28px] border border-[#8f8f8f] rounded-sm px-2 text-[12px] outline-none focus:border-blue-400"
                                     />
-                                    <button
+                                    <button data-shortcut="save"
                                         type="button"
                                         disabled={saving}
                                         onClick={onEditSave}

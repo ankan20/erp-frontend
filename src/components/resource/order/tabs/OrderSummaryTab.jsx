@@ -161,7 +161,7 @@ export default function OrderSummaryTab({
   "
         >
           <table ref={tableRef1}
-            className="
+            className="erp-skin 
             w-full
             border-collapse
           "
@@ -276,7 +276,7 @@ export default function OrderSummaryTab({
         {/* TABLE */}
 
         <table ref={tableRef2}
-          className="
+          className="erp-skin 
             w-full
             border-collapse
           "

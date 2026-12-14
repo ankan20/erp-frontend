@@ -205,7 +205,7 @@ export default function SRNItemSelectionModal({ open, onClose, form, brrId, init
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onClose?.(); }}>
-      <DialogContent className="w-[95vw] max-w-[95vw] lg:max-w-[1200px] p-0 gap-0 max-h-[95vh] flex flex-col">
+      <DialogContent className="w-[95vw] max-w-[95vw] lg:max-w-[min(1360px,96vw)] p-0 gap-0 max-h-[95vh] flex flex-col">
         <DialogHeader className="px-6 py-3 border-b bg-slate-50">
           <DialogTitle className="text-[15px] font-semibold">Select SRN Items</DialogTitle>
         </DialogHeader>
@@ -248,7 +248,7 @@ export default function SRNItemSelectionModal({ open, onClose, form, brrId, init
           )}
 
           {!loading && filteredGroups.length > 0 && (
-            <table ref={tableRef} className="w-full border-collapse text-[12px]">
+            <table ref={tableRef} className="erp-skin w-full border-collapse text-[12px]">
               <thead className="sticky top-0 z-10 bg-[#d9d9d9]">
                 <tr>
                   <th className="border border-[#bbb] p-2 w-[44px]" />
@@ -364,7 +364,7 @@ export default function SRNItemSelectionModal({ open, onClose, form, brrId, init
           ) : <div />}
           <div className="flex gap-3">
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="button" onClick={handleSubmit} disabled={totalSelected === 0}>
+            <Button type="button" data-shortcut="primary" title="Ctrl+Enter" onClick={handleSubmit} disabled={totalSelected === 0}>
               <Check className="w-4 h-4 mr-1" />
               Add {totalSelected > 0 ? `${totalSelected} ` : ""}Selected
             </Button>

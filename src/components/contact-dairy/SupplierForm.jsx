@@ -330,7 +330,8 @@ export default function SupplierForm({ pageType, mode = "create", supplierId, in
 
       <div className="px-6 pt-2 pb-4 w-full">
         {/* ── Supplier ID row ─────────────────────────────────────────── */}
-        <div className="flex items-center gap-3 mb-5">
+        <div className="erp-panel mb-3 max-w-[912px]">
+        <div className="flex items-center gap-3 mb-2">
           <label className={labelClass}>Supplier ID</label>
           <Input
             value={supplierCode || (resolvedId ? `SUP${String(resolvedId).padStart(4, "0")}` : "")}
@@ -340,8 +341,9 @@ export default function SupplierForm({ pageType, mode = "create", supplierId, in
           />
         </div>
 
+
         {/* ── Supplier type checkboxes ──────────────────────────────── */}
-        <div className="flex flex-wrap items-center gap-2 mb-5 px-1">
+        <div className="flex flex-wrap items-center gap-2 px-1">
           {ALL_TYPES.map((t) => {
             const checked = supplierTypes.includes(t.value);
             const isPageType = t.value === pageType;
@@ -365,6 +367,7 @@ export default function SupplierForm({ pageType, mode = "create", supplierId, in
               </label>
             );
           })}
+        </div>
         </div>
 
         {/* ── Supplier Details ──────────────────────────────────────── */}
@@ -559,11 +562,10 @@ export default function SupplierForm({ pageType, mode = "create", supplierId, in
 
 function Section({ title, children }) {
   return (
-    <div className="mb-5">
-      <div className="text-[13px] font-bold text-gray-800 border-b border-[#b8c7da] pb-0.5 mb-2">
-        {title}:
-      </div>
-      <div className="space-y-0">{children}</div>
+    // PM-style section panel; fields capped so they do not stretch across a wide screen
+    <div className="erp-panel mb-3 max-w-[912px]">
+      <span className="erp-panel-title">{title}:</span>
+      <div className="space-y-[2px]">{children}</div>
     </div>
   );
 }
@@ -571,7 +573,7 @@ function Section({ title, children }) {
 function FormRow({ label, children, required, alignStart }) {
   return (
     <div className={`flex flex-col md:flex-row ${alignStart ? "md:items-start" : "md:items-center"} gap-1 md:gap-3`}>
-      <label className="w-full md:w-[250px] md:shrink-0 px-3 py-1 bg-[#d6e6f2] border border-[#6f7f8f] text-[13px] rounded-sm md:self-start md:mt-0.5">
+      <label className="w-full md:w-[250px] md:shrink-0 px-3 py-1 flex items-center justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-[13px] md:self-start md:mt-0.5">
         {label}
         {required && <span className="text-red-500 ml-0.5">*</span>}
       </label>

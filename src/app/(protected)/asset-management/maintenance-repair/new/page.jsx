@@ -69,7 +69,7 @@ export default function Page() {
         </div>
         <div className="flex justify-end gap-2">
           <Btn kind="ghost" onClick={() => router.push(AM_PATHS.MAINTENANCE)} disabled={busy}>Cancel</Btn>
-          <Btn onClick={save} disabled={busy || !projectCode}>Send to maintenance</Btn>
+          <Btn data-shortcut="submit" onClick={save} disabled={busy || !projectCode}>Send to maintenance</Btn>
         </div>
       </div>
     </HeaderWrapper>

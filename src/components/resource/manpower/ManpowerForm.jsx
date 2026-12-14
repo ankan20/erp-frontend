@@ -1,5 +1,7 @@
 "use client";
 
+import AmountInput from "@/components/common/AmountInput";
+import DateField from "@/components/common/DateField";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
@@ -72,10 +74,8 @@ const INPUT_MAX = "max-w-[340px]";
 
 function Section({ title, children }) {
   return (
-    <div className="mb-5">
-      <div className="text-[13px] font-semibold text-gray-700 border-b border-[#b8c7da] pb-0.5 mb-2">
-        {title}:
-      </div>
+    <div className="erp-panel mb-3">
+      <span className="erp-panel-title">{title}:</span>
       <div className="flex flex-col gap-2">{children}</div>
     </div>
   );
@@ -129,7 +129,7 @@ export default function ManpowerForm({
   const fieldDisabled = disabledProp || !isEditing || saving;
 
   const {
-    register, handleSubmit, formState: { errors },
+    register, watch, handleSubmit, formState: { errors },
     setValue, reset, control,
   } = useForm({ resolver: zodResolver(schema), defaultValues });
 
@@ -376,13 +376,14 @@ export default function ManpowerForm({
         </FieldRow>
 
         <FieldRow label="Rate / Hr">
-          <Input {...register("ratePerHr")} type="number" min="0" step="0.01"
+          <AmountInput value={watch("ratePerHr") ?? ""}
+            {...register("ratePerHr")} min="0"
             disabled={fieldDisabled}
             className={`${getInputClass(false, fieldDisabled)} w-[160px]`} />
         </FieldRow>
 
         <FieldRow label="Date Of Joining">
-          <Input {...register("dateOfJoining")} type="date"
+          <DateField {...register("dateOfJoining")}
             disabled={fieldDisabled}
             className={inp()} />
         </FieldRow>

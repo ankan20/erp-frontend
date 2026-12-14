@@ -220,7 +220,10 @@ td .expandable-field {
   box-shadow: none !important;
 }
 
-/* Active-cell highlight on the <td> itself (blue outline on focus) */
+/* Active-cell highlight on the <td> itself (blue outline on focus).
+   Inside editable tables the keyboard layer adds .erp-cell-active instead,
+   which draws the common focus mark (app/erp-theme.css); this stays as the
+   fallback for cells the layer does not handle. */
 td:has(input:focus),
 td:has(textarea:focus),
 td:has(.searchable-select > button:focus) {
@@ -228,6 +231,23 @@ td:has(.searchable-select > button:focus) {
   outline-offset: -1px;
   background-color: rgba(148, 184, 214, 0.12) !important;
 }
+td.erp-cell-active:has(.has-error) {
+  background-color: rgb(254 242 242) !important;
+}
+
+/* Note field (ExpandableTextField) focused in a cell gets the same active-cell outline */
+td:has(.expandable-field:focus):not(.erp-cell-active) {
+  outline: 1.5px solid #6b9fd4;
+  outline-offset: -1px;
+  background-color: rgba(148, 184, 214, 0.12) !important;
+}
+
+/* Block of cells selected with Shift+arrows / drag / Sl No click (components/erp-grid) */
+td.erp-cell-sel {
+  background-color: rgba(43, 120, 197, 0.16) !important;
+  box-shadow: inset 0 0 0 1px rgba(43, 120, 197, 0.35);
+}
+table:focus { outline: none; }
 
 /* SearchableSelect trigger in table cell: transparent, no border */
 td .searchable-select > button {
@@ -247,8 +267,9 @@ td .searchable-select > button:not(:disabled):hover {
   background-color: rgba(0, 0, 0, 0.04) !important;
 }
 
-/* Search input INSIDE the dropdown popup needs its own border restored */
-td .searchable-select input {
+/* Search input INSIDE the legacy dropdown popup needs its own border restored
+   (SearchableSelect.legacy.jsx; the new SearchCombobox field is a direct child) */
+td .searchable-select > div input {
   border: 1px solid #8f8f8f !important;
   background-color: white !important;
   border-radius: 2px !important;
@@ -336,4 +357,50 @@ tr[data-search-hit] > td { background-color: #fff1b8; }
 tr.report-hit-current > td {
   animation: report-hit-blink 0.45s ease-in-out 3;
   box-shadow: inset 0 1px 0 #d97706, inset 0 -1px 0 #d97706;
+}
+
+/*
+ * ── PM LOOK FOR LEGACY FORMS (components/common/erp-form) ──────────────────
+ * .erp-skin on an item <table>: Project Management table look (blue header,
+ * zebra lines, light-blue Sl No column, blue total row) without touching the
+ * table's own markup. .erp-panel on a left-panel group: PM section look.
+ */
+table.erp-skin > thead > tr,
+table.erp-skin > thead > tr > th {
+  background-color: #3b6ea5 !important;
+  color: #fff !important;
+  border-color: #2a5080 !important;
+  font-size: 13px;
+  font-weight: 600;
+}
+table.erp-skin > tbody > tr:nth-child(even) > td { background-color: #f5f8fc; }
+table.erp-skin > tbody > tr > td { border-color: #ccc; }
+/* Sl No column: mark the first cell with .erp-sl (no :has, kept simple for the build) */
+table.erp-skin > tbody > tr > td.erp-sl {
+  background-color: #edf4fb !important;
+  text-align: center;
+  font-weight: 500;
+}
+table.erp-skin > tbody > tr:last-child:has(td[colspan]),
+table.erp-skin > tfoot > tr {
+  background-color: #d6e4f5 !important;
+  color: #1c3a5e;
+  font-weight: 600;
+}
+table.erp-skin > tbody > tr:last-child:has(td[colspan]) > td,
+table.erp-skin > tfoot > tr > td { background-color: #d6e4f5 !important; }
+
+.erp-panel {
+  background-color: #d8e6f0;
+  border: 1px solid #9ab8cc;
+  padding: 6px 12px 12px;
+}
+.erp-panel-title {
+  display: block;
+  padding: 2px 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1c3a5e;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
 }

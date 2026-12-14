@@ -68,7 +68,7 @@ export default function ProjectRolePage() {
       "h-[30px] border border-[#8f8f8f] text-sm bg-white rounded-sm";
 
   const labelClass =
-      "w-[250px] px-3 py-1 bg-[#d6e6f2] border border-[#6f7f8f] text-sm rounded-sm";
+      "w-[250px] px-3 py-1 flex items-center justify-start gap-0.5 text-[#1c3a5e] border-b border-[#c2cdd4] after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 text-sm";
 
   //  FETCH USERS + PROJECTS
   useEffect(() => {

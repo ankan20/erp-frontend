@@ -1,6 +1,7 @@
 // Planning helpers shared by L1 Schedule, Monthly / Micro plan, Promise Schedule
 // and Job Achievement pages (backend: erp_backend/app/modules/project_mgmt/planning).
 
+import { shortcutForLabel } from "@/lib/shortcuts";
 import { API_ENDPOINTS } from "@/config/api.config";
 
 export { useProjectCode, todayIST, STATUS_STYLE, longDay } from "@/lib/dpr";
@@ -72,10 +73,12 @@ export const inputCls = `${inputBase} w-full`;
 export const thCls = "sticky top-0 z-10 bg-[#f1f5f9] px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-600 border-b";
 export const tdCls = "px-2 py-1 text-[13px] border-b border-gray-100 align-middle";
 
+// Save / Submit / Edit get their keyboard shortcut (and hover tip) from the label
 export const Btn = ({ children, kind = "primary", ...p }) => (
   <button
     type="button"
     {...p}
+    data-shortcut={p["data-shortcut"] ?? shortcutForLabel(children)}
     className={`h-[32px] rounded px-3 text-[13px] font-semibold disabled:opacity-50 ${
       kind === "primary" ? "bg-[#1e40af] text-white hover:bg-[#1e3a8a]"
         : kind === "danger" ? "border border-red-300 bg-white text-red-700 hover:bg-red-50"

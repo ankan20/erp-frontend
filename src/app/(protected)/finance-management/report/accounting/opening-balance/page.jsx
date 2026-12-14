@@ -273,7 +273,7 @@ export default function OpeningBalancePage() {
               />
             </div>
 
-            <button
+            <button data-shortcut="save"
               onClick={handleSave}
               disabled={saving}
               className="flex items-center gap-1 px-3 py-[5px] bg-[#1b2f3a] hover:bg-[#263f4d] text-white text-[12px] font-medium disabled:opacity-50 transition-colors"

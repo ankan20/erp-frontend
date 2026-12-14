@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/common/DateField";
 import { useEffect, useRef, useState } from "react";
 import { Controller } from "react-hook-form";
 import { toast } from "sonner";
@@ -259,7 +260,8 @@ export default function SRNLeftPanel({
       <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-1 gap-4">
 
       {/* ── GROUP 1: CATEGORY ────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-[2px]">
+      <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">Category:</span>
         {/* Received Category */}
         <div className="flex items-center">
           <div className={LABEL}>Received Category</div>
@@ -376,7 +378,8 @@ export default function SRNLeftPanel({
       </div>
 
       {/* ── GROUP 2: GRN INFO ─────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-[2px]">
+      <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">SRN Details:</span>
         <div className="flex items-center">
           <div className={LABEL}>SRN No</div>
           <Input {...register("srnNo")} disabled placeholder="[Auto]"
@@ -384,7 +387,7 @@ export default function SRNLeftPanel({
         </div>
         <div className="flex items-center">
           <div className={LABEL}>SRN Date</div>
-          <Input type="date" {...register("srnDate")} disabled={disabled}
+          <DateField {...register("srnDate")} disabled={disabled}
             className={`${getInputClass(!!errors.srnDate, disabled)} w-[220px] h-[30px]`} />
         </div>
         {/* {errors.srnDate && (
@@ -393,7 +396,8 @@ export default function SRNLeftPanel({
       </div>
 
       {/* ── GROUP 3: PARTY ────────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-[2px]">
+      <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">Party:</span>
         {/* Party Name */}
         <div className="flex items-center">
           <div className={LABEL}>Party Name</div>
@@ -450,7 +454,8 @@ export default function SRNLeftPanel({
       </div>
 
       {/* ── GROUP 4: ORDER ────────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-[2px]">
+      <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">Order:</span>
         {/* Order No — select from vendor orders */}
         <div className="flex items-center">
           <div className={LABEL}>Order No</div>
@@ -499,7 +504,8 @@ export default function SRNLeftPanel({
       </div>
 
       {/* ── GROUP 5: SITE + ADDRESSES ─────────────────────────────────────── */}
-      <div className="flex flex-col gap-[2px]">
+      <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">Site & Addresses:</span>
         {/* Site */}
         <div className="flex items-center">
           <div className={LABEL}>Site</div>
@@ -547,7 +553,8 @@ export default function SRNLeftPanel({
       </div>
 
       {/* ── GROUP 6: CHALLAN / BILL ───────────────────────────────────────── */}
-      <div className="flex flex-col gap-[2px]">
+      <div className="erp-panel flex flex-col gap-[2px]">
+          <span className="erp-panel-title">Challan / Bill:</span>
         {/* Challan No */}
         <div className="flex items-center">
           <div className={LABEL}>Challan No</div>
@@ -567,13 +574,14 @@ export default function SRNLeftPanel({
         {/* Party Bill Date */}
         <div className="flex items-center">
           <div className={LABEL}>Party Bill Date</div>
-          <Input type="date" {...register("partyBillDate")} disabled={disabled}
+          <DateField {...register("partyBillDate")} disabled={disabled}
             className={`${getInputClass(false, disabled)} w-[220px] h-[30px]`} />
         </div>
       </div>
 
       {/* ── GROUP 7: DELIVERY & VERIFICATION — spans both cols on lg ──────── */}
-      <div className="flex flex-col gap-[2px] lg:col-span-2 xl:col-span-1">
+      <div className="erp-panel flex flex-col gap-[2px] lg:col-span-2 xl:col-span-1">
+          <span className="erp-panel-title">Delivery & Verification:</span>
         {/* Deliver Vehicle No */}
         <div className="flex items-center">
           <div className={LABEL}>Deliver Vehicle No</div>

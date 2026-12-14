@@ -20,6 +20,7 @@ import { RecordMetaProvider } from "@/context/RecordMetaContext";
 import RecordMeta from "@/components/common/RecordMeta";
 import ShortcutProvider from "@/components/shortcuts/ShortcutProvider";
 import AutoCapitalize from "@/components/common/AutoCapitalize";
+import FormKeyboard from "@/components/shortcuts/FormKeyboard";
 
 export default function ProtectedLayout({ children }) {
   const pathname = usePathname();
@@ -39,7 +40,7 @@ export default function ProtectedLayout({ children }) {
 
           {/* NAVBAR (AUTO HEIGHT) */}
           {!inPane && (
-            <div className="w-full bg-white z-50">
+            <div className="w-full bg-white z-50" data-enter="native">
               <AppNavbar />
             </div>
           )}
@@ -84,6 +85,8 @@ export default function ProtectedLayout({ children }) {
       </>
       {/* first letter capital while typing, in every free-text box (see AutoCapitalize) */}
       <AutoCapitalize />
+      {/* Enter to next field, Excel-style item tables, date keys (see FormKeyboard / erp-grid) */}
+      <FormKeyboard />
       {/* audit badge — fixed bottom-right, shows on hover */}
       <RecordMeta />
       </ShortcutProvider>

@@ -35,9 +35,19 @@ export function parseCombo(combo) {
   return out;
 }
 
-/** Does this keyboard event match the parsed combination? (Cmd counts as Ctrl) */
+export const isMac = () =>
+  typeof navigator !== "undefined" &&
+  /Mac|iPhone|iPad/i.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || "");
+
+/**
+ * Does this keyboard event match the parsed combination? Cmd counts as Ctrl,
+ * except combos marked macControl (c.literalCtrl): on a Mac those need the
+ * real Control key, because their Cmd version belongs to the browser.
+ */
 export function matchesCombo(e, c) {
-  if ((e.ctrlKey || e.metaKey) !== c.ctrl) return false;
+  if (c.literalCtrl && c.ctrl && isMac()) {
+    if (!e.ctrlKey || e.metaKey) return false;
+  } else if ((e.ctrlKey || e.metaKey) !== c.ctrl) return false;
   if (e.altKey !== c.alt) return false;
   if (c.char === "?") return e.key === "?" || (e.shiftKey && (e.key === "/" || e.code === "Slash"));
   if (c.char === "/") return !e.shiftKey && (e.key === "/" || e.code === "Slash");
@@ -56,6 +66,56 @@ export function isTypingTarget(el) {
     return !["checkbox", "radio", "button", "submit", "reset", "file", "range", "color"].includes(type);
   }
   return false;
+}
+
+/**
+ * Does the focused component handle this key itself?
+ *
+ * Contextual keys win over page / global shortcuts:
+ *   - an element (or its parent) with data-kb-owns="Alt+N,Enter" owns those keys
+ *     while focused (e.g. the searchable select while its list is open);
+ *   - inside an item-table cell, F2 means "edit this cell" (Excel), not
+ *     "edit / cancel edit" of the whole form.
+ */
+export function isClaimedByFocus(e, combo) {
+  const el = e.target;
+  if (!el?.closest) return false;
+  const owner = el.closest("[data-kb-owns]");
+  if (owner) {
+    const owned = owner.getAttribute("data-kb-owns").split(",").map((k) => k.trim()).filter(Boolean);
+    if (owned.some((k) => {
+      const c = parseCombo(k);
+      return c.ctrl === combo.ctrl && c.alt === combo.alt && c.shift === combo.shift &&
+        c.key === combo.key && c.code === combo.code && c.char === combo.char;
+    })) return true;
+  }
+  const noteBox = el.classList?.contains("expandable-field") && el.getAttribute("aria-disabled") !== "true";
+  if (combo.key === "F2" && !combo.ctrl && !combo.alt && (isTypingTarget(el) || noteBox) && !el.readOnly && !el.disabled) {
+    // in a table cell, or in any field of a form being edited: F2 = edit this
+    // field (cursor to the end), never "cancel edit" of the whole form
+    const table = el.closest("td") && el.closest("table");
+    if (table && !table.closest('[data-grid="off"]')) return true;
+    if (!el.closest('[data-enter="native"], [data-shortcut-focus]')) return true;
+  }
+  return false;
+}
+
+/**
+ * Shortcut name for a button from its label, for button components that do not
+ * set data-shortcut themselves: "Save as Draft" → draft (Ctrl+S), "Save …" →
+ * save, "Submit" → submit (Ctrl+Enter), "Edit" → edit (F2). Unknown labels → none.
+ */
+export function shortcutForLabel(children) {
+  const text = (Array.isArray(children) ? children : [children])
+    .filter((c) => typeof c === "string" || typeof c === "number")
+    .join(" ")
+    .trim();
+  if (!text) return undefined;
+  if (/^save\s*(as\s*)?draft$/i.test(text)) return "draft";
+  if (/^(save|save\s+\w[\w\s]*|update|save changes)$/i.test(text)) return "save";
+  if (/^submit$/i.test(text)) return "submit";
+  if (/^edit$/i.test(text)) return "edit";
+  return undefined;
 }
 
 // ── finding buttons ──────────────────────────────────────────────────────────

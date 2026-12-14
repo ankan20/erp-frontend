@@ -140,7 +140,7 @@ export default function OrderItemsTab({
               max-h-[680px]
             "
           >
-            <table ref={tableRef} className="w-full border-collapse min-w-[1100px]">
+            <table ref={tableRef} className="erp-skin w-full border-collapse min-w-[1100px]">
               <thead
                 className="
                   sticky
