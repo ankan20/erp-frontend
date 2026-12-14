@@ -1,6 +1,6 @@
 "use client";
 
-// Quick list of shortcuts — opened with ? or F1. The full guide with examples
+// Quick list of shortcuts — opened with ? (F1 opens the page guide). The full guide with examples
 // is the /shortcuts page.
 
 import { useRouter } from "next/navigation";

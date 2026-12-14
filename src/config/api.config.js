@@ -1213,6 +1213,12 @@ export const API_ENDPOINTS = {
     USERS: "/connect-todo/users", // GET { users: [{ id, name, empCode }] } — Linked person pick
   },
 
+  // Page guide (F1) — text lives in src/config/guides; only feedback goes to the server
+  GUIDE: {
+    FEEDBACK: "/guide/feedback",                 // POST { guideId, route, item, helpful, comment }
+    FEEDBACK_SUMMARY: "/guide/feedback/summary", // GET (super admin) { items, comments }
+  },
+
   ISSUE_TRACKER: {
     STATUS:   "/issue-tracker/status",   // GET  { enabled, showMenu, isSuperAdmin, canView, canEdit, isDeveloper }
     SETTINGS: "/issue-tracker/settings", // PUT  { enabled } — super admin kill switch

@@ -22,6 +22,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { registerTour } from "@/lib/guideTourBus";
 import { Lightbulb, X, ChevronDown, ChevronUp, MapPin, PlayCircle, MousePointerClick, ArrowRight, ArrowLeft } from "lucide-react";
 
 const TIP_WIDTH = 300;
@@ -374,6 +375,10 @@ export default function SmartGuide({ id, hints = {}, tour = [], nextStep, contex
   const { flash, ring } = useFlash();
 
   const step = nextStep ? nextStep(context, actions) : null;
+
+  // the F1 guide panel's "Start page tour" button
+  const hasTour = tour.length > 0;
+  useEffect(() => (hasTour ? registerTour(() => setTouring(true)) : undefined), [hasTour]);
 
   const closeTour = useCallback(
     () => {
