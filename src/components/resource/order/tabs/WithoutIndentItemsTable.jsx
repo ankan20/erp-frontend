@@ -96,14 +96,13 @@ export default function WithoutIndentItemsTable({ form, disabled, itemOptions = 
                 <tr>
                   <th className="border px-2 py-1 text-sm w-[44px]">Sl no</th>
                   <th className="border px-2 py-1 text-sm min-w-[90px]">Item Code</th>
-                  <th className="border px-2 py-1 text-sm min-w-[160px]">Item Name</th>
+                  <th className="border px-2 py-1 text-sm min-w-[260px]">Item Name &amp; Note</th>
                   <th className="border px-2 py-1 text-sm min-w-[70px]">Unit</th>
                   <th className="border px-2 py-1 text-sm min-w-[90px]">Qty</th>
                   <th className="border px-2 py-1 text-sm min-w-[110px]">Rate</th>
                   <th className="border px-2 py-1 text-sm min-w-[120px]">Amount</th>
                   <th className="border px-2 py-1 text-sm min-w-[80px]">GST %</th>
                   <th className="border px-2 py-1 text-sm min-w-[120px]">GST Amount</th>
-                  <th className="border px-2 py-1 text-sm min-w-[80px]">Note</th>
                   <th className="border px-2 py-1 text-sm min-w-[130px]">Use To</th>
                   {!disabled && <th className="border px-2 py-1 text-sm w-[60px]">Action</th>}
                 </tr>
@@ -139,6 +138,25 @@ export default function WithoutIndentItemsTable({ form, disabled, itemOptions = 
                           searchKeys={["itemName", "itemCode"]}
                           className="rounded-none"
                         />
+                        {/* NOTE — under the item name, same cell (like Indent) */}
+                        <div className="border-t border-[#e0e0e0] overflow-hidden"><div className="overflow-hidden">
+                          <Controller
+                            control={control}
+                            name={`items.${index}.note`}
+                            render={({ field: f }) => (
+                              <ExpandableTextField
+                                value={f.value}
+                                onChange={f.onChange}
+                                disabled={disabled}
+                                title="Note"
+                                placeholder="Note"
+                                minHeight="min-h-0"
+                                className="!h-[22px] !min-h-0 !py-0 !text-[12px] text-gray-600"
+                                modalHeight="min-h-[180px]"
+                              />
+                            )}
+                          />
+                        </div></div>
                       </td>
 
                       {/* UNIT */}
@@ -252,26 +270,8 @@ export default function WithoutIndentItemsTable({ form, disabled, itemOptions = 
                         {formatAmount(items[index]?.gstAmount) || "0.00"}
                       </td>
 
-                      {/* NOTE */}
-                      <td className="border p-0 align-top">
-                        <div className="w-[80px] overflow-hidden">
-                          <Controller
-                            control={control}
-                            name={`items.${index}.note`}
-                            render={({ field: f }) => (
-                              <ExpandableTextField
-                                value={f.value}
-                                onChange={f.onChange}
-                                disabled={disabled}
-                                title="Note"
-                                placeholder="Note"
-                                minHeight="min-h-[34px]"
-                                modalHeight="min-h-[180px]"
-                              />
-                            )}
-                          />
-                        </div>
-                      </td>
+                      
+
 
                       {/* USE TO (LOCATION) */}
                       <td className="border p-0">
@@ -307,7 +307,7 @@ export default function WithoutIndentItemsTable({ form, disabled, itemOptions = 
                   <td className="border px-2 py-1 text-sm text-right">{formatAmount(totalAmount)}</td>
                   <td className="border px-2 py-1" />
                   <td className="border px-2 py-1 text-sm text-right">{formatAmount(totalGstAmount)}</td>
-                  <td className="border px-2 py-1" colSpan={disabled ? 2 : 3} />
+                  <td className="border px-2 py-1" colSpan={disabled ? 1 : 2} />
                 </tr>
               </tbody>
             </table>

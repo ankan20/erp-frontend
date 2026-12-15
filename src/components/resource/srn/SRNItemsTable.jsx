@@ -82,8 +82,7 @@ export default function SRNItemsTable({
               <TH w="50px"  center>SL no</TH>
               <TH w="90px">SRNL</TH>
               <TH w="120px" center>Item Code</TH>
-              <TH w="160px" center>Item Name</TH>
-              <TH w="180px" center>Note</TH>
+              <TH w="320px" center>Item Name &amp; Note</TH>
               <TH w="70px"  center>Unit</TH>
               <TH w="90px">OrderQty</TH>
               <TH w="110px">Pre. Received Qty</TH>
@@ -118,22 +117,24 @@ export default function SRNItemsTable({
                       onChange={() => {}}
                       disabled
                       title="Item Name"
-                      minHeight="min-h-[28px]"
+                      minHeight="min-h-0"
                       modalHeight="min-h-[180px]"
-                    />
-                  </TD>
-
-                  {/* NOTE */}
-                  <TD>
-                    <ExpandableTextField
+                          className="!h-[24px] !min-h-0 !py-0 !text-[13px]"
+                        />
+                        {/* NOTE — under the item name, same cell (like Indent) */}
+                        <div className="border-t border-[#e0e0e0] overflow-hidden"><ExpandableTextField
                       value={item.note || ""}
                       onChange={() => {}}
                       disabled
                       title="Note"
-                      minHeight="min-h-[28px]"
+                      minHeight="min-h-0"
+                                className="!h-[22px] !min-h-0 !py-0 !text-[12px] text-gray-600"
                       modalHeight="min-h-[180px]"
-                    />
-                  </TD>
+                    /></div>
+                      </TD>
+
+                  
+
 
                   <TD><ReadCell value={item.itemUnit} /></TD>
 

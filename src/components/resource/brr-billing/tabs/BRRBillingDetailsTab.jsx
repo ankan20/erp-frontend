@@ -150,8 +150,7 @@ export default function BRRBillingDetailsTab({
                   <TH w="90px">GRN Date</TH>
                   <TH w="70px">GRNL</TH>
                   <TH w="110px">Item Code</TH>
-                  <TH w="180px">Item Name</TH>
-                  <TH w="130px">Note</TH>
+                  <TH w="300px">Item Name &amp; Note</TH>
                   <TH w="55px"  center>Unit</TH>
                   <TH w="85px"  center>Rcvd Qty</TH>
                   <TH w="95px"  center>
@@ -187,11 +186,14 @@ export default function BRRBillingDetailsTab({
                         </div>
                       </TD>
                       <TD>
-                        <ExpandableTextField value={item.itemName || ""} onChange={() => {}} disabled title="Item Name" minHeight="min-h-[28px]" modalHeight="min-h-[180px]" />
+                        <ExpandableTextField value={item.itemName || ""} onChange={() => {}} disabled title="Item Name" minHeight="min-h-0" modalHeight="min-h-[180px]"
+                          className="!h-[24px] !min-h-0 !py-0 !text-[13px]"
+                        />
+                        {/* NOTE — under the item name, same cell (like Indent) */}
+                        <div className="border-t border-[#e0e0e0] overflow-hidden"><ExpandableTextField value={item.note || ""} onChange={() => {}} disabled title="Note" minHeight="min-h-0"
+                                className="!h-[22px] !min-h-0 !py-0 !text-[12px] text-gray-600" modalHeight="min-h-[180px]" /></div>
                       </TD>
-                      <TD>
-                        <ExpandableTextField value={item.note || ""} onChange={() => {}} disabled title="Note" minHeight="min-h-[28px]" modalHeight="min-h-[180px]" />
-                      </TD>
+
                       <TD center><ReadCell value={item.itemUnit} /></TD>
                       <TD center><ReadCell value={item.receivedQty} /></TD>
                       <TD center className="bg-amber-50">
@@ -241,7 +243,7 @@ export default function BRRBillingDetailsTab({
               </tbody>
               <tfoot>
                 <tr>
-                  <FTD colSpan={11} align="right">Total</FTD>
+                  <FTD colSpan={10} align="right">Total</FTD>
                   <FTD>{fmt(totals.amount)}</FTD>
                   <FTD />
                   <FTD>{fmt(totals.gst)}</FTD>

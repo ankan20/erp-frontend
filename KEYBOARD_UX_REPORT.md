@@ -492,3 +492,39 @@ Wide screens look exactly as before (checked: Sale Order at 1440 px — panel 38
 **Checked (Journal → New, 1440 px):** CC Code / Vendor lists and Dr amount: border transparent, no fill; Copy-from tip shown alone at 1223–1413 px of 1440, other tooltip hidden; Print (disabled on a new record) shows none.
 
 **Follow-up:** buttons without a shortcut (e.g. Split view) still used the old rounded tooltip with an arrow. The shared tooltip (`components/ui/tooltip.jsx`, "icon" variant used across the app) now has the shortcut-tip look — ink blue `#1c3a5e`, 3 px corners, 11.5 px text, no arrow — and stays 6 px inside the window (`collisionPadding`). Checked: Split view tooltip, right edge at 1434 of 1440 px. The light hover border on lists inside Journal cells was removed too.
+
+---
+
+## 23. Item Name & Note in one column — Order, Service Order, GRN, SRN, e-Reconcile
+
+Same as Indent: the Note field sits under the item name in one **Item Name & Note** column (thin divider between them); the separate Note column is gone. Same fields, saving and validation.
+- `resource/order/tabs/OrderItemsTab.jsx` (with indent) — TOTAL colSpan 7 → 6
+- `resource/order/tabs/WithoutIndentItemsTable.jsx` (without indent; Note was near the end) — trailing span 2/3 → 1/2; the note's fixed 80 px width dropped
+- `resource/service-order/tabs/ServiceOrderItemsTab.jsx` — TOTAL 7 → 6
+- `resource/grn/GRNItemsTable.jsx`, `resource/srn/SRNItemsTable.jsx` — no total row
+- `resource/brr-billing/tabs/BRRBillingDetailsTab.jsx` (e-Reconcile, GRN items) — Total 11 → 10; the SRN-items table had no Note column
+- merged columns widened (260–320 px) so the item name keeps its room.
+Keys: a read-only item name is skipped, Enter lands in the Note box; where both are fields the two-field cell marking applies.
+
+**Checked:** all six parse / lint clean; header and total-row column counts recomputed from the original column order. **Not checked in the browser:** the browser pane was signed out (login page) — needs a sign-in to look at GRN 524, SRN 11 and e-Reconcile 412.
+
+**Inner gap in read-only amount boxes (Payment Request: Requested / Deduction Amount):** `components/common/AmountInput.jsx` drew its read-only state as a bare `<input>` with no inner padding, so "500.00" touched the border, while other amounts (standard `<Input>`, px-2.5) had a gap. The read-only state now gets the same `px-2.5`, merged so a field that sets its own padding (table cells) keeps it. Applies to every read-only AmountInput (47 uses). `QtyInput` already used `<Input>` in both states. Not checked in the browser (pane signed out).
+
+**Follow-up — compact merged cells (Order, Service Order, GRN, SRN, e-Reconcile):** the Note line now matches Indent's — 26 px min height, 12 px grey text, a thin divider with no extra gap; the read-only item name above it 28 px (was 34). The row is about 56 px instead of ~80 px. Not checked in the browser (pane signed out).
+
+**Follow-up — tighter still:** the read-only lines in the merged cells no longer use the 30 px field height + 8 px padding: item name 24 px / 13 px text, Note 22 px / 12 px grey text, no vertical padding (full text: hover, or Alt+Z / the expand icon). `.expandable-field > p { font-size: inherit }` so the smaller size reaches the text (other boxes were already 14 px). Line ≈ 50 px; the other cells (Unit 34 px) now set the row height. Not checked in the browser (pane signed out).
+
+---
+
+## 24. Attachment preview for every image format
+
+**Cause:** the attachment cards (`components/common/FileUpload.jsx`, `FileUploadInline.jsx`) trusted the file type the browser reports. For some files it is empty or generic — measured: a `.jfif` (JPEG under another name, common on Windows and for images saved from the web) arrives as `application/octet-stream`; `.jpg` / `.jpeg` from some apps and Windows setups do the same. Such files were refused ("File type not allowed") or got no thumbnail / preview, while PNG worked.
+
+**Fix:**
+- `fileTypeOf(file)` (exported from `FileUpload.jsx`): if the browser's type is missing or generic, the type comes from the extension; JPEG aliases (`image/pjpeg`, `image/jpg`, `.jfif`, `.jpe`) count as JPEG. Used for the allowed-types check, thumbnail, preview and icon in both cards.
+- Saved files: `.jfif`, `.jpe`, `.bmp`, `.avif` are recognised from the URL too.
+- `.bmp` and `.avif` (shown by every modern browser) added to the accepted image formats. HEIC / TIFF stay excluded — Chrome / Firefox cannot show them; a saved one shows the file icon.
+- A thumbnail the browser cannot draw shows the file icon instead of a broken image.
+- Backend: `upload_file_to_bunny` keeps the original extension and has no type list, so saving is unchanged.
+
+**Checked** (temporary test page with the card as Indent uses it, nothing saved, removed afterwards): saved PNG / JPG / JPEG / .JPG / JFIF / GIF / BMP → thumbnail + preview; TIFF / HEIC → file icon. New uploads: JPEG, JFIF, BMP → thumbnail; JFIF preview window shows the image; HEIC → "File type not allowed". A large real JPG (5120×2880) attached by the user also showed its thumbnail.

@@ -834,3 +834,8 @@ html.erp-tip-own [data-radix-popper-content-wrapper]:has(> [data-slot="tooltip-c
   box-shadow: none !important;
 }
 
+
+/* The text in a note / long-text box takes the box's own size, so a compact
+   line (Item Name & Note cells: 13 px / 12 px) really is smaller. Every other
+   box is text-sm already, so nothing else changes. */
+.expandable-field > p { font-size: inherit; }
