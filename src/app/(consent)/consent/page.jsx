@@ -407,8 +407,8 @@ export default function ConsentPage() {
             <p className="font-semibold text-gray-900">Dishaan Hi-tech (India) Pvt. Ltd.</p>
             <p>Narayan Pakuria Uttarpara, Kolaghat, Purba Medinipur, West Bengal – 721151, India</p>
             <p className="mt-2"><span className="font-medium text-gray-800">GSTIN:</span> 19AAGCD1136P1ZC</p>
-            <p><span className="font-medium text-gray-800">Contact:</span> Biswajit Dinda &nbsp;·&nbsp; 9007011223</p>
-            <p><span className="font-medium text-gray-800">Email:</span> dishaan.hitech@gmail.com</p>
+            <p><span className="font-medium text-gray-800">Contact:</span> B****** D**** &nbsp;·&nbsp; XXXXXXXXXX</p>
+            <p><span className="font-medium text-gray-800">Email:</span> di*********@gmail.com</p>
           </div>
         </S>
 
