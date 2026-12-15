@@ -18,9 +18,19 @@ import { selectProject } from "@/lib/projectSelect";
  * Charts are plain SVG, classic ERP styling (navy title bars, square panels).
  */
 
+// standard chart colours (Office palette) + classic ERP chrome
 const C = {
-  navy: "#0c3472", blue: "#1564b3", green: "#2e7d32", amber: "#e08a00", red: "#c62828",
-  purple: "#6a1b9a", grey: "#9aa5b1", line: "#d5dde8", head: "#f3f6fa",
+  navy: "#1f3864", blue: "#4472c4", green: "#548235", amber: "#ed7d31", gold: "#bf9000", red: "#c00000",
+  grey: "#a5a5a5", line: "#a6b3c4",
+};
+// legacy chrome: raised gradient title bars, grey grid tables
+export const LEGACY = {
+  panel: "bg-white border border-[#8ea3bf] shadow-[1px_1px_0_#c9d2de]",
+  bar: "bg-gradient-to-b from-[#5a7fb8] to-[#2f5597] border-b border-[#1f3864] text-white",
+  thead: "bg-gradient-to-b from-[#f4f4f4] to-[#d9d9d9] text-[#1f1f1f]",
+  th: "border border-[#b4b4b4] px-2 py-1 font-semibold",
+  td: "border border-[#d4d4d4] px-2 py-1",
+  zebra: (i) => (i % 2 ? "bg-[#eef3fa]" : "bg-white"),
 };
 
 // list page per registry key — used when there is no detail route for the record
@@ -79,9 +89,9 @@ const fmtTs = (iso) => (iso ? new Date(iso).toLocaleString("en-IN", { day: "2-di
 // ─── frame ──────────────────────────────────────────────────────────────────
 function Panel({ title, right, children, className = "", bodyClass = "p-3" }) {
   return (
-    <section className={`bg-white border border-[#d5dde8] rounded-md shadow-[0_1px_2px_rgba(16,24,40,0.04)] flex flex-col min-w-0 ${className}`}>
-      <header className="px-3 py-2 border-b border-[#d5dde8] bg-[#f3f6fa] flex items-center justify-between gap-2 rounded-t-md">
-        <h3 className="text-[12px] font-bold text-[#0c3472] uppercase tracking-wide">{title}</h3>
+    <section className={`${LEGACY.panel} flex flex-col min-w-0 ${className}`}>
+      <header className={`${LEGACY.bar} px-2.5 py-1 flex items-center justify-between gap-2 min-h-[30px]`}>
+        <h3 className="text-[12px] font-bold tracking-wide [text-shadow:0_1px_0_rgba(0,0,0,0.35)]">{title}</h3>
         {right}
       </header>
       <div className={`flex-1 min-h-0 ${bodyClass}`}>{children}</div>
@@ -93,22 +103,22 @@ function Kpi({ label, value, sub, color, onClick, icon: Icon }) {
   const Tag = onClick ? "button" : "div";
   return (
     <Tag onClick={onClick}
-      className={`text-left bg-white border border-[#d5dde8] rounded-md px-3 py-2.5 border-l-4 min-w-0 ${onClick ? "hover:bg-[#f7f9fc]" : ""}`}
-      style={{ borderLeftColor: color }}>
-      <p className="text-[10.5px] font-semibold uppercase tracking-wide text-gray-500 flex items-center gap-1 truncate">
-        {Icon && <Icon size={12} style={{ color }} />} {label}
-      </p>
-      <p className="text-2xl font-bold tabular-nums leading-8" style={{ color }}>{value}</p>
-      {sub && <p className="text-[11px] text-gray-500 truncate" title={typeof sub === "string" ? sub : undefined}>{sub}</p>}
+      className={`text-left bg-white border border-[#8ea3bf] shadow-[1px_1px_0_#c9d2de] min-w-0 flex flex-col ${onClick ? "hover:brightness-[0.97] cursor-pointer" : ""}`}>
+      <span className="px-2 py-0.5 text-[10.5px] font-bold text-white flex items-center gap-1 truncate [text-shadow:0_1px_0_rgba(0,0,0,0.3)]"
+        style={{ background: `linear-gradient(${color}cc, ${color})` }}>
+        {Icon && <Icon size={11} />} {label}
+      </span>
+      <span className="px-2 pt-1 text-[22px] font-bold tabular-nums leading-7 text-[#1f1f1f]">{value}</span>
+      {sub && <span className="px-2 pb-1 text-[10.5px] text-[#595959] truncate" title={typeof sub === "string" ? sub : undefined}>{sub}</span>}
     </Tag>
   );
 }
 
 function Legend({ items }) {
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-gray-600">
+    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-white/95">
       {items.map(([label, color]) => (
-        <span key={label} className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: color }} />{label}</span>
+        <span key={label} className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 border border-black/20" style={{ background: color }} />{label}</span>
       ))}
     </div>
   );
@@ -124,7 +134,7 @@ function Donut({ parts, center, sub, size = 150 }) {
   return (
     <div className="flex items-center gap-4">
       <svg viewBox="0 0 140 140" width={size} height={size} role="img" aria-label={parts.map((p) => `${p.label} ${p.value}`).join(", ")}>
-        <circle cx={cx} cy={cy} r={r} fill="none" stroke="#eef1f5" strokeWidth={sw} />
+        <circle cx={cx} cy={cy} r={r} fill="none" stroke="#e7e6e6" strokeWidth={sw} />
         {total > 0 && parts.filter((p) => p.value > 0).map((p) => {
           const len = (p.value / total) * L;
           const el = (
@@ -142,7 +152,7 @@ function Donut({ parts, center, sub, size = 150 }) {
       <ul className="space-y-1.5 text-[12px] min-w-0">
         {parts.map((p) => (
           <li key={p.label} className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: p.color }} />
+            <span className="w-2.5 h-2.5 shrink-0 border border-black/20" style={{ background: p.color }} />
             <span className="text-gray-700 truncate">{p.label}</span>
             <span className="ml-auto pl-3 font-semibold tabular-nums text-gray-900">{p.value}</span>
           </li>
@@ -158,15 +168,15 @@ function ProjectBars({ rows, onPick }) {
   if (!rows.length) return <Empty text="No projects assigned to you." />;
   const bar = (v, color, label) => (
     <div className="flex items-center gap-1.5 h-[13px]" title={`${label}: ${v}`}>
-      <div className="h-full rounded-sm" style={{ width: `${(v / max) * 100}%`, minWidth: v ? 3 : 0, background: color }} />
+      <div className="h-full border border-black/15" style={{ width: `${(v / max) * 100}%`, minWidth: v ? 3 : 0, background: color }} />
       <span className="text-[10.5px] tabular-nums text-gray-600">{v || ""}</span>
     </div>
   );
   return (
-    <div className="divide-y divide-[#eef1f5]">
+    <div className="divide-y divide-[#d9d9d9] border border-[#d9d9d9]">
       {rows.map((r) => (
         <button key={r.projectCode} onClick={() => onPick?.(r)}
-          className="w-full grid grid-cols-[120px_1fr] gap-3 py-1.5 text-left hover:bg-[#f7f9fc] px-1">
+          className="w-full grid grid-cols-[120px_1fr] gap-3 py-1.5 text-left hover:bg-[#ddebf7] px-1.5 odd:bg-white even:bg-[#f2f2f2]">
           <div className="min-w-0">
             <p className="text-[12px] font-semibold text-gray-800 truncate">{r.projectCode}</p>
             <p className="text-[10.5px] text-gray-500 truncate" title={r.projectName}>{r.projectName}</p>
@@ -194,7 +204,7 @@ function TrendColumns({ days }) {
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[180px]" role="img" aria-label="My approval actions per day, last 30 days">
       {[0, 1, 2, 3, 4].map((i) => (
         <g key={i}>
-          <line x1={padL} x2={W} y1={y(i * step)} y2={y(i * step)} stroke="#e6ebf2" strokeDasharray={i ? "3 3" : ""} />
+          <line x1={padL} x2={W} y1={y(i * step)} y2={y(i * step)} stroke={i ? "#d9d9d9" : "#7f7f7f"} />
           <text x={padL - 4} y={y(i * step) + 3} textAnchor="end" style={{ fontSize: 9 }} className="fill-gray-500">{i * step}</text>
         </g>
       ))}
@@ -299,9 +309,9 @@ export default function DashboardOverview({ onOpenTasks, onOpenPerformance, scor
   const taskParts = [
     { label: "To Do", value: tasks?.byStatus?.["To Do"] || 0, color: C.grey },
     { label: "In Progress", value: tasks?.byStatus?.["In Progress"] || 0, color: C.blue },
-    { label: "On Hold", value: tasks?.byStatus?.["On Hold"] || 0, color: C.amber },
+    { label: "On Hold", value: tasks?.byStatus?.["On Hold"] || 0, color: "#ffc000" },
   ];
-  const agingColors = [C.green, C.blue, C.amber, C.red];
+  const agingColors = [C.green, C.blue, "#ffc000", C.red];
   const projRows = (data?.projects || []).filter((p) => p.pending || p.doneMonth || p.waiting || p.done);
 
   return (
@@ -347,9 +357,9 @@ export default function DashboardOverview({ onOpenTasks, onOpenPerformance, scor
           <TrendColumns days={data?.trend || []} />
         </Panel>
         <Panel title="My tasks — all projects"
-          right={<button onClick={onOpenTasks} className="text-[11px] font-medium text-[#1564b3] hover:underline">Open →</button>}>
+          right={<button onClick={onOpenTasks} className="text-[11px] font-semibold text-white underline">Open →</button>}>
           <Donut parts={taskParts} center={tasks?.open ?? 0} sub="open" />
-          <div className="mt-2 grid grid-cols-3 border-t border-[#eef1f5] pt-2 text-center">
+          <div className="mt-2 grid grid-cols-3 border border-[#d9d9d9] bg-[#f2f2f2] py-1 text-center divide-x divide-[#d9d9d9]">
             {[["Effort", sc.effortScore], ["Result", sc.resultScore], ["Productive", sc.productiveRatio, "%"]].map(([l, v, u]) => (
               <div key={l}>
                 <p className="text-[10px] uppercase tracking-wide text-gray-500">{l}</p>
@@ -369,42 +379,42 @@ export default function DashboardOverview({ onOpenTasks, onOpenPerformance, scor
           right={
             <div className="flex items-center gap-2">
               <select value={projFilter} onChange={(e) => setProjFilter(e.target.value)} aria-label="Project"
-                className="h-7 border border-[#c4d1df] rounded bg-white text-[12px] px-1.5">
+                className="h-6 border border-[#7f7f7f] bg-white text-[12px] px-1 text-[#1f1f1f]">
                 <option value="">All projects</option>
                 {(data?.projects || []).map((p) => <option key={p.projectCode} value={p.projectCode}>{p.projectCode}</option>)}
               </select>
-              <button onClick={load} aria-label="Refresh" className="p-1 rounded border border-[#c4d1df] bg-white hover:bg-gray-50">
+              <button onClick={load} aria-label="Refresh" className="p-1 border border-[#7f7f7f] bg-gradient-to-b from-white to-[#e1e1e1] text-[#1f1f1f]">
                 <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
               </button>
             </div>
           }>
-          <div id="approval-inbox" className="flex border-b border-[#d5dde8] text-[12px]">
+          <div id="approval-inbox" className="flex gap-0.5 px-1.5 pt-1.5 border-b border-[#8ea3bf] bg-[#dfe6ef] text-[12px]">
             {[["pending", `Pending on me (${t?.pending ?? 0})`], ["waiting", `My documents waiting (${t?.waiting ?? 0})`]].map(([k, l]) => (
               <button key={k} onClick={() => setInbox(k)}
-                className={`px-4 py-2 font-semibold border-b-2 -mb-px ${inbox === k ? "border-[#0c3472] text-[#0c3472] bg-[#f7f9fc]" : "border-transparent text-gray-600 hover:text-gray-900"}`}>{l}</button>
+                className={`px-3 py-1 font-semibold border border-b-0 -mb-px ${inbox === k ? "bg-white border-[#8ea3bf] text-[#1f3864]" : "bg-gradient-to-b from-[#f4f4f4] to-[#d9d9d9] border-[#b4b4b4] text-[#404040] hover:from-white"}`}>{l}</button>
             ))}
           </div>
           <div className="overflow-x-auto max-h-[340px] overflow-y-auto">
-            <table className="w-full text-[12.5px]">
-              <thead className="sticky top-0 bg-[#0c3472] text-white">
+            <table className="w-full text-[12.5px] border-collapse">
+              <thead className={`sticky top-0 ${LEGACY.thead}`}>
                 <tr>{["Document No", "Type", "Project", "Level", "Created", "Age", ""].map((h, i) => (
-                  <th key={i} className="px-2.5 py-1.5 text-left font-semibold whitespace-nowrap">{h}</th>
+                  <th key={i} className={`${LEGACY.th} text-left whitespace-nowrap`}>{h}</th>
                 ))}</tr>
               </thead>
               <tbody>
                 {!items.length ? (
                   <tr><td colSpan={7}><Empty text={inbox === "pending" ? "Nothing is waiting for your approval. 🎉" : "None of your documents is waiting on anyone."} /></td></tr>
                 ) : items.map((it, i) => (
-                  <tr key={`${it.key}-${it.id}`} className={`${i % 2 ? "bg-[#f7f9fc]" : "bg-white"} hover:bg-[#e8f0fb] border-b border-[#eef1f5]`}>
-                    <td className="px-2.5 py-1.5 font-semibold text-[#1564b3] whitespace-nowrap">{it.docNo}</td>
-                    <td className="px-2.5 py-1.5 whitespace-nowrap">{it.label}</td>
-                    <td className="px-2.5 py-1.5 whitespace-nowrap" title={it.projectName}>{it.projectCode}</td>
-                    <td className="px-2.5 py-1.5">{it.level != null ? `L${it.level}` : "—"}</td>
-                    <td className="px-2.5 py-1.5 whitespace-nowrap text-gray-600">{fmtTs(it.createdTs)}</td>
-                    <td className={`px-2.5 py-1.5 whitespace-nowrap ${ageTone(it.ageDays)}`}>{ageText(it.ageDays)}</td>
-                    <td className="px-2.5 py-1.5 text-right">
+                  <tr key={`${it.key}-${it.id}`} className={`${LEGACY.zebra(i)} hover:bg-[#ddebf7]`}>
+                    <td className="px-2 py-1 border border-[#d4d4d4] font-semibold text-[#0563c1] underline whitespace-nowrap">{it.docNo}</td>
+                    <td className="px-2 py-1 border border-[#d4d4d4] whitespace-nowrap">{it.label}</td>
+                    <td className="px-2 py-1 border border-[#d4d4d4] whitespace-nowrap" title={it.projectName}>{it.projectCode}</td>
+                    <td className="px-2 py-1 border border-[#d4d4d4]">{it.level != null ? `L${it.level}` : "—"}</td>
+                    <td className="px-2 py-1 border border-[#d4d4d4] whitespace-nowrap text-gray-600">{fmtTs(it.createdTs)}</td>
+                    <td className={`px-2 py-1 border border-[#d4d4d4] whitespace-nowrap ${ageTone(it.ageDays)}`}>{ageText(it.ageDays)}</td>
+                    <td className="px-2 py-1 border border-[#d4d4d4] text-right">
                       <button onClick={() => openItem(it)} disabled={!!opening}
-                        className="inline-flex items-center gap-1 rounded border border-[#c4d1df] bg-white px-2 py-0.5 text-[11.5px] text-[#0c3472] hover:bg-[#e8f0fb] disabled:opacity-50">
+                        className="inline-flex items-center gap-1 border border-[#8c8c8c] bg-gradient-to-b from-white to-[#e1e1e1] px-2 py-0.5 text-[11.5px] text-[#1f1f1f] hover:from-[#e5f1fb] hover:to-[#cce4f7] hover:border-[#0078d7] disabled:opacity-50">
                         {opening === `${it.key}-${it.id}` ? <Loader2 size={11} className="animate-spin" /> : <ExternalLink size={11} />} Open
                       </button>
                     </td>
@@ -413,19 +423,19 @@ export default function DashboardOverview({ onOpenTasks, onOpenPerformance, scor
               </tbody>
             </table>
           </div>
-          <p className="px-3 py-1.5 text-[10.5px] text-gray-500 border-t border-[#eef1f5]">
+          <p className="px-2.5 py-1 text-[10.5px] text-[#595959] border-t border-[#8ea3bf] bg-[#f2f2f2]">
             Open switches to that document&apos;s project. Oldest first{items.length >= 150 ? " · showing the first 150" : ""}.
           </p>
         </Panel>
 
         <Panel title="My recent approval actions" bodyClass="p-0">
           {!data?.recent?.length ? <Empty text="You have not approved anything yet." /> : (
-            <ul className="divide-y divide-[#eef1f5] max-h-[400px] overflow-y-auto">
+            <ul className="divide-y divide-[#d9d9d9] max-h-[400px] overflow-y-auto">
               {data.recent.map((r, i) => {
                 const Icon = r.action === "approved" ? CheckCircle2 : r.action === "rejected" ? XCircle : Undo2;
                 const color = r.action === "approved" ? C.green : r.action === "rejected" ? C.red : C.amber;
                 return (
-                  <li key={i} className="px-3 py-2 flex gap-2">
+                  <li key={i} className={`px-2.5 py-1.5 flex gap-2 ${LEGACY.zebra(i)}`}>
                     <Icon size={15} className="mt-0.5 shrink-0" style={{ color }} />
                     <div className="min-w-0 text-[12px]">
                       <p className="text-gray-800"><span className="font-semibold capitalize" style={{ color }}>{r.action === "reback" ? "Sent back" : r.action}</span> {r.label} #{r.recordId}{r.level != null ? ` · L${r.level}` : ""}</p>
@@ -460,33 +470,33 @@ function SummaryTable({ rows, first, empty }) {
   if (!rows.length) return <Empty text={empty} />;
   const tot = rows.reduce((s, r) => ({ pending: s.pending + r.pending, doneMonth: s.doneMonth + r.doneMonth, done: s.done + r.done, waiting: s.waiting + r.waiting }),
     { pending: 0, doneMonth: 0, done: 0, waiting: 0 });
-  const cell = "px-2.5 py-1.5 text-right tabular-nums";
+  const cell = "px-2 py-1 border border-[#d4d4d4] text-right tabular-nums";
   return (
     <div className="overflow-x-auto max-h-[300px] overflow-y-auto">
-      <table className="w-full text-[12.5px]">
-        <thead className="sticky top-0 bg-[#e9eef5] text-[#0c3472]">
+      <table className="w-full text-[12.5px] border-collapse">
+        <thead className={`sticky top-0 ${LEGACY.thead}`}>
           <tr>
-            <th className="px-2.5 py-1.5 text-left font-semibold">{first[0]}</th>
-            <th className="px-2.5 py-1.5 text-right font-semibold">Pending on me</th>
-            <th className="px-2.5 py-1.5 text-right font-semibold">Done (month)</th>
-            <th className="px-2.5 py-1.5 text-right font-semibold">Done (all)</th>
-            <th className="px-2.5 py-1.5 text-right font-semibold">My docs waiting</th>
+            <th className={`${LEGACY.th} text-left`}>{first[0]}</th>
+            <th className={`${LEGACY.th} text-right`}>Pending on me</th>
+            <th className={`${LEGACY.th} text-right`}>Done (month)</th>
+            <th className={`${LEGACY.th} text-right`}>Done (all)</th>
+            <th className={`${LEGACY.th} text-right`}>My docs waiting</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i} className={`${i % 2 ? "bg-[#f7f9fc]" : "bg-white"} border-b border-[#eef1f5]`}>
-              <td className="px-2.5 py-1.5 truncate max-w-[260px]">{first[1](r)}</td>
-              <td className={`${cell} ${r.pending ? "text-red-700 font-semibold" : "text-gray-400"}`}>{r.pending}</td>
-              <td className={`${cell} ${r.doneMonth ? "text-emerald-700" : "text-gray-400"}`}>{r.doneMonth}</td>
+            <tr key={i} className={`${LEGACY.zebra(i)} hover:bg-[#ddebf7]`}>
+              <td className="px-2 py-1 border border-[#d4d4d4] truncate max-w-[260px]">{first[1](r)}</td>
+              <td className={`${cell} ${r.pending ? "text-[#c00000] font-semibold" : "text-[#a6a6a6]"}`}>{r.pending}</td>
+              <td className={`${cell} ${r.doneMonth ? "text-[#548235] font-semibold" : "text-[#a6a6a6]"}`}>{r.doneMonth}</td>
               <td className={`${cell} text-gray-700`}>{r.done}</td>
-              <td className={`${cell} ${r.waiting ? "text-amber-700" : "text-gray-400"}`}>{r.waiting}</td>
+              <td className={`${cell} ${r.waiting ? "text-[#c55a11] font-semibold" : "text-[#a6a6a6]"}`}>{r.waiting}</td>
             </tr>
           ))}
         </tbody>
-        <tfoot className="sticky bottom-0 bg-[#e9eef5] font-bold text-gray-900">
+        <tfoot className="sticky bottom-0 bg-[#fff2cc] font-bold text-[#1f1f1f]">
           <tr>
-            <td className="px-2.5 py-1.5">Total</td>
+            <td className="px-2 py-1 border border-[#d4d4d4]">Total</td>
             <td className={cell}>{tot.pending}</td>
             <td className={cell}>{tot.doneMonth}</td>
             <td className={cell}>{tot.done}</td>

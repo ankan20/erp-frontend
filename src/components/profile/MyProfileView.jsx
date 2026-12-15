@@ -63,13 +63,13 @@ function Info({ icon: Icon, label, value }) {
   );
 }
 
-const NAVY = "#0c3472";
+const NAVY = "#1f3864";
 
 function Card({ title, right, children, bodyClass = "p-4" }) {
   return (
-    <div className="bg-white rounded-md border border-[#d5dde8] shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-      <div className="px-4 py-2 border-b border-[#d5dde8] bg-[#f3f6fa] flex items-center justify-between gap-2 rounded-t-md">
-        <h3 className="text-[13px] font-semibold text-[#0c3472] uppercase tracking-wide">{title}</h3>
+    <div className="bg-white border border-[#8ea3bf] shadow-[1px_1px_0_#c9d2de]">
+      <div className="px-2.5 py-1 min-h-[30px] border-b border-[#1f3864] bg-gradient-to-b from-[#5a7fb8] to-[#2f5597] text-white flex items-center justify-between gap-2">
+        <h3 className="text-[12px] font-bold tracking-wide [text-shadow:0_1px_0_rgba(0,0,0,0.35)]">{title}</h3>
         {right}
       </div>
       <div className={bodyClass}>{children}</div>
@@ -229,7 +229,7 @@ function MyPerformance() {
                 <p className="text-[11px] text-amber-800 mt-1">Now {weakest[1].score} — {weakest[1].detail}</p>
               </div>
             )}
-            <div className="bg-white border border-[#d5dde8] rounded-md p-4 text-sm text-gray-700 space-y-1.5">
+            <div className="bg-white border border-[#8ea3bf] p-4 text-sm text-gray-700 space-y-1.5">
               <p className="font-semibold text-gray-800">What counts</p>
               <p>Your own <b>Self Tasks</b> and the <b>Follow-up</b> steps handed to you, your latest <b>HR review</b>, and any open <b>discipline case</b>.</p>
               <p className="text-[11px] text-gray-500">Work that is not due yet is never counted as late. Only you, HR and super admin can see this score.</p>
@@ -306,24 +306,24 @@ function ProfileBody({ me, score, tab, changeTab, onPhoto }) {
   return (
     <div className="space-y-4">
       {/* header */}
-      <div className="bg-white rounded-md border border-[#d5dde8] border-t-4 border-t-[#0c3472] p-4 flex flex-wrap items-center gap-4">
+      <div className="bg-gradient-to-b from-white to-[#eef3fa] border border-[#8ea3bf] shadow-[1px_1px_0_#c9d2de] px-4 py-3 flex flex-wrap items-center gap-4">
         <div className="relative">
-          <div className="w-20 h-20 rounded-full bg-[#d6e6f2] border border-[#8f8f8f] overflow-hidden flex items-center justify-center">
+          <div className="w-20 h-20 bg-[#d6e6f2] border-2 border-white outline outline-1 outline-[#8ea3bf] overflow-hidden flex items-center justify-center">
             <AuthImage src={userFileUrl(me.userId, "profile", me.profilePicture)} alt={me.name}
               className="h-full w-full object-cover" fallback={<User size={34} className="text-gray-600" />} />
           </div>
           <button onClick={onPhoto} title="Change photo" aria-label="Change profile photo"
-            className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-[#0c3472] text-white flex items-center justify-center border-2 border-white hover:bg-[#1564b3]">
+            className="absolute -bottom-1.5 -right-1.5 w-7 h-7 bg-gradient-to-b from-[#5a7fb8] to-[#2f5597] text-white flex items-center justify-center border border-[#1f3864] hover:brightness-110">
             <Camera size={14} />
           </button>
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-bold text-gray-900">{me.name}</h2>
+          <h2 className="text-lg font-bold text-[#1f3864]">{me.name}</h2>
           <p className="text-sm text-gray-600">{[e?.designation, e?.department].filter(Boolean).join(" · ") || ROLE_LABEL[me.role] || me.role}</p>
           <p className="text-xs text-gray-500 mt-0.5">{me.empCode ? `Emp code ${me.empCode} · ` : ""}{me.loginUsername}</p>
         </div>
         {score && (
-          <button onClick={() => changeTab("performance")} className="text-right rounded-md border border-[#d5dde8] bg-[#f7f9fc] px-4 py-2 hover:border-[#1564b3] transition">
+          <button onClick={() => changeTab("performance")} className="text-right border border-[#8ea3bf] bg-white px-4 py-2 hover:bg-[#ddebf7]">
             <p className="text-[11px] text-gray-500 uppercase tracking-wide">This month</p>
             <p className="text-2xl font-bold text-gray-900 tabular-nums">{score.score == null ? "—" : Number(score.score).toFixed(0)}<span className="text-sm text-gray-400">/100</span></p>
             <GradePill grade={score.grade} />
@@ -332,10 +332,10 @@ function ProfileBody({ me, score, tab, changeTab, onPhoto }) {
       </div>
 
       {/* tabs */}
-      <div className="flex border-b border-[#c4d1df] overflow-x-auto bg-white rounded-t-md">
+      <div className="flex gap-0.5 px-1 pt-1 border-b border-[#8ea3bf] overflow-x-auto bg-[#dfe6ef]">
         {TABS.map((t) => (
           <button key={t.id} onClick={() => changeTab(t.id)}
-            className={`px-5 py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap transition-colors ${tab === t.id ? "border-[#0c3472] text-[#0c3472] bg-[#f3f6fa]" : "border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-50"}`}>
+            className={`px-4 py-1.5 text-[13px] font-semibold border border-b-0 -mb-px whitespace-nowrap ${tab === t.id ? "bg-white border-[#8ea3bf] text-[#1f3864]" : "bg-gradient-to-b from-[#f4f4f4] to-[#d9d9d9] border-[#b4b4b4] text-[#404040] hover:from-white"}`}>
             {t.label}
           </button>
         ))}
@@ -389,9 +389,9 @@ function HomeShell({ name, children }) {
 
   const today = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
   return (
-    <div className="min-h-screen bg-[#eef1f5]">
+    <div className="min-h-screen bg-[#e4e9f0]">
       <TaskClockGuard />
-      <header style={{ background: NAVY }} className="text-white shadow">
+      <header style={{ background: `linear-gradient(#2f5597, ${NAVY})` }} className="text-white border-b-2 border-[#bf9000] shadow">
         <div className="max-w-[1400px] mx-auto flex items-center justify-between gap-3 px-4 py-2.5">
           <div>
             <h1 className="text-base font-semibold">Welcome{name ? `, ${name}` : ""}</h1>
