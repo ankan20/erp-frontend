@@ -1,40 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense } from "react";
 import { useRouter } from "next/navigation";
-import { EdoxMark } from "@/components/common/EdoxLoader";
+import HeaderWrapper from "@/components/layout/HeaderWrapper";
 import PageHeader from "@/components/layout/PageHeader";
 import { getPageActions } from "@/components/common/PageActionButtons";
-import HeaderWrapper from "@/components/layout/HeaderWrapper";
+import MyProfileView from "@/components/profile/MyProfileView";
 
+/** Navbar "Dashboard" icon — the logged-in user's own dashboard (same page as My Profile / Home). */
 export default function Page() {
   const router = useRouter();
-
-  const [loading, setLoading] = useState(false);
-
-
-  const actions = getPageActions({
-
-    router,
-
-  });
-
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center h-[300px]">
-        <EdoxMark size={32} />
-      </div>
-    );
-  }
-
+  const actions = getPageActions({ router });
   return (
-    <>
-      <HeaderWrapper
-            header={<PageHeader actions={actions} />}
-          >
-            <p className="text-center mt-[20%] text-blue-400">Dashboard is not Ready</p>
-      </HeaderWrapper>
-    </>
-
+    <HeaderWrapper header={<PageHeader actions={actions} />}>
+      <div className="p-4">
+        <Suspense fallback={<div className="py-16 text-center text-sm text-gray-500">Loading…</div>}>
+          <MyProfileView />
+        </Suspense>
+      </div>
+    </HeaderWrapper>
   );
 }

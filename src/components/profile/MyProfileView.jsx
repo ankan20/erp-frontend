@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   User, Camera, Briefcase, Phone, Mail, MapPin, Calendar, Users, FolderKanban, HeartPulse, Loader2, Lightbulb,
   FolderOpen, LogOut,
@@ -297,14 +297,15 @@ function MyPerformance() {
 
 /**
  * The logged-in user's own page — shows only the user's own data.
- *   /my-profile  inside a project (with the app navbar)
+ *   /my-profile  inside a project (with the app navbar); /dashboard (navbar Dashboard icon) shows the same
  *   /            Home after login, before a project is chosen (home=true): adds its own top bar
  *                with "Project List" (the usual project picker) and Logout.
  */
 export default function MyProfileView({ home = false }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const base = home ? "/" : "/my-profile";
+  const pathname = usePathname();
+  const base = home ? "/" : pathname || "/my-profile";   // /my-profile or /dashboard
   const initialTab = TABS.some((t) => t.id === searchParams?.get("tab")) ? searchParams.get("tab") : "overview";
   const [tab, setTab] = useState(initialTab);
   const [me, setMe] = useState(null);
