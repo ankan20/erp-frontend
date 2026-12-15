@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   User, Camera, Briefcase, Phone, Mail, MapPin, Calendar, Users, FolderKanban, HeartPulse, Loader2, Lightbulb,
-  FolderOpen, LogOut,
+  FolderOpen, LogOut, ArrowLeft,
 } from "lucide-react";
 import { toast } from "sonner";
 import AuthImage from "@/components/common/AuthImage";
@@ -18,7 +18,7 @@ import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { userFileUrl } from "@/lib/userFiles";
 import { getCookie, clearAuthCookies } from "@/lib/cookies";
-import { clearLocalStorage } from "@/lib/localStorage";
+import { clearLocalStorage, getLocalStorage } from "@/lib/localStorage";
 import { sidebarConfig } from "@/config/sidebar.config";
 import { getFirstAllowedPage } from "@/helper/getFirstAllowedPage";
 import { isPathAllowed } from "@/lib/projectSelect";
@@ -297,15 +297,15 @@ function MyPerformance() {
 
 /**
  * The logged-in user's own page — shows only the user's own data.
- *   /my-profile  inside a project (with the app navbar); /dashboard (navbar Dashboard icon) shows the same
- *   /            Home after login, before a project is chosen (home=true): adds its own top bar
- *                with "Project List" (the usual project picker) and Logout.
+ *   /my-profile  inside a project (with the app navbar and sidebar)
+ *   /dashboard   navbar Dashboard icon (home=true): full page, no sidebar — its own top bar with
+ *                Back to project, Project List (the usual project picker) and Logout.
  */
 export default function MyProfileView({ home = false }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  const base = home ? "/" : pathname || "/my-profile";   // /my-profile or /dashboard
+  const base = pathname || (home ? "/dashboard" : "/my-profile");
   const initialTab = TABS.some((t) => t.id === searchParams?.get("tab")) ? searchParams.get("tab") : "overview";
   const [tab, setTab] = useState(initialTab);
   const [me, setMe] = useState(null);
@@ -405,9 +405,14 @@ function ProfileBody({ me, score, tab, changeTab, onPhoto }) {
   );
 }
 
-/** Home only: a plain top bar (no project chosen yet, so no app navbar) with Project List + Logout. */
+/** /dashboard: a plain top bar (no app navbar / sidebar) with Back to project, Project List + Logout. */
 function HomeShell({ name, children }) {
   const router = useRouter();
+  const [project] = useState(() => { try { return getLocalStorage("projectInfo") || null; } catch { return null; } });
+  const backToProject = () => {
+    if (window.history.length > 1) { router.back(); return; }
+    router.push(getFirstAllowedPage(sidebarConfig, getLocalStorage("permissions") || {}) || "/task-management/todo");
+  };
   const [projects, setProjects] = useState([]);
   const [projLoading, setProjLoading] = useState(true);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -447,6 +452,12 @@ function HomeShell({ name, children }) {
             <p className="text-[11px] text-blue-200">{today}</p>
           </div>
           <div className="flex items-center gap-2">
+            {project?.projectCode && (
+              <button onClick={backToProject}
+                className="inline-flex items-center gap-1.5 rounded border border-white/40 px-3 py-1.5 text-sm text-white hover:bg-white/10">
+                <ArrowLeft size={14} /> Back to {project.projectCode}
+              </button>
+            )}
             <button onClick={() => setPickerOpen(true)}
               className="inline-flex items-center gap-1.5 rounded border border-white bg-white px-3 py-1.5 text-sm font-medium text-[#0c3472] hover:bg-blue-50">
               <FolderOpen size={14} /> Project List
