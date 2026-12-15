@@ -462,6 +462,7 @@ export default function UserForm({ mode = "create", data }) {
           <option value={ROLE.USER}>General User</option>
           <option value={ROLE.SUPER_ADMIN}>Super Admin</option>
           <option value={ROLE.ADMIN}>Admin</option>
+          <option value={ROLE.GUEST}>Guest</option>
         </select>
       </div>
       {/* <p className={errorText}>{errors.username?.message}</p> */}

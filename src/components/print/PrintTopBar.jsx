@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { isGuest } from "@/lib/guestMask";
 import { FileDown, FileSpreadsheet, FileText, Printer, Loader2 } from "lucide-react";
 
 /**
@@ -14,6 +15,9 @@ import { FileDown, FileSpreadsheet, FileText, Printer, Loader2 } from "lucide-re
  */
 export default function PrintTopBar({ onDownloadPDF, onDownloadExcel, onDownloadDocx, title }) {
   const [loading, setLoading] = useState(null); // "pdf" | "excel" | "docx" | null
+  // Guests: Excel / DOCX are built from raw data, so the masking can't reach them
+  const [guest, setGuest] = useState(false);
+  useEffect(() => { setGuest(isGuest()); }, []);
 
   const run = async (key, fn) => {
     if (!fn) return;
@@ -40,8 +44,8 @@ export default function PrintTopBar({ onDownloadPDF, onDownloadExcel, onDownload
         <span className="text-[13px] font-semibold text-gray-700 truncate">{title}</span>
         <div className="flex flex-wrap gap-2">
           {btn("pdf",   "Save as PDF",   FileDown,        onDownloadPDF,   "bg-red-500 hover:bg-red-600")}
-          {btn("excel", "Download Excel",FileSpreadsheet, onDownloadExcel, "bg-green-600 hover:bg-green-700")}
-          {btn("docx",  "Download DOCX", FileText,        onDownloadDocx,  "bg-blue-600 hover:bg-blue-700")}
+          {btn("excel", "Download Excel",FileSpreadsheet, guest ? null : onDownloadExcel, "bg-green-600 hover:bg-green-700")}
+          {btn("docx",  "Download DOCX", FileText,        guest ? null : onDownloadDocx,  "bg-blue-600 hover:bg-blue-700")}
           <button
             onClick={() => window.print()}
             disabled={!!loading}

@@ -404,3 +404,10 @@ table.erp-skin > tfoot > tr > td { background-color: #d6e4f5 !important; }
   text-transform: uppercase;
   letter-spacing: 0.025em;
 }
+
+/* GUEST users: hide the company logo, letterhead image and signatures */
+html[data-guest="true"] img[src*="erp_company_img"],
+html[data-guest="true"] img[src*="company_logo"],
+html[data-guest="true"] img[src*="signature_order"] {
+  visibility: hidden !important;
+}
