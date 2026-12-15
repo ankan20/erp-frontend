@@ -2,6 +2,7 @@ import { APP_FONT, APP_FONT_MONO, HEADING_FONT } from "@/config/fonts.config";
 import { Toaster } from "@/components/ui/sonner";
 import CommRoot from "@/components/communication/CommRoot";
 import DateYearAutofill from "@/components/common/DateYearAutofill";
+import GuestMask from "@/components/common/GuestMask";
 import "./globals.css";
 import "./erp-theme.css";
 
@@ -20,6 +21,7 @@ export default function RootLayout({ children }) {
       <CommRoot>{children}</CommRoot>
       <Toaster richColors position="top-center" />
       <DateYearAutofill />
+      <GuestMask />
       </body>
     </html>
   );
