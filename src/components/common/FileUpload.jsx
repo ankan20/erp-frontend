@@ -33,10 +33,28 @@ const EXT_MIME = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   jpg:  "image/jpeg",
   jpeg: "image/jpeg",
+  jfif: "image/jpeg", // JPEG saved by Windows / browsers under another name
+  jpe:  "image/jpeg",
   png:  "image/png",
   webp: "image/webp",
   gif:  "image/gif",
+  bmp:  "image/bmp",
+  avif: "image/avif",
 };
+
+// Some files arrive with no type or a generic one ("application/octet-stream"),
+// e.g. .jfif, or .jpg / .jpeg saved by some apps or on Windows. Then the type
+// is taken from the extension, and JPEG aliases count as JPEG — so they pass
+// the allowed-types check and get a thumbnail / preview like any image.
+const JPEG_ALIASES = new Set(["image/pjpeg", "image/jpg", "image/jfif", "image/pipeg"]);
+export function fileTypeOf(file) {
+  if (!file) return "";
+  const t = (file.type || "").toLowerCase();
+  if (JPEG_ALIASES.has(t)) return "image/jpeg";
+  if (t && t !== "application/octet-stream") return t;
+  const ext = (file.name || "").split(".").pop()?.toLowerCase();
+  return EXT_MIME[ext] ?? t;
+}
 
 function mimeFromUrl(url) {
   if (!url) return "";
@@ -98,10 +116,10 @@ function formatHintFromAccept(accept) {
 
 // ─── exports ─────────────────────────────────────────────────────────────────
 
-export const ACCEPT_ALL   = ".pdf,.xls,.xlsx,.jpg,.jpeg,.png,.webp,.gif";
-export const ACCEPT_DOC   = ".pdf,.xls,.xlsx,.jpg,.jpeg,.png";
+export const ACCEPT_ALL   = ".pdf,.xls,.xlsx,.jpg,.jpeg,.jfif,.jpe,.png,.webp,.gif,.bmp,.avif";
+export const ACCEPT_DOC   = ".pdf,.xls,.xlsx,.jpg,.jpeg,.jfif,.jpe,.png";
 export const ACCEPT_PDF   = ".pdf";
-export const ACCEPT_IMAGE = ".jpg,.jpeg,.png,.webp,.gif";
+export const ACCEPT_IMAGE = ".jpg,.jpeg,.jfif,.jpe,.png,.webp,.gif,.bmp,.avif";
 
 export const TYPES_ALL = [
   "application/pdf",
@@ -111,6 +129,8 @@ export const TYPES_ALL = [
   "image/png",
   "image/webp",
   "image/gif",
+  "image/bmp",
+  "image/avif",
 ];
 
 export const TYPES_DOC = [
@@ -175,7 +195,8 @@ export default function FileUpload({
   const processFile = (file) => {
     if (!file) return;
 
-    if (allowedTypes.length > 0 && !allowedTypes.includes(file.type)) {
+    const type = fileTypeOf(file);
+    if (allowedTypes.length > 0 && !allowedTypes.includes(type)) {
       toast.error(`File type not allowed. Accepted: ${formatHintFromAccept(accept)}`);
       return;
     }
@@ -190,7 +211,7 @@ export default function FileUpload({
 
     const oldPreview = previewUrl;
     let   newPreview = "";
-    if (showImagePreview && isPreviewable(file.type)) {
+    if (showImagePreview && isPreviewable(type)) {
       newPreview = URL.createObjectURL(file);
     }
     if (oldPreview) URL.revokeObjectURL(oldPreview);
@@ -240,7 +261,8 @@ export default function FileUpload({
   const existingIsImage = existingMime.startsWith("image/");
   const existingName    = nameFromUrl(existingUrl);
 
-  const newMeta      = selectedFile ? resolveFileMeta(selectedFile.type) : null;
+  const selectedType = fileTypeOf(selectedFile);
+  const newMeta      = selectedFile ? resolveFileMeta(selectedType) : null;
   const existingMeta = resolveFileMeta(existingMime);
 
   const formatHint = formatHintFromAccept(accept);
@@ -328,8 +350,8 @@ export default function FileUpload({
             maxSize={maxSize}
             status="ready"
             onRemove={!disabled ? handleRemoveNew : null}
-            thumbnailUrl={showImagePreview && selectedFile.type.startsWith("image/") && previewUrl ? previewUrl : null}
-            onPreview={showImagePreview && previewUrl ? () => openModal(previewUrl, selectedFile.name, selectedFile.type) : null}
+            thumbnailUrl={showImagePreview && selectedType.startsWith("image/") && previewUrl ? previewUrl : null}
+            onPreview={showImagePreview && previewUrl ? () => openModal(previewUrl, selectedFile.name, selectedType) : null}
           />
         )}
 
@@ -377,8 +399,11 @@ export default function FileUpload({
 
 // ─── FileCard ─────────────────────────────────────────────────────────────────
 
-function FileCard({ meta, name, size, maxSize, status, downloadUrl, onRemove, thumbnailUrl, onPreview }) {
+function FileCard({ meta, name, size, maxSize, status, downloadUrl, onRemove, thumbnailUrl: thumbProp, onPreview }) {
   const isSaved = status === "saved";
+  // an image the browser cannot draw (damaged file, HEIC…) shows the file icon
+  const [badThumb, setBadThumb] = useState(null);
+  const thumbnailUrl = thumbProp && badThumb !== thumbProp ? thumbProp : null;
 
   return (
     <div className={[
@@ -394,7 +419,7 @@ function FileCard({ meta, name, size, maxSize, status, downloadUrl, onRemove, th
           title="Preview image"
           className="shrink-0 relative group w-9 h-[44px] rounded-lg border border-gray-200 overflow-hidden bg-gray-50 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
         >
-          <img src={thumbnailUrl} alt="preview" className="w-full h-full object-cover transition-opacity group-hover:opacity-60" />
+          <img src={thumbnailUrl} alt="preview" onError={() => setBadThumb(thumbnailUrl)} className="w-full h-full object-cover transition-opacity group-hover:opacity-60" />
           <span className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
             <Eye className="w-3.5 h-3.5 text-white drop-shadow" />
           </span>

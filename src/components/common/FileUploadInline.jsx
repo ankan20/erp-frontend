@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Eye, X, FileText, FileSpreadsheet, ImageIcon, Paperclip } from "lucide-react";
-import { FilePreviewModal, isPreviewable } from "./FileUpload";
+import { FilePreviewModal, isPreviewable, fileTypeOf } from "./FileUpload";
 import { toast } from "sonner";
 import { FromDriveButton, SaveToDriveButton } from "@/components/edox-drive/DriveButtons";
 
@@ -21,9 +21,13 @@ const EXT_MIME = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   jpg:  "image/jpeg",
   jpeg: "image/jpeg",
+  jfif: "image/jpeg",
+  jpe:  "image/jpeg",
   png:  "image/png",
   webp: "image/webp",
   gif:  "image/gif",
+  bmp:  "image/bmp",
+  avif: "image/avif",
 };
 
 function mimeFromUrl(url) {
@@ -50,16 +54,18 @@ function resolveIcon(mimeType) {
 
 // ─── exports (presets — same as FileUpload so pages can share them) ───────────
 
-export const ACCEPT_ALL   = ".pdf,.xls,.xlsx,.jpg,.jpeg,.png,.webp,.gif";
-export const ACCEPT_DOC   = ".pdf,.xls,.xlsx,.jpg,.jpeg,.png";
+export const ACCEPT_ALL   = ".pdf,.xls,.xlsx,.jpg,.jpeg,.jfif,.jpe,.png,.webp,.gif,.bmp,.avif";
+export const ACCEPT_DOC   = ".pdf,.xls,.xlsx,.jpg,.jpeg,.jfif,.jpe,.png";
 export const ACCEPT_PDF   = ".pdf";
-export const ACCEPT_IMAGE = ".jpg,.jpeg,.png,.webp,.gif";
+export const ACCEPT_IMAGE = ".jpg,.jpeg,.jfif,.jpe,.png,.webp,.gif,.bmp,.avif";
 
 export const TYPES_ALL = [
   "application/pdf",
   "application/vnd.ms-excel",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   "image/jpeg", "image/png", "image/webp", "image/gif",
+  "image/bmp",
+  "image/avif",
 ];
 export const TYPES_DOC = [
   "application/pdf",
@@ -121,7 +127,7 @@ export default function FileUploadInline({
   const takeFile = (file) => {
     if (!file) return;
 
-    if (allowedTypes.length > 0 && !allowedTypes.includes(file.type)) {
+    if (allowedTypes.length > 0 && !allowedTypes.includes(fileTypeOf(file))) {
       toast.error(`File type not allowed for ${label}.`);
       return;
     }
@@ -153,12 +159,12 @@ export default function FileUploadInline({
   // in-app preview (same pop-up as FileUpload: image / PDF + Download) instead of a new tab
   const [preview, setPreview] = useState(null); // { url, name, mimeType }
   const newUrl = useMemo(
-    () => (selectedFile && isPreviewable(selectedFile.type) ? URL.createObjectURL(selectedFile) : ""),
+    () => (selectedFile && isPreviewable(fileTypeOf(selectedFile)) ? URL.createObjectURL(selectedFile) : ""),
     [selectedFile],
   );
   useEffect(() => () => newUrl && URL.revokeObjectURL(newUrl), [newUrl]);
   const { Icon: NewIcon, cls: newCls } = selectedFile
-    ? resolveIcon(selectedFile.type)
+    ? resolveIcon(fileTypeOf(selectedFile))
     : { Icon: FileText, cls: "text-gray-400" };
 
   return (
@@ -206,7 +212,7 @@ export default function FileUploadInline({
           {newUrl ? (
             <button
               type="button"
-              onClick={() => setPreview({ url: newUrl, name: selectedFile.name, mimeType: selectedFile.type })}
+              onClick={() => setPreview({ url: newUrl, name: selectedFile.name, mimeType: fileTypeOf(selectedFile) })}
               className="text-[11.5px] text-blue-700 truncate flex-1 text-left hover:underline cursor-pointer"
               title={`Preview ${selectedFile.name}`}
             >

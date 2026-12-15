@@ -155,8 +155,7 @@ export default function OrderItemsTab({
                 >
                   <th className="border px-2 py-1 text-sm min-w-[44px]">Sl no</th>
                   <th className="border px-2 py-1 text-sm min-w-[90px]">Item Code</th>
-                  <th className="border px-2 py-1 text-sm min-w-[150px]">Item Name</th>
-                  <th className="border px-2 py-1 text-sm min-w-[140px]">Note</th>
+                  <th className="border px-2 py-1 text-sm min-w-[290px]">Item Name &amp; Note</th>
                   <th className="border px-2 py-1 text-sm min-w-[70px]">Unit</th>
                   <th className="border px-2 py-1 text-sm min-w-[100px]">Qty</th>
                   <th className="border px-2 py-1 text-sm min-w-[120px]">Rate</th>
@@ -206,15 +205,12 @@ export default function OrderItemsTab({
                           disabled={true}
                           title="Item Name"
                           placeholder="Item Name"
-                          minHeight="min-h-[34px]"
+                          minHeight="min-h-0"
                           modalHeight="min-h-[180px]"
+                          className="!h-[24px] !min-h-0 !py-0 !text-[13px]"
                         />
-                      </td>
-
-                      {/* NOTE */}
-
-                      <td className="border p-0 align-top">
-                        <div className="overflow-hidden">
+                        {/* NOTE — under the item name, same cell (like Indent) */}
+                        <div className="border-t border-[#e0e0e0] overflow-hidden"><div className="overflow-hidden">
                           <Controller
                             control={control}
                             name={`items.${index}.note`}
@@ -226,13 +222,17 @@ export default function OrderItemsTab({
                                 error={errors?.items?.[index]?.note}
                                 title="Note"
                                 placeholder="Note"
-                                minHeight="min-h-[34px]"
+                                minHeight="min-h-0"
+                                className="!h-[22px] !min-h-0 !py-0 !text-[12px] text-gray-600"
                                 modalHeight="min-h-[180px]"
                               />
                             )}
                           />
-                        </div>
+                        </div></div>
                       </td>
+
+                      
+
 
                       {/* UNIT */}
 
@@ -398,7 +398,7 @@ export default function OrderItemsTab({
                   "
                 >
                   <td
-                    colSpan={7}
+                    colSpan={6}
                     className="
                       border
                       px-2

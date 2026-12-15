@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import React from "react";
 import { Input } from "@/components/ui/input";
 import { formatAmount, sanitizeDecimalInput } from "@/helper/numberFormatter";
@@ -72,7 +73,9 @@ const AmountInput = React.forwardRef(function AmountInput(
         value={formatAmount(value) || ""}
         disabled
         readOnly
-        className={className}
+        // same inner gap as the editable box (<Input> px-2.5); a className with
+        // its own px-… (table cells) keeps it
+        className={cn("px-2.5", className)}
       />
     );
   }
