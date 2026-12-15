@@ -1197,6 +1197,7 @@ export const API_ENDPOINTS = {
 
   WORKFLOW: {
     MY_APPROVALS:     "/workflow/my-approvals",          // GET /<module_code>
+    MY_DASHBOARD:     "/workflow/my-dashboard",          // GET — my approvals across all my projects
     BULK_ACTION:      "/workflow/bulk-action",           // POST { module, action: approve|reback|reject, ids, remarks }
     BULK_ELIGIBLE:    "/workflow/bulk-action/eligible",  // POST { module, ids } -> { eligibleIds }
     BULK_MODULES:     "/workflow/bulk-action/modules",   // GET

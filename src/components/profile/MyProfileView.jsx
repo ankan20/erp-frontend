@@ -25,11 +25,13 @@ import { isPathAllowed } from "@/lib/projectSelect";
 import ProjectSelectPopup from "@/components/common/ProjectSelectPopup";
 import TaskClockGuard from "@/components/mis/TaskClockGuard";
 import { followupApi } from "@/lib/misFollowups";
-import { TASKS_CHANGED, fmtDate, misTaskApi } from "@/lib/misTasks";
+import { TASKS_CHANGED, fmtDate } from "@/lib/misTasks";
+import DashboardOverview from "@/components/profile/DashboardOverview";
 import { GuideHelpButton, GuideTour } from "@/components/mis/guide/Guide";
 
 const TABS = [
-  { id: "overview", label: "Overview" },
+  { id: "overview", label: "Dashboard" },
+  { id: "profile", label: "My Details" },
   { id: "tasks", label: "My Tasks" },
   { id: "followups", label: "My Follow-ups" },
   { id: "performance", label: "My Performance" },
@@ -72,62 +74,6 @@ function Card({ title, right, children, bodyClass = "p-4" }) {
       </div>
       <div className={bodyClass}>{children}</div>
     </div>
-  );
-}
-
-const tone = (v) => (v == null ? "text-gray-400" : v >= 85 ? "text-emerald-700" : v >= 50 ? "text-amber-700" : "text-red-700");
-const fmtNum = (v, unit = "") => (v == null ? "—" : `${Math.round(v)}${unit}`);
-
-/** My work right now (all projects) + this month's task scores, incl. overtime. */
-function WorkSummary({ onOpenTasks }) {
-  const [stats, setStats] = useState(null);
-  const load = useCallback(() => {
-    misTaskApi.stats({ scope: "my_all" }).then((r) => setStats(r?.data || null)).catch(() => {});
-  }, []);
-  useEffect(() => {
-    load();
-    window.addEventListener(TASKS_CHANGED, load);
-    return () => window.removeEventListener(TASKS_CHANGED, load);
-  }, [load]);
-
-  const sc = stats?.scores || {};
-  const tiles = [
-    ["Open tasks", stats?.open, "text-gray-900"],
-    ["In progress", stats?.byStatus?.["In Progress"], "text-blue-700"],
-    ["Overdue", stats?.overdue, stats?.overdue ? "text-red-600" : "text-gray-900"],
-    ["Due today", stats?.dueToday, stats?.dueToday ? "text-amber-700" : "text-gray-900"],
-  ];
-  const scores = [
-    ["Effort score", fmtNum(sc.effortScore), tone(sc.effortScore), `${sc.effortCount ?? 0} with an estimate`],
-    ["Result score", fmtNum(sc.resultScore), tone(sc.resultScore), "on time, no rework"],
-    ["Productive hours", fmtNum(sc.productiveRatio, "%"), tone(sc.productiveRatio), `${sc.productiveHours ?? 0} of ${sc.officeHours ?? 0} h`],
-    ["Overtime", `${sc.overtimeHours ?? 0} h`, sc.overtimeHours ? "text-purple-700" : "text-gray-900", "after working hours"],
-  ];
-  return (
-    <Card title="My work — all projects" bodyClass=""
-      right={<button onClick={onOpenTasks} className="text-xs font-medium text-[#1564b3] hover:underline">Open my tasks →</button>}>
-      <div className="grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 divide-[#e6ebf2] border-b border-[#e6ebf2]">
-        {tiles.map(([l, v, c]) => (
-          <button key={l} onClick={onOpenTasks} className="text-left px-4 py-3 hover:bg-[#f7f9fc]">
-            <p className="text-[11px] text-gray-500 uppercase tracking-wide">{l}</p>
-            <p className={`text-2xl font-bold tabular-nums ${c}`}>{v ?? "…"}</p>
-          </button>
-        ))}
-      </div>
-      <div className="px-4 pt-2 text-[11px] text-gray-500 flex justify-between">
-        <span className="font-semibold uppercase tracking-wide">Tasks done this month</span>
-        <span>{sc.resultCount ?? 0} done</span>
-      </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 divide-x divide-[#e6ebf2]">
-        {scores.map(([l, v, c, sub]) => (
-          <div key={l} className="px-4 py-2.5">
-            <p className="text-[11px] text-gray-500 uppercase tracking-wide">{l}</p>
-            <p className={`text-lg font-bold tabular-nums ${c}`}>{v}</p>
-            <p className="text-[11px] text-gray-500">{sub}</p>
-          </div>
-        ))}
-      </div>
-    </Card>
   );
 }
 
@@ -395,9 +341,9 @@ function ProfileBody({ me, score, tab, changeTab, onPhoto }) {
         ))}
       </div>
 
-      {tab === "overview" && <WorkSummary onOpenTasks={() => changeTab("tasks")} />}
-      {tab === "overview" && <DriveConnectCard />}
-      {tab === "overview" && <Overview me={me} />}
+      {tab === "overview" && <DashboardOverview score={score} onOpenTasks={() => changeTab("tasks")} onOpenPerformance={() => changeTab("performance")} />}
+      {tab === "profile" && <DriveConnectCard />}
+      {tab === "profile" && <Overview me={me} />}
       {tab === "tasks" && <SelfTaskView lockScope="my_all" />}
       {tab === "followups" && <MyFollowups />}
       {tab === "performance" && <MyPerformance />}
