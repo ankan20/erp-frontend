@@ -77,15 +77,21 @@ function Section({ title, children }) {
 }
 
 function FieldRow({ label, required, fileWidget, children }) {
+  // rows with number + date + document need ~730 px side by side: stacked below lg
+  const row = fileWidget
+    ? "flex flex-col lg:flex-row lg:items-center gap-1 lg:gap-2"
+    : "flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2";
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+    <div className={row}>
       <div className={LBL}>
         {label}{required && <span className="text-red-500 ml-0.5">*</span>}
       </div>
       {fileWidget ? (
         <div className="flex-1 min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-          <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1 sm:flex-none">{children}</div>
-          <div className="shrink-0">{fileWidget}</div>
+          {/* phones: number + date use the whole line, the document widget goes
+              under them (it used to overlap the date); wider: side by side */}
+          <div className="flex flex-wrap items-center gap-2 min-w-0 w-full lg:w-auto lg:flex-none">{children}</div>
+          <div className="shrink-0 max-w-full">{fileWidget}</div>
         </div>
       ) : (
         <div className="flex-1 min-w-0 sm:max-w-[340px]">{children}</div>

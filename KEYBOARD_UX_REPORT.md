@@ -528,3 +528,18 @@ Keys: a read-only item name is skipped, Enter lands in the Note box; where both 
 - Backend: `upload_file_to_bunny` keeps the original extension and has no type list, so saving is unchanged.
 
 **Checked** (temporary test page with the card as Indent uses it, nothing saved, removed afterwards): saved PNG / JPG / JPEG / .JPG / JFIF / GIF / BMP → thumbnail + preview; TIFF / HEIC → file icon. New uploads: JPEG, JFIF, BMP → thumbnail; JFIF preview window shows the image; HEIC → "File type not allowed". A large real JPG (5120×2880) attached by the user also showed its thumbnail.
+
+---
+
+## 25. Plant & Machinery forms on phones / tablets
+
+| Page | What broke (measured at 340 px page width, phone) | Fix |
+|---|---|---|
+| P&M ID → New (`resource/machinery/PMIdForm.jsx`) | document rows (number + date + document): the date (≥ 214 px) did not fit and spilled under the "Reg. Doc / Insurance / PUC / Road Tax / Bill" label | number and date take the line, the document widget goes under them; these rows go side by side only from 1024 px (they need ~730 px — at 768 px they still ran 41 px past the page) |
+| Log Book → New (`log-book/LogBookForm.jsx`) | 250 px labels on rows that never wrap → fields squeezed to ~25 px, date 165 px past the page | below 640 px: label above, field full width (all 8 rows) |
+| Log Entry → New (`log-book/LogEntryForm.jsx`) | same (12 rows), date 157 px past the page | same |
+| Batching Plant → New (`batching/BatchingPlantForm.jsx`) | same (shared FieldRow), dates 161 px past the page | FieldRow: label above, field full width below 640 px |
+
+Wide screens unchanged (rows side by side as before).
+
+**Checked** (temporary test page with each form in the real content box, create mode, nothing saved, removed afterwards): at 390 px window / 340 px page — no element past the page, no sideways scroll, no overlapping controls (except the intended year label / dropdown arrow inside fields); at 768, 1024 and 1440 px — no sideways scroll, rows side by side. P&M ID at 1440 px looks as before. Not checked on the real routes: the browser pane was signed out.
