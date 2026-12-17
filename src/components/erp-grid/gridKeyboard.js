@@ -324,7 +324,7 @@ export function handleGridKeyDown(e) {
   if (handleBlockKeys(e, table)) return true;
 
   // Ctrl+A: first press = the cell's text (native); again = the whole table
-  if (ctrl && !e.altKey && !e.shiftKey && e.code === "KeyA" && !multiLine) {
+  if (ctrl && !e.altKey && !e.shiftKey && letter(e, "a") && !multiLine) {
     const empty = !readFieldText(field);
     if (empty || allSelected(field)) {
       e.preventDefault();
@@ -455,10 +455,42 @@ export function handleGridKeyDown(e) {
 }
 
 // Keys that work on a whole block of cells
+// Ctrl/⌘ + letter by the letter typed or by the physical key: on non-US layouts
+// (Dvorak, Colemak…) the two differ, and some remote desktops / browsers leave
+// e.code empty. Either one counts.
+const letter = (e, ch) => (e.key || "").toLowerCase() === ch || e.code === `Key${ch.toUpperCase()}`;
+
 function handleBlockKeys(e, table) {
   const ctrl = e.ctrlKey || e.metaKey;
 
-  if (ctrl && !e.altKey && !e.shiftKey && e.code === "KeyD") {
+  // Ctrl/⌘ + C / X / V on a selected block, or with the table itself focused (a
+  // line picked by Sl No, a cell with no field). The browser's own copy event is
+  // not enough here: Safari sends none when no text is selected, and a click on a
+  // cell without a field leaves the cursor outside the table. Same path as the
+  // table menu, which is what made "right-click → Copy" work and the keys not.
+  // Inside one field (no block) the field keeps its own copy of the text you marked.
+  if (ctrl && !e.altKey && !e.shiftKey && (letter(e, "c") || letter(e, "x") || letter(e, "v"))) {
+    const tableFocused = e.target === table;
+    if (letter(e, "v")) {
+      if (!tableFocused) return false; // a field gets the paste event itself (handleGridPaste)
+      e.preventDefault();
+      gridActions.paste();
+      return true;
+    }
+    if (!isBlock() && !tableFocused) {
+      // one cell: text marked inside the field → the field copies just that
+      // (native); nothing marked → copy the whole cell, as Excel does
+      const f = e.target;
+      const marked = isTextInput(f) && f.selectionStart !== f.selectionEnd;
+      if (marked || !letter(e, "c") || !sel) return false;
+    }
+    e.preventDefault();
+    if (letter(e, "c")) gridActions.copy();
+    else gridActions.cut();
+    return true;
+  }
+
+  if (ctrl && !e.altKey && !e.shiftKey && letter(e, "d")) {
     e.preventDefault();
     fillDown(table);
     return true;
@@ -534,6 +566,12 @@ export function handleGridMouseDown(e) {
   const grid = gridCellOf(e.target);
   if (!grid) {
     dragFrom = null;
+    // A click outside the selected block's table (empty page, a panel, a heading)
+    // moves the focus nowhere, so no focusin clears the block: clear it here.
+    if (sel && clickLeavesSelection(e)) {
+      clearGridSelection();
+      clearCopyMark();
+    }
     return;
   }
   const { td, table } = grid;
@@ -567,6 +605,29 @@ export function handleGridMouseDown(e) {
 
   dragFrom = { table, pos };
   selectSingle(table, pos);
+  // a cell with no field to type in (plain text, read-only / disabled value):
+  // without this the cursor stays outside the table and Ctrl+C, Esc… never reach it.
+  // A click on a button / link / field inside the cell keeps its own focus.
+  const focusable = e.target.closest?.("button, a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex], [contenteditable=true]");
+  if (!focusable || focusable === table || !td.contains(focusable)) {
+    if (!usableFieldOf(td)) {
+      if (!table.hasAttribute("tabindex")) table.setAttribute("tabindex", "-1");
+      requestAnimationFrame(() => table.focus({ preventScroll: true }));
+    }
+  }
+}
+
+/** Should this left-click (not on a grid cell) drop the current block selection? */
+function clickLeavesSelection(e) {
+  const t = e.target;
+  if (!t?.closest) return true;
+  // the table's own menu and the selection status bar act on the block
+  if (t.closest(".erp-grid-menu, .erp-grid-status")) return false;
+  // header of the selected table: column resize / sort, not "leave the table"
+  if (sel?.table?.tHead && sel.table.tHead.contains(t)) return false;
+  // a scrollbar of a scrolling area (e.g. the table's own wrapper) is not a click away
+  if (t.clientWidth && (e.offsetX > t.clientWidth || e.offsetY > t.clientHeight)) return false;
+  return true;
 }
 
 export function handleGridMouseOver(e) {
@@ -646,7 +707,38 @@ export function handleGridFocusIn(e) {
 
 let lastCopied = null; // text this table put on the clipboard (columns map 1:1 when pasted back)
 
-const inSelectedTable = () => sel && sel.table.isConnected && (sel.table === document.activeElement || sel.table.contains(document.activeElement));
+// the block belongs to the table the cursor is in — or the cursor is nowhere
+// (a click on a cell without a field leaves it on the page body)
+const inSelectedTable = () => {
+  if (!sel || !sel.table.isConnected) return false;
+  const a = document.activeElement;
+  return !a || a === document.body || a === sel.table || sel.table.contains(a);
+};
+
+// text the next copy event must put on the clipboard (fallback path below)
+let pendingCopy = null;
+
+/** Put text on the clipboard: async clipboard first, then the copy event. */
+async function writeClipboard(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* not allowed here (http, permissions): try the copy event */
+  }
+  pendingCopy = text;
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {
+    ok = false;
+  }
+  const used = pendingCopy === null;
+  pendingCopy = null;
+  return ok && used;
+}
 
 function blockTSV() {
   return blockCells()
@@ -655,6 +747,13 @@ function blockTSV() {
 }
 
 export function handleGridCopy(e) {
+  if (pendingCopy !== null) {
+    // writeClipboard() fallback: put exactly that text on the clipboard
+    e.preventDefault();
+    e.clipboardData.setData("text/plain", pendingCopy);
+    pendingCopy = null;
+    return;
+  }
   if (!isBlock() || !inSelectedTable()) return;
   const text = blockTSV();
   e.preventDefault();
@@ -917,10 +1016,8 @@ export const gridActions = {
       const h = headerTexts(sel.table, x1, x2);
       if (h) text = h.join("\t") + "\n" + text;
     }
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      notice("The browser did not allow copying — use Ctrl+C", "warn");
+    if (!(await writeClipboard(text))) {
+      notice("The browser did not allow copying. Select the cells again and use the table menu (right-click → Copy).", "warn");
       return false;
     }
     lastCopied = withHeaders ? null : text;

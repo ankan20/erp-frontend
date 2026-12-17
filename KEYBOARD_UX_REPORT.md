@@ -681,3 +681,44 @@ These link columns have no index, so each trace step that uses them scans the ta
 - **Text:** the title "Traceability Workbench" (21 px, ink `#1c3a5e`) with a one-paragraph explanation, and a "Press / to start searching" hint. The hint is hidden on phones, which have no "/" key.
 - **Layout:** a soft divider separates the header from the eight feature points and the chain map below, which are unchanged.
 - **Checked:** about 800 px and 375 px wide with no sideways scroll. The lines were confirmed fully drawn after the animation. Lint is clean, and the temporary page file was removed (its empty folder `src/app/tmp-trace-tl/` is still there). Nothing committed.
+
+## 30. Tables: block selection now clears when you click outside
+
+- **Bug:** a selected block (for example two Qty cells, with the Sum / Avg bar showing) was cleared only when the cursor moved into another field. A click on empty page space, a side panel, a heading or a card moves the focus nowhere, so no event cleared it. The block, the status bar and the copy outline stayed until the next click inside a field. The same happened after selecting whole lines by clicking Sl No.
+- **Fix** (`components/erp-grid/gridKeyboard.js`, `handleGridMouseDown`): a left-click that is not on a table cell now clears the block and the copy outline. These clicks keep it:
+  - the table's right-click menu and the selection status bar (they act on the block)
+  - the selected table's own headings (column resize / sort)
+  - a scrollbar of a scrolling area
+  The clipboard is untouched, so anything copied can still be pasted. Clicks inside a table work as before (click, Shift+click, drag, Sl No).
+- **Copy / paste / undo checked** on a temporary table with the app's real keyboard layer (FormKeyboard and GridTools), removed afterwards:
+  - **Copy:** selecting 2 lines × 2 columns put `100.000⇥Use A` / `5.000⇥Use To E F` on the clipboard as tab-separated rows (Excel reads them as columns), marked the 4 copied cells, and showed "2 lines × 2 columns".
+  - **Paste:** that block into line 3 filled Qty and Use To. The second line was reported "not pasted (this table cannot add more lines)" because the test table had no Add Line button.
+  - **Undo:** ⌘Z restored line 3.
+  - **Right-click menu:** Cut, Copy, Copy with headings, Paste, Fill down, Clear cells, line actions, Select line / all, Undo / Redo. The block stays selected while the menu is open.
+  - **Outside clicks:** clicking empty space, or the side panel after a Sl No line selection, cleared the block and the status bar. Clicking a heading kept it.
+- **Not checked:** the real ⌘C / Ctrl+C key in the browser pane. Its simulated key press does not fire the browser's copy command, so the copy and paste handlers were tested with real clipboard events instead. The Copy item in the right-click menu goes through the browser's clipboard permission, which the test pane does not grant. Lint is clean. Nothing committed.
+
+## 31. Tables: Ctrl/⌘ + C, X, V from the keyboard
+
+The right-click Copy worked but the keys did not. The menu writes to the clipboard directly; the keys only waited for the browser's copy event, which failed in three ways:
+
+1. **A click on a cell with no field to type in** (plain text, read-only or disabled value, like Item Code or Qty on an edit screen) selected the cell, but the cursor stayed on the page body. The copy handler required the cursor inside the table, so it ignored the key. Ctrl+X, Ctrl+V and Esc never reached the table either.
+2. **Safari sends no copy event** when no text is selected, which is always the case for a cell block.
+3. **The key check used only the physical key position** (`e.code === "KeyC"`). On Dvorak, Colemak and other non-US layouts ⌘C is a different physical key, and some remote desktops and browsers leave that value empty. In the test pane it was empty, so nothing happened.
+
+**Fix** (`components/erp-grid/gridKeyboard.js`):
+- **Clicking a cell with no usable field** now gives the table itself keyboard focus. Clicks on a button, link or field inside the cell keep their own focus.
+- **Ctrl/⌘ + C / X with a block selected** (or the table focused: a Sl No line, a field-less cell) now use the same path as the right-click menu. That writes to the clipboard directly, falling back to the copy event if the browser refuses.
+- **Ctrl/⌘ + V with the table focused** uses the menu's paste. Inside a field, the field's own paste event still runs (`handleGridPaste`).
+- **One cell with nothing highlighted:** ⌘C copies the whole cell, as in Excel. With part of the text highlighted, the browser's own copy of just that text is used.
+- **Key matching:** C, X, V, D (fill down) and A (select all lines) are matched by the letter typed or the physical key. Alt+Shift+D stays on the physical key, because on a Mac Option changes the letter.
+- **The copy event handler** also accepts a block whose cursor is on the page body.
+
+**Checked with real key presses** on a temporary table mixing plain-text and editable cells (with the app's FormKeyboard), removed afterwards:
+- **Plain-text block, ⌘C:** `312⇥SCREW DRIVER` / `309⇥Wash Basin Pipe`, 4 cells outlined, "Copied 2 lines × 2 columns". The pane refused direct clipboard access, so this also proved the copy-event fallback works.
+- **Editable block, ⌘C:** `100.000⇥Use A` / `5.000⇥Use To E F`.
+- **⌘X:** 4 cells emptied, "Cut 4 cells". **⌘Z:** values back.
+- **Sl No line, ⌘C:** `2⇥309⇥Wash Basin Pipe⇥5.000⇥Use To E F`, 1 line × 5 columns.
+- **Single cell:** nothing marked copies `100.000`; part marked leaves it to the browser.
+
+**Not checked:** reading the clipboard for ⌘V when the table itself has focus. The test pane does not grant clipboard read. Paste inside a field was checked earlier (section 30). Lint is clean. Nothing committed.
