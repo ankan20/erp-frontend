@@ -18,6 +18,21 @@ import {
   Coins,
   FileClock,
   BadgeCheck,
+  Search,
+  Route,
+  Container,
+  Users,
+  Tractor,
+  Factory,
+  HandHelping,
+  FileMinus,
+  FilePlus,
+  SendHorizontal,
+  Scale,
+  BookOpenCheck,
+  PiggyBank,
+  FilePen,
+  FileWarning,
 } from "lucide-react";
 
 export {
@@ -61,7 +76,35 @@ export function docRoute(docType, docId, extra = {}) {
     case "OG_SALE_ORDER":
       return `/project-management/contacts/sale-order/${docId}`;
     case "CLAIM_BILL":
+      return `/project-management/customer-billing/sale-bill-claim/${docId}`;
+    case "UNCERTIFIED_STATEMENT":
       return `/project-management/customer-billing/uncertified-statement/${docId}`;
+    case "BUDGET":
+      return `/project-management/contacts/budget/${docId}`;
+    case "TRANSIT_REQUEST":
+      return `/logistics/transit-request/${docId}`;
+    case "LOGISTICS_BILL":
+      return `/logistics/bill-register/${docId}`;
+    case "DLR":
+      return `/resource-management/services/manpower/dlr/${docId}`;
+    case "LOG_BOOK":
+      return `/resource-management/services/plant-machinery/log-sheet/log-book/${docId}`;
+    case "BATCHING":
+      return `/resource-management/services/plant-machinery/batching-plant/${docId}`;
+    case "ASSET_LOAN":
+      return `/asset-management/loans/${docId}`;
+    case "DEBIT_NOTE":
+      return `/finance-management/account/debit-note/${docId}`;
+    case "CREDIT_NOTE":
+      return `/finance-management/account/credit-note/${docId}`;
+    case "PAYMENT_REQUEST":
+      return `/resource-management/sub-contractor-billing/payment-request/${docId}`;
+    case "JOURNAL_ENTRY":
+      return `/finance-management/account/journal/${docId}`;
+    case "JOURNAL_VOUCHER":
+      return `/finance-management/account/journal/vouchering/${docId}`;
+    // Enquiry, Bank Payout, Advance Adjustment and Sale Order Amendment have no
+    // page of their own — the inspector shows them in place.
     case "CERTIFIED_BILL":
       return `/project-management/customer-billing/sale-bill-certified/${docId}`;
     case "SALE_BILL":
@@ -103,7 +146,86 @@ export const DOC_ICON = {
   // Standalone financial documents
   CONTRA_ENTRY: ArrowLeftRight,
   PETTY_CASH_VOUCHER: Coins,
+  // Added to the trace later
+  ENQUIRY: Search,
+  TRANSIT_REQUEST: Route,
+  LOGISTICS_BILL: Container,
+  DLR: Users,
+  LOG_BOOK: Tractor,
+  BATCHING: Factory,
+  ASSET_LOAN: HandHelping,
+  DEBIT_NOTE: FileMinus,
+  CREDIT_NOTE: FilePlus,
+  PAYMENT_REQUEST: SendHorizontal,
+  ADVANCE_ADJUSTMENT: Scale,
+  BANK_PAYOUT: PiggyBank,
+  JOURNAL_ENTRY: BookOpenCheck,
+  JOURNAL_VOUCHER: BookOpenCheck,
+  BUDGET: FileSpreadsheet,
+  SALE_ORDER_AMENDMENT: FilePen,
+  UNCERTIFIED_STATEMENT: FileWarning,
 };
+
+/** Plain names for the empty-state chain map (the API gives labels once a flow loads). */
+export const DOC_LABEL = {
+  INDENT: "Indent", ENQUIRY: "Enquiry", ORDER: "Material Order", PW_ORDER: "Service Order",
+  GRN: "GRN", SRN: "SRN", DLR: "Daily Labour Report", LOG_BOOK: "Log Book", BATCHING: "Batching Despatch",
+  GIN: "GIN", DC: "Delivery Challan", TRANSIT_REQUEST: "Transit Request", ASSET_LOAN: "Asset Loan",
+  BRR: "Bill Receive Register", BRB: "BRB Billing", LOGISTICS_BILL: "Logistics Bill",
+  PURCHASE_BILL: "Purchase Bill", DEBIT_NOTE: "Debit Note",
+  PAYMENT_REQUEST: "Payment Request", BILL_PAYMENT: "Bill Payment", ADVANCE_ADJUSTMENT: "Advance Adjustment",
+  BANK_PAYOUT: "Bank Payout",
+  OG_SALE_ORDER: "Sale Order", SALE_ORDER_AMENDMENT: "Order Amendment", BUDGET: "Budget",
+  CLAIM_BILL: "Claim Bill", CERTIFIED_BILL: "Certified Bill", UNCERTIFIED_STATEMENT: "Uncertified Statement",
+  SALE_BILL: "Sales Invoice", CREDIT_NOTE: "Credit Note", SALE_RECEIPT: "Sale Receipt",
+  SALE_RECEIPT_BILLING: "Receipt Billing", JOURNAL_ENTRY: "Journal Entry", JOURNAL_VOUCHER: "Journal Voucher",
+  CONTRA_ENTRY: "Contra", PETTY_CASH_VOUCHER: "Petty Cash Voucher",
+};
+
+/**
+ * The business chains the workbench follows, stage by stage (the order is the
+ * order work happens in). Each stage lists the document types found there —
+ * the same stage keys the backend uses (traceability/registry.py STAGES).
+ */
+export const CHAINS = [
+  {
+    key: "procurement",
+    name: "Procurement",
+    blurb: "From a site's request to the vendor being paid.",
+    stages: [
+      { key: "REQUISITION", name: "Requisition", docs: ["INDENT", "ENQUIRY"] },
+      { key: "ORDERING", name: "Ordering", docs: ["ORDER", "PW_ORDER"] },
+      { key: "RECEIPT", name: "Receipt", docs: ["GRN", "SRN", "DLR", "LOG_BOOK", "BATCHING"] },
+      { key: "INVENTORY", name: "Issue & transfer", docs: ["GIN", "DC", "TRANSIT_REQUEST", "ASSET_LOAN"] },
+      { key: "BILLING", name: "Supplier billing", docs: ["BRR", "BRB", "LOGISTICS_BILL"] },
+      { key: "ACCOUNTS", name: "Accounts", docs: ["PURCHASE_BILL", "DEBIT_NOTE"] },
+      { key: "PAYMENT", name: "Payment", docs: ["PAYMENT_REQUEST", "BILL_PAYMENT", "ADVANCE_ADJUSTMENT", "BANK_PAYOUT"] },
+    ],
+  },
+  {
+    key: "sales",
+    name: "Sales",
+    blurb: "From the client's order to the money received.",
+    stages: [
+      { key: "SALES_ORDER", name: "Sale order", docs: ["OG_SALE_ORDER", "SALE_ORDER_AMENDMENT", "BUDGET"] },
+      { key: "SALES_CLAIM", name: "Claim", docs: ["CLAIM_BILL"] },
+      { key: "SALES_CERTIFIED", name: "Certified", docs: ["CERTIFIED_BILL", "UNCERTIFIED_STATEMENT"] },
+      { key: "SALES_INVOICE", name: "Invoice", docs: ["SALE_BILL", "CREDIT_NOTE"] },
+      { key: "SALES_RECEIPT", name: "Receipt", docs: ["SALE_RECEIPT", "SALE_RECEIPT_BILLING"] },
+    ],
+  },
+  {
+    key: "finance",
+    name: "Finance",
+    blurb: "Entries that stand alone or adjust a bill.",
+    stages: [
+      { key: "FINANCE", name: "Finance", docs: ["JOURNAL_ENTRY", "JOURNAL_VOUCHER", "CONTRA_ENTRY", "PETTY_CASH_VOUCHER"] },
+    ],
+  },
+];
+
+/** Chain a stage belongs to (for the rail in the summary). */
+export const chainOfStage = (stage) => CHAINS.find((c) => c.stages.some((s) => s.key === stage)) || null;
 
 // One colour per lifecycle stage (lanes, chips, icons).
 export const STAGE_STYLE = {
@@ -147,9 +269,9 @@ export const LINK_KIND = {
     help: "Purchase Bills are prepared from the BRR's approved billing, summed per cost-centre code. No item-level link exists.",
   },
   ASSOC: {
-    label: "Invoice ↔ Certified",
+    label: "Through a register",
     cls: "bg-rose-50 text-rose-700 border-rose-200",
-    help: "A Sales Invoice is built from one or more Certified Bills via the sale_bill_sources bridge table (many-to-many).",
+    help: "Linked through a register that can tie many documents to many (Invoice ↔ Certified Bills, Logistics Bill ↔ Challans, Uncertified Statement ↔ Order / Bills).",
   },
 };
 

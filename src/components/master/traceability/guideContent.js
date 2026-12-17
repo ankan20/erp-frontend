@@ -41,9 +41,10 @@ export const HINTS = {
     }
     return {
       title: "Search box",
-      what: "Find any procurement document or an item.",
+      what: "Find any document or an item: procurement, sales, finance, logistics, plant & machinery or assets.",
       how: [
-        "Type a document number: Indent, Order, Service Order, GRN, SRN, GIN, DC, BRR, BRB, Purchase Bill or Payment.",
+        "Type a document number: Indent, Order, GRN, BRR, Purchase Bill, Payment Request, Sale Order, Claim Bill, Certified Bill, Sales Invoice, Receipt, Journal, Debit / Credit Note, DLR, Log Book and more.",
+        "Narrow to one type with @ and its short name, e.g. \"@claim 12\", \"@jv 45\", \"@dn 3\".",
         "Or type an item code / item name.",
         "Click the box with nothing typed to see recent traces and suggestions.",
       ],

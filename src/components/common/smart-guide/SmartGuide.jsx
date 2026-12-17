@@ -129,13 +129,15 @@ function HoverTips({ hints, context, enabled }) {
     const show = (el) => {
       clearTimeout(timer.current);
       timer.current = setTimeout(() => {
-        if (current.current === el && isVisible(el)) setTip({ key: el.dataset.guide, rect: el.getBoundingClientRect() });
+        // an open list / popover marks itself quiet: a tip would cover what the user is reading
+        if (current.current === el && isVisible(el) && !el.closest('[data-guide-quiet="true"]')) setTip({ key: el.dataset.guide, rect: el.getBoundingClientRect() });
       }, HOVER_DELAY);
     };
     const onOver = (e) => {
       const el = e.target.closest?.("[data-guide]");
       if (!el || el === current.current) return;
       if (!hints[el.dataset.guide]) return;
+      if (el.closest('[data-guide-quiet="true"]')) return;
       current.current = el;
       setTip(null);
       show(el);
