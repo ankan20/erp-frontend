@@ -200,24 +200,24 @@ export default function LogBookForm({ mode = "create", logBookId, onAfterSubmit 
 
         {/* Group 1 */}
         <div className=" rounded-sm p-2 space-y-1">
-          <div className="flex items-center gap-2">
-            <div className={labelClass}>Log Book No</div>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+            <div className={`${labelClass} max-sm:!w-full`}>Log Book No</div>
             <Input value={logBookNo || "[Auto]"} disabled className={getInputClass(false, true)} />
           </div>
-          <div className="flex items-center gap-2">
-            <div className={labelClass}>Create Date</div>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+            <div className={`${labelClass} max-sm:!w-full`}>Create Date</div>
             <DateField
               {...register("createDate")}
               disabled={disabled}
-              className={getInputClass(!!errors.createDate, disabled)}
+              className={`${getInputClass(!!errors.createDate, disabled)} w-full sm:w-auto`}
             />
           </div>
         </div>
 
         {/* Group 2 */}
         <div className=" rounded-sm p-2 space-y-1">
-          <div className="flex items-center gap-2">
-            <div className={labelClass}>Party Order No</div>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+            <div className={`${labelClass} max-sm:!w-full`}>Party Order No</div>
             <Controller
               name="partyOrderId"
               control={control}
@@ -238,28 +238,28 @@ export default function LogBookForm({ mode = "create", logBookId, onAfterSubmit 
               )}
             />
           </div>
-          <div className="flex items-center gap-2">
-            <div className={labelClass}>Party Name</div>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+            <div className={`${labelClass} max-sm:!w-full`}>Party Name</div>
             <Input value={watch("partyName") || ""} disabled className={`flex-1 ${getInputClass(false, true)}`} placeholder="[Auto]" />
           </div>
-          <div className="flex items-center gap-2">
-            <div className={labelClass}>Machinery Name</div>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+            <div className={`${labelClass} max-sm:!w-full`}>Machinery Name</div>
             <Input {...register("machineryName")} disabled={disabled} placeholder="Text" className={getInputClass(false, disabled)} />
           </div>
-          <div className="flex items-center gap-2">
-            <div className={labelClass}>Machinery Reg. Number</div>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+            <div className={`${labelClass} max-sm:!w-full`}>Machinery Reg. Number</div>
             <Input {...register("machineryRegNo")} disabled={disabled} placeholder="Text" className={getInputClass(false, disabled)} />
           </div>
         </div>
 
         {/* Group 3 */}
         <div className=" rounded-sm p-2 space-y-1">
-          <div className="flex items-center gap-2">
-            <div className={labelClass}>Fuel Consumption Unit</div>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+            <div className={`${labelClass} max-sm:!w-full`}>Fuel Consumption Unit</div>
             <Input {...register("fuelConsumptionUnit")} disabled={disabled} placeholder="Text" className={getInputClass(false, disabled)} />
           </div>
-          <div className="flex items-center gap-2">
-            <div className={labelClass}>Fuel Consumption /Unit</div>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+            <div className={`${labelClass} max-sm:!w-full`}>Fuel Consumption /Unit</div>
             <Input
               type="number"
               step="0.01"

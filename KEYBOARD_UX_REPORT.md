@@ -528,3 +528,197 @@ Keys: a read-only item name is skipped, Enter lands in the Note box; where both 
 - Backend: `upload_file_to_bunny` keeps the original extension and has no type list, so saving is unchanged.
 
 **Checked** (temporary test page with the card as Indent uses it, nothing saved, removed afterwards): saved PNG / JPG / JPEG / .JPG / JFIF / GIF / BMP → thumbnail + preview; TIFF / HEIC → file icon. New uploads: JPEG, JFIF, BMP → thumbnail; JFIF preview window shows the image; HEIC → "File type not allowed". A large real JPG (5120×2880) attached by the user also showed its thumbnail.
+
+---
+
+## 25. Plant & Machinery forms on phones / tablets
+
+| Page | What broke (measured at 340 px page width, phone) | Fix |
+|---|---|---|
+| P&M ID → New (`resource/machinery/PMIdForm.jsx`) | document rows (number + date + document): the date (≥ 214 px) did not fit and spilled under the "Reg. Doc / Insurance / PUC / Road Tax / Bill" label | number and date take the line, the document widget goes under them; these rows go side by side only from 1024 px (they need ~730 px — at 768 px they still ran 41 px past the page) |
+| Log Book → New (`log-book/LogBookForm.jsx`) | 250 px labels on rows that never wrap → fields squeezed to ~25 px, date 165 px past the page | below 640 px: label above, field full width (all 8 rows) |
+| Log Entry → New (`log-book/LogEntryForm.jsx`) | same (12 rows), date 157 px past the page | same |
+| Batching Plant → New (`batching/BatchingPlantForm.jsx`) | same (shared FieldRow), dates 161 px past the page | FieldRow: label above, field full width below 640 px |
+
+Wide screens unchanged (rows side by side as before).
+
+**Checked** (temporary test page with each form in the real content box, create mode, nothing saved, removed afterwards): at 390 px window / 340 px page — no element past the page, no sideways scroll, no overlapping controls (except the intended year label / dropdown arrow inside fields); at 768, 1024 and 1440 px — no sideways scroll, rows side by side. P&M ID at 1440 px looks as before. Not checked on the real routes: the browser pane was signed out.
+
+## 26. Traceability Workbench: audit and extension (all modules)
+
+### What was wrong
+- **The trace covered procurement and a partial sales chain.** Of the documents that link to other documents, 17 were not traced at all. Missing: Enquiry, Transit Request, Logistics Bill, DLR, Log Book, Batching Despatch, Asset Loan, Debit Note, Credit Note, Payment Request, Advance Adjustment, Bank Payout, Journal Entry, Journal Voucher (petty-cash vouchering), Budget, Sale Order Amendment and Uncertified Statement.
+- **Sales documents and Contra showed as "Restricted" to every non-admin user.** The registry used permission page codes that do not exist (`og_sale_order`, `billing`, `sale_bill`, `sale_receipt`, `contra_entry`). They are fixed to the real codes in `project_guard.py`: `sale_order`, `sale_claim_bill`, `sale_certified_bill`, `sale`, `receipt`, `contra`.
+- **Clicking a Claim Bill opened the Uncertified Statement page.** It now opens `sale-bill-claim/[id]`.
+- **The sales money view stopped at invoiced vs received.** Claimed, certified, held (uncertified) and credit notes were missing, and credit notes were not deducted from what the client owes.
+- **The procurement money view ignored debit notes and advances.** Advances paid through a Payment Request and not yet adjusted were invisible.
+- **The trace showed nothing from accounting.** You could not see whether an approved document had actually posted a ledger voucher.
+- **The UI only spoke about procurement.** This covered the intro, the search help and the guide. The link label "Invoice ↔ Certified" was used for every many-to-many link. The lifecycle map always drew all 13 stage columns, even for a sales-only trace.
+
+### Backend (`erp_backend/app/modules/traceability`; originals kept in the session scratchpad)
+- `registry.py`:
+  - 17 new document types (`EXT_DOC_TYPES`).
+  - 19 header links (`EXT_HEADER_LINKS`). Examples: Enquiry → Indent, Payment Request → BRR / Journal, Bill Payment → Payment Request, Bank Payout → Bill Payment, Credit Note → Sales Invoice, Journal Voucher → Journal Entry, recurring Journal → source Journal.
+  - 6 register links (`EXT_ASSOC_LINKS`). Examples: Logistics Bill ↔ DC challans, Journal Voucher ↔ petty-cash dockets, Uncertified Statement ↔ Sale Order / Claim / Certified bills, hold release → Certified Bill.
+  - 1 reference link: Journal Entry → the Sales Invoice, Purchase Bill or Receipt Billing it adjusts.
+- `flow_service.py`:
+  - New `_walk_ext` walker follows all of these links in both directions. Queries are batched: at most one `IN (…)` query per link per round, and only when the current frontier has documents of that type. Register queries read only the two link columns, with `DISTINCT` and `LIMIT`. The hand-written procurement rules are untouched.
+  - **Sales money:** claimed and certified per order (a certified bill without an order takes its claim's order), held on the uncertified statement, credit notes, and receivable = approved invoices − approved credit notes − approved receipts.
+  - **Purchase money:** debit notes, advance paid / adjusted / unadjusted per BRR, and net payable = outstanding − debit notes.
+  - **Accounting:** each traced document lists the ledger vouchers it posted (voucher number, date, amount, reversed or reversal). This uses one query per document type through the unique index on `source_type, source_id`.
+  - **New exceptions:** OVER_CLAIMED, CLAIM_NOT_CERTIFIED, CERTIFIED_NOT_INVOICED, UNCERTIFIED_HELD, ADVANCE_UNADJUSTED, DEBIT_NOTE, and NOT_POSTED (approved but no ledger voucher).
+- Search, document detail and the type list were already generic over the registry, so they pick up the new types without changes.
+
+### Frontend (`src/components/master/traceability`)
+- `wbUtils.js`: Claim Bill route fixed. Added detail routes for 14 new types, icons for all new types, and plain names. `CHAINS` describes the procurement, sales and finance chains stage by stage. The register link label is now generic ("Through a register").
+- Intro: the three numbered cards are replaced by a map of the three chains. Each stop is a stage and lists the documents traced there. The link legend folds away.
+- Financials: each chain now has a **money ladder**. Every step is a bar on one scale, and the amount that has not reached that step is written beside it, so the first big gap is where money is stuck. New columns: claimed, certified, held and credit notes (sales); debit notes, advance paid and unadjusted (BRR). Narrow screens stack the bar under the label.
+- Inspector: a new **Accounting** section lists the posted vouchers. Reversed and reversal vouchers are struck through. If none exist it says "Approved but not posted to the ledger".
+- Lifecycle map: shows only the stages this trace reaches.
+- Search: short names for every new type (`@claim`, `@jv`, `@dn`, `@cn`, `@payreq`, `@uncertified`, …). Guide copy updated.
+- Documents with no page of their own (Enquiry, Bank Payout, Advance Adjustment, Sale Order Amendment) open in the inspector only.
+
+### Scalability: indexes recommended (not created; schema changes are out of scope)
+These link columns have no index, so each trace step that uses them scans the table. A migration should add plain b-tree indexes on:
+`enquiry_master.indent_id`, `transit_requests.order_id`, `dc_master.transit_request_id`, `dlr_master.order_id`, `machinery_log_book.party_order_id`, `batching_plant_master.pw_order_id`, `debit_note_master.brr_id`, `bill_payment_receipt_master.journal_entry_id`, `petty_cash_journal_voucher.linked_journal_id`, `budget_master.sale_order_id`, `credit_note_master.sale_bill_id`, `logistics_bill_challans(lb_id)`, `logistics_bill_challans(dc_id)`, `petty_cash_journal_line(journal_voucher_id)`, `petty_cash_journal_line(docket_voucher_id)`, `uncertain_allocation_lines(ua_id)`, `uncertain_allocation_lines(og_sale_order_id)`, `uncertain_allocation_lines(billing_id)`, `uncertified_hold_release(ua_id)`, `uncertified_hold_release(certified_bill_id)`, `journal_entry_master(ref_bill_type, ref_bill_id)`.
+
+### Checked / not checked
+- Backend: all traceability modules import, and every link and display column exists on its model (38 types, 31 header links, 6 register links). **Not run against a database.** No local DB exists, and the app talks to the remote API, so the backend changes take effect only after they are deployed there.
+- Frontend: ESLint is clean for the folder. The money ladder was checked on a temporary page with sample figures (desktop and 375 px), and the page was then removed. The real workbench was not checked with live data: that needs the backend deployed and a signed-in session.
+- Nothing committed or pushed.
+
+## 27. Traceability Workbench: indexes, search, project filter, layout, performance
+
+### Index migration (written, not run)
+`erp_backend/migrations/versions/a7d3e9c41f60_traceability_link_indexes.py`, revises the current head `f4c2a8e6b1d3`.
+- **21 indexes, only on transaction tables that grow every day** and get filtered on every trace: BRB / Purchase Bill / Bill Payment / Debit Note links, Claim → Certified, Sales Invoice / Receipt Billing / Credit Note by order and invoice, uncertified-statement lines, DLR / Log Book / Batching by service order, DC by transit request, logistics-bill challans, journal reference bills, petty-cash voucher lines.
+- **Skipped small master tables** (enquiry, transit request, budget, hold release, voucher header). There an index costs more on writes than it saves on reads.
+- **Partial indexes** (`WHERE col IS NOT NULL`) on nullable links, so rows that don't use the link take no space.
+- Built with `CREATE INDEX CONCURRENTLY IF NOT EXISTS` (same style as `7b2e9d41c3a8`), so tables stay writable and a re-run is harmless. The downgrade drops them the same way.
+- Every table and column name was checked against the models.
+
+### Search (`WorkbenchSearch.jsx`; previous version kept as `WorkbenchSearch.v1.jsx`)
+- **One wide panel instead of a narrow dropdown plus a 38-option type dropdown.** The "Look in" rail lists all documents, items on indents, then the procurement, sales and finance chains with their types. While you type, each type shows how many matches it has.
+- **Results line up in columns** (number, status, date, project and party) once the panel is wide enough, and stack on phones. The match is highlighted.
+- **Nothing typed:** only your recent traces, plus a short how-to. No wall of 100+ "latest" rows.
+- **All types:** up to 8 matches per type, with a "Show all" link that narrows to that type.
+- **One type:** loads 20 at a time; older entries load as you scroll. The server gets `beforeId` (keyset on the primary key, never OFFSET), so page 50 costs the same as page 1.
+- **Party search:** typing a party name now also finds that party's documents (for document types that store a party).
+- **Keys:**
+  - `/` from anywhere focuses the search
+  - ↑ ↓ and PageUp / PageDown move through results
+  - Enter traces the highlighted result
+  - Alt+↑ / Alt+↓ changes the "Look in" type
+  - `@type` picks a type (`@claim`, `@jv`, …)
+  - Esc closes the panel
+- **Failed search:** shows a "Try again" link instead of an empty list.
+- **Phones:** the rail opens from the type button.
+
+### Project filter (`ProjectFilter.jsx`, new)
+- Replaces the native dropdown with a searchable list: type a project code or name, see your recently used projects first, use the keyboard, clear with one click.
+- It filters the workbench only. It does not change the project selected for the rest of the app (the existing `ProjectSelectPopup` does that, so it was not reused).
+
+### Layout and screens
+- **Trace header:** one white bar showing the start document, a Lineage / Full flow switch, the issues button (opens Exceptions), Refresh and Copy link.
+- **Stage rail:** replaces the row of colour chips. It shows the stages this trace reaches, in business order; a click jumps to the first document at that stage.
+- **Document flow tree** (`FlowTree.jsx`; previous version kept as `FlowTree.v1.jsx`):
+  - scrolls inside its own frame with a sticky header, so the page does not grow with the flow
+  - at more than 120 rows it draws only the rows on screen (a 358-document test flow kept 27 to 38 rows in the page)
+  - filter box (number, type, party, status) that keeps each match's parents
+  - collapse all / expand all
+  - keys: ↑ ↓ PageUp PageDown Home End, ← → to collapse / expand or go to the parent, Enter to open
+- **Inspector:** a side panel from 1280 px up. Below that it slides in from the right when you click or press Enter on a row; arrow keys alone don't open it.
+- **Exceptions** (`ExceptionsPanel.jsx`; previous version kept as `.v1.jsx`):
+  - issues are grouped under their document, worst first; flow-wide notes come last
+  - the repeated document-number prefix is removed from each message
+  - severity filter as a segmented switch; no capitalised labels
+- **Smart Guide:** hover tips no longer open over an open list. An element marked `data-guide-quiet="true"` suppresses them. This is a generic two-line change; Smart Guide is used on two pages.
+
+### API calls
+- **Document details:** one shared cache across the side and slide-in inspectors (300 entries), with in-flight de-duplication. Fetching waits 160 ms, so holding an arrow key through the tree fetches only the row you stop on. A failed load shows "Try again".
+- **Traces:** the last 12 are kept for 2 minutes. Stepping back along the trail or switching Lineage / Full flow and back is instant. "Refresh" forces a fresh trace and fresh details.
+- **Context** (projects and document types): fetched once per 10 minutes, not on every visit.
+
+### Checked
+- **Frontend lint:** clean for the traceability folder and Smart Guide.
+- **Backend:** imports pass. The paged search SQL compiles for Postgres as `WHERE … AND id < :beforeId ORDER BY id DESC LIMIT 20`. Migration table and column names were checked against the models.
+- **On a temporary page with sample data** (removed afterwards), at 1440 px, about 800 px and 375 px:
+  - search grouping, party match, `@claim`, scroll paging (20 → 40, then "All 40 shown")
+  - project picker
+  - trace header and stage rail
+  - slide-in inspector
+  - exceptions grouping
+  - 358-row windowing and the filter
+  - no sideways page scroll at 375 px
+- **Not checked:** the real workbench with live data. The backend changes and the migration must be deployed to the API server first, and the browser pane was not signed in.
+- Nothing committed or pushed. The migration has not been run.
+
+## 28. Traceability Workbench: "/" clash, Clear, feature list, flow-table columns
+
+- **"/" opened the command palette instead of the search.** The app already binds `/` globally (`shortcuts.config.js` "search"): it focuses the page's search box marked `data-shortcut-focus="search"`, and opens the palette only when there is none. The workbench had its own `/` listener and no such mark, so both fired and the palette won. Fix: my listener is removed and the workbench search is marked as this page's search box, so the global `/` now focuses it. No other element on this page carries that mark (only `SearchSection` on list pages does).
+- **Alt+↑ / Alt+↓ removed from the search.** Across the app Alt+↓ means "open this list" (selects, dates). Using it to switch the search type contradicted that. `@type` and the Look-in list cover type switching. The tree's own keys (arrows, Home / End, PageUp / PageDown, Enter) only act while the tree is focused, and the global shortcuts never bind them plainly, so there is no clash. Browser back / forward follows each trace and Clear, as before.
+- **Clear:** a button next to the project filter, shown only when there is something to clear. It empties the search box and type, resets the project to all, closes the trace and returns to the start page. It goes through the router, so browser Back returns to the trace. The tree's filter and collapsed rows now reset for each new trace.
+- **Start page:** eight short points under the title, each a feature and why it helps:
+  - trace both ways
+  - lineage or full flow
+  - quantities
+  - money ladder
+  - exceptions
+  - accounting vouchers
+  - inspect and jump
+  - share the exact trace
+- **Flow table columns:**
+  - **Cause of the breakage:** the Party / Project column was hidden with CSS below 2xl screens. The app-wide drag-to-resize still counted its header, so every column to the right got the wrong width and collapsed on drag.
+  - **Fix:** every column is always rendered. The table uses a fixed layout with a column list (Document takes the leftover width, at least 300 px; the others are fixed). Each cell clips with "…" instead of spilling over, and the header and body have visible column separators.
+  - **Checked by dragging:** Link from parent went 132 → 222 px and Document 300 → 240 px, with header and body widths identical. The shared DataTable used by Timeline already resized correctly.
+- **Checked:** on temporary pages with sample data. Clear resets the type, the text and the project, then hides itself. The `/` path was checked in code only: the global shortcut layer runs in the signed-in layout, which the test page sits outside. Lint is clean. Nothing committed.
+- **Leftover:** an empty folder `src/app/tmp-trace-tl/` remains. The safety check would not let me delete it while it was my working folder. It holds no page, so it serves nothing.
+
+## 29. Traceability Workbench: start page header
+
+- **Centred header is back.** In place of the old generic fork icon there is a small drawing specific to this page: one document in focus (filled PM blue) with the document it came from on the left and two that followed it branching to the right. That is exactly what a trace shows.
+- **Motion:** the connecting lines draw in once when the page opens (about one second in all), and stay still for users who turn on reduced motion.
+- **Text:** the title "Traceability Workbench" (21 px, ink `#1c3a5e`) with a one-paragraph explanation, and a "Press / to start searching" hint. The hint is hidden on phones, which have no "/" key.
+- **Layout:** a soft divider separates the header from the eight feature points and the chain map below, which are unchanged.
+- **Checked:** about 800 px and 375 px wide with no sideways scroll. The lines were confirmed fully drawn after the animation. Lint is clean, and the temporary page file was removed (its empty folder `src/app/tmp-trace-tl/` is still there). Nothing committed.
+
+## 30. Tables: block selection now clears when you click outside
+
+- **Bug:** a selected block (for example two Qty cells, with the Sum / Avg bar showing) was cleared only when the cursor moved into another field. A click on empty page space, a side panel, a heading or a card moves the focus nowhere, so no event cleared it. The block, the status bar and the copy outline stayed until the next click inside a field. The same happened after selecting whole lines by clicking Sl No.
+- **Fix** (`components/erp-grid/gridKeyboard.js`, `handleGridMouseDown`): a left-click that is not on a table cell now clears the block and the copy outline. These clicks keep it:
+  - the table's right-click menu and the selection status bar (they act on the block)
+  - the selected table's own headings (column resize / sort)
+  - a scrollbar of a scrolling area
+  The clipboard is untouched, so anything copied can still be pasted. Clicks inside a table work as before (click, Shift+click, drag, Sl No).
+- **Copy / paste / undo checked** on a temporary table with the app's real keyboard layer (FormKeyboard and GridTools), removed afterwards:
+  - **Copy:** selecting 2 lines × 2 columns put `100.000⇥Use A` / `5.000⇥Use To E F` on the clipboard as tab-separated rows (Excel reads them as columns), marked the 4 copied cells, and showed "2 lines × 2 columns".
+  - **Paste:** that block into line 3 filled Qty and Use To. The second line was reported "not pasted (this table cannot add more lines)" because the test table had no Add Line button.
+  - **Undo:** ⌘Z restored line 3.
+  - **Right-click menu:** Cut, Copy, Copy with headings, Paste, Fill down, Clear cells, line actions, Select line / all, Undo / Redo. The block stays selected while the menu is open.
+  - **Outside clicks:** clicking empty space, or the side panel after a Sl No line selection, cleared the block and the status bar. Clicking a heading kept it.
+- **Not checked:** the real ⌘C / Ctrl+C key in the browser pane. Its simulated key press does not fire the browser's copy command, so the copy and paste handlers were tested with real clipboard events instead. The Copy item in the right-click menu goes through the browser's clipboard permission, which the test pane does not grant. Lint is clean. Nothing committed.
+
+## 31. Tables: Ctrl/⌘ + C, X, V from the keyboard
+
+The right-click Copy worked but the keys did not. The menu writes to the clipboard directly; the keys only waited for the browser's copy event, which failed in three ways:
+
+1. **A click on a cell with no field to type in** (plain text, read-only or disabled value, like Item Code or Qty on an edit screen) selected the cell, but the cursor stayed on the page body. The copy handler required the cursor inside the table, so it ignored the key. Ctrl+X, Ctrl+V and Esc never reached the table either.
+2. **Safari sends no copy event** when no text is selected, which is always the case for a cell block.
+3. **The key check used only the physical key position** (`e.code === "KeyC"`). On Dvorak, Colemak and other non-US layouts ⌘C is a different physical key, and some remote desktops and browsers leave that value empty. In the test pane it was empty, so nothing happened.
+
+**Fix** (`components/erp-grid/gridKeyboard.js`):
+- **Clicking a cell with no usable field** now gives the table itself keyboard focus. Clicks on a button, link or field inside the cell keep their own focus.
+- **Ctrl/⌘ + C / X with a block selected** (or the table focused: a Sl No line, a field-less cell) now use the same path as the right-click menu. That writes to the clipboard directly, falling back to the copy event if the browser refuses.
+- **Ctrl/⌘ + V with the table focused** uses the menu's paste. Inside a field, the field's own paste event still runs (`handleGridPaste`).
+- **One cell with nothing highlighted:** ⌘C copies the whole cell, as in Excel. With part of the text highlighted, the browser's own copy of just that text is used.
+- **Key matching:** C, X, V, D (fill down) and A (select all lines) are matched by the letter typed or the physical key. Alt+Shift+D stays on the physical key, because on a Mac Option changes the letter.
+- **The copy event handler** also accepts a block whose cursor is on the page body.
+
+**Checked with real key presses** on a temporary table mixing plain-text and editable cells (with the app's FormKeyboard), removed afterwards:
+- **Plain-text block, ⌘C:** `312⇥SCREW DRIVER` / `309⇥Wash Basin Pipe`, 4 cells outlined, "Copied 2 lines × 2 columns". The pane refused direct clipboard access, so this also proved the copy-event fallback works.
+- **Editable block, ⌘C:** `100.000⇥Use A` / `5.000⇥Use To E F`.
+- **⌘X:** 4 cells emptied, "Cut 4 cells". **⌘Z:** values back.
+- **Sl No line, ⌘C:** `2⇥309⇥Wash Basin Pipe⇥5.000⇥Use To E F`, 1 line × 5 columns.
+- **Single cell:** nothing marked copies `100.000`; part marked leaves it to the browser.
+
+**Not checked:** reading the clipboard for ⌘V when the table itself has focus. The test pane does not grant clipboard read. Paste inside a field was checked earlier (section 30). Lint is clean. Nothing committed.

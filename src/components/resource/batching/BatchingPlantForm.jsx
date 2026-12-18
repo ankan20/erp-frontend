@@ -54,11 +54,12 @@ const defaultValues = {
   requisitionDate: "", requisitionTime: "",
 };
 
-const LBL = `${baseLabelClass} shrink-0 w-[170px] min-w-[170px]`;
+const LBL = `${baseLabelClass} shrink-0 w-[170px] min-w-[170px] max-sm:!w-full max-sm:!min-w-0`;
 
+// phones: label above the field, both full width; wider: label | field
 function FieldRow({ label, children }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
       <div className={LBL}>{label}</div>
       <div className="flex-1 min-w-0">{children}</div>
     </div>

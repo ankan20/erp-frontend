@@ -50,20 +50,55 @@ function Relation({ edge, node, dir, onSelect }) {
   );
 }
 
+// Document details, shared by every inspector on the page (side panel and the
+// slide-in one) and kept across traces: key -> { data } | { error }.
+// Requests for the same document while one is on its way share it.
+const DETAIL_CACHE = new Map();
+const DETAIL_INFLIGHT = new Map();
+const DETAIL_MAX = 300;
+const SETTLE_MS = 160; // arrow keys through the tree: only the row you stop on is fetched
+
+/** Forget fetched details (the trace was refreshed, documents may have changed). */
+export function clearDetailCache() {
+  DETAIL_CACHE.clear();
+}
+
+function loadDetail(node) {
+  const key = node.key;
+  if (DETAIL_CACHE.has(key)) return Promise.resolve(DETAIL_CACHE.get(key));
+  if (DETAIL_INFLIGHT.has(key)) return DETAIL_INFLIGHT.get(key);
+  const p = apiRequest({ url: `${API_ENDPOINTS.MASTER.TRACEABILITY.DOCUMENT}/${node.docType}/${node.docId}` })
+    .then((res) => ({ data: res?.data || null }))
+    .catch((e) => ({ error: e?.message || "Could not load this document." }))
+    .then((v) => {
+      DETAIL_INFLIGHT.delete(key);
+      if (!v.error) {
+        DETAIL_CACHE.set(key, v);
+        if (DETAIL_CACHE.size > DETAIL_MAX) DETAIL_CACHE.delete(DETAIL_CACHE.keys().next().value);
+      }
+      return v;
+    });
+  DETAIL_INFLIGHT.set(key, p);
+  return p;
+}
+
 export default function DocumentInspector({ node, edges, nodesByKey, onSelect, onTraceFrom, onTrackItem, isStart }) {
-  // key -> { data } | { error }; fetched once per document
-  const [details, setDetails] = useState({});
-  const entry = node ? details[node.key] : null;
+  const [entries, setEntries] = useState({}); // results that arrived while mounted
+  const entry = node ? entries[node.key] || DETAIL_CACHE.get(node.key) || null : null;
   const detail = entry?.data || null;
   const error = entry?.error || "";
   const loading = !!node && !node.restricted && !entry;
 
   useEffect(() => {
     if (!node || node.restricted || entry) return;
-    const key = node.key;
-    apiRequest({ url: `${API_ENDPOINTS.MASTER.TRACEABILITY.DOCUMENT}/${node.docType}/${node.docId}` })
-      .then((res) => setDetails((d) => ({ ...d, [key]: { data: res?.data || null } })))
-      .catch((e) => setDetails((d) => ({ ...d, [key]: { error: e?.message || "Failed to load document" } })));
+    let alive = true;
+    const t = setTimeout(() => {
+      loadDetail(node).then((v) => alive && setEntries((d) => ({ ...d, [node.key]: v })));
+    }, SETTLE_MS);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
   }, [node, entry]);
 
   if (!node) {
@@ -154,6 +189,30 @@ export default function DocumentInspector({ node, edges, nodesByKey, onSelect, o
           </Section>
         )}
 
+        {!node.restricted && Array.isArray(node.postings) && (
+          <Section title="Accounting">
+            {node.postings.length ? (
+              <ul className="space-y-1 text-[12px]">
+                {node.postings.map((p, i) => (
+                  <li key={`${p.voucherNo}-${i}`} className="flex items-baseline justify-between gap-2">
+                    <span className={p.reversed || p.reversal ? "text-gray-500 line-through decoration-gray-400" : "font-medium text-[#1c3a5e]"}>
+                      {p.voucherNo}
+                      <span className="ml-1.5 text-[11px] font-normal text-gray-500 no-underline">
+                        {fmtDate(p.date)}{p.reversal ? ", reversal" : p.reversed ? ", reversed" : ""}
+                      </span>
+                    </span>
+                    <span className="tabular-nums text-gray-800">₹ {fmtAmt(p.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="text-[11.5px] text-gray-500">
+                {node.status === "Approved" ? "Approved but not posted to the ledger." : "Posts to the ledger once approved."}
+              </div>
+            )}
+          </Section>
+        )}
+
         <Section title={`Comes from (${ups.length})`} guide="comes-from">
           {ups.length ? (
             ups.map((e) => <Relation key={e.from} edge={e} node={nodesByKey[e.from]} dir="up" onSelect={onSelect} />)
@@ -172,7 +231,20 @@ export default function DocumentInspector({ node, edges, nodesByKey, onSelect, o
         {!node.restricted && (
           <Section title="Lines" guide="lines" right={loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-400" />}>
             {error ? (
-              <div className="text-[12px] text-red-600">{error}</div>
+              <div className="text-[12px] text-red-600">
+                {error}{" "}
+                <button
+                  type="button"
+                  className="font-medium text-[#3b6ea5] underline"
+                  onClick={() => setEntries((d) => {
+                    const next = { ...d };
+                    delete next[node.key];
+                    return next;
+                  })}
+                >
+                  Try again
+                </button>
+              </div>
             ) : loading && !detail ? (
               <div className="space-y-1">
                 {[0, 1, 2].map((i) => (

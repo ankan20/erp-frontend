@@ -218,16 +218,16 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
       <div className="erp-panel flex flex-col gap-0.5">
 
         {/* LOG UID — always auto */}
-        <div className="flex items-center gap-2">
-          <div className={labelClass}>Log UID</div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+          <div className={`${labelClass} max-sm:!w-full`}>Log UID</div>
           <Input value={logUid || "[Auto]"} disabled className={getInputClass(false, true)} />
         </div>
 
         {/* ── MACHINERY DETAILS ── */}
         <span className="erp-panel-title pt-2">Machinery Details:</span>
 
-        <div className="flex items-center gap-2">
-          <div className={labelClass}>Log Book No</div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+          <div className={`${labelClass} max-sm:!w-full`}>Log Book No</div>
           <Controller
             name="logBookId"
             control={control}
@@ -254,18 +254,18 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
           {errors.logBookId && <span className="text-xs text-red-500">Required</span>}
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className={labelClass}>Party Name</div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+          <div className={`${labelClass} max-sm:!w-full`}>Party Name</div>
           <Input value={autoFields.partyName} disabled placeholder="[Auto]" className={`flex-1 ${getInputClass(false, true)}`} />
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className={labelClass}>Machinery Name</div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+          <div className={`${labelClass} max-sm:!w-full`}>Machinery Name</div>
           <Input value={autoFields.machineryName} disabled placeholder="[Auto]" className={getInputClass(false, true)} />
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className={labelClass}>Machinery Reg. Number</div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+          <div className={`${labelClass} max-sm:!w-full`}>Machinery Reg. Number</div>
           <Input value={autoFields.machineryRegNo} disabled placeholder="[Auto]" className={getInputClass(false, true)} />
         </div>
 
@@ -274,18 +274,18 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
       <div className="erp-panel flex flex-col gap-0.5">
         <span className="erp-panel-title">Running Details:</span>
 
-        <div className="flex items-center gap-2">
-          <div className={labelClass}>Running Date</div>
-          <DateField {...register("runningDate")} disabled={disabled} className={getInputClass(false, disabled)} />
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+          <div className={`${labelClass} max-sm:!w-full`}>Running Date</div>
+          <DateField {...register("runningDate")} disabled={disabled} className={`${getInputClass(false, disabled)} w-full sm:w-auto`} />
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className={labelClass}>Running Start Time</div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+          <div className={`${labelClass} max-sm:!w-full`}>Running Start Time</div>
           <Input type="time" {...register("runningStartTime")} disabled={disabled} placeholder="Time Selection" className={getInputClass(false, disabled)} />
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className={labelClass}>Running Finish Time</div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+          <div className={`${labelClass} max-sm:!w-full`}>Running Finish Time</div>
           <Input type="time" {...register("runningFinishTime")} disabled={disabled} placeholder="Time Selection" className={getInputClass(false, disabled)} />
         </div>
 
@@ -294,13 +294,13 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
       <div className="erp-panel flex flex-col gap-0.5">
         <span className="erp-panel-title">Job Location:</span>
 
-        <div className="flex items-center gap-2">
-          <div className={labelClass}>Project Sub-Location</div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+          <div className={`${labelClass} max-sm:!w-full`}>Project Sub-Location</div>
           <Input {...register("projectSubLocation")} disabled={disabled} placeholder="Select Sub Location" className={getInputClass(false, disabled)} />
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className={labelClass}>Segment /Layer</div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+          <div className={`${labelClass} max-sm:!w-full`}>Segment /Layer</div>
           <Input {...register("segmentLayer")} disabled={disabled} placeholder="Select Sub Location" className={getInputClass(false, disabled)} />
         </div>
 
@@ -309,13 +309,13 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
       <div className="erp-panel flex flex-col gap-0.5">
         <span className="erp-panel-title">Handling Record:</span>
 
-        <div className="flex items-center gap-2">
-          <div className={labelClass}>Work Monitoring By</div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+          <div className={`${labelClass} max-sm:!w-full`}>Work Monitoring By</div>
           <Input {...register("workMonitoringBy")} disabled={disabled} placeholder="Text" className={getInputClass(false, disabled)} />
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className={labelClass}>Operator Name</div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+          <div className={`${labelClass} max-sm:!w-full`}>Operator Name</div>
           <Input {...register("operatorName")} disabled={disabled} placeholder="Text" className={getInputClass(false, disabled)} />
         </div>
 

@@ -43,16 +43,19 @@ function Card({ n, selected, dim, onSelect }) {
 export default function LifecycleMap({ stages, nodes, selectedKey, related, onSelect }) {
   const byStage = {};
   for (const n of nodes) (byStage[n.stage] ||= []).push(n);
+  // Only the stages this flow reaches: a sales trace should not show seven empty
+  // procurement columns (and the reverse).
+  const shown = stages.filter((s) => byStage[s.key]?.length);
 
   return (
     <div className="overflow-x-auto pb-1">
       <div
-        className="grid min-w-[1100px] gap-2"
-        style={{ gridTemplateColumns: `repeat(${stages.length || 1}, minmax(0, 1fr))` }}
+        className="grid gap-2"
+        style={{ gridTemplateColumns: `repeat(${shown.length || 1}, minmax(150px, 1fr))` }}
       >
-        {stages.map((s, i) => {
+        {shown.map((s, i) => {
           const list = byStage[s.key] || [];
-          const style = STAGE_STYLE[s.key];
+          const style = STAGE_STYLE[s.key] || STAGE_STYLE.FINANCE;
           return (
             <div key={s.key} className="flex min-w-0 flex-col rounded-md border border-[#e3e8ee] bg-[#fafbfd]">
               <div className="flex items-center gap-1.5 border-b border-[#e3e8ee] px-2 py-1.5">
