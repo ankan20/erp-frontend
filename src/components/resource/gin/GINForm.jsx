@@ -189,6 +189,10 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
           stockLocation:    it.stockLocation    || "",
           itemUsedLocation: it.itemUsedLocation || "",
         }));
+        if (isAssetLoan(d.issueCategory)) {
+          // asset lines first, then item loan lines (the two tables index into one list)
+          mappedItems.sort((x, y) => Number(!!y.isAsset) - Number(!!x.isAsset));
+        }
         setItems(mappedItems);
         setInitialItems(mappedItems);
 
@@ -273,6 +277,11 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
       stockLocation:    it.locationId || "",
       itemUsedLocation: "",
     }));
+    if (isAssetLoan(getValues("issueCategory"))) {
+      // loan GIN: asset lines stay, the stock rows are refreshed (item loans)
+      setItems((prev) => [...prev.filter((it) => it.isAsset), ...mapped]);
+      return;
+    }
     setItems(mapped);
     setInitialItems(mapped);
   };
@@ -306,14 +315,23 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
         toast.error("A project cannot lend to itself");
         return false;
       }
-      const rows = items.filter((it) => it.assetCode);
-      if (!rows.length) {
-        toast.error("Add at least one Asset Code line");
+      const rows = items.filter((it) => it.isAsset && it.assetCode);
+      const stockRows = items.filter((it) => !it.isAsset && Number(it.issueQty) > 0);
+      if (!rows.length && !stockRows.length) {
+        toast.error("Add at least one Asset Code line or enter a quantity on a stock item");
         return false;
       }
       const bad = rows.map((it, i) => [i, assetLineProblem(it, availMap[it.assetCode])]).find(([, p]) => p);
       if (bad) {
         toast.error(`Line ${bad[0] + 1}: ${bad[1]}`);
+        return false;
+      }
+      if (stockRows.some((it) => Number(it.issueQty) > Number(it.stockQty))) {
+        toast.error("One or more items exceed the available stock quantity");
+        return false;
+      }
+      if (stockRows.some((it) => !it.stockLocation)) {
+        toast.error("Store location is required for all lent items");
         return false;
       }
       return true;
@@ -380,12 +398,20 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
     if (isAssetLoan(v.issueCategory)) {
       fd.append("toProjectCode", v.toProjectCode || "");
       fd.append("expectedReturnDate", v.expectedReturnDate || "");
-      fd.append("items", JSON.stringify(items.filter((it) => it.assetCode).map((it) => ({
-        assetCode:    it.assetCode,
-        issueQty:     Number(it.issueQty) || (it.unitIds || []).length,
-        assetBatchId: it.assetBatchId ? Number(it.assetBatchId) : null,
-        unitIds:      it.unitIds || [],
-      }))));
+      fd.append("items", JSON.stringify([
+        ...items.filter((it) => it.isAsset && it.assetCode).map((it) => ({
+          assetCode:    it.assetCode,
+          issueQty:     Number(it.issueQty) || (it.unitIds || []).length,
+          assetBatchId: it.assetBatchId ? Number(it.assetBatchId) : null,
+          unitIds:      it.unitIds || [],
+        })),
+        // item loan lines: lent from stock, repaid in kind
+        ...items.filter((it) => !it.isAsset && it.itemId && Number(it.issueQty) > 0).map((it) => ({
+          itemId:        it.itemId,
+          issueQty:      Number(it.issueQty),
+          stockLocation: it.stockLocation || "",
+        })),
+      ]));
       if (attachedFile) fd.append("attachedDoc", attachedFile);
       else if (mode === "edit" && !existingFileUrl) fd.append("clearAttachedDoc", "true");
       return fd;
@@ -584,12 +610,30 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
           {isAssetLoan(form.watch("issueCategory")) ? (
             <div className="pt-2">
               <GINAssetLines
-                lines={items}
-                onChange={setItems}
+                lines={items.filter((it) => it.isAsset)}
+                onChange={(lines) => setItems((prev) => [...lines, ...prev.filter((it) => !it.isAsset)])}
                 disabled={disabled}
                 projectCode={projectCode}
                 availMap={availMap}
                 setAvailMap={setAvailMap}
+              />
+              <div className="mt-3 border border-b-0 border-[#b5b5b5] bg-[#eef3ea] px-3 py-1 text-[13px] font-semibold text-[#2f4a1f]">
+                Items lent from stock
+                <span className="ml-2 font-normal text-[12px] text-gray-600">
+                  cement, steel… — {form.watch("toProjectCode") || "the borrower"} repays the same item in kind, in parts;
+                  pick a Store Location on the left to load stock
+                </span>
+              </div>
+              <GINItemsTable
+                items={items.filter((it) => !it.isAsset)}
+                onItemChange={(i, field, value) => {
+                  const offset = items.filter((it) => it.isAsset).length;
+                  handleItemChange(offset + i, field, value);
+                }}
+                disabled={disabled}
+                storeLocations={storeLocations}
+                isPoRequired={false}
+                projectCode={projectCode}
               />
             </div>
           ) : (

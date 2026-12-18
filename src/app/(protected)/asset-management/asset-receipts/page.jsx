@@ -4,7 +4,8 @@
 //   LOAN_IN    assets lent to us (Inter-Project Loan GIN approved at the lender)
 //   RETURN_IN  our assets coming back (Loan Return approved at the borrower)
 // Confirm what arrived; on a loan, anything short needs a remark and the
-// lender resolves it on the loan page.
+// lender resolves it on the loan page. Item loan lines (stock items) also say
+// which store location they go into — that is where the stock is added.
 
 import QtyInput from "@/components/common/QtyInput";
 import { useEffect, useState } from "react";
@@ -43,23 +44,25 @@ export default function Page() {
   if (!access.allowed) return <PageNotAvailable />;
 
   const k = (d, l) => `${d.kind}-${d.docId}-${l.lineId}`;
-  const val = (d, l) => entry[k(d, l)] || { got: String(l.qtyPending), short: "", remark: "" };
+  const val = (d, l) => entry[k(d, l)] ||
+    { got: String(l.qtyPending), short: "", remark: "", loc: d.kind === "RETURN_IN" ? (l.stockLocation || "") : "" };
   const set = (d, l, f, v) => setEntry((m) => ({ ...m, [k(d, l)]: { ...val(d, l), [f]: v } }));
   const allIn = (d) => setEntry((m) => ({
-    ...m, ...Object.fromEntries(d.lines.map((l) => [k(d, l), { got: String(l.qtyPending), short: "", remark: "" }])),
+    ...m, ...Object.fromEntries(d.lines.map((l) => [k(d, l), { ...val(d, l), got: String(l.qtyPending), short: "" }])),
   }));
 
   const confirm = async (d) => {
     const lines = d.lines.map((l) => {
       const e = val(d, l);
-      return { lineId: l.lineId, qtyReceived: Number(e.got) || 0, qtyShort: Number(e.short) || 0, remark: e.remark };
+      return { lineId: l.lineId, qtyReceived: Number(e.got) || 0, qtyShort: Number(e.short) || 0, remark: e.remark,
+               ...(l.isItem ? { stockLocation: (e.loc || "").trim() || null } : {}) };
     }).filter((x) => x.qtyReceived > 0 || x.qtyShort > 0);
     if (!lines.length) return toast.error("Enter what arrived");
     const over = d.lines.find((l) => {
       const e = val(d, l);
       return (Number(e.got) || 0) + (Number(e.short) || 0) > l.qtyPending;
     });
-    if (over) return toast.error(`${over.assetCode}: more than the ${qty(over.qtyPending)} sent`);
+    if (over) return toast.error(`${over.assetCode || over.itemCode}: more than the ${qty(over.qtyPending)} sent`);
     const noRemark = lines.find((x) => x.qtyShort > 0 && !x.remark);
     if (noRemark) return toast.error("Say what is short (remark)");
     if (!window.confirm(`Confirm receipt of ${d.docNo}${d.loanNo ? ` (loan ${d.loanNo})` : ""}?`)) return;
@@ -86,7 +89,7 @@ export default function Page() {
     <HeaderWrapper header={<PageHeader actions={getPageActions({ router })} />}>
       <div className="space-y-3 p-3">
         <p className="text-[12px] text-gray-500">
-          Assets sent to <b>{projectCode}</b> that are still in transit. Confirm what physically arrived — until then it
+          Assets and items sent to <b>{projectCode}</b> that are still in transit. Confirm what physically arrived — until then it
           is not counted at this site.
         </p>
         {loading ? (
@@ -120,8 +123,8 @@ export default function Page() {
                 <table className="w-full border-collapse">
                   <thead>
                     <tr>
-                      <th className={thCls}>Asset</th>
-                      <th className={thCls}>Batch / Unit</th>
+                      <th className={thCls}>Asset / Item</th>
+                      <th className={thCls}>Batch / Unit · Store location</th>
                       <th className={`${thCls} text-right`}>Sent</th>
                       <th className={`${thCls} w-[110px] text-right`}>Received</th>
                       {isLoan && <th className={`${thCls} w-[100px] text-right`}>Short</th>}
@@ -133,11 +136,27 @@ export default function Page() {
                       const e = val(d, l);
                       return (
                         <tr key={l.lineId}>
-                          <td className={tdCls}><b>{l.assetCode}</b> <span className="text-gray-600">{l.assetName}</span>
+                          <td className={tdCls}><b>{l.assetCode || l.itemCode}</b>{" "}
+                            <span className="text-gray-600">{l.assetName || l.itemName}</span>
+                            {l.isItem && <span className="ml-1 rounded bg-amber-100 px-1 text-[11px] text-amber-800">item{l.unit ? ` · ${l.unit}` : ""}</span>}
                             {l.damaged && <span className="ml-1 rounded bg-red-100 px-1 text-[11px] text-red-700">damaged</span>}
                             {l.mode === "EQUIVALENT" && <span className="ml-1 rounded bg-indigo-100 px-1 text-[11px] text-indigo-700">equivalent</span>}
                           </td>
-                          <td className={tdCls}>{l.unitTag ? `${l.unitTag}${l.serialNo ? ` · ${l.serialNo}` : ""}` : l.batchNo}</td>
+                          <td className={tdCls}>
+                            {l.isItem ? (
+                              <>
+                                <input className={`${inputBase} w-full`} value={e.loc} maxLength={150}
+                                  list={`loc-${d.kind}-${d.docId}-${l.lineId}`} placeholder="Store location (blank = none)"
+                                  onChange={(ev) => set(d, l, "loc", ev.target.value)} aria-label="Store location" />
+                                <datalist id={`loc-${d.kind}-${d.docId}-${l.lineId}`}>
+                                  {(l.locations || []).filter((x) => x.location).map((x) => (
+                                    <option key={x.location} value={x.location}>{`${x.location} (has ${qty(x.qty)})`}</option>
+                                  ))}
+                                  {l.stockLocation && <option value={l.stockLocation} />}
+                                </datalist>
+                              </>
+                            ) : l.unitTag ? `${l.unitTag}${l.serialNo ? ` · ${l.serialNo}` : ""}` : l.batchNo}
+                          </td>
                           <td className={`${tdCls} text-right`}>{qty(l.qtyPending)}</td>
                           <td className={tdCls}>
                             <QtyInput min="0" className={`${inputBase} w-full text-right`}

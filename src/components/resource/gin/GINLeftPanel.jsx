@@ -79,9 +79,9 @@ const GIN_CATEGORY_CONFIG = {
       { label: "Fixed Asset", value: "Fixed_Asset" },
     ],
   },
-  // Asset Management: lend Asset Codes to another project (asset register, not stock)
+  // Asset Management: lend Asset Codes (asset register) and stock items (repaid in kind) to another project
   Inter_Project_Loan: {
-    label: "Inter-Project Loan (Assets)",
+    label: "Inter-Project Loan (Assets & Items)",
     needsPO: false,
     assetLoan: true,
     costHeads: [
@@ -237,7 +237,8 @@ export default function GINLeftPanel({
 
   // ── FETCH STOCK ITEMS (stock-based categories, no PO) ────────────────────
   useEffect(() => {
-    if (needsPO || assetLoan || !projectCode || !issueCategory) return;
+    // a loan GIN lends stock items too (item loans) — its cost head is not a stock filter
+    if (needsPO || !projectCode || !issueCategory) return;
     if (mode !== "create") return;
     const fetch = async () => {
       setLoadingStock(true);
@@ -245,7 +246,7 @@ export default function GINLeftPanel({
         let url = `${API_ENDPOINTS.RESOURCE.MATERIAL_MANAGEMENT.GIN.GET_STOCK_ITEMS}?projectCode=${projectCode}`;
         if (storeLocation)
           url += `&locationId=${encodeURIComponent(storeLocation)}`;
-        if (costHead)
+        if (costHead && !assetLoan)
           url += `&costHead=${encodeURIComponent(costHead)}`;
         const res = await apiRequest({ url });
         onStockItemsFetched?.(res.data || []);
@@ -530,9 +531,9 @@ export default function GINLeftPanel({
         )}
 
         {/* ── GROUP 3: STORE LOCATION (stock-based categories) ────────────── */}
-        {!needsPO && !assetLoan && issueCategory && (
+        {!needsPO && issueCategory && (
           <div className="erp-panel flex flex-col gap-[2px]">
-          <span className="erp-panel-title">Store Location:</span>
+          <span className="erp-panel-title">{assetLoan ? "Store Location (items lent from stock):" : "Store Location:"}</span>
             <div className="flex items-center">
               <div className={LABEL}>Store Location</div>
               <div className="w-[220px]">

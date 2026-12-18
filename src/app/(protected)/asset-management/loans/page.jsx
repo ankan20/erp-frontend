@@ -134,7 +134,7 @@ export default function Page() {
             </button>
             <button type="button" onClick={() => router.push("/resource-management/material/gin/new")}
               className="h-[30px] rounded bg-[#1e40af] px-3 text-[13px] font-semibold text-white hover:bg-[#1e3a8a]">
-              + Lend assets (GIN)
+              + Lend assets / items (GIN)
             </button>
           </div>
         </div>

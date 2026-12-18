@@ -5,6 +5,8 @@
 //   ORIGINAL   — the very batch / tag that was borrowed (optionally damaged), or
 //   EQUIVALENT — the same Asset Code from the borrower's own stock: an earmark
 //                made from its GRN, or any own free batch / tag.
+//   ITEM       — an item loan line (stock item): the same item from our stock at a
+//                store location, any lot, in parts (stock leaves us on approval).
 // On final approval the goods go in transit to the lender, who confirms them
 // under Asset Receipts.
 
@@ -85,6 +87,7 @@ export default function LoanReturnForm({ id, mode, canEdit, onChanged }) {
         key: key(), loanLineId: l.loanLineId, mode: l.mode, qty: String(l.qty), damaged: l.damaged,
         earmarkId: l.earmarkId ? String(l.earmarkId) : "", batchId: l.batchId ? String(l.batchId) : "",
         unitId: l.unitId ? String(l.unitId) : "", remarks: l.remarks || "", view: l,
+        stockLocation: l.stockLocation || "",
       })));
       if (["Draft", "Reback"].includes(d.workflowStatus)) await loadSuggest(d.loanId);
       else setSugg([]);
@@ -101,10 +104,19 @@ export default function LoanReturnForm({ id, mode, canEdit, onChanged }) {
     setLoanId(String(lid || ""));
     const s = await loadSuggest(lid);
     // default: everything still with us goes back as the original
-    setLines(s.map((x) => ({
-      key: key(), loanLineId: x.loanLineId, mode: "ORIGINAL", damaged: false, earmarkId: "", batchId: "", unitId: "",
-      qty: x.unitId ? "1" : String(Math.min(x.returnable, x.heldAvailable + x.heldDamaged) || ""), remarks: "",
-    })));
+    setLines(s.map((x) => {
+      if (x.isItem) {
+        // item loan: from the location holding the most of it here
+        const best = [...(x.locations || [])].sort((a, b) => b.qty - a.qty)[0];
+        return { key: key(), loanLineId: x.loanLineId, mode: "ITEM", damaged: false, earmarkId: "", batchId: "",
+          unitId: "", stockLocation: best?.location || "", remarks: "",
+          qty: String(Math.min(x.returnable, best?.qty || 0) || "") };
+      }
+      return {
+        key: key(), loanLineId: x.loanLineId, mode: "ORIGINAL", damaged: false, earmarkId: "", batchId: "", unitId: "",
+        qty: x.unitId ? "1" : String(Math.min(x.returnable, x.heldAvailable + x.heldDamaged) || ""), remarks: "",
+      };
+    }));
   }
 
   const set = (i, patch) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
@@ -122,6 +134,10 @@ export default function LoanReturnForm({ id, mode, canEdit, onChanged }) {
     if (!q || q <= 0) return "quantity";
     const sameLine = lines.filter((x) => x.loanLineId === l.loanLineId).reduce((a, x) => a + (num(x.qty) || 0), 0);
     if (sameLine > s.returnable) return `only ${qty(s.returnable)} left to return on this line`;
+    if (l.mode === "ITEM") {
+      const here = (s.locations || []).find((x) => (x.location || "") === (l.stockLocation || ""))?.qty || 0;
+      if (q > here) return `only ${qty(here)} in stock at ${l.stockLocation || "no location"}`;
+    }
     if (l.mode === "EQUIVALENT") {
       if (!l.earmarkId && !l.batchId) return "pick an earmark or own batch";
       if (s.trackingMode === "INDIVIDUAL" && !l.earmarkId && !l.unitId) return "pick the tag";
@@ -133,7 +149,9 @@ export default function LoanReturnForm({ id, mode, canEdit, onChanged }) {
     projectCode, loanId: Number(loanId), returnDate, remarks,
     lines: lines.filter((l) => num(l.qty) > 0).map((l) => ({
       loanLineId: l.loanLineId, mode: l.mode, qty: num(l.qty), remarks: l.remarks,
-      ...(l.mode === "ORIGINAL"
+      ...(l.mode === "ITEM"
+        ? { stockLocation: l.stockLocation || null }
+        : l.mode === "ORIGINAL"
         ? { damaged: !!l.damaged }
         : l.earmarkId
           ? { earmarkId: Number(l.earmarkId) }
@@ -267,16 +285,25 @@ export default function LoanReturnForm({ id, mode, canEdit, onChanged }) {
                 <tr key={l.key} className="align-top">
                   <td className={`${tdCls} text-gray-500`}>{i + 1}</td>
                   <td className={tdCls}>
-                    <div className="font-semibold">{s?.assetCode || v?.assetCode}</div>
-                    <div className="text-[12px] text-gray-600">{s?.assetName || v?.assetName}</div>
-                    <div className="text-[11px] text-gray-500">
+                    <div className="font-semibold">
+                      {s?.assetCode || v?.assetCode || s?.itemCode || v?.itemCode}
+                      {l.mode === "ITEM" && <span className="ml-1 rounded bg-amber-100 px-1 text-[11px] font-normal text-amber-800">item{s?.unit ? ` · ${s.unit}` : ""}</span>}
+                    </div>
+                    <div className="text-[12px] text-gray-600">{s?.assetName || v?.assetName || s?.itemName || v?.itemName}</div>
+                    {l.mode === "ITEM" ? (
+                      <div className="text-[11px] text-gray-500">
+                        {s && <>returnable {qty(s.returnable)} · in stock here {qty((s.locations || []).reduce((a, x) => a + x.qty, 0))}</>}
+                      </div>
+                    ) : <div className="text-[11px] text-gray-500">
                       {s ? (s.unitTag || s.batchNo) : (v?.loanUnitTag || v?.loanBatchNo)}
                       {s && <> · returnable {qty(s.returnable)}{!s.unitId && <> · here {qty(s.heldAvailable)}{s.heldDamaged ? ` (+${qty(s.heldDamaged)} damaged)` : ""}</>}</>}
-                    </div>
+                    </div>}
                     {pr && <div className="text-[11px] text-red-600">{pr}</div>}
                   </td>
                   <td className={tdCls}>
-                    {disabled ? (
+                    {l.mode === "ITEM" ? (
+                      <span className="text-[12px]">In kind (same item)</span>
+                    ) : disabled ? (
                       <span>{l.mode === "ORIGINAL" ? "Original" : "Equivalent"}{l.damaged ? " · damaged" : ""}</span>
                     ) : (
                       <>
@@ -294,7 +321,21 @@ export default function LoanReturnForm({ id, mode, canEdit, onChanged }) {
                     )}
                   </td>
                   <td className={tdCls}>
-                    {l.mode === "ORIGINAL" ? (
+                    {l.mode === "ITEM" ? (
+                      disabled ? (
+                        <span className="text-[12px]">From {l.stockLocation || "stock (no location)"}</span>
+                      ) : (
+                        <select className={inputCls} value={l.stockLocation} aria-label="Store location"
+                          onChange={(e) => set(i, { stockLocation: e.target.value })}>
+                          {!(s?.locations || []).length && <option value="">No stock here yet</option>}
+                          {(s?.locations || []).map((x) => (
+                            <option key={x.location || "-"} value={x.location || ""}>
+                              {x.location || "No location"} · {qty(x.qty)} in stock
+                            </option>
+                          ))}
+                        </select>
+                      )
+                    ) : l.mode === "ORIGINAL" ? (
                       <span className="text-[12px] text-gray-600">Same {s?.unitTag || v?.loanUnitTag ? "unit" : "batch"} as borrowed</span>
                     ) : disabled ? (
                       <div className="text-[12px]">
@@ -367,7 +408,7 @@ export default function LoanReturnForm({ id, mode, canEdit, onChanged }) {
       {!disabled && sugg.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-[12px]">
           <span className="text-gray-600">Split a line (part original, part equivalent):</span>
-          {sugg.map((s) => (
+          {sugg.filter((s) => !s.isItem).map((s) => (
             <Btn key={s.loanLineId} kind="ghost"
               onClick={() => {
                 setLines((ls) => [...ls, { key: key(), loanLineId: s.loanLineId, mode: "EQUIVALENT", qty: "",

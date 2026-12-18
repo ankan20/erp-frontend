@@ -160,7 +160,7 @@ export default function Page() {
             </div>
             {disputed.map((l) => (
               <div key={l.id} className="flex flex-wrap items-center gap-2 text-[13px]">
-                <span className="min-w-[220px]">{l.assetCode} {l.unitTag || l.batchNo} · <b>{qty(l.disputed)}</b> short</span>
+                <span className="min-w-[220px]">{l.isItem ? `${l.itemCode} ${l.itemName || ""}` : `${l.assetCode} ${l.unitTag || l.batchNo}`} · <b>{qty(l.disputed)}</b> short</span>
                 <select className={inputBase} value={resolve[l.id]?.action || ""} aria-label="Resolution"
                   onChange={(e) => setR(l.id, "action", e.target.value)}>
                   <option value="">Choose…</option>
@@ -194,13 +194,21 @@ export default function Page() {
         </div>
 
         {tab === "Lines" && (
-          <Table head={["Asset", "Batch / Unit", "Issued", "In transit", "Short", "Received", "Returned", "Written off",
+          <Table head={["Asset / Item", "Batch / Unit · Location", "Issued", "In transit", "Short", "Received", "Returned", "Written off",
             "Outstanding", "Being returned", "Earmarked"]}>
             {loan.lines.map((l) => (
               <tr key={l.id}>
-                <td className={tdCls}><b>{l.assetCode}</b> <span className="text-gray-600">{l.assetName}</span></td>
+                <td className={tdCls}><b>{l.assetCode || l.itemCode}</b> <span className="text-gray-600">{l.assetName || l.itemName}</span>
+                  {l.isItem && (
+                    <span className="ml-1 rounded bg-amber-100 px-1 text-[11px] text-amber-800">
+                      item{l.unit ? ` · ${l.unit}` : ""} · @ {Number(l.rate || 0).toLocaleString("en-IN")}
+                    </span>
+                  )}
+                </td>
                 <td className={tdCls}>
-                  {l.unitId
+                  {l.isItem
+                    ? <span className="text-[12px] text-gray-600">from {l.stockLocation || "stock"} · repaid in kind</span>
+                    : l.unitId
                     ? <Link className="text-blue-700 hover:underline" href={`${AM_PATHS.UNIT}/${l.unitId}`}>{l.unitTag}</Link>
                     : <Link className="text-blue-700 hover:underline" href={`${AM_PATHS.BATCH}/${l.batchId}`}>{l.batchNo}</Link>}
                 </td>
@@ -222,7 +230,7 @@ export default function Page() {
               <tr key={r.id} className={r.isReversal || r.isReversed ? "text-gray-400" : ""}>
                 <td className={`${tdCls} whitespace-nowrap`}>{r.date}</td>
                 <td className={tdCls}>{r.label}{r.remarks ? <div className="text-[11px] text-gray-500">{r.remarks}</div> : null}</td>
-                <td className={tdCls}>{r.assetCode} · {r.unitTag || r.batchNo}</td>
+                <td className={tdCls}>{r.itemCode ? `${r.itemCode} (item)` : `${r.assetCode} · ${r.unitTag || r.batchNo}`}</td>
                 <td className={`${tdCls} text-right`}>{qty(r.qty)}</td>
                 <td className={`${tdCls} text-[12px]`}>{r.from || "—"}</td>
                 <td className={`${tdCls} text-[12px]`}>{r.to || "—"}</td>

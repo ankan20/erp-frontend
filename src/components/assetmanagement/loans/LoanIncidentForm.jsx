@@ -48,7 +48,8 @@ export default function LoanIncidentForm({ id, mode, canEdit, onChanged }) {
     if (!lid) { setLoanLines([]); return; }
     try {
       const r = await apiRequest({ url: `${AM.LOANS}/${lid}` });
-      setLoanLines((r.data?.lines || []).filter((l) => l.outstanding > 0 || String(l.id) === String(f.loanLineId)));
+      // item loan lines are repaid in kind (Loan Return), never raised as incidents
+      setLoanLines((r.data?.lines || []).filter((l) => !l.isItem && (l.outstanding > 0 || String(l.id) === String(f.loanLineId))));
     } catch (e) {
       toast.error(e.message || "Could not load the loan");
     }
