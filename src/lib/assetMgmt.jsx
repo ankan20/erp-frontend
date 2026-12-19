@@ -2,6 +2,7 @@
 // design in erp_backend/ASSET_MANAGEMENT_PLAN.md). UI bits reuse the planning kit.
 
 import { API_ENDPOINTS } from "@/config/api.config";
+import { qty } from "@/lib/planning";
 
 export {
   useProjectCode, STATUS_STYLE, Pill, Btn, qty, num, inputBase, inputCls, thCls, tdCls,
@@ -124,3 +125,11 @@ export const parseSerialPaste = (text) =>
       const [serialNo = "", make = "", modelNo = ""] = l.split(/\t|,/).map((x) => x.trim());
       return { serialNo, make, modelNo };
     });
+
+// A loan mixing assets (Nos) and items (BAG, KG…) gets byUnit from the API — show
+// "2 Nos + 30 BAG" rather than one meaningless sum. Single-unit loans fall back to qty().
+export const loanQty = (r, key) => {
+  const parts = (r?.byUnit || []).filter((u) => Number(u[key]) > 0).map((u) => `${qty(u[key])} ${u.unit}`);
+  if (r?.byUnit?.length) return parts.length ? parts.join(" + ") : qty(0);
+  return qty(r?.[key]);
+};

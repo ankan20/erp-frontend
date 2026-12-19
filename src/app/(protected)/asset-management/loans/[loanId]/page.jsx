@@ -19,7 +19,7 @@ import { getPageActions } from "@/components/common/PageActionButtons";
 import { getPageAccess } from "@/helper/getPageAccess";
 import { apiRequest } from "@/lib/apiClient";
 import {
-  AM, AM_PATHS, Btn, LOAN_STATUS_STYLE, Pill, STATUS_STYLE, inputBase, loanStatusText, qty, tdCls, thCls,
+  AM, AM_PATHS, Btn, LOAN_STATUS_STYLE, Pill, STATUS_STYLE, inputBase, loanQty, loanStatusText, qty, tdCls, thCls,
   useProjectCode,
 } from "@/lib/assetMgmt";
 
@@ -135,11 +135,11 @@ export default function Page() {
             <div>Due {loan.expectedReturnDate || "— (open-ended)"}</div>
           </div>
           <div className="grid grid-cols-2 gap-x-3">
-            <span className="text-gray-500">Issued</span><b className="text-right">{qty(loan.issued)}</b>
-            <span className="text-gray-500">In transit</span><span className="text-right">{qty(loan.inTransit)}</span>
-            <span className="text-gray-500">Returned</span><span className="text-right">{qty(loan.returned)}</span>
-            <span className="text-gray-500">Written off</span><span className="text-right">{qty(loan.lost)}</span>
-            <span className="text-gray-500">Outstanding</span><b className="text-right">{qty(loan.outstanding)}</b>
+            <span className="text-gray-500">Issued</span><b className="text-right">{loanQty(loan, "issued")}</b>
+            <span className="text-gray-500">In transit</span><span className="text-right">{loanQty(loan, "inTransit")}</span>
+            <span className="text-gray-500">Returned</span><span className="text-right">{loanQty(loan, "returned")}</span>
+            <span className="text-gray-500">Written off</span><span className="text-right">{loanQty(loan, "lost")}</span>
+            <span className="text-gray-500">Outstanding</span><b className="text-right">{loanQty(loan, "outstanding")}</b>
           </div>
         </div>
 

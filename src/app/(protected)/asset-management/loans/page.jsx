@@ -18,7 +18,7 @@ import { getPageActions } from "@/components/common/PageActionButtons";
 import { getPageAccess } from "@/helper/getPageAccess";
 import { apiRequest } from "@/lib/apiClient";
 import {
-  AM, AM_PATHS, LOAN_STATUS_STYLE, Pill, inputBase, loanStatusText, qty, useProjectCode,
+  AM, AM_PATHS, LOAN_STATUS_STYLE, Pill, inputBase, loanQty, loanStatusText, qty, useProjectCode,
 } from "@/lib/assetMgmt";
 
 const TABS = [
@@ -68,11 +68,11 @@ export default function Page() {
         ...r,
         sl: i + 1,
         party: tab === "lender" ? r.borrowerProjectCode : r.lenderProjectCode,
-        issuedQ: qty(r.issued),
-        outstandingQ: qty(r.outstanding),
-        inTransitQ: r.inTransit ? qty(r.inTransit) : "",
-        returnedQ: r.returned ? qty(r.returned) : "",
-        lostQ: r.lost ? qty(r.lost) : "",
+        issuedQ: loanQty(r, "issued"),
+        outstandingQ: loanQty(r, "outstanding"),
+        inTransitQ: r.inTransit ? loanQty(r, "inTransit") : "",
+        returnedQ: r.returned ? loanQty(r, "returned") : "",
+        lostQ: r.lost ? loanQty(r, "lost") : "",
       }));
   }, [rows, search, onlyOpen, onlyOverdue, tab]);
 
@@ -84,11 +84,11 @@ export default function Page() {
     { header: "GIN", accessor: "ginNo", width: "90px" },
     { header: tab === "lender" ? "Borrower" : "Lender", accessor: "party", width: "120px" },
     { header: "Assets", accessor: "assets" },
-    { header: "Issued", accessor: "issuedQ", width: "75px", align: "right" },
-    { header: "In Transit", accessor: "inTransitQ", width: "85px", align: "right" },
-    { header: "Returned", accessor: "returnedQ", width: "85px", align: "right" },
-    { header: "Lost", accessor: "lostQ", width: "60px", align: "right" },
-    { header: "Outstanding", accessor: "outstandingQ", width: "100px", align: "right" },
+    { header: "Issued", accessor: "issuedQ", width: "125px", align: "right" },
+    { header: "In Transit", accessor: "inTransitQ", width: "105px", align: "right" },
+    { header: "Returned", accessor: "returnedQ", width: "105px", align: "right" },
+    { header: "Lost", accessor: "lostQ", width: "80px", align: "right" },
+    { header: "Outstanding", accessor: "outstandingQ", width: "125px", align: "right" },
     { header: "Issued On", accessor: "issueDate", width: "105px" },
     {
       header: "Due", accessor: "expectedReturnDate", width: "110px",

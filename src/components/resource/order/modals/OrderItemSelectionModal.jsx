@@ -376,7 +376,9 @@ export default function OrderItemSelectionModal({
               Showing <b>Fixed Asset</b> indent lines only. For material / item indent lines, set Cost Head to{" "}
               <b>Project Work</b>.
             </p>
-          ) : (
+          ) : tempRows.some((r) => r.isAsset) ? null : (
+            // Backend toggle PO_SHOW_ASSET_INDENT_ITEMS decides whether asset lines come back here;
+            // keep the hint only when none came back.
             <p className="text-sm text-amber-800 bg-amber-50 border border-amber-300 rounded px-3 py-1.5">
               Fixed Asset indent lines are not listed here. To order them, set Cost Head to{" "}
               <b>Fixed Asset</b>.

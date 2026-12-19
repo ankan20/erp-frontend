@@ -271,7 +271,7 @@ function buildView(tab, data, { showProject, router }) {
         { header: "Assets", accessor: "assets", xl: (r) => r.assets },
         { header: "Since", accessor: "since", width: "95px", xl: (r) => r.since },
         { header: "Due", accessor: "due", width: "95px", xl: (r) => r.due },
-        { header: "Qty Out", accessor: "qty", width: "75px", align: "right", render: (r) => qty(r.qty), xl: (r) => r.qty },
+        { header: "Qty Out", accessor: "qty", width: "110px", align: "right", render: (r) => r.qtyText || qty(r.qty), xl: (r) => r.qtyText || r.qty },
         { header: "Value", accessor: "value", width: "100px", align: "right", render: (r) => money(r.value), xl: (r) => r.value },
         { header: "Overdue", accessor: "daysOverdue", width: "110px", xl: (r) => r.daysOverdue || "",
           render: (r) => (r.daysOverdue ? <Pill text={`${r.daysOverdue} d · ${r.ageing}`} cls="bg-red-100 text-red-700" /> : "") },
