@@ -115,7 +115,7 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
         jobQty: series.jobQty ?? "", jobUnit: series.jobUnit || "", projectCode: series.projectCode || "", tags: (series.tags || []).join(", ") });
       return;
     }
-    setMore(!!task && !!(task.description || task.estimatedHours || task.handoverUserId || task.startDate || task.tags?.length || task.priority === "Immediate"));
+    setMore(!task ? !!defaults.startTime : !!(task.description || task.estimatedHours || task.handoverUserId || task.startDate || task.tags?.length || task.priority === "Immediate"));
     if (task) {
       setForm({
         ...EMPTY,

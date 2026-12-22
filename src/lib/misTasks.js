@@ -109,6 +109,12 @@ export const misTaskApi = {
   // dashboards + notifications
   myDashboard: (params) => apiRequest({ url: T.MY_DASHBOARD, params: clean(params) }),
   people: (params) => apiRequest({ url: T.PEOPLE, params: clean(params) }),
+  // calendar: everything dated; entries = events, meetings, notices
+  calendar: (params) => apiRequest({ url: T.CALENDAR, params: clean(params) }),
+  calendarEntry: (id) => apiRequest({ url: `${T.CALENDAR}/entries/${id}` }),
+  createEntry: (data) => apiRequest({ url: `${T.CALENDAR}/entries`, method: "POST", data }),
+  updateEntry: (id, data) => apiRequest({ url: `${T.CALENDAR}/entries/${id}`, method: "PUT", data }),
+  cancelEntry: (id, date) => apiRequest({ url: `${T.CALENDAR}/entries/${id}`, method: "DELETE", params: clean({ date }) }),
   alerts: () => apiRequest({ url: T.ALERTS }),
   readAlerts: (ids) => apiRequest({ url: `${T.ALERTS}/read`, method: "POST", data: { ids } }),
   // repeating solo tasks

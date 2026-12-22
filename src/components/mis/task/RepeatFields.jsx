@@ -40,7 +40,7 @@ export const repeatError = (r, startDate) => {
   return "";
 };
 
-export default function RepeatFields({ value: r, onChange, startDate }) {
+export default function RepeatFields({ value: r, onChange, startDate, noun = "task" }) {
   const [day, setDay] = useState("");
   const [seen, setSeen] = useState(null);           // { text, dates, total } of the present rule
   const set = (p) => onChange({ ...r, ...p });
@@ -118,7 +118,7 @@ export default function RepeatFields({ value: r, onChange, startDate }) {
       {r.type && (
         <p className="text-[12px] text-gray-700" aria-live="polite">
           {error || shown?.error ? <span className="text-red-700">{error || shown.error}</span> : shown ? (
-            <><b>{shown.text}.</b> {shown.total != null && `${shown.total} task${shown.total === 1 ? "" : "s"}. `}
+            <><b>{shown.text}.</b> {shown.total != null && `${shown.total} ${noun}${shown.total === 1 ? "" : "s"}. `}
               {shown.dates.slice(0, 6).map(fmtDate).join(", ")}{(shown.total ?? 99) > 6 ? " …" : ""}</>
           ) : "Working out the dates…"}
         </p>

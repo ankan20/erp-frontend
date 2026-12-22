@@ -18,6 +18,7 @@ import TaskTimer, { useTick } from "./TaskTimer";
 import ReopenRequestsDialog from "./ReopenRequestsDialog";
 import RepeatingTasks from "./task/RepeatingTasks";
 import MyTaskDashboard from "./task/MyTaskDashboard";
+import CalendarView from "./task/CalendarView";
 import PeopleDashboard from "./task/PeopleDashboard";
 import RescheduleRequestsDialog from "./task/RescheduleRequestsDialog";
 import StepTabs from "@/components/common/StepTabs";
@@ -35,6 +36,7 @@ const BOARD_LIMIT = 200;
 // tab → the list scopes (API ?scope=) it can show; the first is the default
 const TABS = [
   { id: "dashboard", label: "My Dashboard" },         // MyTaskDashboard
+  { id: "calendar", label: "Calendar" },              // CalendarView: tasks, events, notices, holidays by date
   { id: "daily", label: "Daily Task Sheet" },         // the day as a table; seniors open their people's (DailyReportView)
   { id: "solo", label: "Solo Tasks", scopes: [["solo", "My own tasks"]] },
   { id: "team", label: "Team Tasks", scopes: [["team_task", "My team tasks"]] },
@@ -109,6 +111,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [formKind, setFormKind] = useState("solo");
+  const [formDefaults, setFormDefaults] = useState({});   // date and time picked on the calendar
   const [series, setSeries] = useState(null);         // repeating task being changed
   const [person, setPerson] = useState(null);         // My People: whose dashboard is open
   const [openId, setOpenId] = useState(null);
@@ -140,6 +143,10 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
     if (!uuid) return;
     misTaskApi.getByUuid(uuid).then((r) => r?.data?.id && setOpenId(r.data.id)).catch(() => {});
   }, [searchParams]);
+
+  // a calendar notification: ?calendar=YYYY-MM-DD
+  const calendarDay = searchParams?.get("calendar") || "";
+  useEffect(() => { if (calendarDay && !lockScope) setScope("calendar"); }, [calendarDay, lockScope]);
 
   // one person's tasks straight from the Task Dashboard: ?owner=<userId> → All Tasks, staff tasks of that person
   useEffect(() => {
@@ -225,8 +232,8 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
   const [moveOpen, setMoveOpen] = useState(false);
 
   const mayAssign = access.isSuperAdmin || access.canEditOthers;
-  const openCreate = (kind = tab === "team" ? "team" : tab === "org" && mayAssign ? "org" : "solo") => {
-    setEditing(null); setSeries(null); setFormKind(kind); setFormOpen(true);
+  const openCreate = (kind = tab === "team" ? "team" : tab === "org" && mayAssign ? "org" : "solo", defaults = {}) => {
+    setEditing(null); setSeries(null); setFormKind(kind); setFormDefaults(defaults); setFormOpen(true);
   };
   const openEdit = (t) => { setOpenId(null); setSeries(null); setEditing(t); setFormOpen(true); };
   const openSeries = (x) => { setEditing(null); setSeries(x); setFormOpen(true); };
@@ -353,6 +360,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
       )}
 
       {scope === "dashboard" && <MyTaskDashboard openId={openId} onOpenTask={setOpenId} />}
+      {scope === "calendar" && <CalendarView key={calendarDay} startDate={calendarDay} people={owners} myId={myId} onOpenTask={setOpenId} onNewTask={(when) => openCreate("solo", when)} />}
       {scope === "daily" && <DailyReportView myId={myId} onOpenTask={setOpenId} />}
       {scope === "people" && <PeopleDashboard openId={openId} onOpenTask={setOpenId} person={person} onPerson={setPerson} />}
       {scope === "solo" && <RepeatingTasks onEdit={openSeries} />}
@@ -474,7 +482,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
 
       <RescheduleRequestsDialog open={moveOpen} onClose={() => setMoveOpen(false)} onOpenTask={(id) => { setMoveOpen(false); setOpenId(id); }} onChanged={load} />
       <ReopenRequestsDialog open={reqOpen} onClose={() => setReqOpen(false)} onOpenTask={(id) => { setReqOpen(false); setOpenId(id); }} onChanged={load} />
-      <TaskFormDialog open={formOpen} onClose={() => setFormOpen(false)} task={editing} access={access} onSaved={load} kind={formKind} series={series} />
+      <TaskFormDialog open={formOpen} onClose={() => setFormOpen(false)} task={editing} access={access} onSaved={load} kind={formKind} series={series} defaults={formDefaults} />
       <TaskDetailSheet
         open={!!openId}
         taskId={openId}

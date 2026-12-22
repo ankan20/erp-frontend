@@ -1168,6 +1168,7 @@ export const API_ENDPOINTS = {
       DAILY:      "/mis/tasks/daily-report",     // GET ?date &userId=<id>|all &open=1 · POST add a row (creates a task) · /meta GET
       MY_DASHBOARD: "/mis/tasks/my-dashboard",   // GET ?userId (me, or someone below me) &projectCode
       PEOPLE:     "/mis/tasks/people",           // GET ?projectCode &days — superiors: per person / project / team
+      CALENDAR:   "/mis/tasks/calendar",         // GET ?from &to &userId · /entries POST · /entries/:id GET|PUT|DELETE (?date = only that date)
       ALERTS:     "/mis/tasks/alerts",           // GET unread task notifications · /read POST { ids }
       SERIES:     "/mis/tasks/series",           // GET · POST (task fields + repeat) · /:id PUT · /preview POST
       CHECK:      "/mis/tasks/schedule-check",   // POST { ownerUserId, projectCode, dates, estimatedHours } → conflicts
