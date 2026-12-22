@@ -9,7 +9,7 @@ import { ChevronDown, ChevronRight, Maximize, Minus, Moon, Plus, Spline, Sun } f
 import AuthImage from "@/components/common/AuthImage";
 import { userFileUrl } from "@/lib/userFiles";
 import {
-  AVATAR, CARD_W, ancestorIds, curve, descendantIds, elbow, layoutTree, levelColor, linkLine, peopleOf, textOn,
+  AVATAR, CARD_W, ancestorIds, curve, descendantIds, elbow, layoutTree, levelColor, linkLine, peopleOf, roleLabel, textOn,
 } from "./orgTree";
 import { CardArrows } from "./orgConnect";
 
@@ -238,7 +238,7 @@ function Card({ node, x, y, color, dark, selected, dragging, hot, isClosed, canE
         role="button"
         tabIndex={0}
         aria-pressed={selected}
-        aria-label={`${node.designation}, ${peopleOf(node)}`}
+        aria-label={`${roleLabel(node)}, ${peopleOf(node)}`}
         data-org-node={node.id}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(); } }}
         className={`flex flex-col items-center text-center outline-none ${canEdit ? (dragging ? "cursor-grabbing" : "cursor-move") : "cursor-pointer"}`}
@@ -253,14 +253,13 @@ function Card({ node, x, y, color, dark, selected, dragging, hot, isClosed, canE
           className="relative -mt-[18px] w-full min-h-[36px] px-3 py-1.5 rounded-[18px] flex items-center justify-center font-semibold text-[13px] leading-[1.2] break-words"
           style={{ background: color, color: textOn(color), boxShadow: ring ? `0 0 0 2px ${ring}` : "0 1px 3px rgb(20 30 50 / .2)" }}
         >
-          <span className="min-w-0 break-words">{node.designation}</span>
+          <span className="min-w-0 break-words">{roleLabel(node)}</span>
         </div>
         <div className={`mt-1 px-1 pb-2 max-w-full text-[12px] leading-snug ${dark ? "text-gray-100" : "text-gray-800"}`}>
           {node.users.map((u) => (
             <span key={u.id} className={`block break-words ${u.active ? "" : "opacity-60 line-through"}`}>{u.name}</span>
           ))}
           {!node.users.length && <span className={`block ${dark ? "text-amber-300" : "text-amber-700"}`}>{node.inSettings ? "Vacant" : "Removed from settings"}</span>}
-          {node.team && <span className={`block ${dark ? "text-gray-300" : "text-gray-600"} text-[11px]`}>{node.team}</span>}
         </div>
       </div>
       {showAdd && <CardArrows node={node} hasToggle={kids > 0} pinned={selected} disabled={!canEdit} connect={connect} />}
