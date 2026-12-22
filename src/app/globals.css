@@ -407,13 +407,13 @@ table.erp-skin > tfoot > tr > td { background-color: #d6e4f5 !important; }
 
 /*
  * ── STEPPED TABS (components/common/StepTabs, ui/tabs and hand-made tab rows) ──
- * One black line runs under the closed tabs (down) and over the open one (up,
- * [aria-selected="true"]), which also gets a light tint. The open tab draws the whole step
- * inside its own box, so nothing of a neighbour is ever covered.
+ * One continuous line: over the 1st tab, under the 2nd, over the 3rd ... The open tab
+ * ([aria-selected="true"]) keeps the same line and gets a light tint that fades out on its open
+ * side. Neighbours overlap by the line width; upper tabs draw only their corners, lower ones the sides.
  */
 .step-tabs {
   --step-line: #1f2937;
-  --step-tint: #ebe4fb;
+  --step-tint: #e6defa;
   --step-w: 2px;
   --step-r: 9px;
   display: flex;
@@ -430,9 +430,9 @@ table.erp-skin > tfoot > tr > td { background-color: #d6e4f5 !important; }
   justify-content: center;
   gap: 6px;
   height: auto;
-  min-height: 38px;
+  min-height: 36px;
   margin: 0;
-  padding: 11px 22px 5px;
+  padding: 7px 20px;
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -441,40 +441,39 @@ table.erp-skin > tfoot > tr > td { background-color: #d6e4f5 !important; }
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: padding 0.15s ease-out;
 }
+.step-tab + .step-tab { margin-left: calc(-1 * var(--step-w)); }
 .step-tab::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 0;
-  border: 0 solid var(--step-line);
-  border-bottom-width: var(--step-w);
-  pointer-events: none;
-}
-.step-tab:hover::before { background: linear-gradient(transparent 30%, #e9eaee); }
-.step-tab[aria-selected="true"] { padding: 6px 22px 10px; }
-.step-tab[aria-selected="true"]::before {
-  inset: 0 calc(var(--step-r) - var(--step-w)) var(--step-r);
-  border-width: var(--step-w) var(--step-w) 0;
+  inset: 0 0 auto 0;
+  height: calc(var(--step-r) + 1px);
+  border: var(--step-w) solid var(--step-line);
+  border-bottom: 0;
   border-radius: var(--step-r) var(--step-r) 0 0;
-  background: var(--step-tint);
-}
-/* the two curves where the line climbs up to the open tab, and the tint between them */
-.step-tab[aria-selected="true"]::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: auto 0 0;
-  height: var(--step-r);
-  opacity: 1;
   pointer-events: none;
-  background:
-    radial-gradient(circle at 0 0, transparent calc(var(--step-r) - var(--step-w) - 0.3px), var(--step-line) calc(var(--step-r) - var(--step-w) + 0.3px) calc(var(--step-r) - 0.3px), var(--step-tint) calc(var(--step-r) + 0.3px)) left / var(--step-r) 100% no-repeat,
-    radial-gradient(circle at 100% 0, transparent calc(var(--step-r) - var(--step-w) - 0.3px), var(--step-line) calc(var(--step-r) - var(--step-w) + 0.3px) calc(var(--step-r) - 0.3px), var(--step-tint) calc(var(--step-r) + 0.3px)) right / var(--step-r) 100% no-repeat,
-    linear-gradient(var(--step-tint), var(--step-tint)) center / calc(100% - 2 * var(--step-r)) 100% no-repeat;
 }
-@media (prefers-reduced-motion: reduce) { .step-tab { transition: none; } }
+.step-tab:nth-child(even)::before {
+  inset: var(--step-r) 0 0 0;
+  height: auto;
+  border-top: 0;
+  border-bottom: var(--step-w) solid var(--step-line);
+  border-radius: 0 0 var(--step-r) var(--step-r);
+}
+.step-tab { border-radius: var(--step-r) var(--step-r) 0 0; }
+.step-tab:nth-child(even) { border-radius: 0 0 var(--step-r) var(--step-r); }
+/* the line is open at both ends */
+.step-tab:first-child::before { border-left: 0; border-top-left-radius: 0; }
+.step-tab:not(:has(+ .step-tab))::before { border-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.step-tab:hover { color: #5b21b6; }
+/* between the side lines only, so a neighbour's rounded corner is never covered */
+.step-tab[aria-selected="true"] {
+  background: linear-gradient(var(--step-tint), transparent) center / calc(100% - 2 * var(--step-w)) 100% no-repeat;
+}
+.step-tab[aria-selected="true"]:nth-child(even) {
+  background-image: linear-gradient(transparent, var(--step-tint));
+}
 .step-tab:focus-visible { outline: 2px solid #7c3aed; outline-offset: -5px; }
 .step-tab:disabled { opacity: 0.5; cursor: not-allowed; }
 .step-count {

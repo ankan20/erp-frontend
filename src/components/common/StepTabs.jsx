@@ -1,7 +1,7 @@
 "use client";
 
-// Tabs on one stepped line (styles: .step-tabs / .step-tab in globals.css): it runs under the closed tabs
-// and steps up over the open one. Hand-made tab rows use the same two classes.
+// Tabs on one stepped line (styles: .step-tabs / .step-tab in globals.css): the line runs over one tab
+// and under the next, and the open tab is highlighted. Hand-made tab rows use the same two classes.
 
 export default function StepTabs({ tabs, value, onChange, label = "Views", className = "" }) {
   const active = tabs.findIndex((t) => t.value === value);
