@@ -8,9 +8,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GripVertical, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import PageNotAvailable from "@/components/common/PageNotAvailable";
+import SearchableSelect from "@/components/common/SearchableSelect";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { currentProject } from "@/lib/misTasks";
-import { Btn, Field, HrDialog, Notice, PageLoader, Section, SelectInput, hrCall } from "@/components/hr/common/HrKit";
+import { Btn, Field, HrDialog, Notice, PageLoader, Section, hrCall } from "@/components/hr/common/HrKit";
 import { CARD_W, ancestorIds, buildTree, descendantIds, levelsOf, peopleOf, roleKey, roleLabel } from "./orgTree";
 import DesignationDialog from "./DesignationDialog";
 import OrgCanvas from "./OrgCanvas";
@@ -242,7 +243,8 @@ export default function OrgStructure() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="w-full sm:w-[420px]">
           <Field label="Project" labelWidth={90}>
-            <SelectInput
+            <SearchableSelect
+              aria-label="Project" placeholder="Choose a project"
               value={code}
               onChange={(v) => { if (v && v !== code) { setData(null); setSelId(null); setClosed(new Set()); setCode(v); } }}
               options={projects.map((p) => ({ value: p.code, label: `${p.code} : ${p.name || ""}` }))}
@@ -439,8 +441,9 @@ function Details({ node, nodes, canEdit, showActions, onAdd, onMove, onLook, onE
           <>
             <div>
               <div className="mb-1 text-[#1c3a5e]">Reports to</div>
-              <SelectInput
-                value={node.parentId ?? ""} disabled={!canEdit} placeholder="Nobody (top level)"
+              <SearchableSelect
+                aria-label="Reports to" value={node.parentId ?? ""} disabled={!canEdit}
+                placeholder="Nobody (top level)" clearLabel="Nobody (top level)"
                 onChange={(v) => onMove(v ? Number(v) : null)}
                 options={nodes.filter((n) => n.id !== node.id && !below.has(n.id)).map((n) => ({ value: n.id, label: roleLabel(n) }))}
               />
@@ -448,8 +451,8 @@ function Details({ node, nodes, canEdit, showActions, onAdd, onMove, onLook, onE
             {node.parentId != null && (
               <div>
                 <div className="mb-1 text-[#1c3a5e]">Shown on</div>
-                <SelectInput
-                  value={node.levelGap} disabled={!canEdit} placeholder="Next level" onChange={(v) => onLook({ levelGap: Number(v) || 1 })}
+                <SearchableSelect
+                  aria-label="Shown on" value={node.levelGap} disabled={!canEdit} placeholder="Next level" onChange={(v) => onLook({ levelGap: Number(v) || 1 })}
                   options={[1, 2, 3, 4].map((g) => ({ value: g, label: `Level ${first + g}${g === 1 ? " (child)" : g === 2 ? " (grandchild)" : ""}` }))}
                 />
               </div>
@@ -457,8 +460,8 @@ function Details({ node, nodes, canEdit, showActions, onAdd, onMove, onLook, onE
             {nodes.some((n) => n.parentId === node.id) && (
               <div>
                 <div className="mb-1 text-[#1c3a5e]">People below are drawn</div>
-                <SelectInput
-                  value={node.childSide ?? ""} disabled={!canEdit} placeholder="Automatic" onChange={(v) => onLook({ childSide: v || null })}
+                <SearchableSelect
+                  aria-label="People below are drawn" value={node.childSide ?? ""} disabled={!canEdit} placeholder="Automatic" clearLabel="Automatic" onChange={(v) => onLook({ childSide: v || null })}
                   options={[{ value: "bottom", label: "Below" }, { value: "left", label: "On the left" }, { value: "right", label: "On the right" }]}
                 />
               </div>
@@ -494,13 +497,14 @@ function AddDialog({ placement, node, unplaced, busy, onClose, onAdd, onNew }) {
     >
       {placement === "child" && unplaced.length > 0 && (
         <Field label="Show as">
-          <SelectInput value={gap} onChange={setGap} placeholder="Child" options={[{ value: "1", label: "Child (next level)" }, { value: "2", label: "Grandchild (one level lower)" }]} />
+          <SearchableSelect aria-label="Show as" value={gap} onChange={(v) => setGap(v || "1")} placeholder="Child" options={[{ value: "1", label: "Child (next level)" }, { value: "2", label: "Grandchild (one level lower)" }]} />
         </Field>
       )}
       {unplaced.length ? (
         <Field label="Designation" required>
-          <SelectInput
-            value={key} onChange={setKey}
+          <SearchableSelect
+            aria-label="Designation" placeholder="Choose a designation"
+            value={key} onChange={(v) => setKey(v || "")}
             options={unplaced.map((r) => ({ value: roleKey(r), label: `${roleLabel(r)} — ${peopleOf(r)}` }))}
           />
         </Field>
