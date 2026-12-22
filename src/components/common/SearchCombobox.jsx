@@ -57,7 +57,7 @@ const inGrid = (el) => {
   return !!td && !td.closest('[data-grid="off"]');
 };
 
-function Highlight({ text, words }) {
+export function Highlight({ text, words, markClassName = "font-semibold text-[#0b4f8a]" }) {
   if (!words.length || !text) return text;
   const lower = text.toLowerCase();
   const marks = new Array(text.length).fill(false);
@@ -73,7 +73,7 @@ function Highlight({ text, words }) {
   for (let i = 1; i <= text.length; i++) {
     if (i === text.length || marks[i] !== marks[start]) {
       const part = text.slice(start, i);
-      out.push(marks[start] ? <b key={start} className="font-semibold text-[#0b4f8a]">{part}</b> : part);
+      out.push(marks[start] ? <b key={start} className={markClassName}>{part}</b> : part);
       start = i;
     }
   }
@@ -101,6 +101,7 @@ export default function SearchCombobox({
   buttonClassName = "", // extra classes for the field (merged, so they can override height/border)
   onCreate, // (typedText) => void — offers “Create new …” (Alt+N) for masters
   createLabel = (text) => (text ? `Create new “${text}”` : "Create new"),
+  markClassName, // how the typed words are marked in the list (default: bold blue)
   hasError = false, // red cell / border + aria-invalid (validation)
   id,
   name,
@@ -535,7 +536,7 @@ export default function SearchCombobox({
               );
             return (
               <div key={rowKey} {...common} className={cn(base, isSel && "font-medium")}>
-                <Highlight text={labelOf(row.item)} words={words} />
+                <Highlight text={labelOf(row.item)} words={words} markClassName={markClassName} />
               </div>
             );
           })}

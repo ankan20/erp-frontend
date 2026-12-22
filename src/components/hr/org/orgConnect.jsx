@@ -96,7 +96,7 @@ export function CardArrows({ node, hasToggle, pinned, disabled, connect }) {
 const clamp = (v, size, max) => Math.max(8, Math.min(v, max - size - 8));
 
 /** Preview box, the line being drawn, and the designation picker — drawn over the whole page. */
-export function ConnectOverlay({ state, unplaced, busy, onPick, onClose }) {
+export function ConnectOverlay({ state, unplaced, busy, onPick, onNew, onClose }) {
   const picking = state?.mode === "pick";
   useEffect(() => {
     if (!state) return undefined;
@@ -151,7 +151,7 @@ export function ConnectOverlay({ state, unplaced, busy, onPick, onClose }) {
         <Picker
           title={`Add ${text} ${node.designation}`} // above the card it hangs from its bottom edge, so a short list still touches the line
           style={{ left, width: size.w, maxHeight: size.h, ...(side === "top" ? { bottom: window.innerHeight - top - size.h } : { top }) }}
-          unplaced={unplaced} busy={busy} onPick={onPick} askLevel={state.placement === "child"}
+          unplaced={unplaced} busy={busy} onPick={onPick} onNew={onNew} askLevel={state.placement === "child"}
         />
       )}
     </div>,
@@ -159,7 +159,7 @@ export function ConnectOverlay({ state, unplaced, busy, onPick, onClose }) {
   );
 }
 
-function Picker({ title, style, unplaced, busy, onPick, askLevel }) {
+function Picker({ title, style, unplaced, busy, onPick, onNew, askLevel }) {
   const [gap, setGap] = useState(1);
   const [q, setQ] = useState("");
   const rows = unplaced.filter((r) => `${r.designation} ${r.team || ""} ${peopleOf(r)}`.toLowerCase().includes(q.trim().toLowerCase()));
@@ -200,10 +200,15 @@ function Picker({ title, style, unplaced, busy, onPick, askLevel }) {
         </>
       ) : (
         <div className="px-2 py-2 text-gray-700">
-          Every designation is already placed. Drag the arrow to a card to connect them, or create a new one in
-          Settings › Role &amp; Designation.
+          Every designation is already placed. Drag the arrow to a card to connect them, or create a new one.
         </div>
       )}
+      <button
+        type="button" disabled={busy} onClick={() => onNew(gap)}
+        className="shrink-0 h-8 px-2 text-left font-semibold text-[#1c5a99] border-t border-[#b5b5b5] bg-[#f2f8fb] hover:bg-[#e3f2f7] cursor-pointer disabled:opacity-60"
+      >
+        + New designation
+      </button>
     </div>
   );
 }
