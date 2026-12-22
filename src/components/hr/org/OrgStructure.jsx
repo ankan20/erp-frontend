@@ -12,6 +12,7 @@ import { API_ENDPOINTS } from "@/config/api.config";
 import { currentProject } from "@/lib/misTasks";
 import { Btn, Field, HrDialog, Notice, PageLoader, Section, SelectInput, hrCall } from "@/components/hr/common/HrKit";
 import { ancestorIds, buildTree, descendantIds, peopleOf, roleKey, roleLabel } from "./orgTree";
+import { CardArrows, ConnectOverlay } from "./orgConnect";
 import "./orgTree.css";
 
 const O = API_ENDPOINTS.HR.ORG;
@@ -21,13 +22,6 @@ const ADD_TITLE = {
   child: (n) => `Add below ${n.designation}`,
   parent: (n) => `Add above ${n.designation}`,
   parallel: (n) => `Add at the same level as ${n.designation}`,
-};
-
-// where each + sits on a card (the one below moves aside for the show / hide button)
-const ADD_AT = {
-  parent: "left-1/2 -translate-x-1/2 -top-[17px]",
-  parallel: "top-1/2 -translate-y-1/2 -right-[10px]",
-  child: "left-1/2 -translate-x-1/2 -bottom-[10px]",
 };
 
 export default function OrgStructure() {
@@ -40,6 +34,8 @@ export default function OrgStructure() {
   const [adding, setAdding] = useState(null);       // { placement, node }
   const [removing, setRemoving] = useState(null);   // node
   const [busy, setBusy] = useState(false);
+  const [link, setLink] = useState(null);           // arrow being hovered / drawn / picked, see orgConnect
+  const closeLink = useCallback(() => setLink(null), []);
 
   useEffect(() => {
     hrCall({ url: O.PROJECTS, method: "GET" }).then((r) => {
@@ -78,6 +74,10 @@ export default function OrgStructure() {
 
   const move = async (node, parentId) => {
     if (node.parentId === parentId) return;
+    if (parentId === node.id || descendantIds(nodes, node.id).has(parentId)) {
+      toast.error(`${node.designation} cannot report to itself or to someone below it`);
+      return;
+    }
     const put = (to) => change({ url: `${O.NODES}/${node.id}/move`, method: "PUT", data: { parentId: to } });
     if (!(await put(parentId))) return;
     const boss = nodes.find((n) => n.id === parentId);
@@ -98,11 +98,18 @@ export default function OrgStructure() {
     }
     const node = nodes.find((n) => n.id === d.node);
     if (!node || node.id === target?.id) return;
-    if (target && descendantIds(nodes, node.id).has(target.id)) {
-      toast.error(`${target.designation} is below ${node.designation}, so it cannot be its senior`);
-      return;
-    }
     move(node, target?.id ?? null);
+  };
+
+  // a line drawn from `node` to another card: down = it reports to node, up = node reports to it, side = same level
+  const connect = {
+    set: setLink,
+    link: (node, placement, targetId) => {
+      const target = nodes.find((n) => n.id === targetId);
+      if (!target) return;
+      if (placement === "parent") move(node, target.id);
+      else move(target, placement === "child" ? node.id : node.parentId);
+    },
   };
 
   const toggle = (id) => setClosed((s) => {
@@ -115,8 +122,7 @@ export default function OrgStructure() {
   if (!projects.length) return <PageNotAvailable />;
 
   const ctx = {
-    selId, setSelId, closed, toggle, canEdit, drop, showAdd: data?.canEdit,
-    onAdd: (placement, node) => setAdding({ placement, node }),
+    selId, setSelId, closed, toggle, canEdit, drop, showAdd: data?.canEdit, connect, targetId: link?.targetId,
   };
   return (
     <div className="p-3 text-[13px] space-y-3">
@@ -217,6 +223,10 @@ export default function OrgStructure() {
         </div>
       )}
 
+      <ConnectOverlay
+        key={link?.mode === "pick" ? "pick" : "hover"} state={link} unplaced={data?.unplaced || []} busy={busy} onClose={closeLink}
+        onPick={async (role) => { if (await add(role, link.placement, link.node)) setLink(null); }}
+      />
       {adding && (
         <AddDialog
           {...adding} unplaced={data.unplaced} busy={busy} onClose={() => setAdding(null)}
@@ -256,7 +266,7 @@ export default function OrgStructure() {
 /* ─────────────────────────── tree ─────────────────────────── */
 
 function Branch({ node, ctx }) {
-  const { selId, setSelId, closed, toggle, canEdit, drop, showAdd, onAdd } = ctx;
+  const { selId, setSelId, closed, toggle, canEdit, drop, showAdd, connect, targetId } = ctx;
   const [over, setOver] = useState(false);
   const kids = node.children;
   const isClosed = closed.has(node.id);
@@ -264,11 +274,12 @@ function Branch({ node, ctx }) {
   const select = (e) => { e.stopPropagation(); setSelId(selected ? null : node.id); };
   return (
     <li role="treeitem" aria-selected={selected} aria-expanded={kids.length ? !isClosed : undefined}>
-      <div className="inline-block relative">
+      <div className="inline-block relative group/card">
         {/* a div, not a button: Firefox does not start a drag on buttons */}
         <div
           role="button"
           tabIndex={0}
+          data-org-node={node.id}
           draggable={canEdit}
           onDragStart={(e) => e.dataTransfer.setData(DRAG, JSON.stringify({ node: node.id }))}
           onDragOver={(e) => { if (canEdit) { e.preventDefault(); setOver(true); } }}
@@ -277,7 +288,7 @@ function Branch({ node, ctx }) {
           onClick={select}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(e); } }}
           className={`w-[190px] text-left border bg-white align-top cursor-pointer ${
-            over ? "border-[#d97a2b] ring-2 ring-[#f4b183]" : selected ? "border-[#4d8ea3] ring-2 ring-[#7fc3d4]" : "border-[#8f8f8f] hover:border-[#4d8ea3]"
+            over || targetId === node.id ? "border-[#d97a2b] ring-2 ring-[#f4b183]" : selected ? "border-[#4d8ea3] ring-2 ring-[#7fc3d4]" : "border-[#8f8f8f] hover:border-[#4d8ea3]"
           }`}
         >
           <span className={`block px-2 py-1 border-b border-[#b5b5b5] font-semibold break-words ${selected ? "bg-[#d6e6f2]" : "bg-[#e8f0df]"}`}>
@@ -291,21 +302,9 @@ function Branch({ node, ctx }) {
             {node.team && <span className="block text-gray-600 break-words">{node.team}</span>}
           </span>
         </div>
-        {showAdd && Object.entries(ADD_AT).map(([placement, at]) => (
-          <button
-            key={placement}
-            type="button"
-            disabled={!canEdit}
-            title={ADD_TITLE[placement](node)}
-            aria-label={ADD_TITLE[placement](node)}
-            onClick={(e) => { e.stopPropagation(); onAdd(placement, node); }}
-            className={`absolute z-10 w-5 h-5 flex items-center justify-center border border-[#4d8ea3] bg-[#e3f2f7] hover:bg-[#7fc3d4] cursor-pointer disabled:cursor-not-allowed ${
-              placement === "child" && kids.length ? "left-1/2 ml-[22px] -bottom-[10px]" : at
-            }`}
-          >
-            <Plus size={12} />
-          </button>
-        ))}
+        {showAdd && (
+          <CardArrows node={node} hasToggle={kids.length > 0} pinned={selected} disabled={!canEdit} connect={connect} />
+        )}
         {kids.length > 0 && (
           <button
             type="button"
