@@ -25,6 +25,17 @@ export const draftOps = {
     const n = { ...d.nodes.find((x) => x.id === id), parentId, dx: 0, dy: 0, levelGap: 1 };
     return { ...d, nodes: [...d.nodes.filter((x) => x.id !== id), n] };
   },
+  // a designation was created (old = null), renamed or given another person
+  setRole(d, old, fresh) {
+    if (!old) return { ...d, unplaced: [...d.unplaced, role(fresh)] };
+    const swap = (x) => (roleKey(x) === roleKey(old) ? { ...x, ...role(fresh) } : x);
+    return { ...d, nodes: d.nodes.map(swap), unplaced: d.unplaced.map(swap) };
+  },
+  dropRole(d, old) {
+    const node = d.nodes.find((n) => roleKey(n) === roleKey(old));
+    const next = node ? draftOps.remove(d, { id: node.id }) : d;
+    return { ...next, unplaced: next.unplaced.filter((x) => roleKey(x) !== roleKey(old)) };
+  },
   look: (d, { id, ...change }) => patch(d, id, change),
   place: (d, { id, dx, dy }) => patch(d, id, { dx, dy }),
   arrange: (d) => ({ ...d, nodes: d.nodes.map((n) => ({ ...n, dx: 0, dy: 0 })) }),

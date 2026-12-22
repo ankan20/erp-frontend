@@ -1,17 +1,18 @@
 "use client";
 
-// Organization Structure: one tree of designations per project. The designations and their
-// people come from Settings → Role & Designation; here they are only put in order.
+// Organization Structure: the designations of a project, who holds them, and one tree of them.
+// Their page rights are set by super admin in Settings → Role & Designation.
 // The tree decides whose tasks a person sees in MIS (backend: app/modules/hr/org/hierarchy.py).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { GripVertical } from "lucide-react";
+import { GripVertical, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import PageNotAvailable from "@/components/common/PageNotAvailable";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { currentProject } from "@/lib/misTasks";
 import { Btn, Field, HrDialog, Notice, PageLoader, Section, SelectInput, hrCall } from "@/components/hr/common/HrKit";
 import { CARD_W, ancestorIds, buildTree, descendantIds, levelsOf, peopleOf, roleKey, roleLabel } from "./orgTree";
+import DesignationDialog from "./DesignationDialog";
 import OrgCanvas from "./OrgCanvas";
 import { draftOps } from "./orgDraft";
 import { ConnectOverlay } from "./orgConnect";
@@ -51,6 +52,7 @@ export default function OrgStructure() {
   const canvas = useRef(null);
   const [adding, setAdding] = useState(null);       // { placement, node }
   const [removing, setRemoving] = useState(null);   // node
+  const [editing, setEditing] = useState(null);     // { role | null, then? } see DesignationDialog
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState(null);           // arrow being hovered / drawn / picked, see orgConnect
   const [look, setLookState] = useState({ dark: false, curved: false });
@@ -59,14 +61,13 @@ export default function OrgStructure() {
   const setLook = (v) => { setLookState(v); try { localStorage.setItem(LOOK_KEY, JSON.stringify(v)); } catch { /* private window */ } };
   const closeLink = useCallback(() => setLink(null), []);
 
-  useEffect(() => {
-    hrCall({ url: O.PROJECTS, method: "GET" }).then((r) => {
-      const list = r?.data || [];
-      const now = currentProject()?.code;
-      setProjects(list);
-      setCode(list.find((p) => p.code === now)?.code || list[0]?.code || "");
-    });
-  }, []);
+  const loadProjects = useCallback((keep) => hrCall({ url: O.PROJECTS, method: "GET" }).then((r) => {
+    const list = r?.data || [];
+    const now = keep || currentProject()?.code;
+    setProjects(list);
+    setCode(list.find((p) => p.code === now)?.code || list[0]?.code || "");
+  }), []);
+  useEffect(() => { loadProjects(); }, [loadProjects]);
 
   const wanted = useRef("");                        // a slow answer for another project must not win
   const load = useCallback(async (c) => {
@@ -116,6 +117,46 @@ export default function OrgStructure() {
     }, "Structure saved");
     if (r) setSelId(null);
   };
+  // ── designations and their people: always saved at once, also while the tree is a draft ──
+  const roles = useMemo(() => [...nodes, ...(data?.unplaced || [])], [nodes, data]);
+
+  const saveRole = async (values) => {
+    const { role, then } = editing;
+    const before = latest.current;
+    setBusy(true);
+    const r = await hrCall({
+      url: O.DESIGNATIONS, method: role ? "PUT" : "POST",
+      data: { projectCode: code, ...values, ...(role ? { designationId: role.designationId } : {}) },
+    }, { success: true });
+    setBusy(false);
+    if (!r) return;
+    setEditing(null);
+    if (!r.data?.nodes) { setData(null); loadProjects(code); return; }   // my own access went with this change
+    const same = (s) => String(s).trim().replace(/\s+/g, " ").toLowerCase();
+    const name = same(values.designationName || role.designation);
+    const fresh = [...r.data.nodes, ...r.data.unplaced, ...(r.data.draft || [])]
+      .find((x) => x.teamId === values.teamId && same(x.designation) === name);
+    const next = before.isDraft ? draftOps.setRole(before, role, fresh) : r.data;
+    latest.current = next;
+    setData(next);
+    if (then && fresh) add(fresh, then.placement, then.node, then.at, then.gap);
+  };
+
+  const deleteRole = async () => {
+    const { role } = editing;
+    const before = latest.current;
+    setBusy(true);
+    const r = await hrCall({
+      url: O.DESIGNATIONS, method: "DELETE", data: { projectCode: code, designationId: role.designationId, teamId: role.teamId },
+    }, { success: `${role.designation} deleted` });
+    setBusy(false);
+    if (!r) return;
+    setEditing(null);
+    setSelId(null);
+    if (!r.data?.nodes) { setData(null); loadProjects(code); return; }
+    setData(before.isDraft ? draftOps.dropRole(before, role) : r.data);
+  };
+
   const startEmpty = () => { setSelId(null); setData((d) => ({ ...d, isDraft: false, nodes: [], unplaced: [...d.unplaced, ...d.nodes] })); };
 
   // a level's colour: shown at once, saved a moment after the last change (the picker fires while dragging)
@@ -176,6 +217,15 @@ export default function OrgStructure() {
       if (placement === "parent") move(node, target.id);
       else move(target, placement === "child" ? node.id : node.parentId);
     },
+  };
+
+  // where the picker's card goes. Dropped on empty space: there. A new senior takes over the place of the card below it.
+  const spotOf = ({ to, side, placement, node }, gap) => {
+    const w = to && placement !== "parent" ? canvas.current.toWorld(to.x, to.y) : null;
+    return {
+      placement, node, gap: placement === "child" ? gap : 1,
+      at: w && { x: w.x - { bottom: CARD_W / 2, left: CARD_W, right: 0 }[side], y: side === "bottom" ? w.y : w.y - 38 },
+    };
   };
 
   const toggle = (id) => setClosed((s) => {
@@ -250,12 +300,18 @@ export default function OrgStructure() {
                 key={sel.id} node={sel} nodes={nodes} canEdit={canEdit} showActions={data.canEdit}
                 onAdd={(placement) => setAdding({ placement, node: sel })}
                 onMove={(p) => move(sel, p)} onLook={(v) => run("look", { id: sel.id, ...v })}
+                onEdit={sel.inSettings === false ? null : () => setEditing({ role: sel })}
                 onRemove={() => setRemoving(sel)}
               />
             )}
-            <Section title={`Not placed (${data.unplaced.length})`}>
+            <Section
+              title={`Not placed (${data.unplaced.length})`}
+              right={data.canEdit && <Btn size="sm" disabled={busy} onClick={() => setEditing({ role: null })}>New designation</Btn>}
+            >
               {data.unplaced.length === 0 ? (
-                <div className="text-gray-600 py-1">Every designation of this project is in the structure.</div>
+                <div className="text-gray-600 py-1">
+                  {nodes.length ? "Every designation of this project is in the structure." : "This project has no designations yet. Create the first one."}
+                </div>
               ) : (
                 <ul className="space-y-1 max-h-[340px] overflow-auto">
                   {data.unplaced.map((r) => (
@@ -266,16 +322,25 @@ export default function OrgStructure() {
                       className={`border border-[#b5b5b5] bg-white px-2 py-1 flex items-start gap-1 ${canEdit ? "cursor-grab hover:bg-[#f2f8fb]" : ""}`}
                     >
                       {data.canEdit && <GripVertical size={14} className="mt-0.5 shrink-0 text-gray-400" />}
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="font-semibold break-words">{r.designation}</div>
                         <div className="text-[12px] text-gray-600 break-words">{[r.team, peopleOf(r)].filter(Boolean).join(" · ")}</div>
                       </div>
+                      {data.canEdit && (
+                        <button
+                          type="button" disabled={busy} onClick={() => setEditing({ role: r })}
+                          title="Change name or person" aria-label={`Edit ${r.designation}`}
+                          className="shrink-0 p-1 rounded-sm text-[#2f7d95] hover:bg-[#d6e9f0] disabled:opacity-50"
+                        >
+                          <Pencil size={13} />
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>
               )}
               <p className="text-[12px] text-gray-600 mt-2">
-                Designations and their people come from Settings › Role &amp; Designation.
+                Page rights of a designation are set by super admin in Settings › Role &amp; Designation.
               </p>
             </Section>
             <Notice>
@@ -289,16 +354,23 @@ export default function OrgStructure() {
       <ConnectOverlay
         key={link?.mode === "pick" ? "pick" : "hover"} state={link} unplaced={data?.unplaced || []} busy={busy} onClose={closeLink}
         onPick={async (role, gap) => {
-          // dropped on empty space: the card goes there. A new senior takes over the place of the card below it.
-          const w = link.to && link.placement !== "parent" ? canvas.current.toWorld(link.to.x, link.to.y) : null;
-          const at = w && { x: w.x - { bottom: CARD_W / 2, left: CARD_W, right: 0 }[link.side], y: link.side === "bottom" ? w.y : w.y - 38 };
-          if (await add(role, link.placement, link.node, at, link.placement === "child" ? gap : 1)) setLink(null);
+          const p = spotOf(link, gap);
+          if (await add(role, p.placement, p.node, p.at, p.gap)) setLink(null);
         }}
+        onNew={(gap) => { setEditing({ role: null, then: spotOf(link, gap) }); setLink(null); }}
       />
       {adding && (
         <AddDialog
           {...adding} unplaced={data.unplaced} busy={busy} onClose={() => setAdding(null)}
           onAdd={async (role, gap) => { if (await add(role, adding.placement, adding.node, null, gap)) setAdding(null); }}
+          onNew={(gap) => { setEditing({ role: null, then: { ...adding, at: null, gap } }); setAdding(null); }}
+        />
+      )}
+      {editing && (
+        <DesignationDialog
+          projectCode={code} role={editing.role} roles={roles} teams={data.teams || []} busy={busy}
+          title={editing.then ? `New designation: ${ADD_TITLE[editing.then.placement](editing.then.node).replace(/^A/, "a")}` : undefined}
+          onSave={saveRole} onDelete={deleteRole} onClose={() => setEditing(null)}
         />
       )}
       {arranging && (
@@ -340,7 +412,7 @@ export default function OrgStructure() {
           )}
         >
           <p>
-            Anyone directly below moves up one level. The designation and its people stay in Role &amp; Designation, but
+            Anyone directly below moves up one level. The designation and its person stay under “Not placed”, but
             they no longer see tasks through this position.
           </p>
         </HrDialog>
@@ -351,7 +423,7 @@ export default function OrgStructure() {
 
 /* ───────────────────────── side panel ───────────────────────── */
 
-function Details({ node, nodes, canEdit, showActions, onAdd, onMove, onLook, onRemove }) {
+function Details({ node, nodes, canEdit, showActions, onAdd, onMove, onLook, onEdit, onRemove }) {
   const level = levelsOf(nodes)[node.id];
   const first = level - (node.levelGap || 1) + 1;          // the level right under the senior
   const below = descendantIds(nodes, node.id);
@@ -391,6 +463,7 @@ function Details({ node, nodes, canEdit, showActions, onAdd, onMove, onLook, onR
                 />
               </div>
             )}
+            {onEdit && <Btn size="sm" className="w-full" disabled={!canEdit} onClick={onEdit}>Change name or person</Btn>}
             <div className="flex flex-wrap gap-1.5">
               <Btn size="sm" disabled={!canEdit} onClick={() => onAdd("child")}>Add below</Btn>
               <Btn size="sm" disabled={!canEdit} onClick={() => onAdd("parallel")}>Add same level</Btn>
@@ -404,7 +477,7 @@ function Details({ node, nodes, canEdit, showActions, onAdd, onMove, onLook, onR
   );
 }
 
-function AddDialog({ placement, node, unplaced, busy, onClose, onAdd }) {
+function AddDialog({ placement, node, unplaced, busy, onClose, onAdd, onNew }) {
   const [key, setKey] = useState("");
   const [gap, setGap] = useState("1");
   const role = unplaced.find((r) => roleKey(r) === key);
@@ -413,6 +486,7 @@ function AddDialog({ placement, node, unplaced, busy, onClose, onAdd }) {
       open title={ADD_TITLE[placement](node)} onClose={onClose}
       footer={(
         <>
+          <Btn kind="plain" className="mr-auto" disabled={busy} onClick={() => onNew(Number(gap) || 1)}>New designation</Btn>
           <Btn kind="plain" onClick={onClose}>Cancel</Btn>
           <Btn data-shortcut="submit" loading={busy} disabled={!role} onClick={() => onAdd(role, Number(gap) || 1)}>Add</Btn>
         </>
@@ -432,7 +506,7 @@ function AddDialog({ placement, node, unplaced, busy, onClose, onAdd }) {
         </Field>
       ) : (
         <Notice tone="warn">
-          Every designation of this project is already placed. To add another, create it in Settings › Role &amp; Designation.
+          Every designation of this project is already placed. Create a new one to add it here.
         </Notice>
       )}
     </HrDialog>
