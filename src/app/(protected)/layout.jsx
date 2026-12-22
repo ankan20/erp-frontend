@@ -9,6 +9,7 @@ import CommFab from "@/components/communication/CommFab";
 import ChatFloat from "@/components/communication/ChatFloat";
 import QuickTaskFab from "@/components/mis/QuickTaskFab";
 import TaskClockGuard from "@/components/mis/TaskClockGuard";
+import TaskAlerts from "@/components/mis/task/TaskAlerts";
 // CommProvider + CallPopup live in the root layout (CommRoot) so calls survive navigation
 import { usePathname } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -77,6 +78,7 @@ export default function ProtectedLayout({ children }) {
         {!inPane && <QuickTaskFab />}
         {/* task clock vs working hours: overtime question + end-of-day reminder */}
         {!inPane && <TaskClockGuard />}
+        {!inPane && <TaskAlerts />}
         {inPane && (
           <Suspense fallback={null}>
             <PaneBridge />

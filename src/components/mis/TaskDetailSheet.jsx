@@ -13,6 +13,7 @@ import {
 import { getCookie } from "@/lib/cookies";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import TaskTimer, { useTick } from "./TaskTimer";
+import OrgTaskPanel from "./task/OrgTaskPanel";
 import TeamTaskPanel, { TEAM_ACTION_TEXT } from "./TeamTaskPanel";
 import { GuideHint } from "@/components/mis/guide/Guide";
 import { HINTS } from "@/config/guideContent";
@@ -28,6 +29,7 @@ const ACTION_TEXT = {
   REOPEN_REQUESTED: "asked to reopen it",
   REOPENED: "reopened it",
   REOPEN_REJECTED: "rejected the reopen request",
+  ACCEPTED: "accepted the task",
 };
 
 // Time vs Estimate / Result / Productive Hour Ratio for one task — plain table, worked out by the server
@@ -90,7 +92,13 @@ function Completion({ task, mine, busy, onSave }) {
   );
 }
 
+const MOVE_TEXT = {
+  RESCHEDULE_REQUESTED: "asked for another time", RESCHEDULED: "moved it to a free time",
+  RESCHEDULE_APPROVED: "approved the new time", RESCHEDULE_REJECTED: "did not approve the new time",
+};
+
 function activityLine(a) {
+  if (MOVE_TEXT[a.action]) return <>{MOVE_TEXT[a.action]}: {a.oldValue} → <b>{a.newValue}</b></>;
   if (TEAM_ACTION_TEXT[a.action]) return TEAM_ACTION_TEXT[a.action](a);
   if (a.action === "STATUS") return <>moved <b>{a.oldValue}</b> → <b>{a.newValue}</b></>;
   if (a.action === "ASSIGNED") return a.oldValue
@@ -275,6 +283,10 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
                 )}
               </div>
 
+              {task.category === "org" && (
+                <OrgTaskPanel key={`org-${task.id}`} task={task} busy={busy} run={run} myId={Number(getCookie("userId"))} />
+              )}
+
               {task.isTeam && (
                 <TeamTaskPanel task={task} busy={busy} run={run} confirm={setConfirm} />
               )}
@@ -399,7 +411,7 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
                 ) : (
                   <>
                     <Row icon={User} label="Assigned to">{task.ownerName}{task.ownerEmpCode ? ` (${task.ownerEmpCode})` : ""}</Row>
-                    <Row icon={User} label="Assigned by">{task.createdByName}</Row>
+                    <Row icon={User} label="Assigned by">{task.assignedByName}</Row>
                     <Row icon={User} label="Handover to">{task.handoverName || "—"}</Row>
                   </>
                 )}

@@ -1166,6 +1166,12 @@ export const API_ENDPOINTS = {
       ASSIGNABLE: "/mis/tasks/assignable-users", // GET ?projectCode
       OWNERS:     "/mis/tasks/owners",           // GET
       DAILY:      "/mis/tasks/daily-report",     // GET ?date &userId=<id>|all &open=1 · POST add a row (creates a task) · /meta GET
+      MY_DASHBOARD: "/mis/tasks/my-dashboard",   // GET ?userId (me, or someone below me) &projectCode
+      PEOPLE:     "/mis/tasks/people",           // GET ?projectCode &days — superiors: per person / project / team
+      ALERTS:     "/mis/tasks/alerts",           // GET unread task notifications · /read POST { ids }
+      SERIES:     "/mis/tasks/series",           // GET · POST (task fields + repeat) · /:id PUT · /preview POST
+      CHECK:      "/mis/tasks/schedule-check",   // POST { ownerUserId, projectCode, dates, estimatedHours } → conflicts
+      RESCHEDULES: "/mis/tasks/reschedule-requests", // GET ?scope=decide|mine · /:id/decide POST { approve, note }
       TYPES:      "/mis/tasks/task-types",       // PUT { types: [{ code, name }] } (mis_task_dashboard.EDIT)
       BY_UUID:    "/mis/tasks/uuid/",            // /:uuid GET
       ONE:        "/mis/tasks/",                 // /:id GET | PUT | DELETE · /:id/status PATCH · /:id/comments POST · /:id/day-log PUT { date, startTime?, endTime?, progress? }

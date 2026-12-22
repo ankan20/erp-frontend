@@ -8,6 +8,7 @@ import { getCookie } from "@/lib/cookies";
 import { ROLE } from "@/config/role.config";
 import { useIssueTrackerStatus } from "@/lib/issueTrackerStatus";
 import { canOpenRoute } from "@/lib/routeAccess";
+import { WAVE, waveEdge } from "@/components/common/WavyTabs";
 
 export default function AppSidebar({ collapsed, setCollapsed }) {
   const pathname = usePathname();
@@ -134,6 +135,9 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
       const isChildActive = (item.path && pathname === item.path) ||
         (item.activePaths?.some((p) => pathname.startsWith(p)) ?? false);
       const isLastLevel = !item.children || item.children.length === 0;
+      // MIS pages: connected rows with a wavy edge and alternating colours; the open page stands out
+      const wavy = level === 1 && parentKey === "-MIS" && !collapsed;
+      const waveBg = isChildActive ? "#facc15" : index % 2 ? WAVE.even : WAVE.odd;
 
       return (
         <div key={key}>
@@ -145,11 +149,12 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
                 router.push(item.path);
               }
             }}
-            className={`flex items-center justify-between cursor-pointer px-3 py-2 border-b-2
-              ${getBgColor(level, isParentActive, isChildActive)}
-              ${isLastLevel ? "hover:bg-yellow-400" : "hover:brightness-95"} transition-colors duration-150`}
-            style={{ paddingLeft: `${12 + level * 20}px` }}
+            className={`flex items-center justify-between cursor-pointer px-3 py-2
+              ${wavy ? `relative hover:brightness-95 ${isChildActive ? "font-semibold" : ""}` : `border-b-2 ${getBgColor(level, isParentActive, isChildActive)}
+              ${isLastLevel ? "hover:bg-yellow-400" : "hover:brightness-95"}`} transition-colors duration-150`}
+            style={{ paddingLeft: `${12 + level * 20}px`, ...(wavy ? { backgroundColor: waveBg, zIndex: items.length - index } : {}) }}
           >
+            {wavy && <span aria-hidden className="absolute left-0 right-0 top-full h-[6px] -mt-px pointer-events-none" style={{ backgroundImage: waveEdge(waveBg) }} />}
             {!collapsed && (
               <>
                 <div className="flex items-center gap-2">
@@ -165,7 +170,7 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
             )}
           </div>
           {hasChildren && open && !collapsed && (
-            <div className="border-l border-gray-300 ml-2">
+            <div className={`border-l border-gray-300 ml-2 ${key === "-MIS" ? "relative isolate pb-1.5" : ""}`}>
               {renderItems(item.children, level + 1, key)}
             </div>
           )}

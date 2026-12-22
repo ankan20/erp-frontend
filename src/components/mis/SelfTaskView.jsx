@@ -16,23 +16,33 @@ import TaskFormDialog from "./TaskFormDialog";
 import TaskDetailSheet from "./TaskDetailSheet";
 import TaskTimer, { useTick } from "./TaskTimer";
 import ReopenRequestsDialog from "./ReopenRequestsDialog";
-import { Btn, FigureStrip, Tabs } from "@/components/hr/common/HrKit";
+import RepeatingTasks from "./task/RepeatingTasks";
+import MyTaskDashboard from "./task/MyTaskDashboard";
+import PeopleDashboard from "./task/PeopleDashboard";
+import RescheduleRequestsDialog from "./task/RescheduleRequestsDialog";
+import WavyTabs, { WavyPanel } from "@/components/common/WavyTabs";
+import { Btn, FigureStrip } from "@/components/hr/common/HrKit";
 import { GuideHelpButton, GuideTour } from "@/components/mis/guide/Guide";
 import { HINTS } from "@/config/guideContent";
 import {
-  misTaskApi, startClock, TASK_STATUSES, TASK_PRIORITIES, PRIORITY_STYLE, PART_STYLE, TASKS_CHANGED,
+  misTaskApi, startClock, TASK_STATUSES, TASK_PRIORITIES, PRIORITY_STYLE, PART_STYLE, TASKS_CHANGED, CATEGORY_LABEL,
   currentProject, doneBand, fmtDateTimeParts, stampFetched,
 } from "@/lib/misTasks";
 
 const PER_PAGE = 50;
 const BOARD_LIMIT = 200;
 
-const SCOPES = [
+// tab → the list scopes (API ?scope=) it can show; the first is the default
+const TABS = [
+  { id: "dashboard", label: "My Dashboard" },         // MyTaskDashboard
   { id: "daily", label: "Daily Task Sheet" },         // the day as a table; seniors open their people's (DailyReportView)
-  { id: "my_all", label: "All Tasks" },               // everything I am in: mine, given by me, my team tasks
-  { id: "team_task", label: "Team Task" },            // team tasks I created or am a member of
-  { id: "team", label: "Staff Tasks", needsView: true }, // managers: tasks of the people they manage
+  { id: "solo", label: "Solo Tasks", scopes: [["solo", "My own tasks"]] },
+  { id: "team", label: "Team Tasks", scopes: [["team_task", "My team tasks"]] },
+  { id: "org", label: "Organisation Tasks", scopes: [["org", "Given to me and by me"], ["org_to_me", "Given to me"], ["org_by_me", "Given by me"]] },
+  { id: "all", label: "All Tasks", scopes: [["my_all", "All my tasks"], ["self", "Only tasks I made"], ["team", "Staff tasks"]] },
+  { id: "people", label: "My People", needsView: true },  // superiors: PeopleDashboard
 ];
+const tabOf = (scope) => TABS.find((t) => t.id === scope && !t.scopes) || TABS.find((t) => t.scopes?.some(([id]) => id === scope));
 
 // list columns, in the order of the daily sheet; `more` ones show with "Scores & details" — drag a header to reorder (order saved per user), drag its edge to resize
 const LIST_COLS = [
@@ -44,8 +54,11 @@ const LIST_COLS = [
   { id: "doneQty", label: "Completed" },
   { id: "jobUnit", label: "Unit" },
   { id: "progress", label: "% Done" },
-  { id: "assignedBy", label: "Assigned by" },
-  { id: "assignedTo", label: "Assigned to" },
+  { id: "category", label: "Kind", tabs: ["all"] },
+  { id: "assignedBy", label: "Assigned by", tabs: ["org", "team", "all"] },
+  { id: "assignedTo", label: "Assigned to", tabs: ["org", "team", "all"] },
+  { id: "withName", label: "Work is with", tabs: ["team"] },
+  { id: "accept", label: "Accepted", tabs: ["org"] },
   { id: "due", label: "Due" },
   { id: "status", label: "Status" },
   { id: "handoverTo", label: "Handover to", more: true },
@@ -69,6 +82,9 @@ const SCORE_HELP = {
 const readPref = (k, d) => { try { return sessionStorage.getItem(k) || d; } catch { return d; } };
 const writePref = (k, v) => { try { sessionStorage.setItem(k, v); } catch {} };
 
+/** The opened tab's content; without tabs (My Profile) just the content. */
+const Frame = ({ bare, children }) => (bare ? <div className="space-y-2">{children}</div> : <WavyPanel className="space-y-2">{children}</WavyPanel>);
+
 /**
  * The whole Self Task screen. Reused by My Profile with lockScope="mine".
  *   lockScope — show only that scope (no scope tabs)
@@ -80,7 +96,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
   const myId = Number(getCookie("userId")) || null;
 
   const [access, setAccess] = useState({ isSuperAdmin: false, canViewOthers: false, canEditOthers: false });
-  const [scope, setScope] = useState(lockScope || "daily");
+  const [scope, setScope] = useState(lockScope || "dashboard");
   const [savedView, setView] = useState("list");
   const [filters, setFilters] = useState({ search: "", status: "", priority: "", ownerUserId: "", projectCode: "", overdue: false });
   const [searchText, setSearchText] = useState("");
@@ -92,7 +108,9 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [teamForm, setTeamForm] = useState(false);
+  const [formKind, setFormKind] = useState("solo");
+  const [series, setSeries] = useState(null);         // repeating task being changed
+  const [person, setPerson] = useState(null);         // My People: whose dashboard is open
   const [openId, setOpenId] = useState(null);
 
   // remembered list/board choice (per tab session)
@@ -123,7 +141,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
     misTaskApi.getByUuid(uuid).then((r) => r?.data?.id && setOpenId(r.data.id)).catch(() => {});
   }, [searchParams]);
 
-  // one person's tasks straight from the Task Dashboard: ?owner=<userId> → Staff Tasks, that person
+  // one person's tasks straight from the Task Dashboard: ?owner=<userId> → All Tasks, staff tasks of that person
   useEffect(() => {
     const owner = searchParams?.get("owner");
     if (!owner || lockScope) return;
@@ -138,7 +156,8 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
   }, [searchText]);
   useEffect(() => { setPage(1); }, [filters, scope, view]);
 
-  const daily = scope === "daily";
+  const tab = tabOf(scope)?.id || "all";
+  const daily = !tabOf(scope)?.scopes;                // tabs with their own content instead of the list
   const apiScope = daily ? "my_all" : scope === "team" && access.isSuperAdmin ? "all" : scope;
 
   const query = useMemo(() => ({
@@ -157,7 +176,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
     setLoading(true);
     try {
       const [l, s] = await Promise.all([
-        misTaskApi.list(query),
+        daily ? Promise.resolve(null) : misTaskApi.list(query),
         compact ? Promise.resolve(null) : misTaskApi.stats({ scope: apiScope, projectCode: filters.projectCode }),
       ]);
       const d = l?.data || { items: [], total: 0 };
@@ -169,7 +188,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
     } finally {
       setLoading(false);
     }
-  }, [query, apiScope, filters.projectCode, compact]);
+  }, [query, apiScope, filters.projectCode, compact, daily]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
@@ -203,8 +222,14 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
   const now = useTick(data.items.some((t) => t.isRunning));
   const [reqOpen, setReqOpen] = useState(false);
 
-  const openCreate = (team = scope === "team_task") => { setEditing(null); setTeamForm(team); setFormOpen(true); };
-  const openEdit = (t) => { setOpenId(null); setEditing(t); setFormOpen(true); };
+  const [moveOpen, setMoveOpen] = useState(false);
+
+  const mayAssign = access.isSuperAdmin || access.canEditOthers;
+  const openCreate = (kind = tab === "team" ? "team" : tab === "org" && mayAssign ? "org" : "solo") => {
+    setEditing(null); setSeries(null); setFormKind(kind); setFormOpen(true);
+  };
+  const openEdit = (t) => { setOpenId(null); setSeries(null); setEditing(t); setFormOpen(true); };
+  const openSeries = (x) => { setEditing(null); setSeries(x); setFormOpen(true); };
 
   const cp = currentProject();
   const projectOptions = [
@@ -213,12 +238,17 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
     ...(cp ? [{ value: cp.code, label: `${cp.code} : ${cp.name}` }] : []),
   ];
 
-  const scopes = lockScope ? [] : SCOPES.filter((s) => !s.needsView || teamAllowed);
+  const tabs = lockScope ? [] : TABS.filter((t) => !t.needsView || teamAllowed);
+  const waitingFor = { org: stats?.rescheduleToDecide };
+  const scopeOptions = (tabOf(scope)?.scopes || []).filter(([id]) => id !== "team" || teamAllowed);
   const pages = Math.max(1, Math.ceil((data.total || 0) / PER_PAGE));
-  const showOwner = scope !== "mine";
-  const { columnOrder, tableRef, getThProps } = useResizableTable({ columns: LIST_COLS, storageKey: "misTaskSheetList" });
+  const showOwner = scope !== "solo";
+  const { columnOrder, tableRef, getThProps } = useResizableTable({ columns: LIST_COLS, storageKey: "misTaskSheetList2" });
 
-  const cols = columnOrder.filter((id) => more || !LIST_COLS.find((c) => c.id === id)?.more);
+  const cols = columnOrder.filter((id) => {
+    const c = LIST_COLS.find((x) => x.id === id);
+    return c && (more || !c.more) && (!c.tabs || c.tabs.includes(tab));
+  });
 
   const renderCell = (id, t) => {
     const td = "border border-[#b5b5b5] px-2 py-1 text-[13px]";
@@ -228,20 +258,24 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
         <td key={id} className={`${td} text-gray-800 font-medium max-w-[360px]`}>
           <span className={t.status === "Cancelled" ? "line-through text-gray-400" : ""}>{t.title}</span>
           {t.reopenCount > 0 && <span className="ml-2 text-[10px] text-purple-600">↺{t.reopenCount}</span>}
+          {t.seriesId && <span title="Made by a repeating task" className="ml-2 text-[11px] text-gray-500">repeats</span>}
         </td>
       );
       case "type": return <td key={id} className={`${td} text-gray-700 whitespace-nowrap`}>{t.taskType || "—"}</td>;
       case "jobQty": case "doneQty": return <td key={id} className={`${td} text-right tabular-nums text-gray-800`}>{t[id] ?? "—"}</td>;
       case "jobUnit": return <td key={id} className={`${td} text-gray-700 whitespace-nowrap`}>{t.jobUnit || "—"}</td>;
       case "progress": return <td key={id} className={`${td} text-center tabular-nums font-semibold ${t.progress == null ? "" : doneBand(t.progress).cls}`}>{t.progress == null ? "—" : `${t.progress}%`}</td>;
-      case "assignedBy": return <td key={id} className={`${td} text-gray-700 whitespace-nowrap`}>{t.createdByName || "—"}</td>;
+      case "assignedBy": return <td key={id} className={`${td} text-gray-700 whitespace-nowrap`}>{t.assignedByName || "—"}</td>;
+      case "category": return <td key={id} className={`${td} text-gray-700 whitespace-nowrap`}>{CATEGORY_LABEL[t.category] || "—"}</td>;
+      case "withName": return <td key={id} className={`${td} text-gray-800 whitespace-nowrap`}>{!t.isTeam ? "—" : t.isSequential ? t.withName || "—" : "Everyone"}</td>;
+      case "accept": return <td key={id} className={`${td} whitespace-nowrap ${t.acceptStatus === "Pending" ? "bg-[#fff2cc] text-[#7f6000] font-semibold" : "text-gray-700"}`}>{t.acceptStatus === "Pending" ? "Not yet" : t.acceptStatus || "—"}</td>;
       case "assignedTo": return t.isTeam ? (
         <td key={id} className={`${td} text-gray-700`} title={(t.teamNames || []).join(", ")}>
           <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-sm border border-indigo-200 bg-indigo-50 text-indigo-700 font-medium whitespace-nowrap">
             <Users size={11} /> Team · {t.teamDone ?? 0}/{t.teamSize ?? 0} done
           </span>
           {t.myPartStatus && (
-            <span className={`ml-1.5 text-[10px] px-1.5 py-0.5 rounded border whitespace-nowrap ${PART_STYLE[t.myPartStatus] || ""}`}>my part: {t.myPartStatus}</span>
+            <span className={`ml-1.5 text-[10px] px-1.5 py-0.5 rounded border whitespace-nowrap ${PART_STYLE[t.myPartStatus] || ""}`}>my part: {t.myPartWaiting ? "waiting" : t.myPartStatus}</span>
           )}
         </td>
       ) : <td key={id} className={`${td} text-gray-700 whitespace-nowrap`}>{t.ownerName || "—"}</td>;
@@ -273,23 +307,32 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
         </button>
       )}
 
-      {/* scope tabs + new */}
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex-1 min-w-[320px]">
-          {scopes.length > 0 && (
-            <Tabs value={scope === "self" ? "my_all" : scope} onChange={setScope}
-              tabs={scopes.map((s) => ({ value: s.id, label: s.id === "team" && access.isSuperAdmin ? `${s.label} (All)` : s.label }))} />
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+      {stats?.rescheduleToDecide > 0 && (
+        <button onClick={() => setMoveOpen(true)}
+          className="w-full flex items-center gap-2 rounded-sm border border-amber-200 bg-amber-50 px-4 py-2.5 text-left text-sm text-amber-900 hover:bg-amber-100">
+          <Hourglass size={15} /> <b>{stats.rescheduleToDecide}</b> request{stats.rescheduleToDecide > 1 ? "s" : ""} for another time waiting for your decision
+          <span className="ml-auto text-xs font-semibold underline">Review</span>
+        </button>
+      )}
+
+      {/* tabs + new */}
+      <div>
+      <div className="flex flex-wrap-reverse items-end justify-between gap-x-2 gap-y-1">
+        {tabs.length > 0 && (
+          <div className="min-w-0 max-w-full">
+            <WavyTabs label="Task views" value={tab} tabs={tabs.map((t) => ({ value: t.id, label: t.label, count: waitingFor[t.id] }))}
+              onChange={(id) => { const t = TABS.find((x) => x.id === id); setPerson(null); setScope(t.scopes ? t.scopes[0][0] : t.id); }} />
+          </div>
+        )}
+        <div className="ml-auto flex flex-wrap items-center gap-1.5 pb-1.5">
           {!daily && <Btn kind="plain" aria-pressed={more} onClick={toggleMore}>{more ? "Hide Details" : "Scores & Details"}</Btn>}
           {!daily && more && <Btn kind="plain" onClick={() => changeView(view === "board" ? "list" : "board")}>{view === "board" ? "List View" : "Board View"}</Btn>}
           <Btn kind="plain" onClick={load} loading={loading}>Refresh</Btn>
           <GuideHelpButton screen="tasks" />
-          <Btn kind="draft" onClick={() => openCreate(true)}>New Team Task</Btn>
-          <Btn kind="primary" data-shortcut="create" onClick={() => openCreate(false)}>New Task</Btn>
+          <Btn kind="primary" data-shortcut="create" onClick={() => openCreate()}>New Task</Btn>
         </div>
       </div>
+      <Frame bare={!tabs.length}>
 
       {/* counts, and scores of the tasks done this month */}
       {!compact && !daily && more && (
@@ -309,7 +352,10 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
         </div>
       )}
 
-      {daily && <DailyReportView myId={myId} onOpenTask={setOpenId} />}
+      {scope === "dashboard" && <MyTaskDashboard openId={openId} onOpenTask={setOpenId} />}
+      {scope === "daily" && <DailyReportView myId={myId} onOpenTask={setOpenId} />}
+      {scope === "people" && <PeopleDashboard openId={openId} onOpenTask={setOpenId} person={person} onPerson={setPerson} />}
+      {scope === "solo" && <RepeatingTasks onEdit={openSeries} />}
 
       {/* filters */}
       {!daily && <div className="flex flex-wrap gap-2 items-center border border-[#b5b5b5] bg-[#f2f2f2] px-2 py-1.5">
@@ -325,10 +371,9 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
             {TASK_STATUSES.map((s) => <option key={s}>{s}</option>)}
           </select>
         )}
-        {!lockScope && (scope === "my_all" || scope === "self") && (
+        {!lockScope && scopeOptions.length > 1 && (
           <select aria-label="Whose tasks" value={scope} onChange={(e) => setScope(e.target.value)} className={selectCls}>
-            <option value="my_all">All my tasks</option>
-            <option value="self">Only tasks I made</option>
+            {scopeOptions.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </select>
         )}
         {(more || filters.priority) && <select value={filters.priority} onChange={(e) => setFilters((f) => ({ ...f, priority: e.target.value }))} className={selectCls}>
@@ -362,7 +407,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
         <div className="bg-white rounded-sm border border-dashed border-[#b5b5b5] py-14 text-center">
           <p className="text-sm text-gray-600">{HINTS.emptyTasks}</p>
           <button onClick={() => openCreate()} className="mt-3 text-sm text-blue-600 hover:underline">
-            {scope === "team_task" ? "+ Create a team task" : "+ Create a task"}
+            {tab === "team" ? "+ Create a team task" : tab === "org" && mayAssign ? "+ Give a task" : "+ Create a task"}
           </button>
         </div>
       ) : view === "board" ? (
@@ -390,7 +435,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
                 {data.items.map((t) => (
                   <tr key={t.id} onClick={() => setOpenId(t.id)} tabIndex={0}
                     onKeyDown={(e) => e.key === "Enter" && setOpenId(t.id)}
-                    className="hover:bg-[#f2f8fb] cursor-pointer focus:outline-none focus:bg-[#e3f2f7]">
+                    className={`cursor-pointer focus:outline-none ${t.id === openId ? "bg-[#cfe8ef]" : "hover:bg-[#f2f8fb] focus:bg-[#e3f2f7]"}`}>
                     {cols.map((id) => renderCell(id, t))}
                     <td className="border border-[#b5b5b5] px-1 py-0.5" onClick={(e) => e.stopPropagation()}>
                       {t.isLocked ? (
@@ -424,8 +469,12 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
         </div>
       )}
 
+      </Frame>
+      </div>
+
+      <RescheduleRequestsDialog open={moveOpen} onClose={() => setMoveOpen(false)} onOpenTask={(id) => { setMoveOpen(false); setOpenId(id); }} onChanged={load} />
       <ReopenRequestsDialog open={reqOpen} onClose={() => setReqOpen(false)} onOpenTask={(id) => { setReqOpen(false); setOpenId(id); }} onChanged={load} />
-      <TaskFormDialog open={formOpen} onClose={() => setFormOpen(false)} task={editing} access={access} onSaved={load} team={teamForm} />
+      <TaskFormDialog open={formOpen} onClose={() => setFormOpen(false)} task={editing} access={access} onSaved={load} kind={formKind} series={series} />
       <TaskDetailSheet
         open={!!openId}
         taskId={openId}
