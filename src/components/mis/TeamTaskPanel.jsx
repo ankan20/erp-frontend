@@ -11,11 +11,11 @@ import {
 import SearchableSelect from "@/components/common/SearchableSelect";
 import { misTaskApi, PART_STYLE, fmtDateTime, loadTeamUsers } from "@/lib/misTasks";
 
-const btn = "inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md border disabled:opacity-50";
-const primary = `${btn} bg-blue-600 border-blue-600 text-white hover:bg-blue-700`;
-const secondary = `${btn} bg-white border-gray-300 text-gray-700 hover:bg-gray-50`;
+const btn = "inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-sm border disabled:opacity-50";
+const primary = `${btn} bg-[#7fc3d4] border-[#4d8ea3] text-black hover:bg-[#6bb3c6]`;
+const secondary = `${btn} bg-white border-[#b5b5b5] text-gray-700 hover:bg-gray-50`;
 const small = "inline-flex items-center gap-1 px-2 py-1 text-xs rounded border disabled:opacity-50";
-const area = "w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500";
+const area = "w-full border border-[#b5b5b5] rounded-sm px-3 py-2 text-sm focus:outline-none focus:border-blue-700";
 
 /** Text for one member of the chain (activity rows of a team task). */
 export const TEAM_ACTION_TEXT = {
@@ -59,7 +59,7 @@ export default function TeamTaskPanel({ task, busy, run, confirm }) {
   const taken = new Set(members.map((m) => String(m.userId)));
 
   return (
-    <div className="rounded-lg border border-indigo-200 bg-indigo-50/30 p-3 space-y-3">
+    <div className="rounded-sm border border-indigo-200 bg-indigo-50/30 p-3 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-semibold text-indigo-800 uppercase tracking-wide inline-flex items-center gap-1.5">
           <Users size={13} /> Team · {done}/{members.length} parts done
@@ -73,13 +73,13 @@ export default function TeamTaskPanel({ task, busy, run, confirm }) {
         {members.map((m) => {
           const mine = m.id === task.myPartId;
           return (
-            <li key={m.id} className={`rounded-md border bg-white p-2.5 space-y-1.5 ${mine ? "border-blue-300" : "border-gray-200"}`}>
+            <li key={m.id} className={`rounded-sm border bg-white p-2.5 space-y-1.5 ${mine ? "border-blue-300" : "border-[#b5b5b5]"}`}>
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-gray-800 truncate">
                   {m.userName}{m.empCode ? <span className="font-normal text-gray-500"> ({m.empCode})</span> : null}
                   {mine && <span className="ml-1 text-[10px] text-blue-600">you</span>}
                 </span>
-                <span className={`ml-auto text-[11px] px-2 py-0.5 rounded-full border font-medium whitespace-nowrap ${PART_STYLE[m.status] || ""}`}>{m.status}</span>
+                <span className={`ml-auto text-[11px] px-2 py-0.5 rounded-sm border font-medium whitespace-nowrap ${PART_STYLE[m.status] || ""}`}>{m.status}</span>
               </div>
 
               {editFor === m.id ? (
@@ -129,7 +129,7 @@ export default function TeamTaskPanel({ task, busy, run, confirm }) {
               {manage && live && backFor !== m.id && editFor !== m.id && (
                 <div className="flex flex-wrap gap-1.5">
                   {m.status !== "Done" && m.status !== "Closed" && (
-                    <button className={`${small} border-gray-300 text-gray-600 hover:bg-gray-50`} onClick={() => { setEditFor(m.id); setPartText(m.part || ""); }}>
+                    <button className={`${small} border-[#b5b5b5] text-gray-600 hover:bg-gray-50`} onClick={() => { setEditFor(m.id); setPartText(m.part || ""); }}>
                       <Pencil size={11} /> Edit part
                     </button>
                   )}
@@ -168,7 +168,7 @@ export default function TeamTaskPanel({ task, busy, run, confirm }) {
 
       {manage && live && (
         adding ? (
-          <div className="rounded-md border border-dashed border-indigo-300 bg-white p-2.5 space-y-1.5">
+          <div className="rounded-sm border border-dashed border-indigo-300 bg-white p-2.5 space-y-1.5">
             <SearchableSelect options={users.filter((u) => !taken.has(u.value))} value={newUser}
               onChange={(v) => setNewUser(v ?? "")} placeholder="Pick a person" />
             <input value={newPart} onChange={(e) => setNewPart(e.target.value)} className={area} placeholder="Their part" aria-label="New member part" />

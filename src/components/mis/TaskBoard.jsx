@@ -36,15 +36,15 @@ export default function TaskBoard({ tasks = [], onOpen, onMove, canMove = () => 
           onDragOver={(e) => { if (dragId) { e.preventDefault(); setOverCol(col); } }}
           onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOverCol(null); }}
           onDrop={drop(col)}
-          className={`rounded-xl border bg-gray-50/80 flex flex-col min-h-[240px] transition-colors
-            ${overCol === col ? "border-blue-400 bg-blue-50/60" : "border-gray-200"}`}
+          className={`rounded-sm border bg-gray-50/80 flex flex-col min-h-[240px] transition-colors
+            ${overCol === col ? "border-blue-400 bg-blue-50/60" : "border-[#b5b5b5]"}`}
           aria-label={`${col} column`}
         >
-          <header className="flex items-center justify-between px-3 py-2 border-b border-gray-200">
+          <header className="flex items-center justify-between px-3 py-2 border-b border-[#b5b5b5]">
             <span className="flex items-center gap-2 text-xs font-semibold text-gray-700 uppercase tracking-wide">
               <span className={`w-2 h-2 rounded-full ${STATUS_DOT[col]}`} /> {col}
             </span>
-            <span className="text-[11px] font-semibold text-gray-500 bg-white border border-gray-200 rounded-full px-2">
+            <span className="text-[11px] font-semibold text-gray-500 bg-white border border-[#b5b5b5] rounded-sm px-2">
               {byCol[col].length}
             </span>
           </header>
@@ -64,8 +64,8 @@ export default function TaskBoard({ tasks = [], onOpen, onMove, canMove = () => 
                   onClick={() => onOpen?.(t)}
                   onKeyDown={(e) => e.key === "Enter" && onOpen?.(t)}
                   tabIndex={0}
-                  className={`group bg-white rounded-lg border border-gray-200 border-l-4 ${PRIORITY_STRIPE[t.priority]} p-2.5 shadow-sm
-                    hover:shadow-md hover:border-gray-300 cursor-pointer transition ${dragId === t.id ? "opacity-50" : ""}`}
+                  className={`group bg-white rounded-sm border border-[#b5b5b5] border-l-4 ${PRIORITY_STRIPE[t.priority]} p-2.5 shadow-sm
+                    hover:shadow-md hover:border-[#b5b5b5] cursor-pointer transition ${dragId === t.id ? "opacity-50" : ""}`}
                 >
                   <div className="flex items-start gap-1.5">
                     {movable && <GripVertical size={14} className="mt-0.5 text-gray-300 group-hover:text-gray-400 shrink-0 cursor-grab" />}
@@ -78,7 +78,7 @@ export default function TaskBoard({ tasks = [], onOpen, onMove, canMove = () => 
                     <span className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${PRIORITY_STYLE[t.priority]}`}>{t.priority}</span>
                     {t.dueDate && (
                       <span className={`text-[10px] px-1.5 py-0.5 rounded border inline-flex items-center gap-1
-                        ${t.isOverdue ? "bg-red-50 text-red-600 border-red-200 font-semibold" : "bg-gray-50 text-gray-600 border-gray-200"}`}>
+                        ${t.isOverdue ? "bg-red-50 text-red-600 border-red-200 font-semibold" : "bg-gray-50 text-gray-600 border-[#b5b5b5]"}`}>
                         <Calendar size={10} /> {fmtDate(t.dueDate)}
                       </span>
                     )}

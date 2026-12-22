@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  Plus, LayoutGrid, List as ListIcon, Loader2, Search, RefreshCw, ChevronLeft, ChevronRight, Play, Check, Lock, Hourglass,
+  Loader2, Search, ChevronLeft, ChevronRight, Play, Check, Lock, Hourglass,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -16,11 +16,12 @@ import TaskFormDialog from "./TaskFormDialog";
 import TaskDetailSheet from "./TaskDetailSheet";
 import TaskTimer, { useTick } from "./TaskTimer";
 import ReopenRequestsDialog from "./ReopenRequestsDialog";
+import { Btn, FigureStrip, Tabs } from "@/components/hr/common/HrKit";
 import { GuideHelpButton, GuideTour } from "@/components/mis/guide/Guide";
 import { HINTS } from "@/config/guideContent";
 import {
-  misTaskApi, startClock, TASK_STATUSES, TASK_PRIORITIES, STATUS_STYLE, PRIORITY_STYLE, PART_STYLE, TASKS_CHANGED,
-  currentProject, fmtDateTimeParts, stampFetched,
+  misTaskApi, startClock, TASK_STATUSES, TASK_PRIORITIES, PRIORITY_STYLE, PART_STYLE, TASKS_CHANGED,
+  currentProject, doneBand, fmtDateTimeParts, stampFetched,
 } from "@/lib/misTasks";
 
 const PER_PAGE = 50;
@@ -29,7 +30,6 @@ const BOARD_LIMIT = 200;
 const SCOPES = [
   { id: "daily", label: "Daily Task Sheet" },         // the day as a table; seniors open their people's (DailyReportView)
   { id: "my_all", label: "All Tasks" },               // everything I am in: mine, given by me, my team tasks
-  { id: "self", label: "Self Task" },                 // only tasks I created (not team tasks)
   { id: "team_task", label: "Team Task" },            // team tasks I created or am a member of
   { id: "team", label: "Staff Tasks", needsView: true }, // managers: tasks of the people they manage
 ];
@@ -51,7 +51,7 @@ const LIST_COLS = [
   { id: "handoverTo", label: "Handover to", more: true },
   { id: "priority", label: "Priority", more: true },
   { id: "time", label: "Time", more: true },
-  { id: "effort", label: "Effort", more: true },
+  { id: "effort", label: "Time vs Est.", more: true },
   { id: "result", label: "Result", more: true },
   { id: "productive", label: "Prod. Hr", more: true },
 ];
@@ -61,7 +61,7 @@ const scoreTone = (v) => (v == null ? "text-gray-400" : v >= 85 ? "text-emerald-
 const fmtScore = (v, unit = "") => (v == null ? "—" : `${Math.round(v)}${unit}`);
 
 const SCORE_HELP = {
-  effort: "Effort Score — once Done, work time against the estimate. Within 110% of the estimate = 100; at 2× the estimate = 0.",
+  effort: "Time vs Estimate — once Done, work time against the estimate. Within 110% of the estimate = 100; at 2× the estimate = 0.",
   result: "Result Score — once Done: 100, less 30 if finished after the deadline, less 20 for each reopen.",
   productive: "Productive Hour Ratio — clock time ÷ working hours from first Start to Done (company working hours less the break; HR weekly offs and holidays skipped). Overtime is not included.",
 };
@@ -81,7 +81,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
 
   const [access, setAccess] = useState({ isSuperAdmin: false, canViewOthers: false, canEditOthers: false });
   const [scope, setScope] = useState(lockScope || "daily");
-  const [view, setView] = useState("list");
+  const [savedView, setView] = useState("list");
   const [filters, setFilters] = useState({ search: "", status: "", priority: "", ownerUserId: "", projectCode: "", overdue: false });
   const [searchText, setSearchText] = useState("");
   const [page, setPage] = useState(1);
@@ -100,6 +100,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
   // scores, counts and the extra columns stay out of the way until asked for
   const [more, setMore] = useState(false);
   useEffect(() => { setMore(readPref("mis-task-more", "") === "1"); }, []);
+  const view = more ? savedView : "list";             // the board is one of the extras
   const toggleMore = () => { setMore(!more); writePref("mis-task-more", more ? "" : "1"); };
   const changeView = (v) => { setView(v); writePref("mis-task-view", v); };
 
@@ -220,23 +221,23 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
   const cols = columnOrder.filter((id) => more || !LIST_COLS.find((c) => c.id === id)?.more);
 
   const renderCell = (id, t) => {
-    const td = "px-4 py-2.5";
+    const td = "border border-[#b5b5b5] px-2 py-1 text-[13px]";
     switch (id) {
       case "code": return <td key={id} className={`${td} text-xs font-semibold text-gray-500 whitespace-nowrap`}>{t.taskCode}</td>;
       case "title": return (
         <td key={id} className={`${td} text-gray-800 font-medium max-w-[360px]`}>
-          <span className={t.status === "Done" || t.status === "Cancelled" ? "line-through text-gray-400" : ""}>{t.title}</span>
+          <span className={t.status === "Cancelled" ? "line-through text-gray-400" : ""}>{t.title}</span>
           {t.reopenCount > 0 && <span className="ml-2 text-[10px] text-purple-600">↺{t.reopenCount}</span>}
         </td>
       );
       case "type": return <td key={id} className={`${td} text-gray-700 whitespace-nowrap`}>{t.taskType || "—"}</td>;
       case "jobQty": case "doneQty": return <td key={id} className={`${td} text-right tabular-nums text-gray-800`}>{t[id] ?? "—"}</td>;
       case "jobUnit": return <td key={id} className={`${td} text-gray-700 whitespace-nowrap`}>{t.jobUnit || "—"}</td>;
-      case "progress": return <td key={id} className={`${td} text-right tabular-nums font-semibold text-gray-800`}>{t.progress == null ? "—" : `${t.progress}%`}</td>;
+      case "progress": return <td key={id} className={`${td} text-center tabular-nums font-semibold ${t.progress == null ? "" : doneBand(t.progress).cls}`}>{t.progress == null ? "—" : `${t.progress}%`}</td>;
       case "assignedBy": return <td key={id} className={`${td} text-gray-700 whitespace-nowrap`}>{t.createdByName || "—"}</td>;
       case "assignedTo": return t.isTeam ? (
         <td key={id} className={`${td} text-gray-700`} title={(t.teamNames || []).join(", ")}>
-          <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border border-indigo-200 bg-indigo-50 text-indigo-700 font-medium whitespace-nowrap">
+          <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-sm border border-indigo-200 bg-indigo-50 text-indigo-700 font-medium whitespace-nowrap">
             <Users size={11} /> Team · {t.teamDone ?? 0}/{t.teamSize ?? 0} done
           </span>
           {t.myPartStatus && (
@@ -246,134 +247,77 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
       ) : <td key={id} className={`${td} text-gray-700 whitespace-nowrap`}>{t.ownerName || "—"}</td>;
       case "handoverTo": return <td key={id} className={`${td} text-gray-700 whitespace-nowrap`}>{t.handoverName || "—"}</td>;
       case "project": return <td key={id} className={`${td} text-gray-600 whitespace-nowrap`}>{t.projectCode || "Company"}</td>;
-      case "priority": return <td key={id} className={td}><span className={`text-[11px] px-2 py-0.5 rounded border font-medium ${PRIORITY_STYLE[t.priority] || "bg-gray-50 text-gray-600 border-gray-200"}`}>{t.priority}</span></td>;
+      case "priority": return <td key={id} className={td}><span className={`text-[11px] px-2 py-0.5 rounded border font-medium ${PRIORITY_STYLE[t.priority] || "bg-gray-50 text-gray-600 border-[#b5b5b5]"}`}>{t.priority}</span></td>;
       case "due": return <td key={id} className={`${td} whitespace-nowrap ${t.isOverdue ? "text-red-600 font-semibold" : "text-gray-600"}`}>{fmtDateTimeParts(t.dueDate, t.dueTime)}</td>;
       case "time": return <td key={id} className={td}><TaskTimer task={t} now={now} compact /></td>;
       case "effort": case "result": case "productive": {
         const v = t[{ effort: "effortScore", result: "resultScore", productive: "productiveRatio" }[id]];
         return <td key={id} title={SCORE_HELP[id]} className={`${td} text-right tabular-nums whitespace-nowrap font-semibold ${scoreTone(v)}`}>{fmtScore(v, id === "productive" ? "%" : "")}</td>;
       }
-      case "status": return <td key={id} className={td}><span className={`text-[11px] px-2.5 py-0.5 rounded-full border font-medium whitespace-nowrap ${STATUS_STYLE[t.status]}`}>{t.status}</span></td>;
+      case "status": return <td key={id} className={td}><span className="whitespace-nowrap text-black">{t.status}</span></td>;
       default: return null;
     }
   };
 
-  const selectCls = "border border-gray-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500";
+  const selectCls = "h-[30px] border border-[#8f8f8f] rounded-sm px-2 text-sm bg-white outline-none";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
       {!compact && <GuideTour screen="tasks" />}
       {/* reopen requests waiting for me (higher level) */}
       {stats?.reopenToDecide > 0 && (
         <button onClick={() => setReqOpen(true)}
-          className="w-full flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-left text-sm text-amber-900 hover:bg-amber-100">
+          className="w-full flex items-center gap-2 rounded-sm border border-amber-200 bg-amber-50 px-4 py-2.5 text-left text-sm text-amber-900 hover:bg-amber-100">
           <Hourglass size={15} /> <b>{stats.reopenToDecide}</b> reopen request{stats.reopenToDecide > 1 ? "s" : ""} waiting for your decision
           <span className="ml-auto text-xs font-semibold underline">Review</span>
         </button>
       )}
 
-      {/* KPI cards (the Daily Task Sheet tab shows only its table) */}
-      {!compact && !daily && more && (
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          {[
-            { label: "To Do", value: stats?.byStatus?.["To Do"], color: "text-gray-700", f: { status: "To Do", overdue: false } },
-            { label: "In Progress", value: stats?.byStatus?.["In Progress"], color: "text-blue-700", f: { status: "In Progress", overdue: false } },
-            { label: "Overdue", value: stats?.overdue, color: "text-red-600", f: { status: "", overdue: true } },
-            { label: "Due Today", value: stats?.dueToday, color: "text-amber-600", f: null },
-            { label: "Done This Week", value: stats?.doneThisWeek, color: "text-emerald-600", f: { status: "Done", overdue: false } },
-          ].map((k) => (
-            <button key={k.label} type="button" disabled={!k.f}
-              onClick={() => k.f && setFilters((f) => ({ ...f, ...k.f }))}
-              className="text-left bg-white rounded-xl border border-gray-200 p-4 hover:border-blue-300 transition disabled:hover:border-gray-200 disabled:cursor-default">
-              <p className="text-xs text-gray-500 font-medium uppercase tracking-wide">{k.label}</p>
-              <p className={`text-2xl font-bold mt-1 ${k.color}`}>{k.value ?? (loading ? "…" : 0)}</p>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Effort / Result / Productive Hour Ratio — tasks done this month */}
-      {!compact && !daily && more && (
-        <div className="bg-white border border-gray-200 rounded-xl">
-          <div className="px-4 py-2 border-b border-gray-200 bg-gray-50 rounded-t-xl flex items-center justify-between">
-            <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Performance — tasks done this month</p>
-            <p className="text-[11px] text-gray-500">Hover a figure for how it is worked out</p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-gray-200">
-            {[
-              { k: "effort", label: "Effort Score", v: stats?.scores?.effortScore, unit: " / 100",
-                note: stats?.scores ? `${stats.scores.effortCount} task${stats.scores.effortCount === 1 ? "" : "s"} with an estimate` : "" },
-              { k: "result", label: "Result Score", v: stats?.scores?.resultScore, unit: " / 100",
-                note: stats?.scores ? `${stats.scores.resultCount} task${stats.scores.resultCount === 1 ? "" : "s"} done` : "" },
-              { k: "productive", label: "Productive Hour Ratio", v: stats?.scores?.productiveRatio, unit: "%",
-                note: stats?.scores ? `${stats.scores.productiveHours} h worked of ${stats.scores.officeHours} working h` : "" },
-            ].map((x) => (
-              <div key={x.k} className="px-4 py-3" title={SCORE_HELP[x.k]}>
-                <p className="text-xs text-gray-500 font-medium">{x.label}</p>
-                <p className={`text-xl font-bold mt-0.5 tabular-nums ${scoreTone(x.v)}`}>
-                  {x.v == null ? (loading ? "…" : "—") : Math.round(x.v)}
-                  {x.v != null && <span className="text-xs font-normal text-gray-500">{x.unit}</span>}
-                </p>
-                <p className="text-[11px] text-gray-500 mt-0.5">{x.note}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* scope tabs + view toggle + new */}
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-gray-200">
-        <div className="flex gap-0">
-          {scopes.map((s) => (
-            <button key={s.id} onClick={() => setScope(s.id)}
-              className={`px-5 py-2.5 text-sm font-medium border-b-2 transition-colors ${scope === s.id
-                ? "border-blue-600 text-blue-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}>
-              {s.label}{s.id === "team" && access.isSuperAdmin ? " (All)" : ""}
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center gap-2 pb-2">
-          {!daily && (
-            <button onClick={toggleMore} aria-pressed={more}
-              className={`px-3 py-1.5 text-sm rounded-md border ${more ? "border-blue-600 text-blue-700 bg-blue-50" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"}`}>
-              Scores &amp; details
-            </button>
+      {/* scope tabs + new */}
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex-1 min-w-[320px]">
+          {scopes.length > 0 && (
+            <Tabs value={scope === "self" ? "my_all" : scope} onChange={setScope}
+              tabs={scopes.map((s) => ({ value: s.id, label: s.id === "team" && access.isSuperAdmin ? `${s.label} (All)` : s.label }))} />
           )}
-          {!daily && <div className="flex rounded-md border border-gray-300 overflow-hidden" role="group" aria-label="View">
-            <button onClick={() => changeView("list")} aria-pressed={view === "list"} title="List"
-              className={`px-2.5 py-1.5 ${view === "list" ? "bg-blue-600 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>
-              <ListIcon size={15} />
-            </button>
-            <button onClick={() => changeView("board")} aria-pressed={view === "board"} title="Board"
-              className={`px-2.5 py-1.5 border-l border-gray-300 ${view === "board" ? "bg-blue-600 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>
-              <LayoutGrid size={15} />
-            </button>
-          </div>}
-          <button onClick={load} title="Refresh" aria-label="Refresh"
-            className="p-2 rounded-md border border-gray-300 bg-white text-gray-600 hover:bg-gray-50">
-            <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
-          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {!daily && <Btn kind="plain" aria-pressed={more} onClick={toggleMore}>{more ? "Hide Details" : "Scores & Details"}</Btn>}
+          {!daily && more && <Btn kind="plain" onClick={() => changeView(view === "board" ? "list" : "board")}>{view === "board" ? "List View" : "Board View"}</Btn>}
+          <Btn kind="plain" onClick={load} loading={loading}>Refresh</Btn>
           <GuideHelpButton screen="tasks" />
-          <button onClick={() => openCreate(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-md border border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100">
-            <Users size={15} /> New Team Task
-          </button>
-          <button data-shortcut="create" onClick={() => openCreate(false)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-md bg-blue-600 text-white hover:bg-blue-700">
-            <Plus size={15} /> New Task
-          </button>
+          <Btn kind="draft" onClick={() => openCreate(true)}>New Team Task</Btn>
+          <Btn kind="primary" data-shortcut="create" onClick={() => openCreate(false)}>New Task</Btn>
         </div>
       </div>
+
+      {/* counts, and scores of the tasks done this month */}
+      {!compact && !daily && more && (
+        <div>
+          <FigureStrip items={[
+            { label: "To Do", f: { status: "To Do", overdue: false }, value: stats?.byStatus?.["To Do"] },
+            { label: "In Progress", f: { status: "In Progress", overdue: false }, value: stats?.byStatus?.["In Progress"] },
+            { label: "Overdue", f: { status: "", overdue: true }, value: stats?.overdue, tone: "text-red-700" },
+            { label: "Due Today", value: stats?.dueToday },
+            { label: "Done This Week", f: { status: "Done", overdue: false }, value: stats?.doneThisWeek },
+          ].map(({ f, ...x }) => ({ ...x, value: x.value ?? 0, onClick: f && (() => setFilters((o) => ({ ...o, ...f }))) }))} />
+          <FigureStrip items={[
+            ["effort", "Time vs Estimate", stats?.scores?.effortScore, "", `${stats?.scores?.effortCount ?? 0} tasks with an estimate`],
+            ["result", "Result Score", stats?.scores?.resultScore, "", `${stats?.scores?.resultCount ?? 0} tasks done this month`],
+            ["productive", "Productive Hour Ratio", stats?.scores?.productiveRatio, "%", `${stats?.scores?.productiveHours ?? 0} h of ${stats?.scores?.officeHours ?? 0} working h`],
+          ].map(([k, label, v, unit, sub]) => ({ label, sub, tone: scoreTone(v), value: <span title={SCORE_HELP[k]}>{fmtScore(v, unit)}</span> }))} />
+        </div>
+      )}
 
       {daily && <DailyReportView myId={myId} onOpenTask={setOpenId} />}
 
       {/* filters */}
-      {!daily && <div className="flex flex-wrap gap-2 items-center">
+      {!daily && <div className="flex flex-wrap gap-2 items-center border border-[#b5b5b5] bg-[#f2f2f2] px-2 py-1.5">
         <div className="relative">
           <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
           <input data-shortcut="search" type="text" placeholder="Search title / code…" value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
-            className="border border-gray-300 rounded-md pl-8 pr-3 py-2 text-sm w-56 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            className="h-[30px] border border-[#8f8f8f] rounded-sm pl-8 pr-2 text-sm w-56 bg-white outline-none" />
         </div>
         {view === "list" && (
           <select value={filters.status} onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))} className={selectCls}>
@@ -381,10 +325,16 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
             {TASK_STATUSES.map((s) => <option key={s}>{s}</option>)}
           </select>
         )}
-        <select value={filters.priority} onChange={(e) => setFilters((f) => ({ ...f, priority: e.target.value }))} className={selectCls}>
+        {!lockScope && (scope === "my_all" || scope === "self") && (
+          <select aria-label="Whose tasks" value={scope} onChange={(e) => setScope(e.target.value)} className={selectCls}>
+            <option value="my_all">All my tasks</option>
+            <option value="self">Only tasks I made</option>
+          </select>
+        )}
+        {(more || filters.priority) && <select value={filters.priority} onChange={(e) => setFilters((f) => ({ ...f, priority: e.target.value }))} className={selectCls}>
           <option value="">All priority</option>
           {TASK_PRIORITIES.map((p) => <option key={p}>{p}</option>)}
-        </select>
+        </select>}
         <div className="w-52">
           <SearchableSelect options={projectOptions} value={filters.projectCode}
             onChange={(v) => setFilters((f) => ({ ...f, projectCode: v ?? "" }))} placeholder="All projects" />
@@ -409,7 +359,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
       {daily ? null : loading && data.items.length === 0 ? (
         <div className="flex items-center justify-center py-16 text-gray-500 gap-2 text-sm"><Loader2 size={16} className="animate-spin" /> Loading…</div>
       ) : data.items.length === 0 ? (
-        <div className="bg-white rounded-xl border border-dashed border-gray-300 py-14 text-center">
+        <div className="bg-white rounded-sm border border-dashed border-[#b5b5b5] py-14 text-center">
           <p className="text-sm text-gray-600">{HINTS.emptyTasks}</p>
           <button onClick={() => openCreate()} className="mt-3 text-sm text-blue-600 hover:underline">
             {scope === "team_task" ? "+ Create a team task" : "+ Create a task"}
@@ -423,36 +373,36 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
           )}
         </>
       ) : (
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div className="bg-white border border-[#b5b5b5] overflow-hidden">
           <div className="overflow-x-auto">
             <table ref={tableRef} className="w-full text-sm border-collapse">
-              <thead className="bg-blue-100 border-b-2 border-blue-300">
+              <thead className="bg-[#d9d9d9]">
                 <tr>
                   {cols.map((id) => (
-                    <th key={id} {...getThProps(id, "px-4 py-2.5 text-left text-[11px] font-semibold text-blue-900 uppercase tracking-wide whitespace-nowrap border-r border-blue-200")}>
+                    <th key={id} {...getThProps(id, "border border-[#b5b5b5] px-2 py-1 text-left text-[13px] font-semibold text-black whitespace-nowrap")}>
                       {LIST_COLS.find((c) => c.id === id)?.label}
                     </th>
                   ))}
-                  <th className="px-4 py-2.5 w-10" />
+                  <th className="border border-[#b5b5b5] px-2 py-1 w-10" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody>
                 {data.items.map((t) => (
                   <tr key={t.id} onClick={() => setOpenId(t.id)} tabIndex={0}
                     onKeyDown={(e) => e.key === "Enter" && setOpenId(t.id)}
-                    className="hover:bg-blue-50/40 cursor-pointer focus:outline-none focus:bg-blue-50/60">
+                    className="hover:bg-[#f2f8fb] cursor-pointer focus:outline-none focus:bg-[#e3f2f7]">
                     {cols.map((id) => renderCell(id, t))}
-                    <td className="px-2 py-2.5" onClick={(e) => e.stopPropagation()}>
+                    <td className="border border-[#b5b5b5] px-1 py-0.5" onClick={(e) => e.stopPropagation()}>
                       {t.isLocked ? (
                         <span title={t.reopenPending ? "Locked — reopen requested" : "Done — locked"} className="w-7 h-7 flex items-center justify-center text-gray-400">
                           {t.reopenPending ? <Hourglass size={14} className="text-amber-600" /> : <Lock size={14} />}
                         </span>
                       ) : canEditTask(t) && t.status === "To Do" ? (
                         <button title="Start — begins measuring work time" aria-label={`Start ${t.taskCode}`} onClick={() => moveTask(t, "In Progress")}
-                          className="w-7 h-7 rounded-full border border-blue-300 text-blue-600 hover:bg-blue-50 flex items-center justify-center"><Play size={13} /></button>
+                          className="w-7 h-7 rounded-sm border border-blue-300 text-blue-600 hover:bg-blue-50 flex items-center justify-center"><Play size={13} /></button>
                       ) : canEditTask(t) && (t.status === "In Progress" || t.status === "On Hold") ? (
                         <button title="Done — stops the clock and locks the task" aria-label={`Mark ${t.taskCode} done`} onClick={() => moveTask(t, "Done")}
-                          className="w-7 h-7 rounded-full border border-gray-300 text-gray-400 hover:text-emerald-600 hover:border-emerald-500 flex items-center justify-center"><Check size={14} /></button>
+                          className="w-7 h-7 rounded-sm border border-[#b5b5b5] text-gray-400 hover:text-emerald-600 hover:border-emerald-500 flex items-center justify-center"><Check size={14} /></button>
                       ) : null}
                     </td>
                   </tr>
@@ -465,9 +415,9 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
               <span>{data.total} tasks · page {page} of {pages}</span>
               <div className="flex gap-1">
                 <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} aria-label="Previous page"
-                  className="p-1.5 rounded border border-gray-300 disabled:opacity-40 hover:bg-gray-50"><ChevronLeft size={14} /></button>
+                  className="p-1.5 rounded border border-[#b5b5b5] disabled:opacity-40 hover:bg-gray-50"><ChevronLeft size={14} /></button>
                 <button disabled={page >= pages} onClick={() => setPage((p) => p + 1)} aria-label="Next page"
-                  className="p-1.5 rounded border border-gray-300 disabled:opacity-40 hover:bg-gray-50"><ChevronRight size={14} /></button>
+                  className="p-1.5 rounded border border-[#b5b5b5] disabled:opacity-40 hover:bg-gray-50"><ChevronRight size={14} /></button>
               </div>
             </div>
           )}

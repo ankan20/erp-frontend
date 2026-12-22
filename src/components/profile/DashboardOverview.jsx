@@ -360,7 +360,7 @@ export default function DashboardOverview({ onOpenTasks, onOpenPerformance, scor
           right={<button onClick={onOpenTasks} className="text-[11px] font-semibold text-white underline">Open →</button>}>
           <Donut parts={taskParts} center={tasks?.open ?? 0} sub="open" />
           <div className="mt-2 grid grid-cols-3 border border-[#d9d9d9] bg-[#f2f2f2] py-1 text-center divide-x divide-[#d9d9d9]">
-            {[["Effort", sc.effortScore], ["Result", sc.resultScore], ["Productive", sc.productiveRatio, "%"]].map(([l, v, u]) => (
+            {[["Time vs Est.", sc.effortScore], ["Result", sc.resultScore], ["Productive", sc.productiveRatio, "%"]].map(([l, v, u]) => (
               <div key={l}>
                 <p className="text-[10px] uppercase tracking-wide text-gray-500">{l}</p>
                 <p className="text-sm font-bold tabular-nums text-gray-900">{v == null ? "—" : `${Math.round(v)}${u || ""}`}</p>

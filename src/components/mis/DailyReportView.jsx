@@ -6,11 +6,12 @@
 // Own report: add rows and change times / % done. Reports of people below: read only.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Loader2, Plus, Settings2, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import SearchableSelect from "@/components/common/SearchableSelect";
-import { misTaskApi, TASKS_CHANGED, currentProject, fmtDate, todayISO } from "@/lib/misTasks";
+import { Btn } from "@/components/hr/common/HrKit";
+import { misTaskApi, DONE_BANDS, TASKS_CHANGED, currentProject, doneBand, fmtDate, todayISO } from "@/lib/misTasks";
 import { MisModal, btnPrimary, btnSecondary, inputCls } from "./MisModal";
 
 const TH = "border border-gray-700 bg-[#fce4d6] px-2 py-1.5 text-[13px] font-bold text-black";
@@ -96,13 +97,13 @@ export default function DailyReportView({ myId, onOpenTask }) {
   ];
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2 border border-[#b5b5b5] bg-[#f2f2f2] px-2 py-1.5">
         <div className="flex items-center">
-          <button type="button" aria-label="Previous day" onClick={() => setDay(shiftDay(day, -1))} className="p-2 border border-gray-300 rounded-l-md bg-white hover:bg-gray-50"><ChevronLeft size={15} /></button>
+          <button type="button" aria-label="Previous day" onClick={() => setDay(shiftDay(day, -1))} className="h-[30px] px-1.5 border border-[#8f8f8f] bg-white hover:bg-gray-50"><ChevronLeft size={15} /></button>
           <input type="date" aria-label="Report date" value={day} max={today} onChange={(e) => e.target.value && setDay(e.target.value)}
-            className="h-[33px] border-y border-gray-300 px-2 text-sm bg-white outline-none focus:border-blue-500" />
-          <button type="button" aria-label="Next day" disabled={day >= today} onClick={() => setDay(shiftDay(day, 1))} className="p-2 border border-gray-300 rounded-r-md bg-white hover:bg-gray-50 disabled:opacity-40"><ChevronRight size={15} /></button>
+            className="h-[30px] border-y border-[#8f8f8f] px-2 text-sm bg-white outline-none" />
+          <button type="button" aria-label="Next day" disabled={day >= today} onClick={() => setDay(shiftDay(day, 1))} className="h-[30px] px-1.5 border border-[#8f8f8f] bg-white hover:bg-gray-50 disabled:opacity-40"><ChevronRight size={15} /></button>
         </div>
         {people.length > 0 && (
           <div className="w-64">
@@ -115,14 +116,13 @@ export default function DailyReportView({ myId, onOpenTask }) {
           </label>
         )}
         {meta?.canSetTypes && (
-          <button type="button" onClick={() => setTypesOpen(true)} className={`${btnSecondary} ml-auto`}><Settings2 size={14} /> Task types</button>
+          <Btn kind="plain" className="ml-auto" onClick={() => setTypesOpen(true)}>Task Types</Btn>
         )}
       </div>
 
       {!who && (
-        <p className="text-sm text-gray-700">
-          Write your task in the last row and press <b>Add</b>. When work is done, fill <b>Completed Qty</b> (total so far) — the % is worked out by itself.
-          When Completed Qty = Job Qty, the task is <b>Done</b>.
+        <p className="text-[13px] text-black">
+          1. Write your task in the last row and press <b>Add</b>. &nbsp; 2. Fill <b>Completed Qty</b> (total so far). The % is worked out by itself.
         </p>
       )}
 
@@ -153,7 +153,7 @@ function Sheet({ sheet, date, meta, undo, onSave, onOpenTask }) {
   const pending = sheet.rows.filter((r) => r.isPending);
   const lastEnd = sheet.rows.reduce((m, r) => (r.endTime && r.endTime > m ? r.endTime : m), "");
   return (
-    <div className="bg-white border border-gray-200 p-3">
+    <div className="bg-white border border-[#b5b5b5] p-2">
       <div className="grid grid-cols-1 sm:grid-cols-3 items-end gap-1 mb-2 text-sm font-bold text-black">
         <div className="leading-snug">
           <div>Name: {sheet.name}</div>
@@ -177,7 +177,7 @@ function Sheet({ sheet, date, meta, undo, onSave, onOpenTask }) {
               <th className={`${TH} w-28`}>Start Time</th>
               <th className={`${TH} w-28`}>End Time</th>
               <th className={`${TH} w-24`}>Duration (In Minutes)</th>
-              <th className={`${TH} w-36`}>Status</th>
+              <th className={`${TH} w-44`}>Status</th>
             </tr>
           </thead>
           <tbody>
@@ -191,7 +191,10 @@ function Sheet({ sheet, date, meta, undo, onSave, onOpenTask }) {
             <tr>
               <td colSpan={9} className="text-right pr-2 py-1 text-[13px] font-bold">Total</td>
               <td className={`${TD} text-center font-bold tabular-nums`}>{sheet.totalMinutes}</td>
-              <td />
+              <td title="Effort Score: % done of each task, weighted by its minutes. Tasks without time are not counted."
+                className={`${TD} text-center font-bold ${sheet.effortScore == null ? "" : doneBand(sheet.effortScore).cls}`}>
+                Effort Score: {sheet.effortScore ?? "-"}
+              </td>
             </tr>
             {pending.length > 0 && (
               <tr><td colSpan={11} className={`${TD} bg-gray-100 font-bold`}>
@@ -203,6 +206,13 @@ function Sheet({ sheet, date, meta, undo, onSave, onOpenTask }) {
             ))}
           </tbody>
         </table>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-[12px] text-black">
+        {[["Below 70%", 2], ["70% to 99%", 1], ["100%", 0]].map(([range, i]) => (
+          <span key={range} className="inline-flex items-center gap-1">
+            <span className={`inline-block w-4 h-3 border border-gray-700 ${DONE_BANDS[i].cls}`} /> {DONE_BANDS[i].label} ({range})
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -236,10 +246,10 @@ function Row({ r, no, canEdit, onSave, onOpen }) {
       <td className={`${TD} text-center tabular-nums`}>{time("startTime", "Start time")}</td>
       <td className={`${TD} text-center tabular-nums`}>{time("endTime", "End time")}</td>
       <td className={`${TD} text-center tabular-nums`}>{r.minutes ?? "-"}</td>
-      <td className={`${TD} text-center`}>
+      <td className={`${TD} text-center font-semibold ${doneBand(r.progress).cls}`}>
         {r.isDone ? "Done" : canEdit && !(own && r.jobQty)
           ? <Percent key={r.progress} value={r.progress} label={`% done of ${r.title}`} onSave={(v) => onSave(r, { progress: v })} />
-          : `Done ${r.progress}%`}
+          : `${doneBand(r.progress).label} ${r.progress}%`}
       </td>
     </tr>
   );
@@ -290,8 +300,8 @@ function Percent({ value, label, onSave }) {
     if (n !== value) onSave(n);
   };
   return (
-    <span className="inline-flex items-center gap-1">
-      Done
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      {doneBand(value).label}
       <input type="number" min={0} max={100} step={10} aria-label={label} value={v} onChange={(e) => setV(e.target.value)}
         onFocus={(e) => e.currentTarget.select()} onBlur={commit} onKeyDown={leaveOnEnter}
         className="w-14 h-7 border border-gray-300 rounded-sm px-1 text-right tabular-nums outline-none focus:border-blue-500" />
@@ -359,8 +369,8 @@ function NewRow({ no, date, meta, startAt }) {
       <td className={`${TD} text-center tabular-nums text-gray-600`}>{mins > 0 ? mins : "-"}</td>
       <td className={TD}>
         <div className="flex items-center gap-1">
-          <span className="tabular-nums whitespace-nowrap">{pct === 100 ? "Done" : `Done ${pct ?? 0}%`}</span>
-          <button type="button" onClick={add} disabled={saving} className="ml-auto h-7 px-2 inline-flex items-center gap-1 rounded-sm bg-blue-600 text-white text-[12px] hover:bg-blue-700 disabled:opacity-60">
+          <span className="tabular-nums whitespace-nowrap">{pct ?? 0}%</span>
+          <button type="button" onClick={add} disabled={saving} className="ml-auto h-7 px-2 inline-flex items-center gap-1 rounded-sm border border-[#4d8ea3] bg-[#7fc3d4] text-black text-[12px] hover:bg-[#6bb3c6] disabled:opacity-60">
             {saving ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />} Add
           </button>
         </div>

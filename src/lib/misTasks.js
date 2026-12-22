@@ -188,3 +188,11 @@ export const stampFetched = (rows) => {
 
 /** "2026-12-01" + "17:45" → "01-12-2026 17:45" */
 export const fmtDateTimeParts = (d, t) => (d ? `${fmtDate(d)}${t ? ` ${t}` : ""}` : "—");
+
+/** % done / effort score colours: below 70 red (not done) · 70 to below 100 blue (under progress) · 100 green (done). */
+export const DONE_BANDS = [
+  { min: 100, label: "Done", cls: "bg-[#c6efce] text-[#006100]" },
+  { min: 70, label: "Under Progress", cls: "bg-[#bdd7ee] text-[#1f3864]" },
+  { min: 0, label: "Not Done", cls: "bg-[#ffc7ce] text-[#9c0006]" },
+];
+export const doneBand = (pct) => DONE_BANDS.find((b) => (Number(pct) || 0) >= b.min) || DONE_BANDS[2];

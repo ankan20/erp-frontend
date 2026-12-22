@@ -154,7 +154,7 @@ export default function TaskDashboardView() {
             <Stat label="Working now" value={t.running} sub="clocks running" cls="text-blue-700" />
             <Stat label="Overdue" value={t.overdue} cls={t.overdue ? "text-red-600" : "text-gray-800"} />
             <Stat label="Done" value={t.done} sub={`in ${monthLabel(month)}`} />
-            <Stat label="Effort score" value={fmt(t.effortScore)} sub={`${t.effortCount} tasks with estimate`} cls={tone(t.effortScore)} />
+            <Stat label="Time vs estimate" value={fmt(t.effortScore)} sub={`${t.effortCount} tasks with estimate`} cls={tone(t.effortScore)} />
             <Stat label="Result score" value={fmt(t.resultScore)} sub={`${t.resultCount} tasks done`} cls={tone(t.resultScore)} />
             <Stat label="Productive hours" value={fmt(t.productiveRatio, "%")} sub={`${t.productiveHours} of ${t.officeHours} h`} cls={tone(t.productiveRatio)} />
             <Stat label="Overtime" value={`${t.overtimeHours} h`} sub="after working hours" cls={t.overtimeHours ? "text-purple-700" : "text-gray-800"} />
@@ -168,7 +168,7 @@ export default function TaskDashboardView() {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50 border-b border-gray-200"><tr>
-                    {["Emp Code", "Person", "Open", "In progress", "Overdue", "Done", "Effort", "Result", "Prod. Hr", "Worked h", "Overtime h", "Working on now"].map((h) => <th key={h} className={TH}>{h}</th>)}
+                    {["Emp Code", "Person", "Open", "In progress", "Overdue", "Done", "Time vs Est.", "Result", "Prod. Hr", "Worked h", "Overtime h", "Working on now"].map((h) => <th key={h} className={TH}>{h}</th>)}
                   </tr></thead>
                   <tbody className="divide-y divide-gray-100">
                     {d.people.map((p) => (

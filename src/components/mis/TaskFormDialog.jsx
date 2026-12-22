@@ -19,12 +19,12 @@ const EMPTY = {
 };
 
 const inputCls =
-  "w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-50";
+  "w-full border border-[#8f8f8f] rounded-sm px-2 py-1 min-h-[30px] text-sm bg-white focus:outline-none focus:border-blue-700 disabled:bg-gray-50";
 
 function Field({ label, required, children, className = "" }) {
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
-      <label className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide">
+      <label className="text-[13px] text-[#1c3a5e]">
         {label} {required && <span className="text-red-500">*</span>}
       </label>
       {children}
@@ -206,26 +206,26 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
 
   return (
     <div
-      className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[9995] flex items-start justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 bg-black/40 z-[9995] flex items-start justify-center p-4 overflow-y-auto"
       onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}
       role="dialog" data-state="open"
       aria-modal="true"
     >
       <form
         onSubmit={submit}
-        className="bg-white rounded-xl border border-gray-200 shadow-xl w-full max-w-2xl my-8 flex flex-col"
+        className="bg-white rounded-sm border border-[#6f7f8f] shadow-lg w-full max-w-2xl my-8 flex flex-col"
       >
-        <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
-          <h2 className="text-sm font-bold text-gray-800">
+        <div className="flex items-center justify-between px-3 py-1.5 border-b border-[#6f7f8f] bg-[#d6e6f2]">
+          <h2 className="text-[14px] font-semibold text-black">
             {isEdit ? `Edit ${isTeam ? "Team Task" : "Task"} · ${task.taskCode}` : isTeam ? "New Team Task" : "New Task"}
           </h2>
           <button type="button" onClick={onClose} aria-label="Close"
-            className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+            className="w-7 h-7 rounded-sm flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600">
             <X size={16} />
           </button>
         </div>
 
-        <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="Type">
             <select value={form.taskType} onChange={set("taskType")} className={inputCls}>
               <option value="">{isEdit ? "Not set" : `Default (${lists.types[0]?.code || "…"})`}</option>
@@ -264,7 +264,7 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
             </Field>
           )}
           {isTeam && !isEdit && (
-            <div className="sm:col-span-2 rounded-lg border border-indigo-200 bg-indigo-50/40 p-3 space-y-2">
+            <div className="sm:col-span-2 rounded-sm border border-indigo-200 bg-indigo-50/40 p-3 space-y-2">
               <p className="text-[11px] font-semibold text-indigo-800 uppercase tracking-wide inline-flex items-center gap-1.5">
                 <Users size={13} /> Team members <span className="text-red-500">*</span>
               </p>
@@ -278,7 +278,7 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
                     className={inputCls} placeholder="Their part — what this person does" aria-label={`Part for member ${i + 1}`} />
                   <button type="button" onClick={() => setMembers((ms) => (ms.length > 1 ? ms.filter((x) => x.key !== m.key) : ms))}
                     disabled={members.length === 1} aria-label={`Remove member ${i + 1}`}
-                    className="h-9 w-9 shrink-0 rounded-md border border-gray-300 bg-white text-gray-500 hover:text-red-600 disabled:opacity-40 flex items-center justify-center">
+                    className="h-9 w-9 shrink-0 rounded-sm border border-[#b5b5b5] bg-white text-gray-500 hover:text-red-600 disabled:opacity-40 flex items-center justify-center">
                     <Trash2 size={14} />
                   </button>
                 </div>
@@ -335,11 +335,11 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
           )}
         </div>
 
-        <div className="flex justify-end gap-2 px-5 py-3 border-t border-gray-100 bg-gray-50 rounded-b-xl">
+        <div className="flex justify-end gap-2 px-3 py-2 border-t border-[#b5b5b5] bg-[#f7f7f7] rounded-sm">
           <button type="button" onClick={onClose}
-            className="px-4 py-2 text-sm rounded-md border border-gray-300 bg-white hover:bg-gray-50">Cancel</button>
+            className="px-4 h-[30px] text-[13px] rounded-sm border border-[#b5b5b5] bg-white hover:bg-gray-50">Cancel</button>
           <button type="submit" data-shortcut="submit" disabled={saving}
-            className="px-4 py-2 text-sm rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60 inline-flex items-center gap-2">
+            className="px-4 h-[30px] text-[13px] rounded-sm border border-[#4d8ea3] bg-[#7fc3d4] text-black hover:bg-[#6bb3c6] disabled:opacity-60 inline-flex items-center gap-2">
             {saving && <Loader2 size={14} className="animate-spin" />}
             {isEdit ? "Save changes" : "Create task"}
           </button>

@@ -43,7 +43,7 @@ export default function ReopenRequestsDialog({ open, onClose, onOpenTask, onChan
       ) : (
         <ul className="space-y-3">
           {rows.map((r) => (
-            <li key={r.id} className="rounded-lg border border-gray-200 p-3 space-y-2">
+            <li key={r.id} className="rounded-sm border border-[#b5b5b5] p-3 space-y-2">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <button className="text-sm font-semibold text-blue-700 hover:underline text-left" onClick={() => onOpenTask?.(r.taskId)}>
                   {r.taskCode} · {r.taskTitle}
@@ -54,13 +54,13 @@ export default function ReopenRequestsDialog({ open, onClose, onOpenTask, onChan
               <div className="flex flex-wrap gap-2 items-center">
                 <input value={notes[r.id] || ""} onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))}
                   placeholder="Note (needed to reject)"
-                  className="flex-1 min-w-[180px] border border-gray-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  className="flex-1 min-w-[180px] border border-[#b5b5b5] rounded-sm px-3 py-1.5 text-sm focus:outline-none focus:border-blue-700" />
                 <button disabled={busy === r.id} onClick={() => decide(r, true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-sm border border-[#4d8ea3] bg-[#7fc3d4] text-black hover:bg-[#6bb3c6] disabled:opacity-50">
                   <ThumbsUp size={14} /> Approve
                 </button>
                 <button disabled={busy === r.id} onClick={() => decide(r, false)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-50">
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-sm border border-[#b5b5b5] bg-white hover:bg-gray-50 disabled:opacity-50">
                   <ThumbsDown size={14} /> Reject
                 </button>
               </div>

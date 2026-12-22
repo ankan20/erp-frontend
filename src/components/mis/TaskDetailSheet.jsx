@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  misTaskApi, startClock, liveOvertime, fmtDuration, STATUS_STYLE, PRIORITY_STYLE, fmtDateTime, fmtDateTimeParts,
+  misTaskApi, startClock, liveOvertime, fmtDuration, STATUS_STYLE, PRIORITY_STYLE, fmtDateTime, fmtDateTimeParts, doneBand,
   stampFetched,
 } from "@/lib/misTasks";
 import { getCookie } from "@/lib/cookies";
@@ -30,20 +30,20 @@ const ACTION_TEXT = {
   REOPEN_REJECTED: "rejected the reopen request",
 };
 
-// Effort / Result / Productive Hour Ratio for one task — plain table, worked out by the server
+// Time vs Estimate / Result / Productive Hour Ratio for one task — plain table, worked out by the server
 function ScoreTable({ task }) {
   const tone = (v) => (v == null ? "text-gray-400" : v >= 85 ? "text-emerald-700" : v >= 50 ? "text-amber-700" : "text-red-700");
   const rows = [
-    ["Effort Score", task.effortScore, " / 100", "Once Done: work time against the estimate (within 110% = 100, 2× = 0)"],
+    ["Time vs Estimate", task.effortScore, " / 100", "Once Done: work time against the estimate (within 110% = 100, 2× = 0)"],
     ["Result Score", task.resultScore, " / 100", "Once Done: 100, less 30 if late, less 20 per reopen"],
     ["Productive Hour Ratio", task.productiveRatio, "%", "Clock time ÷ working hours from first Start to Done (HR weekly offs and holidays skipped)"],
   ];
   return (
-    <table className="w-full text-xs border border-gray-200 bg-white">
+    <table className="w-full text-xs border border-[#b5b5b5] bg-white">
       <tbody className="divide-y divide-gray-200">
         {rows.map(([label, v, unit, help]) => (
           <tr key={label} title={help}>
-            <td className="px-2 py-1.5 text-gray-600 border-r border-gray-200">{label}</td>
+            <td className="px-2 py-1.5 text-gray-600 border-r border-[#b5b5b5]">{label}</td>
             <td className={`px-2 py-1.5 text-right font-semibold tabular-nums w-24 ${tone(v)}`}>
               {v == null ? "—" : <>{Math.round(v)}<span className="font-normal text-gray-500">{unit}</span></>}
             </td>
@@ -71,16 +71,16 @@ function Completion({ task, mine, busy, onSave }) {
   const n = Number(v);
   const canFill = mine && !task.isLocked && task.status !== "Cancelled" && task.jobQty > 0;
   return (
-    <div className="border border-gray-200 bg-white p-3 text-sm text-gray-800">
+    <div className="border border-[#b5b5b5] bg-white p-3 text-sm text-gray-800">
       <div className="flex flex-wrap items-center gap-2">
         <span>Completed</span>
         {canFill ? (
           <input type="number" min={0} max={task.jobQty} step="any" aria-label="Completed qty" placeholder="0" value={v}
             onChange={(e) => setV(e.target.value)}
-            className="w-20 border border-gray-300 rounded-md px-2 py-1 text-right tabular-nums outline-none focus:border-blue-500" />
+            className="w-20 border border-[#b5b5b5] rounded-sm px-2 py-1 text-right tabular-nums outline-none focus:border-blue-500" />
         ) : <b className="tabular-nums">{task.doneQty ?? 0}</b>}
         <span>of <b className="tabular-nums">{task.jobQty ?? "—"}</b> {task.jobUnit || ""}</span>
-        <b className="ml-auto tabular-nums">{task.progress ?? 0}% done</b>
+        <b className={`ml-auto px-2 py-0.5 border border-gray-700 tabular-nums ${doneBand(task.progress).cls}`}>{doneBand(task.progress).label} {task.progress ?? 0}%</b>
         {canFill && v !== "" && v !== saved && (
           <button className={primary} disabled={busy || !(n >= 0 && n <= task.jobQty)} onClick={() => onSave(n)}>Save</button>
         )}
@@ -100,9 +100,9 @@ function activityLine(a) {
   return ACTION_TEXT[a.action] || a.action;
 }
 
-const btn = "inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md border disabled:opacity-50";
-const primary = `${btn} bg-blue-600 border-blue-600 text-white hover:bg-blue-700`;
-const secondary = `${btn} bg-white border-gray-300 text-gray-700 hover:bg-gray-50`;
+const btn = "inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-sm border disabled:opacity-50";
+const primary = `${btn} bg-[#7fc3d4] border-[#4d8ea3] text-black hover:bg-[#6bb3c6]`;
+const secondary = `${btn} bg-white border-[#b5b5b5] text-gray-700 hover:bg-gray-50`;
 
 /**
  * Right-side panel for one Self Task:
@@ -230,7 +230,7 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
   return (
     <div className="fixed inset-0 z-[9994] flex justify-end" role="dialog" data-state="open" aria-modal="true">
       <div className="absolute inset-0 bg-black/30" onClick={onClose} />
-      <aside className="relative h-full w-full max-w-[480px] bg-white shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
+      <aside className="relative h-full w-full max-w-[480px] bg-white shadow-lg flex flex-col animate-in slide-in-from-right duration-200">
         <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#c4d1df] bg-gradient-to-b from-[#f4f4f4] to-[#e3e3e3]">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold text-gray-500">{task?.taskCode || "Task"}</p>
@@ -240,17 +240,17 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
             {canEdit && (
               <>
                 <button onClick={() => onEdit?.(task)} title="Edit" aria-label="Edit task"
-                  className="w-8 h-8 rounded-md flex items-center justify-center text-gray-600 hover:bg-white">
+                  className="w-8 h-8 rounded-sm flex items-center justify-center text-gray-600 hover:bg-white">
                   <Pencil size={15} />
                 </button>
                 <button onClick={remove} disabled={busy} title="Delete" aria-label="Delete task"
-                  className="w-8 h-8 rounded-md flex items-center justify-center text-red-600 hover:bg-white disabled:opacity-50">
+                  className="w-8 h-8 rounded-sm flex items-center justify-center text-red-600 hover:bg-white disabled:opacity-50">
                   <Trash2 size={15} />
                 </button>
               </>
             )}
             <button onClick={onClose} aria-label="Close"
-              className="w-8 h-8 rounded-md flex items-center justify-center text-gray-500 hover:bg-white">
+              className="w-8 h-8 rounded-sm flex items-center justify-center text-gray-500 hover:bg-white">
               <X size={16} />
             </button>
           </div>
@@ -264,12 +264,12 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
           <div className="flex-1 overflow-y-auto">
             <div className="p-4 space-y-4">
               <div className="flex flex-wrap items-center gap-2">
-                <span className={`text-[11px] px-2.5 py-0.5 rounded-full border font-medium ${STATUS_STYLE[task.status]}`}>{task.status}</span>
-                <span className={`text-[11px] px-2.5 py-0.5 rounded-full border font-medium ${PRIORITY_STYLE[task.priority]}`}>{task.priority}</span>
-                {task.isOverdue && <span className="text-[11px] px-2.5 py-0.5 rounded-full border font-medium bg-red-50 text-red-600 border-red-200">Overdue</span>}
-                {locked && <span className="text-[11px] px-2.5 py-0.5 rounded-full border font-medium bg-gray-100 text-gray-700 border-gray-300 inline-flex items-center gap-1"><Lock size={10} /> Locked</span>}
+                <span className={`text-[11px] px-2.5 py-0.5 rounded-sm border font-medium ${STATUS_STYLE[task.status]}`}>{task.status}</span>
+                <span className={`text-[11px] px-2.5 py-0.5 rounded-sm border font-medium ${PRIORITY_STYLE[task.priority]}`}>{task.priority}</span>
+                {task.isOverdue && <span className="text-[11px] px-2.5 py-0.5 rounded-sm border font-medium bg-red-50 text-red-600 border-red-200">Overdue</span>}
+                {locked && <span className="text-[11px] px-2.5 py-0.5 rounded-sm border font-medium bg-gray-100 text-gray-700 border-[#b5b5b5] inline-flex items-center gap-1"><Lock size={10} /> Locked</span>}
                 {task.reopenCount > 0 && (
-                  <span className="text-[11px] px-2.5 py-0.5 rounded-full border font-medium bg-purple-50 text-purple-700 border-purple-200 inline-flex items-center gap-1">
+                  <span className="text-[11px] px-2.5 py-0.5 rounded-sm border font-medium bg-purple-50 text-purple-700 border-purple-200 inline-flex items-center gap-1">
                     <RotateCcw size={10} /> Reopened ×{task.reopenCount}
                   </span>
                 )}
@@ -285,7 +285,7 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
               )}
 
               {/* ── work time + actions ── */}
-              {!task.isTeam && <div className={`rounded-lg border p-3 space-y-2.5 ${task.isRunning ? "border-blue-200 bg-blue-50/50" : "border-gray-200 bg-gray-50"}`}>
+              {!task.isTeam && <div className={`rounded-sm border p-3 space-y-2.5 ${task.isRunning ? "border-blue-200 bg-blue-50/50" : "border-[#b5b5b5] bg-gray-50"}`}>
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[11px] font-semibold text-gray-600 uppercase tracking-wide">Work time</p>
                   <TaskTimer task={task} now={now} />
@@ -346,10 +346,10 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
 
               {/* ── locked: reopen request / decision ── */}
               {locked && (
-                <div className="rounded-lg border border-gray-300 bg-gray-50 p-3 space-y-2.5">
+                <div className="rounded-sm border border-[#b5b5b5] bg-gray-50 p-3 space-y-2.5">
                   <p className="text-sm text-gray-800 inline-flex items-center gap-1.5"><Lock size={14} /> Done and locked. Only a higher level can reopen it.</p>
                   {pending && (
-                    <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm">
+                    <div className="rounded-sm border border-amber-200 bg-amber-50 px-3 py-2 text-sm">
                       <p className="text-amber-900 inline-flex items-center gap-1.5"><Hourglass size={13} /> Reopen requested by <b>{pending.requestedByName}</b> · {fmtDateTime(pending.createdAt)}</p>
                       <p className="text-amber-900 mt-1">“{pending.reason}”</p>
                     </div>
@@ -357,7 +357,7 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
                   {task.canDecideReopen && pending && (
                     <div className="space-y-2">
                       <textarea rows={2} value={reopenText} onChange={(e) => setReopenText(e.target.value)} placeholder="Note (needed to reject)"
-                        className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        className="w-full border border-[#b5b5b5] rounded-sm px-3 py-2 text-sm focus:outline-none focus:border-blue-700" />
                       <div className="flex gap-2">
                         <button className={primary} disabled={busy} onClick={() => run(() => misTaskApi.decideReopen(pending.id, true, reopenText), "Reopened — the clock resumes")}><ThumbsUp size={14} /> Approve &amp; reopen</button>
                         <button className={secondary} disabled={busy || !reopenText.trim()} onClick={() => run(() => misTaskApi.decideReopen(pending.id, false, reopenText), "Request rejected")}><ThumbsDown size={14} /> Reject</button>
@@ -370,7 +370,7 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
                   {askReopen && (
                     <div className="space-y-2">
                       <textarea autoFocus rows={2} value={reopenText} onChange={(e) => setReopenText(e.target.value)} placeholder="Why must it be reopened?"
-                        className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        className="w-full border border-[#b5b5b5] rounded-sm px-3 py-2 text-sm focus:outline-none focus:border-blue-700" />
                       <div className="flex gap-2">
                         <button className={primary} disabled={busy || !reopenText.trim()} onClick={() => run(() => misTaskApi.requestReopen(task.id, reopenText.trim()), "Request sent to a higher level")}>Send request</button>
                         <button className={secondary} onClick={() => setAskReopen(false)}>Cancel</button>
@@ -390,7 +390,7 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
               )}
 
               {task.description && (
-                <p className="text-sm text-gray-700 whitespace-pre-wrap bg-gray-50 border border-gray-100 rounded-md p-3">{task.description}</p>
+                <p className="text-sm text-gray-700 whitespace-pre-wrap bg-gray-50 border border-gray-100 rounded-sm p-3">{task.description}</p>
               )}
 
               <div className="space-y-2">
@@ -422,21 +422,21 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
                 <div className="flex gap-2">
                   <textarea rows={2} value={comment} onChange={(e) => setComment(e.target.value)}
                     placeholder="Write a comment… (Ctrl+Enter to send)"
-                    className="flex-1 border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    className="flex-1 border border-[#b5b5b5] rounded-sm px-3 py-2 text-sm focus:outline-none focus:border-blue-700" />
                   <button data-shortcut="submit" onClick={sendComment} disabled={busy || !comment.trim()} aria-label="Send comment"
-                    className="self-end h-9 w-9 rounded-md bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 disabled:opacity-50">
+                    className="self-end h-9 w-9 rounded-sm bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 disabled:opacity-50">
                     <Send size={15} />
                   </button>
                 </div>
               )}
-              <ol className="relative border-l border-gray-200 ml-1.5 space-y-3">
+              <ol className="relative border-l border-[#b5b5b5] ml-1.5 space-y-3">
                 {(task.isTeam ? [...(task.activity || [])].reverse() : task.activity || []).map((a) => (
                   <li key={a.id} className="ml-4">
                     <span className={`absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full border-2 border-white ${
                       a.action === "COMMENT" ? "bg-blue-500" : a.action === "PART_DONE" ? "bg-emerald-500"
                         : a.action === "PART_SENT_BACK" ? "bg-purple-500" : a.action === "PART_STARTED" ? "bg-sky-400" : "bg-gray-300"}`} />
                     <p className="text-xs text-gray-700"><b>{a.userName || "System"}</b> {activityLine(a)}</p>
-                    {a.comment && <p className="text-sm text-gray-800 mt-1 bg-blue-50/60 border border-blue-100 rounded-md px-2.5 py-1.5 whitespace-pre-wrap">{a.comment}</p>}
+                    {a.comment && <p className="text-sm text-gray-800 mt-1 bg-blue-50/60 border border-blue-100 rounded-sm px-2.5 py-1.5 whitespace-pre-wrap">{a.comment}</p>}
                     <p className="text-[10px] text-gray-400 mt-0.5">{fmtDateTime(a.createdAt)}</p>
                   </li>
                 ))}

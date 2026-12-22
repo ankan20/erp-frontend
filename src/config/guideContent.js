@@ -16,7 +16,7 @@ export const GUIDE = {
     purpose: "Write your day's tasks like the Excel sheet. The % done is worked out for you.",
     tour: [
       { title: "Write your task in the sheet", body: "Fill the last row: type, site, task, job qty, unit and time. Press Add." },
-      { title: "Fill Completed Qty", body: "Write how much is finished so far. Job qty 3 and completed 2 shows 66%. When completed equals job qty, the task is Done." },
+      { title: "Fill Completed Qty", body: "Write how much is finished so far. Job qty 3 and completed 2 shows 66%. Red: below 70%. Blue: 70% to 99%. Green: 100%. When completed equals job qty, the task is Done." },
       { title: "Press Start when you begin", body: "The clock runs only while a task is In Progress. Pause puts it On Hold and stops the clock." },
       { title: "List or Board", body: "Use the toggle on the right. On the Board, drag a card to another column to change its status." },
       { title: "Done locks the task", body: "After Done, only a higher level can reopen it. Check your work first." },
@@ -24,8 +24,9 @@ export const GUIDE = {
     ],
     help: [
       { title: "How % is worked out", body: "% done = Completed Qty ÷ Job Qty.\nCompleted Qty is the total so far, not only today's work.\nOld tasks without a job qty: write the job qty, or type the % yourself." },
+      { title: "Effort Score", body: "Shown in the Total row of the day.\nIt is the % done of each task, weighted by its minutes, so long tasks count more.\nTasks without start and end time are not counted." },
       { title: "Statuses", body: "To Do: not started.\nIn Progress: clock is running.\nOn Hold: paused, clock stopped.\nDone: finished and locked.\nCancelled: dropped." },
-      { title: "Tabs", body: "Daily Task Sheet: your work of one day; seniors can open their people's sheets.\nAll Tasks: everything you are part of.\nSelf Task: tasks you made.\nTeam Task: work shared by several people.\nStaff Tasks: your people's tasks (only with the permission)." },
+      { title: "Tabs", body: "Daily Task Sheet: your work of one day; seniors can open their people's sheets.\nAll Tasks: everything you are part of. Choose \"Only tasks I made\" to see just yours.\nTeam Task: work shared by several people.\nStaff Tasks: your people's tasks (only with the permission)." },
       { title: "Scores & details", body: "Shows the counts, your scores and more columns. Click To Do, In Progress, Overdue or Done This Week to filter the list." },
       { title: "How it counts in your score", body: "On time: finished before the due date and time.\nTime vs estimate: worked time compared with your estimate.\nQuality: every reopen counts as rework.\nTasks with no due date do not count for on-time." },
       { title: "Reopening", body: "A Done task is locked. Open it and click Request reopen with a reason. Your manager, or whoever gave you the task, decides." },
