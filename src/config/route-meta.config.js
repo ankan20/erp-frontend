@@ -1041,6 +1041,10 @@ export const routeMetaConfig = [
     basePath: "/hr-management/employee/fnf/letter/[letterId]",
     breadcrumbs: ["HR Management", "Employee", "Employee F&F", "Letter"],
   },
+  {
+    basePath: "/hr-management/org-structure",
+    breadcrumbs: ["HR Management", "Organization Structure"],
+  },
   // HR Management — Payroll
   {
     basePath: "/hr-management/admin/payroll",

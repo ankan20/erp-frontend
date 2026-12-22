@@ -1006,6 +1006,11 @@ export const API_ENDPOINTS = {
       HOME:       "/hr/dashboard",              // GET ?view=hr|self&project_id&department — HR view or own details
       MY_PAYSLIP: "/hr/dashboard/my-payslip/",  // /:entryId GET — own payslip only
     },
+    ORG: {
+      PROJECTS: "/hr/org-structure/projects", // GET projects whose structure I may open
+      TREE:     "/hr/org-structure",          // GET ?projectCode → { canEdit, nodes, unplaced }
+      NODES:    "/hr/org-structure/nodes",    // POST { projectCode, designationId, teamId, placement, refNodeId } · /:id/move PUT { parentId } · /:id DELETE
+    },
     EMPLOYEE: {
       LIST:        "/hr/employee",         // GET ?search&department&status
       CREATE:      "/hr/employee",         // POST

@@ -9,6 +9,8 @@ import { ROLE } from "@/config/role.config";
 import { useIssueTrackerStatus } from "@/lib/issueTrackerStatus";
 import { canOpenRoute } from "@/lib/routeAccess";
 
+const HRMS = "/hr-management";
+
 export default function AppSidebar({ collapsed, setCollapsed }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -97,6 +99,7 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
     if (role === ROLE.SUPER_ADMIN) {
       if (item.title === "Settings") return true;
       if (item.title === "MIS") return true; // super admin sees / edits everyone's tasks
+      if (item.basePath === HRMS) return true; // only Organization Structure, see menuConfig
       if (item.title === "Master") return pathname.startsWith("/master");
       return false;
     }
@@ -120,7 +123,13 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
       return acc;
     }, []);
   const menuConfig = visibleConfig
-    .map((item) => (item.key === "hr" ? { ...item, children: keepAllowed(item.children) } : item))
+    .map((item) => {
+      if (item.key !== "hr") return item;
+      if (role === ROLE.SUPER_ADMIN) {     // only the HRMS section gets here
+        return { ...item, children: item.children.filter((c) => c.permissionKey === "org_structure") };
+      }
+      return { ...item, children: keepAllowed(item.children) };
+    })
     .filter((item) => !item.children || item.children.length);
 
   const renderItems = (items, level = 0, parentKey = "") => {
