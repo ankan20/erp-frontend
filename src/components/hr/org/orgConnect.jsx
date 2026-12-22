@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
-import { peopleOf, roleKey } from "./orgTree";
+import { curve, peopleOf, roleKey } from "./orgTree";
 
 const BOX = { w: 190, h: 50 };            // preview box
 const PICK = { w: 250, h: 270 };          // designation picker
@@ -56,6 +56,7 @@ export function CardArrows({ node, hasToggle, pinned, disabled, connect }) {
       onPointerLeave={() => { if (!press.current) connect.set((c) => (c?.mode === "preview" ? null : c)); }}
       onPointerDown={(e) => {
         if (e.button) return;
+        e.stopPropagation();                                  // the canvas must not pan
         e.currentTarget.setPointerCapture(e.pointerId);
         press.current = { x: e.clientX, y: e.clientY, moved: false };
       }}
@@ -127,11 +128,6 @@ export function ConnectOverlay({ state, unplaced, busy, onPick, onClose }) {
   const top = clamp(side === "bottom" ? p.y : side === "top" ? p.y - size.h : p.y - size.h / 2, size.h, window.innerHeight);
   const end = mode === "draw" ? state.to : edge({ left, top, right: left + size.w, bottom: top + size.h },
     { top: "bottom", bottom: "top", left: "right", right: "left" }[side]);
-  const upDown = side === "top" || side === "bottom";
-  const mid = upDown ? (from.y + end.y) / 2 : (from.x + end.x) / 2;
-  const path = upDown
-    ? `M${from.x},${from.y} V${mid} H${end.x} V${end.y}`
-    : `M${from.x},${from.y} H${mid} V${end.y} H${end.x}`;
 
   return createPortal(
     <div className="fixed inset-0 z-[60] pointer-events-none text-[13px]">
@@ -141,11 +137,11 @@ export function ConnectOverlay({ state, unplaced, busy, onPick, onClose }) {
             <path d="M0,0 L8,4 L0,8 Z" fill="#2f7d95" />
           </marker>
         </defs>
-        <path d={path} fill="none" stroke="#2f7d95" strokeWidth="1.5" strokeDasharray={mode === "preview" ? "5 4" : undefined} markerEnd="url(#org-arrow)" />
+        <path d={curve(from, end, side)} fill="none" stroke="#2f7d95" strokeWidth="2" strokeLinecap="round" strokeDasharray={mode === "preview" ? "5 4" : undefined} markerEnd="url(#org-arrow)" />
       </svg>
       {mode === "preview" && (
         <div
-          className="absolute border border-dashed border-[#2f7d95] bg-[#e3f2f7]/90 flex items-center justify-center text-center px-2 text-[12px] text-[#1c3a5e]"
+          className="absolute rounded-lg border border-dashed border-[#2f7d95] bg-[#e3f2f7]/90 flex items-center justify-center text-center px-2 text-[12px] text-[#1c3a5e]"
           style={{ left, top, width: size.w, height: size.h }}
         >
           Click to add {text} {node.designation}
@@ -169,7 +165,7 @@ function Picker({ title, style, unplaced, busy, onPick }) {
   return (
     <div
       data-org-picker role="dialog" aria-label={title} style={style}
-      className="absolute pointer-events-auto bg-white border border-[#4d8ea3] shadow-lg flex flex-col"
+      className="absolute pointer-events-auto bg-white border border-[#4d8ea3] rounded-lg overflow-hidden shadow-lg flex flex-col"
     >
       <div className="bg-[#d6e6f2] border-b border-[#b5b5b5] px-2 py-1 font-semibold break-words">{title}</div>
       {unplaced.length ? (

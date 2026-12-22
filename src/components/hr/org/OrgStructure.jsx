@@ -4,16 +4,16 @@
 // people come from Settings → Role & Designation; here they are only put in order.
 // The tree decides whose tasks a person sees in MIS (backend: app/modules/hr/org/hierarchy.py).
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, GripVertical, Minus, Plus } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { GripVertical } from "lucide-react";
 import { toast } from "sonner";
 import PageNotAvailable from "@/components/common/PageNotAvailable";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { currentProject } from "@/lib/misTasks";
 import { Btn, Field, HrDialog, Notice, PageLoader, Section, SelectInput, hrCall } from "@/components/hr/common/HrKit";
-import { ancestorIds, buildTree, descendantIds, peopleOf, roleKey, roleLabel } from "./orgTree";
-import { CardArrows, ConnectOverlay } from "./orgConnect";
-import "./orgTree.css";
+import { CARD_W, ancestorIds, buildTree, descendantIds, peopleOf, roleKey, roleLabel } from "./orgTree";
+import OrgCanvas from "./OrgCanvas";
+import { ConnectOverlay } from "./orgConnect";
 
 const O = API_ENDPOINTS.HR.ORG;
 const DRAG = "application/x-org";
@@ -30,7 +30,10 @@ export default function OrgStructure() {
   const [data, setData] = useState(null);
   const [selId, setSelId] = useState(null);
   const [closed, setClosed] = useState(() => new Set());
-  const [zoom, setZoom] = useState(100);
+  const [arranging, setArranging] = useState(false);
+  const [place, setPlace] = useState(null);         // { id, x, y } where a just added card should go
+  const placed = useCallback(() => setPlace(null), []);
+  const canvas = useRef(null);
   const [adding, setAdding] = useState(null);       // { placement, node }
   const [removing, setRemoving] = useState(null);   // node
   const [busy, setBusy] = useState(false);
@@ -46,12 +49,14 @@ export default function OrgStructure() {
     });
   }, []);
 
-  useEffect(() => {
-    if (!code) return undefined;
-    let alive = true;
-    hrCall({ url: O.TREE, method: "GET", params: { projectCode: code } }).then((r) => alive && setData(r?.data || null));
-    return () => { alive = false; };
-  }, [code]);
+  const wanted = useRef("");                        // a slow answer for another project must not win
+  const load = useCallback(async (c) => {
+    wanted.current = c;
+    const r = await hrCall({ url: O.TREE, method: "GET", params: { projectCode: c } });
+    if (wanted.current === c) setData(r?.data || null);
+  }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load on project change
+  useEffect(() => { if (code) load(code); }, [code, load]);
 
   const nodes = useMemo(() => data?.nodes || [], [data]);
   const roots = useMemo(() => buildTree(nodes), [nodes]);
@@ -64,13 +69,19 @@ export default function OrgStructure() {
     const r = await hrCall(opts, success ? { success } : undefined);
     setBusy(false);
     if (r?.data?.nodes) setData(r.data);
-    return !!r;
+    return r;
   }, []);
 
-  const add = (role, placement, ref) => change({
-    url: O.NODES, method: "POST",
-    data: { projectCode: code, designationId: role.designationId, teamId: role.teamId, placement, refNodeId: ref?.id ?? null },
-  }, `${role.designation} added`);
+  // `at` = canvas spot for the new card (null = its automatic place)
+  const add = async (role, placement, ref, at = null) => {
+    const r = await change({
+      url: O.NODES, method: "POST",
+      data: { projectCode: code, designationId: role.designationId, teamId: role.teamId, placement, refNodeId: ref?.id ?? null },
+    }, `${role.designation} added`);
+    const made = at && r?.data?.nodes?.find((n) => roleKey(n) === roleKey(role));
+    if (made) setPlace({ id: made.id, ...at });
+    return !!r;
+  };
 
   const move = async (node, parentId) => {
     if (node.parentId === parentId) return;
@@ -85,21 +96,20 @@ export default function OrgStructure() {
       { action: { label: "Undo", onClick: () => put(node.parentId) } });
   };
 
+  // a designation dragged in from "Not placed": onto a card = below it, onto empty space = top level, there
   const drop = (e, target) => {
     e.preventDefault();
-    e.stopPropagation();
-    let d = null;
-    try { d = JSON.parse(e.dataTransfer.getData(DRAG)); } catch { return; }
-    if (!canEdit || !d) return;
-    if (d.role) {
-      const role = data.unplaced.find((r) => roleKey(r) === d.role);
-      if (role) add(role, target ? "child" : "root", target);
-      return;
-    }
-    const node = nodes.find((n) => n.id === d.node);
-    if (!node || node.id === target?.id) return;
-    move(node, target?.id ?? null);
+    const role = canEdit && data.unplaced.find((r) => roleKey(r) === e.dataTransfer.getData(DRAG));
+    if (!role) return;
+    const at = canvas.current.toWorld(e.clientX, e.clientY);
+    add(role, target ? "child" : "root", target, target || !nodes.length ? null : { x: at.x - CARD_W / 2, y: at.y - 20 });
   };
+
+  // a card was moved on the canvas: show it at once, then save
+  const saveOffset = useCallback(async (id, dx, dy) => {
+    setData((d) => d && { ...d, nodes: d.nodes.map((n) => (n.id === id ? { ...n, dx, dy } : n)) });
+    if (!(await hrCall({ url: `${O.NODES}/${id}/place`, method: "PUT", data: { dx, dy } }))) load(code);
+  }, [code, load]);
 
   // a line drawn from `node` to another card: down = it reports to node, up = node reports to it, side = same level
   const connect = {
@@ -121,9 +131,6 @@ export default function OrgStructure() {
   if (!projects) return <PageLoader />;
   if (!projects.length) return <PageNotAvailable />;
 
-  const ctx = {
-    selId, setSelId, closed, toggle, canEdit, drop, showAdd: data?.canEdit, connect, targetId: link?.targetId,
-  };
   return (
     <div className="p-3 text-[13px] space-y-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -153,32 +160,20 @@ export default function OrgStructure() {
                 <Btn size="sm" kind="plain" onClick={() => setClosed(closed.size ? new Set() : new Set(nodes.map((n) => n.id)))}>
                   {closed.size ? "Expand all" : "Collapse all"}
                 </Btn>
-                <div className="flex items-center">
-                  <Btn size="sm" kind="plain" aria-label="Zoom out" disabled={zoom <= 50} onClick={() => setZoom(zoom - 10)}><Minus size={12} /></Btn>
-                  <button type="button" className="w-12 text-[12px]" title="Reset zoom" onClick={() => setZoom(100)}>{zoom}%</button>
-                  <Btn size="sm" kind="plain" aria-label="Zoom in" disabled={zoom >= 150} onClick={() => setZoom(zoom + 10)}><Plus size={12} /></Btn>
-                </div>
+                {data.canEdit && nodes.some((n) => n.dx || n.dy) && (
+                  <Btn size="sm" kind="plain" disabled={busy} title="Put every card back in a tidy tree" onClick={() => setArranging(true)}>Auto arrange</Btn>
+                )}
               </>
             )}
           >
-            <div
-              className="overflow-auto min-h-[420px] max-h-[calc(100vh-230px)] p-4 pt-7"
-              onDragOver={(e) => canEdit && e.preventDefault()}
-              onDrop={(e) => drop(e, null)}
-              onClick={() => setSelId(null)}
-            >
-              {roots.length ? (
-                <ul className="org-tree" style={{ zoom: zoom / 100 }} role="tree" aria-label="Organization structure">
-                  {roots.map((n) => <Branch key={n.id} node={n} ctx={ctx} />)}
-                </ul>
-              ) : (
-                <div className="py-24 text-center text-gray-600">
-                  {data.canEdit
-                    ? "No structure yet. Drag the most senior designation here from “Not placed”, then drop the others on it."
-                    : "No structure has been made for this project yet."}
-                </div>
-              )}
-            </div>
+            <OrgCanvas
+              canvasRef={canvas} viewKey={code} nodes={nodes} roots={roots} closed={closed} toggle={toggle}
+              selId={selId} setSelId={setSelId} canEdit={canEdit} showAdd={data.canEdit} connect={connect} targetId={link?.targetId}
+              place={place} onPlaced={placed} onOffset={saveOffset} onDropRole={drop}
+              empty={data.canEdit
+                ? "No structure yet. Drag the most senior designation here from “Not placed”, then drop the others on it."
+                : "No structure has been made for this project yet."}
+            />
           </Section>
 
           <div className="w-full lg:w-[320px] shrink-0 space-y-3">
@@ -199,7 +194,7 @@ export default function OrgStructure() {
                     <li
                       key={roleKey(r)}
                       draggable={canEdit}
-                      onDragStart={(e) => e.dataTransfer.setData(DRAG, JSON.stringify({ role: roleKey(r) }))}
+                      onDragStart={(e) => e.dataTransfer.setData(DRAG, roleKey(r))}
                       className={`border border-[#b5b5b5] bg-white px-2 py-1 flex items-start gap-1 ${canEdit ? "cursor-grab hover:bg-[#f2f8fb]" : ""}`}
                     >
                       {data.canEdit && <GripVertical size={14} className="mt-0.5 shrink-0 text-gray-400" />}
@@ -225,13 +220,36 @@ export default function OrgStructure() {
 
       <ConnectOverlay
         key={link?.mode === "pick" ? "pick" : "hover"} state={link} unplaced={data?.unplaced || []} busy={busy} onClose={closeLink}
-        onPick={async (role) => { if (await add(role, link.placement, link.node)) setLink(null); }}
+        onPick={async (role) => {
+          // dropped on empty space: the card goes there. A new senior takes over the place of the card below it.
+          const w = link.to && link.placement !== "parent" ? canvas.current.toWorld(link.to.x, link.to.y) : null;
+          const at = w && { x: w.x - { bottom: CARD_W / 2, left: CARD_W, right: 0 }[link.side], y: link.side === "bottom" ? w.y : w.y - 38 };
+          if (await add(role, link.placement, link.node, at)) setLink(null);
+        }}
       />
       {adding && (
         <AddDialog
           {...adding} unplaced={data.unplaced} busy={busy} onClose={() => setAdding(null)}
           onAdd={async (role) => { if (await add(role, adding.placement, adding.node)) setAdding(null); }}
         />
+      )}
+      {arranging && (
+        <HrDialog
+          open title="Auto arrange the structure?" onClose={() => setArranging(false)}
+          footer={(
+            <>
+              <Btn kind="plain" onClick={() => setArranging(false)}>Cancel</Btn>
+              <Btn
+                loading={busy}
+                onClick={async () => { if (await change({ url: O.ARRANGE, method: "POST", data: { projectCode: code } })) setArranging(false); }}
+              >
+                Arrange
+              </Btn>
+            </>
+          )}
+        >
+          <p>Every card goes back to a tidy tree, for everyone who opens this project. Who reports to whom does not change.</p>
+        </HrDialog>
       )}
       {removing && (
         <HrDialog
@@ -260,66 +278,6 @@ export default function OrgStructure() {
         </HrDialog>
       )}
     </div>
-  );
-}
-
-/* ─────────────────────────── tree ─────────────────────────── */
-
-function Branch({ node, ctx }) {
-  const { selId, setSelId, closed, toggle, canEdit, drop, showAdd, connect, targetId } = ctx;
-  const [over, setOver] = useState(false);
-  const kids = node.children;
-  const isClosed = closed.has(node.id);
-  const selected = selId === node.id;
-  const select = (e) => { e.stopPropagation(); setSelId(selected ? null : node.id); };
-  return (
-    <li role="treeitem" aria-selected={selected} aria-expanded={kids.length ? !isClosed : undefined}>
-      <div className="inline-block relative group/card">
-        {/* a div, not a button: Firefox does not start a drag on buttons */}
-        <div
-          role="button"
-          tabIndex={0}
-          data-org-node={node.id}
-          draggable={canEdit}
-          onDragStart={(e) => e.dataTransfer.setData(DRAG, JSON.stringify({ node: node.id }))}
-          onDragOver={(e) => { if (canEdit) { e.preventDefault(); setOver(true); } }}
-          onDragLeave={() => setOver(false)}
-          onDrop={(e) => { setOver(false); drop(e, node); }}
-          onClick={select}
-          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(e); } }}
-          className={`w-[190px] text-left border bg-white align-top cursor-pointer ${
-            over || targetId === node.id ? "border-[#d97a2b] ring-2 ring-[#f4b183]" : selected ? "border-[#4d8ea3] ring-2 ring-[#7fc3d4]" : "border-[#8f8f8f] hover:border-[#4d8ea3]"
-          }`}
-        >
-          <span className={`block px-2 py-1 border-b border-[#b5b5b5] font-semibold break-words ${selected ? "bg-[#d6e6f2]" : "bg-[#e8f0df]"}`}>
-            {node.designation}
-          </span>
-          <span className="block px-2 py-1 text-[12px] leading-snug">
-            {node.users.map((u) => (
-              <span key={u.id} className={`block break-words ${u.active ? "" : "text-gray-500 line-through"}`}>{u.name}</span>
-            ))}
-            {!node.users.length && <span className="block text-amber-700">{node.inSettings ? "Vacant" : "Removed from settings"}</span>}
-            {node.team && <span className="block text-gray-600 break-words">{node.team}</span>}
-          </span>
-        </div>
-        {showAdd && (
-          <CardArrows node={node} hasToggle={kids.length > 0} pinned={selected} disabled={!canEdit} connect={connect} />
-        )}
-        {kids.length > 0 && (
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); toggle(node.id); }}
-            aria-label={isClosed ? `Show positions below ${node.designation}` : `Hide positions below ${node.designation}`}
-            className="absolute left-1/2 -translate-x-1/2 -bottom-[10px] z-10 h-5 px-1 flex items-center text-[11px] border border-[#8f8f8f] bg-white hover:bg-[#e3f2f7]"
-          >
-            {isClosed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}{kids.length}
-          </button>
-        )}
-      </div>
-      {kids.length > 0 && !isClosed && (
-        <ul role="group">{kids.map((k) => <Branch key={k.id} node={k} ctx={ctx} />)}</ul>
-      )}
-    </li>
   );
 }
 
