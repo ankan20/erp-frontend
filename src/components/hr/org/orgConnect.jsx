@@ -7,10 +7,10 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
-import { curve, peopleOf, roleKey } from "./orgTree";
+import { elbow, peopleOf, roleKey } from "./orgTree";
 
-const BOX = { w: 190, h: 50 };            // preview box
-const PICK = { w: 250, h: 270 };          // designation picker
+const BOX = { w: 170, h: 50 };            // preview box
+const PICK = { w: 250, h: 290 };          // designation picker
 const GAP = 34;                           // card → preview
 const DRAG_FROM = 6;                      // px before a press counts as a drag
 
@@ -137,7 +137,7 @@ export function ConnectOverlay({ state, unplaced, busy, onPick, onClose }) {
             <path d="M0,0 L8,4 L0,8 Z" fill="#2f7d95" />
           </marker>
         </defs>
-        <path d={curve(from, end, side)} fill="none" stroke="#2f7d95" strokeWidth="2" strokeLinecap="round" strokeDasharray={mode === "preview" ? "5 4" : undefined} markerEnd="url(#org-arrow)" />
+        <path d={elbow(from, end, side)} fill="none" stroke="#2f7d95" strokeWidth="2" strokeLinecap="round" strokeDasharray={mode === "preview" ? "5 4" : undefined} markerEnd="url(#org-arrow)" />
       </svg>
       {mode === "preview" && (
         <div
@@ -151,7 +151,7 @@ export function ConnectOverlay({ state, unplaced, busy, onPick, onClose }) {
         <Picker
           title={`Add ${text} ${node.designation}`} // above the card it hangs from its bottom edge, so a short list still touches the line
           style={{ left, width: size.w, maxHeight: size.h, ...(side === "top" ? { bottom: window.innerHeight - top - size.h } : { top }) }}
-          unplaced={unplaced} busy={busy} onPick={onPick}
+          unplaced={unplaced} busy={busy} onPick={onPick} askLevel={state.placement === "child"}
         />
       )}
     </div>,
@@ -159,7 +159,8 @@ export function ConnectOverlay({ state, unplaced, busy, onPick, onClose }) {
   );
 }
 
-function Picker({ title, style, unplaced, busy, onPick }) {
+function Picker({ title, style, unplaced, busy, onPick, askLevel }) {
+  const [gap, setGap] = useState(1);
   const [q, setQ] = useState("");
   const rows = unplaced.filter((r) => `${r.designation} ${r.team || ""} ${peopleOf(r)}`.toLowerCase().includes(q.trim().toLowerCase()));
   return (
@@ -170,15 +171,24 @@ function Picker({ title, style, unplaced, busy, onPick }) {
       <div className="bg-[#d6e6f2] border-b border-[#b5b5b5] px-2 py-1 font-semibold break-words">{title}</div>
       {unplaced.length ? (
         <>
+          {askLevel && (
+            <div className="flex border-b border-[#b5b5b5]" role="group" aria-label="Show as">
+              {["Child", "Grandchild"].map((t, i) => (
+                <button key={t} type="button" aria-pressed={gap === i + 1} onClick={() => setGap(i + 1)}
+                  title={i ? "Reports here, but is shown one level lower" : "Shown on the next level"}
+                  className={`flex-1 h-7 text-[12px] cursor-pointer ${gap === i + 1 ? "bg-[#7fc3d4] font-semibold" : "bg-white hover:bg-[#e3f2f7]"}`}>{t}</button>
+              ))}
+            </div>
+          )}
           <input
             autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search designation or person"
             aria-label="Search designation or person" className="border-b border-[#b5b5b5] px-2 h-8 outline-none"
-            onKeyDown={(e) => { if (e.key === "Enter" && rows.length && !busy) { e.preventDefault(); onPick(rows[0]); } }}
+            onKeyDown={(e) => { if (e.key === "Enter" && rows.length && !busy) { e.preventDefault(); onPick(rows[0], gap); } }}
           />
           <div className="overflow-auto">
             {rows.map((r) => (
               <button
-                key={roleKey(r)} type="button" disabled={busy} onClick={() => onPick(r)}
+                key={roleKey(r)} type="button" disabled={busy} onClick={() => onPick(r, gap)}
                 className="block w-full text-left px-2 py-1 border-b border-[#e2e2e2] hover:bg-[#e3f2f7] focus-visible:bg-[#e3f2f7] outline-none cursor-pointer disabled:opacity-60"
               >
                 <span className="block font-semibold break-words">{r.designation}</span>

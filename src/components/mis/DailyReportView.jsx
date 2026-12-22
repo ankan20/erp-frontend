@@ -1,7 +1,8 @@
 "use client";
 
-// Daily Task Report — one person's day as a table, like the Excel sheet it replaces:
-// Sl No · Type · Site Code · Task Description · Job Qty · Job Unit · Start · End · Minutes · Status.
+// Daily Task Sheet — one person's day as a table, like the Excel sheet it replaces:
+// Sl No · Type · Site Code · Task Description · Job Qty · Completed Qty · Job Unit · Start · End · Minutes · Status.
+// Status % = Completed Qty ÷ Job Qty; it is typed only for a task without a job qty and for team parts.
 // Own report: add rows and change times / % done. Reports of people below: read only.
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -16,6 +17,10 @@ const TH = "border border-gray-700 bg-[#fce4d6] px-2 py-1.5 text-[13px] font-bol
 const TD = "border border-gray-700 px-2 py-1 text-[13px] text-black";
 const CELL = "w-full bg-transparent px-1 h-7 text-[13px] rounded-sm outline-none border border-transparent hover:border-gray-300 focus:border-blue-500 focus:bg-white";
 const NEW_CELL = "w-full bg-white px-1 h-7 text-[13px] rounded-sm outline-none border border-gray-300 focus:border-blue-500";
+
+const num = (v) => (v == null ? "-" : String(v));
+// same rule as the server: rounded down, only the full quantity is 100
+const percent = (done, qty) => (Number(qty) > 0 ? Math.min(100, Math.floor(Math.round(Number(done || 0) * 1e4) / Number(qty) / 100 + 1e-9)) : null);
 
 const shiftDay = (iso, n) => {
   const d = new Date(`${iso}T12:00:00`);
@@ -32,7 +37,7 @@ export default function DailyReportView({ myId, onOpenTask }) {
   const [meta, setMeta] = useState(null);
   const [day, setDay] = useState(todayISO);
   const [who, setWho] = useState("");               // "" = me · "all" · user id
-  const [openToo, setOpenToo] = useState(false);
+  const [openToo, setOpenToo] = useState(true);    // today: also my unfinished tasks of earlier days
   const [data, setData] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [typesOpen, setTypesOpen] = useState(false);
@@ -60,20 +65,25 @@ export default function DailyReportView({ myId, onOpenTask }) {
   }, [load]);
 
   const save = async (row, change) => {
+    const finishes = change.progress === 100 || (change.doneQty != null && change.doneQty === row.jobQty);
     const go = async () => {
       try {
         await misTaskApi.saveDay(row.taskId, { date: day, ...change });     // fires TASKS_CHANGED → reload
-        if (change.progress === 100) toast.success(`${row.taskCode} is Done`);
+        if (finishes) toast.success(`${row.taskCode} is Done`);
       } catch (e) {
         toast.error(e?.message || "Could not save");
         setUndo((n) => n + 1);
         load();
       }
     };
-    if (change.progress !== 100) return go();
+    if (!finishes) return go();
+    if (row.status === "To Do" && !(row.startTime && row.endTime)) {
+      toast.error("Fill the start and end time first, then complete the task");
+      return setUndo((n) => n + 1);
+    }
     return setConfirm({
       title: `Mark "${row.title}" Done?`,
-      description: "100% finishes the task: the clock stops and it is locked. Only a senior can reopen it.",
+      description: "All of it is completed, so the task becomes Done and is locked. Only a senior can reopen it.",
       confirmLabel: "Mark Done", onConfirm: go,
     });
   };
@@ -101,13 +111,20 @@ export default function DailyReportView({ myId, onOpenTask }) {
         )}
         {!who && day === today && (
           <label className="inline-flex items-center gap-1.5 text-sm text-gray-700 cursor-pointer select-none">
-            <input type="checkbox" checked={openToo} onChange={(e) => setOpenToo(e.target.checked)} /> Show my other open tasks
+            <input type="checkbox" checked={openToo} onChange={(e) => setOpenToo(e.target.checked)} /> Show my pending tasks
           </label>
         )}
         {meta?.canSetTypes && (
           <button type="button" onClick={() => setTypesOpen(true)} className={`${btnSecondary} ml-auto`}><Settings2 size={14} /> Task types</button>
         )}
       </div>
+
+      {!who && (
+        <p className="text-sm text-gray-700">
+          Write your task in the last row and press <b>Add</b>. When work is done, fill <b>Completed Qty</b> (total so far) — the % is worked out by itself.
+          When Completed Qty = Job Qty, the task is <b>Done</b>.
+        </p>
+      )}
 
       {!data || !meta ? (
         <div className="flex items-center justify-center py-16 text-gray-500 gap-2 text-sm"><Loader2 size={16} className="animate-spin" /> Loading…</div>
@@ -132,6 +149,8 @@ export default function DailyReportView({ myId, onOpenTask }) {
 /* ─────────────────────────── one person's sheet ─────────────────────────── */
 
 function Sheet({ sheet, date, meta, undo, onSave, onOpenTask }) {
+  const worked = sheet.rows.filter((r) => !r.isPending);
+  const pending = sheet.rows.filter((r) => r.isPending);
   const lastEnd = sheet.rows.reduce((m, r) => (r.endTime && r.endTime > m ? r.endTime : m), "");
   return (
     <div className="bg-white border border-gray-200 p-3">
@@ -145,14 +164,15 @@ function Sheet({ sheet, date, meta, undo, onSave, onOpenTask }) {
         <div className="sm:text-right">Date: {fmtDate(date)}</div>
       </div>
       <div className="overflow-x-auto" data-grid="off" data-enter="native">
-        <table className="w-full min-w-[980px] border-collapse">
+        <table className="w-full min-w-[1180px] border-collapse">
           <thead>
             <tr>
               <th className={`${TH} w-12`}>Sl No</th>
               <th className={`${TH} w-20`}>Type</th>
               <th className={`${TH} w-32`}>Site Code</th>
-              <th className={TH}>Task Description</th>
+              <th className={`${TH} min-w-[230px]`}>Task Description</th>
               <th className={`${TH} w-20`}>Job Qty</th>
+              <th className={`${TH} w-24`}>Completed Qty</th>
               <th className={`${TH} w-24`}>Job Unit</th>
               <th className={`${TH} w-28`}>Start Time</th>
               <th className={`${TH} w-28`}>End Time</th>
@@ -161,18 +181,26 @@ function Sheet({ sheet, date, meta, undo, onSave, onOpenTask }) {
             </tr>
           </thead>
           <tbody>
-            {sheet.rows.map((r, i) => (
+            {worked.map((r, i) => (
               <Row key={`${r.taskId}-${undo}`} r={r} no={i + 1} canEdit={sheet.canEdit && !r.isLocked} onSave={onSave} onOpen={() => onOpenTask(r.taskId)} />
             ))}
             {!sheet.rows.length && !sheet.canEdit && (
-              <tr><td colSpan={10} className={`${TD} text-center text-gray-600 py-4`}>No tasks on this day</td></tr>
+              <tr><td colSpan={11} className={`${TD} text-center text-gray-600 py-4`}>No tasks on this day</td></tr>
             )}
-            {sheet.canEdit && <NewRow key={sheet.rows.length} no={sheet.rows.length + 1} date={date} meta={meta} startAt={lastEnd} />}
+            {sheet.canEdit && <NewRow key={sheet.rows.length} no={worked.length + 1} date={date} meta={meta} startAt={lastEnd} />}
             <tr>
-              <td colSpan={8} className="text-right pr-2 py-1 text-[13px] font-bold">Total</td>
+              <td colSpan={9} className="text-right pr-2 py-1 text-[13px] font-bold">Total</td>
               <td className={`${TD} text-center font-bold tabular-nums`}>{sheet.totalMinutes}</td>
               <td />
             </tr>
+            {pending.length > 0 && (
+              <tr><td colSpan={11} className={`${TD} bg-gray-100 font-bold`}>
+                Pending tasks <span className="font-normal text-gray-700">— fill time or completed qty when you work on one, and it moves to today&apos;s list</span>
+              </td></tr>
+            )}
+            {pending.map((r, i) => (
+              <Row key={`${r.taskId}-${undo}`} r={r} no={i + 1} canEdit={sheet.canEdit && !r.isLocked} onSave={onSave} onOpen={() => onOpenTask(r.taskId)} />
+            ))}
           </tbody>
         </table>
       </div>
@@ -182,6 +210,7 @@ function Sheet({ sheet, date, meta, undo, onSave, onOpenTask }) {
 
 function Row({ r, no, canEdit, onSave, onOpen }) {
   const clock = r.timeSource === "clock";
+  const own = canEdit && !r.isTeam;                  // a team task's qty belongs to the whole team
   const time = (k, label) => (canEdit && !clock
     ? <TimeCell key={r[k] || "-"} value={r[k]} label={`${label} of ${r.title}`} onSave={(v) => onSave(r, { [k]: v })} />
     : <span title={clock ? "From the work clock" : undefined}>{r[k] || (k === "endTime" && r.isRunning ? "Running" : "-")}</span>);
@@ -195,13 +224,20 @@ function Row({ r, no, canEdit, onSave, onOpen }) {
           {r.title}{r.part ? ` — ${r.part}` : ""}
         </button>
       </td>
-      <td className={`${TD} text-center tabular-nums`}>{r.jobQty ?? "-"}</td>
+      <td className={`${TD} text-center tabular-nums`}>
+        {own ? <QtyCell key={num(r.jobQty)} value={r.jobQty} placeholder="Qty" label={`Job qty of ${r.title}`} onSave={(v) => onSave(r, { jobQty: v })} /> : num(r.jobQty)}
+      </td>
+      <td className={`${TD} text-center tabular-nums ${own && r.jobQty ? "bg-[#fffbe0]" : ""}`}>
+        {own && r.jobQty
+          ? <QtyCell key={num(r.doneQty)} value={r.doneQty} max={r.jobQty} boxed placeholder="0" label={`Completed qty of ${r.title}`} onSave={(v) => onSave(r, { doneQty: v })} />
+          : num(r.doneQty)}
+      </td>
       <td className={`${TD} text-center`}>{r.jobUnit || "-"}</td>
       <td className={`${TD} text-center tabular-nums`}>{time("startTime", "Start time")}</td>
       <td className={`${TD} text-center tabular-nums`}>{time("endTime", "End time")}</td>
       <td className={`${TD} text-center tabular-nums`}>{r.minutes ?? "-"}</td>
       <td className={`${TD} text-center`}>
-        {r.isDone ? "Done" : canEdit
+        {r.isDone ? "Done" : canEdit && !(own && r.jobQty)
           ? <Percent key={r.progress} value={r.progress} label={`% done of ${r.title}`} onSave={(v) => onSave(r, { progress: v })} />
           : `Done ${r.progress}%`}
       </td>
@@ -223,6 +259,26 @@ function TimeCell({ value, label, onSave }) {
   return (
     <input type="time" aria-label={label} value={v} className={`${CELL} text-center`} onChange={(e) => setV(e.target.value)}
       onBlur={() => v !== (value || "") && onSave(v)} onKeyDown={leaveOnEnter} />
+  );
+}
+
+// job qty / completed qty: saved when leaving the cell
+function QtyCell({ value, max, label, boxed, placeholder, onSave }) {
+  const [v, setV] = useState(value == null ? "" : String(value));
+  const commit = () => {
+    const n = Math.round(Number(v) * 100) / 100;
+    if (v !== "" && n === value) return;
+    if (v === "" || Number.isNaN(n) || n < 0 || (max == null && n === 0) || (max != null && n > max)) {
+      if (max != null && n > max) toast.error(`Completed qty cannot be more than the job qty (${max})`);
+      setV(value == null ? "" : String(value));
+      return;
+    }
+    onSave(n);
+  };
+  return (
+    <input type="number" min={0} max={max} step="any" aria-label={label} value={v} placeholder={placeholder}
+      className={`${boxed ? NEW_CELL : CELL} text-center`} onChange={(e) => setV(e.target.value)}
+      onFocus={(e) => e.currentTarget.select()} onBlur={commit} onKeyDown={leaveOnEnter} />
   );
 }
 
@@ -249,20 +305,25 @@ function Percent({ value, label, onSave }) {
 function NewRow({ no, date, meta, startAt }) {
   const here = currentProject()?.code;
   const [f, setF] = useState({
-    title: "", taskType: meta.types[0]?.code || "", jobQty: "", jobUnit: "", startTime: startAt, endTime: "", progress: "",
+    title: "", taskType: meta.types[0]?.code || "", jobQty: "1", jobUnit: "Nos", doneQty: "", startTime: startAt, endTime: "",
     projectCode: meta.projects.some((p) => p.code === here) ? here : "",
   });
   const [saving, setSaving] = useState(false);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const mins = minutes(f.startTime, f.endTime);
+  const pct = percent(f.doneQty, f.jobQty);
 
   const add = async () => {
     if (!f.title.trim()) { toast.error("Write the task description"); return; }
     if (mins != null && mins <= 0) { toast.error("End time must be after start time"); return; }
+    if (!(Number(f.jobQty) > 0)) { toast.error("Write the job qty"); return; }
+    if (Number(f.doneQty) > Number(f.jobQty)) { toast.error("Completed qty cannot be more than the job qty"); return; }
+    if (pct === 100 && !(f.startTime && f.endTime)) { toast.error("Fill the start and end time of a completed task"); return; }
     setSaving(true);
     try {
       await misTaskApi.addDaily({
-        ...f, date, title: f.title.trim(), projectCode: f.projectCode || null, jobQty: f.jobQty === "" ? null : Number(f.jobQty),
+        ...f, date, title: f.title.trim(), projectCode: f.projectCode || null, jobQty: Number(f.jobQty),
+        doneQty: f.doneQty === "" ? null : Number(f.doneQty),
         startTime: f.endTime ? f.startTime : f.startTime === startAt ? "" : f.startTime,   // suggested start alone is not an entry
       });
     } catch (e) {
@@ -286,8 +347,9 @@ function NewRow({ no, date, meta, startAt }) {
           {meta.projects.map((p) => <option key={p.code} value={p.code} title={p.name}>{p.code}</option>)}
         </select>
       </td>
-      <td className={TD}>{input("title", "Task description", { maxLength: 200, placeholder: "Write a task and press Enter" })}</td>
+      <td className={TD}>{input("title", "Task description", { maxLength: 200, placeholder: "Write your task here" })}</td>
       <td className={TD}>{input("jobQty", "Job qty", { type: "number", min: 0, step: "any" })}</td>
+      <td className={TD}>{input("doneQty", "Completed qty", { type: "number", min: 0, step: "any", placeholder: "0" })}</td>
       <td className={TD}>
         {input("jobUnit", "Job unit", { list: "daily-units", maxLength: 50 })}
         <datalist id="daily-units">{meta.units.map((u) => <option key={u} value={u} />)}</datalist>
@@ -297,7 +359,7 @@ function NewRow({ no, date, meta, startAt }) {
       <td className={`${TD} text-center tabular-nums text-gray-600`}>{mins > 0 ? mins : "-"}</td>
       <td className={TD}>
         <div className="flex items-center gap-1">
-          {input("progress", "% done", { type: "number", min: 0, max: 100, step: 10, placeholder: "0", className: `${NEW_CELL} !w-14 text-right` })}%
+          <span className="tabular-nums whitespace-nowrap">{pct === 100 ? "Done" : `Done ${pct ?? 0}%`}</span>
           <button type="button" onClick={add} disabled={saving} className="ml-auto h-7 px-2 inline-flex items-center gap-1 rounded-sm bg-blue-600 text-white text-[12px] hover:bg-blue-700 disabled:opacity-60">
             {saving ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />} Add
           </button>

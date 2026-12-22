@@ -10,6 +10,7 @@ import {
   misTaskApi, startClock, liveOvertime, fmtDuration, STATUS_STYLE, PRIORITY_STYLE, fmtDateTime, fmtDateTimeParts,
   stampFetched,
 } from "@/lib/misTasks";
+import { getCookie } from "@/lib/cookies";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import TaskTimer, { useTick } from "./TaskTimer";
 import TeamTaskPanel, { TEAM_ACTION_TEXT } from "./TeamTaskPanel";
@@ -59,6 +60,32 @@ function Row({ icon: Icon, label, children }) {
       <Icon size={14} className="mt-0.5 text-gray-400 shrink-0" />
       <span className="w-28 shrink-0 text-gray-500">{label}</span>
       <span className="text-gray-800 min-w-0 break-words">{children}</span>
+    </div>
+  );
+}
+
+// Completed so far against the job qty. Only the person doing the task fills it (same record as the Daily Task Sheet).
+function Completion({ task, mine, busy, onSave }) {
+  const saved = task.doneQty == null ? "" : String(task.doneQty);
+  const [v, setV] = useState(saved);
+  const n = Number(v);
+  const canFill = mine && !task.isLocked && task.status !== "Cancelled" && task.jobQty > 0;
+  return (
+    <div className="border border-gray-200 bg-white p-3 text-sm text-gray-800">
+      <div className="flex flex-wrap items-center gap-2">
+        <span>Completed</span>
+        {canFill ? (
+          <input type="number" min={0} max={task.jobQty} step="any" aria-label="Completed qty" placeholder="0" value={v}
+            onChange={(e) => setV(e.target.value)}
+            className="w-20 border border-gray-300 rounded-md px-2 py-1 text-right tabular-nums outline-none focus:border-blue-500" />
+        ) : <b className="tabular-nums">{task.doneQty ?? 0}</b>}
+        <span>of <b className="tabular-nums">{task.jobQty ?? "—"}</b> {task.jobUnit || ""}</span>
+        <b className="ml-auto tabular-nums">{task.progress ?? 0}% done</b>
+        {canFill && v !== "" && v !== saved && (
+          <button className={primary} disabled={busy || !(n >= 0 && n <= task.jobQty)} onClick={() => onSave(n)}>Save</button>
+        )}
+      </div>
+      {canFill && n > task.jobQty && <p className="mt-1 text-xs text-red-600">Completed cannot be more than the job qty ({task.jobQty}).</p>}
     </div>
   );
 }
@@ -146,6 +173,16 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
     confirmLabel: "Mark Done",
     onConfirm: () => status("Done", "Done — task locked"),
   });
+
+  const saveDone = (qty) => {
+    const go = () => run(() => misTaskApi.saveDay(task.id, { doneQty: qty }), qty === task.jobQty ? "Done — task locked" : "Completed qty saved");
+    if (qty !== task.jobQty) return go();
+    return setConfirm({
+      title: `Mark ${task.taskCode} Done?`,
+      description: "All of it is completed, so the task becomes Done and is locked. Only a senior can reopen it.",
+      confirmLabel: "Mark Done", onConfirm: go,
+    });
+  };
 
   const cancelTask = () => setConfirm({
     title: `Cancel ${task?.taskCode}?`,
@@ -240,6 +277,11 @@ export default function TaskDetailSheet({ taskId, open, onClose, onEdit, onChang
 
               {task.isTeam && (
                 <TeamTaskPanel task={task} busy={busy} run={run} confirm={setConfirm} />
+              )}
+
+              {!task.isTeam && (
+                <Completion key={`${task.id}-${task.doneQty}`} task={task} busy={busy} onSave={saveDone}
+                  mine={task.ownerUserId === Number(getCookie("userId"))} />
               )}
 
               {/* ── work time + actions ── */}

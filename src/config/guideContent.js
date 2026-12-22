@@ -12,18 +12,21 @@ export const TOUR_VERSION = 1;
 
 export const GUIDE = {
   tasks: {
-    title: "Self Task",
-    purpose: "Your own to-do list. Work time is measured from Start to Done.",
+    title: "Daily Task Sheet",
+    purpose: "Write your day's tasks like the Excel sheet. The % done is worked out for you.",
     tour: [
+      { title: "Write your task in the sheet", body: "Fill the last row: type, site, task, job qty, unit and time. Press Add." },
+      { title: "Fill Completed Qty", body: "Write how much is finished so far. Job qty 3 and completed 2 shows 66%. When completed equals job qty, the task is Done." },
       { title: "Press Start when you begin", body: "The clock runs only while a task is In Progress. Pause puts it On Hold and stops the clock." },
       { title: "List or Board", body: "Use the toggle on the right. On the Board, drag a card to another column to change its status." },
       { title: "Done locks the task", body: "After Done, only a higher level can reopen it. Check your work first." },
       { title: "Quick add from anywhere", body: "Press Alt+Q, or use the round button at the bottom right, to add a task or tick one off without leaving the page you are on." },
     ],
     help: [
+      { title: "How % is worked out", body: "% done = Completed Qty ÷ Job Qty.\nCompleted Qty is the total so far, not only today's work.\nOld tasks without a job qty: write the job qty, or type the % yourself." },
       { title: "Statuses", body: "To Do: not started.\nIn Progress: clock is running.\nOn Hold: paused, clock stopped.\nDone: finished and locked.\nCancelled: dropped." },
-      { title: "Tabs", body: "My Tasks: tasks you own.\nAssigned by Me: tasks you gave to others.\nAll Tasks: both together.\nTeam Tasks: your team's tasks (only with the Team permission)." },
-      { title: "Cards at the top", body: "Click To Do, In Progress, Overdue or Done This Week to filter the list." },
+      { title: "Tabs", body: "Daily Task Sheet: your work of one day; seniors can open their people's sheets.\nAll Tasks: everything you are part of.\nSelf Task: tasks you made.\nTeam Task: work shared by several people.\nStaff Tasks: your people's tasks (only with the permission)." },
+      { title: "Scores & details", body: "Shows the counts, your scores and more columns. Click To Do, In Progress, Overdue or Done This Week to filter the list." },
       { title: "How it counts in your score", body: "On time: finished before the due date and time.\nTime vs estimate: worked time compared with your estimate.\nQuality: every reopen counts as rework.\nTasks with no due date do not count for on-time." },
       { title: "Reopening", body: "A Done task is locked. Open it and click Request reopen with a reason. Your manager, or whoever gave you the task, decides." },
       { title: "Shortcuts", body: "Alt+Q: quick task button.\nEnter on a row: open the task.\nCtrl+Enter in a comment: send it." },

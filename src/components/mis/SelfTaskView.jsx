@@ -27,28 +27,33 @@ const PER_PAGE = 50;
 const BOARD_LIMIT = 200;
 
 const SCOPES = [
+  { id: "daily", label: "Daily Task Sheet" },         // the day as a table; seniors open their people's (DailyReportView)
   { id: "my_all", label: "All Tasks" },               // everything I am in: mine, given by me, my team tasks
-  { id: "daily", label: "Daily Report" },             // the day as a table; seniors open their people's (DailyReportView)
   { id: "self", label: "Self Task" },                 // only tasks I created (not team tasks)
   { id: "team_task", label: "Team Task" },            // team tasks I created or am a member of
   { id: "team", label: "Staff Tasks", needsView: true }, // managers: tasks of the people they manage
 ];
 
-// list columns — drag a header to reorder (order saved per user), drag its edge to resize
+// list columns, in the order of the daily sheet; `more` ones show with "Scores & details" — drag a header to reorder (order saved per user), drag its edge to resize
 const LIST_COLS = [
   { id: "code", label: "Code" },
-  { id: "title", label: "Title" },
+  { id: "type", label: "Type" },
+  { id: "project", label: "Site Code" },
+  { id: "title", label: "Task Description" },
+  { id: "jobQty", label: "Job Qty" },
+  { id: "doneQty", label: "Completed" },
+  { id: "jobUnit", label: "Unit" },
+  { id: "progress", label: "% Done" },
   { id: "assignedBy", label: "Assigned by" },
   { id: "assignedTo", label: "Assigned to" },
-  { id: "handoverTo", label: "Handover to" },
-  { id: "project", label: "Project" },
-  { id: "priority", label: "Priority" },
   { id: "due", label: "Due" },
-  { id: "time", label: "Time" },
-  { id: "effort", label: "Effort" },
-  { id: "result", label: "Result" },
-  { id: "productive", label: "Prod. Hr" },
   { id: "status", label: "Status" },
+  { id: "handoverTo", label: "Handover to", more: true },
+  { id: "priority", label: "Priority", more: true },
+  { id: "time", label: "Time", more: true },
+  { id: "effort", label: "Effort", more: true },
+  { id: "result", label: "Result", more: true },
+  { id: "productive", label: "Prod. Hr", more: true },
 ];
 
 // plain score figure: green ≥ 85, amber ≥ 50, red below; "—" when not worked out yet
@@ -75,7 +80,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
   const myId = Number(getCookie("userId")) || null;
 
   const [access, setAccess] = useState({ isSuperAdmin: false, canViewOthers: false, canEditOthers: false });
-  const [scope, setScope] = useState(lockScope || "my_all");
+  const [scope, setScope] = useState(lockScope || "daily");
   const [view, setView] = useState("list");
   const [filters, setFilters] = useState({ search: "", status: "", priority: "", ownerUserId: "", projectCode: "", overdue: false });
   const [searchText, setSearchText] = useState("");
@@ -92,6 +97,10 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
 
   // remembered list/board choice (per tab session)
   useEffect(() => { setView(readPref("mis-task-view", "list")); }, []);
+  // scores, counts and the extra columns stay out of the way until asked for
+  const [more, setMore] = useState(false);
+  useEffect(() => { setMore(readPref("mis-task-more", "") === "1"); }, []);
+  const toggleMore = () => { setMore(!more); writePref("mis-task-more", more ? "" : "1"); };
   const changeView = (v) => { setView(v); writePref("mis-task-view", v); };
 
   useEffect(() => {
@@ -206,7 +215,9 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
   const scopes = lockScope ? [] : SCOPES.filter((s) => !s.needsView || teamAllowed);
   const pages = Math.max(1, Math.ceil((data.total || 0) / PER_PAGE));
   const showOwner = scope !== "mine";
-  const { columnOrder, tableRef, getThProps } = useResizableTable({ columns: LIST_COLS, storageKey: "misSelfTaskList" });
+  const { columnOrder, tableRef, getThProps } = useResizableTable({ columns: LIST_COLS, storageKey: "misTaskSheetList" });
+
+  const cols = columnOrder.filter((id) => more || !LIST_COLS.find((c) => c.id === id)?.more);
 
   const renderCell = (id, t) => {
     const td = "px-4 py-2.5";
@@ -218,6 +229,10 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
           {t.reopenCount > 0 && <span className="ml-2 text-[10px] text-purple-600">↺{t.reopenCount}</span>}
         </td>
       );
+      case "type": return <td key={id} className={`${td} text-gray-700 whitespace-nowrap`}>{t.taskType || "—"}</td>;
+      case "jobQty": case "doneQty": return <td key={id} className={`${td} text-right tabular-nums text-gray-800`}>{t[id] ?? "—"}</td>;
+      case "jobUnit": return <td key={id} className={`${td} text-gray-700 whitespace-nowrap`}>{t.jobUnit || "—"}</td>;
+      case "progress": return <td key={id} className={`${td} text-right tabular-nums font-semibold text-gray-800`}>{t.progress == null ? "—" : `${t.progress}%`}</td>;
       case "assignedBy": return <td key={id} className={`${td} text-gray-700 whitespace-nowrap`}>{t.createdByName || "—"}</td>;
       case "assignedTo": return t.isTeam ? (
         <td key={id} className={`${td} text-gray-700`} title={(t.teamNames || []).join(", ")}>
@@ -257,8 +272,8 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
         </button>
       )}
 
-      {/* KPI cards (the Daily Report tab shows only its table) */}
-      {!compact && !daily && (
+      {/* KPI cards (the Daily Task Sheet tab shows only its table) */}
+      {!compact && !daily && more && (
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           {[
             { label: "To Do", value: stats?.byStatus?.["To Do"], color: "text-gray-700", f: { status: "To Do", overdue: false } },
@@ -278,7 +293,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
       )}
 
       {/* Effort / Result / Productive Hour Ratio — tasks done this month */}
-      {!compact && !daily && (
+      {!compact && !daily && more && (
         <div className="bg-white border border-gray-200 rounded-xl">
           <div className="px-4 py-2 border-b border-gray-200 bg-gray-50 rounded-t-xl flex items-center justify-between">
             <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Performance — tasks done this month</p>
@@ -318,6 +333,12 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
           ))}
         </div>
         <div className="flex items-center gap-2 pb-2">
+          {!daily && (
+            <button onClick={toggleMore} aria-pressed={more}
+              className={`px-3 py-1.5 text-sm rounded-md border ${more ? "border-blue-600 text-blue-700 bg-blue-50" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"}`}>
+              Scores &amp; details
+            </button>
+          )}
           {!daily && <div className="flex rounded-md border border-gray-300 overflow-hidden" role="group" aria-label="View">
             <button onClick={() => changeView("list")} aria-pressed={view === "list"} title="List"
               className={`px-2.5 py-1.5 ${view === "list" ? "bg-blue-600 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>
@@ -407,7 +428,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
             <table ref={tableRef} className="w-full text-sm border-collapse">
               <thead className="bg-blue-100 border-b-2 border-blue-300">
                 <tr>
-                  {columnOrder.map((id) => (
+                  {cols.map((id) => (
                     <th key={id} {...getThProps(id, "px-4 py-2.5 text-left text-[11px] font-semibold text-blue-900 uppercase tracking-wide whitespace-nowrap border-r border-blue-200")}>
                       {LIST_COLS.find((c) => c.id === id)?.label}
                     </th>
@@ -420,7 +441,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
                   <tr key={t.id} onClick={() => setOpenId(t.id)} tabIndex={0}
                     onKeyDown={(e) => e.key === "Enter" && setOpenId(t.id)}
                     className="hover:bg-blue-50/40 cursor-pointer focus:outline-none focus:bg-blue-50/60">
-                    {columnOrder.map((id) => renderCell(id, t))}
+                    {cols.map((id) => renderCell(id, t))}
                     <td className="px-2 py-2.5" onClick={(e) => e.stopPropagation()}>
                       {t.isLocked ? (
                         <span title={t.reopenPending ? "Locked — reopen requested" : "Done — locked"} className="w-7 h-7 flex items-center justify-center text-gray-400">

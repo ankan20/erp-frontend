@@ -139,7 +139,7 @@ export default function QuickTaskFab() {
     try {
       await misTaskApi.create({
         title, priority: form.priority, dueDate: form.dueDate || null,
-        projectCode: currentProject()?.code || null,
+        projectCode: currentProject()?.code || null, jobQty: 1, jobUnit: "Nos",
       });
       toast.success("Task added");
       setForm({ title: "", dueDate: "", priority: "Scheduled" });

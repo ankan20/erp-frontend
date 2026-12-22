@@ -15,7 +15,7 @@ import { HINTS } from "@/config/guideContent";
 const EMPTY = {
   title: "", description: "", priority: "Scheduled",
   projectCode: "", ownerUserId: "", handoverUserId: "", startDate: "", startTime: "", dueDate: "", dueTime: "",
-  estimatedHours: "", tags: "", taskType: "", jobQty: "", jobUnit: "",
+  estimatedHours: "", tags: "", taskType: "", jobQty: "1", jobUnit: "Nos",
 };
 
 const inputCls =
@@ -49,6 +49,7 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
   const [teamUsers, setTeamUsers] = useState([]);
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
+  const [more, setMore] = useState(false);            // the fields most tasks do not need
   const [users, setUsers] = useState([]);
   const [usersLoading, setUsersLoading] = useState(false);
   const [projects, setProjects] = useState([]);
@@ -74,6 +75,7 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
   // reset whenever the dialog opens
   useEffect(() => {
     if (!open) return;
+    setMore(!!task && !!(task.description || task.estimatedHours || task.handoverUserId || task.startDate || task.tags?.length || task.priority === "Immediate"));
     if (task) {
       setForm({
         ...EMPTY,
@@ -160,7 +162,7 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
 
   const submit = async (e) => {
     e?.preventDefault();
-    if (!form.title.trim()) return toast.error("Title is required");
+    if (!form.title.trim()) return toast.error("Write the task description");
     if (dateError) return toast.error(dateError);
     const payload = {
       title: form.title.trim(),
@@ -224,31 +226,20 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
         </div>
 
         <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Title" required className="sm:col-span-2">
-            <input autoFocus maxLength={200} value={form.title} onChange={set("title")} className={inputCls}
-              placeholder="What needs to be done?" />
-          </Field>
-          <Field label="Description" className="sm:col-span-2">
-            <textarea rows={3} value={form.description} onChange={set("description")} className={inputCls} />
-          </Field>
-
-          <Field label="Priority">
-            <select value={form.priority} onChange={set("priority")} className={inputCls}>
-              {TASK_PRIORITIES.map((p) => <option key={p}>{p}</option>)}
-            </select>
-          </Field>
-          <Field label="Estimated hours">
-            <input type="number" min="0" step="0.25" value={form.estimatedHours} onChange={set("estimatedHours")} className={inputCls}
-              placeholder="e.g. 3 — work time is compared to this" />
-            {form.estimatedHours === "" && <GuideHint>{HINTS.noEstimate}</GuideHint>}
-          </Field>
-
           <Field label="Type">
             <select value={form.taskType} onChange={set("taskType")} className={inputCls}>
               <option value="">{isEdit ? "Not set" : `Default (${lists.types[0]?.code || "…"})`}</option>
               {form.taskType && !lists.types.some((t) => t.code === form.taskType) && <option value={form.taskType}>{form.taskType}</option>}
               {lists.types.map((t) => <option key={t.code} value={t.code}>{t.name ? `${t.code} — ${t.name}` : t.code}</option>)}
             </select>
+          </Field>
+          <Field label="Site code">
+            <SearchableSelect options={projects} value={form.projectCode}
+              onChange={(v) => setForm((f) => ({ ...f, projectCode: v ?? "" }))} placeholder="Company (no project)" />
+          </Field>
+          <Field label="Task description" required className="sm:col-span-2">
+            <input autoFocus maxLength={200} value={form.title} onChange={set("title")} className={inputCls}
+              placeholder="What needs to be done?" />
           </Field>
           <Field label="Job qty & unit">
             <div className="flex gap-2">
@@ -257,27 +248,21 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
               <datalist id="task-form-units">{lists.units.map((u) => <option key={u} value={u} />)}</datalist>
             </div>
           </Field>
-
-          <Field label="Project">
-            <SearchableSelect options={projects} value={form.projectCode}
-              onChange={(v) => setForm((f) => ({ ...f, projectCode: v ?? "" }))} placeholder="Company (no project)" />
+          <Field label="Due date & time">
+            <div className="flex gap-2">
+              <input type="date" value={form.dueDate} onChange={set("dueDate")} className={inputCls} aria-label="Due date" />
+              <input type="time" value={form.dueTime} onChange={set("dueTime")} className={`${inputCls} w-32`} aria-label="Due time (optional)" />
+            </div>
+            {dateError ? <span className="text-[11px] text-red-600">{dateError}</span>
+              : <span className="text-[11px] text-gray-400">Time is optional — no time = end of the day</span>}
+            {!form.dueDate && !dateError && <GuideHint>{HINTS.noDueDate}</GuideHint>}
           </Field>
-          {canAssign ? (
+          {canAssign && (
             <Field label="Assign to">
               <SearchableSelect options={users} value={form.ownerUserId} loading={usersLoading} clearLabel="Myself"
                 onChange={(v) => setForm((f) => ({ ...f, ownerUserId: v ?? "" }))} placeholder="Myself" />
             </Field>
-          ) : <div className="hidden sm:block" />}
-          {!isTeam && (
-            <>
-              <Field label="Handover to">
-                <SearchableSelect options={handoverUsers} value={form.handoverUserId} clearLabel="No one"
-                  onChange={(v) => setForm((f) => ({ ...f, handoverUserId: v ?? "" }))} placeholder="Who gets the finished work?" />
-              </Field>
-              <div className="hidden sm:block" />
-            </>
           )}
-
           {isTeam && !isEdit && (
             <div className="sm:col-span-2 rounded-lg border border-indigo-200 bg-indigo-50/40 p-3 space-y-2">
               <p className="text-[11px] font-semibold text-indigo-800 uppercase tracking-wide inline-flex items-center gap-1.5">
@@ -307,25 +292,42 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
             </div>
           )}
 
-          <Field label="Start date & time">
-            <div className="flex gap-2">
-              <input type="date" value={form.startDate} onChange={set("startDate")} className={inputCls} aria-label="Start date" />
-              <input type="time" value={form.startTime} onChange={set("startTime")} className={`${inputCls} w-32`} aria-label="Start time (optional)" />
-            </div>
-          </Field>
-          <Field label="Due date & time">
-            <div className="flex gap-2">
-              <input type="date" value={form.dueDate} onChange={set("dueDate")} className={inputCls} aria-label="Due date" />
-              <input type="time" value={form.dueTime} onChange={set("dueTime")} className={`${inputCls} w-32`} aria-label="Due time (optional)" />
-            </div>
-            {dateError ? <span className="text-[11px] text-red-600">{dateError}</span>
-              : <span className="text-[11px] text-gray-400">Time is optional — no time = end of the day</span>}
-            {!form.dueDate && !dateError && <GuideHint>{HINTS.noDueDate}</GuideHint>}
-          </Field>
-
-          <Field label="Tags (comma separated)" className="sm:col-span-2">
-            <input value={form.tags} onChange={set("tags")} className={inputCls} placeholder="e.g. billing, site visit" />
-          </Field>
+          <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more}
+            className="sm:col-span-2 justify-self-start text-sm text-blue-700 hover:underline">
+            {more ? "Hide more options" : "More options (details, priority, estimate, handover, start date, tags)"}
+          </button>
+          {more && (
+            <>
+              <Field label="Details" className="sm:col-span-2">
+                <textarea rows={3} value={form.description} onChange={set("description")} className={inputCls} />
+              </Field>
+              <Field label="Priority">
+                <select value={form.priority} onChange={set("priority")} className={inputCls}>
+                  {TASK_PRIORITIES.map((p) => <option key={p}>{p}</option>)}
+                </select>
+              </Field>
+              <Field label="Estimated hours">
+                <input type="number" min="0" step="0.25" value={form.estimatedHours} onChange={set("estimatedHours")} className={inputCls}
+                  placeholder="e.g. 3 — work time is compared to this" />
+                {form.estimatedHours === "" && <GuideHint>{HINTS.noEstimate}</GuideHint>}
+              </Field>
+              {!isTeam && (
+                <Field label="Handover to">
+                  <SearchableSelect options={handoverUsers} value={form.handoverUserId} clearLabel="No one"
+                    onChange={(v) => setForm((f) => ({ ...f, handoverUserId: v ?? "" }))} placeholder="Who gets the finished work?" />
+                </Field>
+              )}
+              <Field label="Start date & time">
+                <div className="flex gap-2">
+                  <input type="date" value={form.startDate} onChange={set("startDate")} className={inputCls} aria-label="Start date" />
+                  <input type="time" value={form.startTime} onChange={set("startTime")} className={`${inputCls} w-32`} aria-label="Start time (optional)" />
+                </div>
+              </Field>
+              <Field label="Tags (comma separated)" className="sm:col-span-2">
+                <input value={form.tags} onChange={set("tags")} className={inputCls} placeholder="e.g. billing, site visit" />
+              </Field>
+            </>
+          )}
           {canAssign && form.ownerUserId && !isEdit && (
             <p className="sm:col-span-2 text-[11px] text-gray-500">
               The assignee gets a WhatsApp message with the task details.

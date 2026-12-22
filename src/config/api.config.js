@@ -1009,7 +1009,9 @@ export const API_ENDPOINTS = {
     ORG: {
       PROJECTS: "/hr/org-structure/projects", // GET projects whose structure I may open
       TREE:     "/hr/org-structure",          // GET ?projectCode → { canEdit, nodes, unplaced }
-      NODES:    "/hr/org-structure/nodes",    // POST { projectCode, designationId, teamId, placement, refNodeId } · /:id/move PUT { parentId } · /:id/place PUT { dx, dy } · /:id DELETE
+      NODES:    "/hr/org-structure/nodes",    // POST { projectCode, designationId, teamId, placement, refNodeId } · /:id/move PUT { parentId } · /:id/place PUT { dx, dy } · /:id/look PUT { levelGap?, childSide? } · /:id DELETE
+      COLORS:   "/hr/org-structure/colors",   // POST { projectCode, colors: [hex per level] }
+      DRAFT:    "/hr/org-structure/draft",    // POST { projectCode, colors, nodes } — save the suggested first tree
       ARRANGE:  "/hr/org-structure/arrange",  // POST { projectCode } — all cards back to the tidy tree
     },
     EMPLOYEE: {

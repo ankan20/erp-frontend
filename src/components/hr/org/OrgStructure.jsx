@@ -11,12 +11,27 @@ import PageNotAvailable from "@/components/common/PageNotAvailable";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { currentProject } from "@/lib/misTasks";
 import { Btn, Field, HrDialog, Notice, PageLoader, Section, SelectInput, hrCall } from "@/components/hr/common/HrKit";
-import { CARD_W, ancestorIds, buildTree, descendantIds, peopleOf, roleKey, roleLabel } from "./orgTree";
+import { CARD_W, ancestorIds, buildTree, descendantIds, levelsOf, peopleOf, roleKey, roleLabel } from "./orgTree";
 import OrgCanvas from "./OrgCanvas";
+import { draftOps } from "./orgDraft";
 import { ConnectOverlay } from "./orgConnect";
 
 const O = API_ENDPOINTS.HR.ORG;
 const DRAG = "application/x-org";
+const LOOK_KEY = "orgStructureLook";
+const readLook = () => { try { return { dark: false, curved: false, ...JSON.parse(localStorage.getItem(LOOK_KEY)) }; } catch { return { dark: false, curved: false }; } };
+
+// the same operations as draftOps, for a saved tree
+const SERVER = {
+  add: (projectCode, { role, placement, ref, levelGap }) => ({
+    url: O.NODES, method: "POST",
+    data: { projectCode, designationId: role.designationId, teamId: role.teamId, placement, refNodeId: ref?.id ?? null, levelGap },
+  }),
+  move: (_, { id, parentId }) => ({ url: `${O.NODES}/${id}/move`, method: "PUT", data: { parentId } }),
+  look: (_, { id, ...data }) => ({ url: `${O.NODES}/${id}/look`, method: "PUT", data }),
+  arrange: (projectCode) => ({ url: O.ARRANGE, method: "POST", data: { projectCode } }),
+  remove: (_, { id }) => ({ url: `${O.NODES}/${id}`, method: "DELETE" }),
+};
 const ADD_TITLE = {
   root: () => "Add at top level",
   child: (n) => `Add below ${n.designation}`,
@@ -38,6 +53,10 @@ export default function OrgStructure() {
   const [removing, setRemoving] = useState(null);   // node
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState(null);           // arrow being hovered / drawn / picked, see orgConnect
+  const [look, setLookState] = useState({ dark: false, curved: false });
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- browser storage, not available on the server
+  useEffect(() => { setLookState(readLook()); }, []);
+  const setLook = (v) => { setLookState(v); try { localStorage.setItem(LOOK_KEY, JSON.stringify(v)); } catch { /* private window */ } };
   const closeLink = useCallback(() => setLink(null), []);
 
   useEffect(() => {
@@ -53,7 +72,10 @@ export default function OrgStructure() {
   const load = useCallback(async (c) => {
     wanted.current = c;
     const r = await hrCall({ url: O.TREE, method: "GET", params: { projectCode: c } });
-    if (wanted.current === c) setData(r?.data || null);
+    if (wanted.current !== c) return;
+    const d = r?.data || null;
+    // no tree yet: open the suggested one as a draft, kept on this page until Save
+    setData(d?.draft?.length ? { ...d, nodes: d.draft, unplaced: [], isDraft: true } : d);
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- load on project change
   useEffect(() => { if (code) load(code); }, [code, load]);
@@ -62,6 +84,9 @@ export default function OrgStructure() {
   const roots = useMemo(() => buildTree(nodes), [nodes]);
   const sel = nodes.find((n) => n.id === selId) || null;
   const canEdit = !!data?.canEdit && !busy;
+
+  const latest = useRef(null);                      // for Undo buttons pressed later
+  useEffect(() => { latest.current = data; }, [data]);
 
   // every change returns the whole fresh tree
   const change = useCallback(async (opts, success) => {
@@ -72,12 +97,42 @@ export default function OrgStructure() {
     return r;
   }, []);
 
-  // `at` = canvas spot for the new card (null = its automatic place)
-  const add = async (role, placement, ref, at = null) => {
+  // one change to the tree: on the page only while it is a draft, else saved at once
+  const run = async (op, args, success) => {
+    if (!latest.current?.isDraft) return change(SERVER[op](code, args), success);
+    const next = draftOps[op](latest.current, args);
+    latest.current = next;
+    setData(next);
+    return { data: next };
+  };
+
+  const saveDraft = async () => {
     const r = await change({
-      url: O.NODES, method: "POST",
-      data: { projectCode: code, designationId: role.designationId, teamId: role.teamId, placement, refNodeId: ref?.id ?? null },
-    }, `${role.designation} added`);
+      url: O.DRAFT, method: "POST",
+      data: {
+        projectCode: code, colors: data.colors,
+        nodes: nodes.map(({ id, parentId, designationId, teamId, dx, dy, levelGap, childSide }) => ({ id, parentId, designationId, teamId, dx, dy, levelGap, childSide })),
+      },
+    }, "Structure saved");
+    if (r) setSelId(null);
+  };
+  const startEmpty = () => { setSelId(null); setData((d) => ({ ...d, isDraft: false, nodes: [], unplaced: [...d.unplaced, ...d.nodes] })); };
+
+  // a level's colour: shown at once, saved a moment after the last change (the picker fires while dragging)
+  const colorTimer = useRef(null);
+  const setColor = (level, hex) => {
+    const colors = [...data.colors];
+    while (colors.length <= level) colors.push(colors[colors.length - 1]);
+    colors[level] = hex;
+    setData((d) => ({ ...d, colors }));
+    if (data.isDraft) return;
+    clearTimeout(colorTimer.current);
+    colorTimer.current = setTimeout(() => hrCall({ url: O.COLORS, method: "POST", data: { projectCode: code, colors } }).then((r) => r || load(code)), 600);
+  };
+
+  // `at` = canvas spot for the new card (null = its automatic place)
+  const add = async (role, placement, ref, at = null, levelGap = 1) => {
+    const r = await run("add", { role, placement, ref, levelGap }, `${role.designation} added`);
     const made = at && r?.data?.nodes?.find((n) => roleKey(n) === roleKey(role));
     if (made) setPlace({ id: made.id, ...at });
     return !!r;
@@ -89,7 +144,7 @@ export default function OrgStructure() {
       toast.error(`${node.designation} cannot report to itself or to someone below it`);
       return;
     }
-    const put = (to) => change({ url: `${O.NODES}/${node.id}/move`, method: "PUT", data: { parentId: to } });
+    const put = (to) => run("move", { id: node.id, parentId: to });
     if (!(await put(parentId))) return;
     const boss = nodes.find((n) => n.id === parentId);
     toast.success(boss ? `${node.designation} now reports to ${boss.designation}` : `${node.designation} is now at the top level`,
@@ -107,7 +162,8 @@ export default function OrgStructure() {
 
   // a card was moved on the canvas: show it at once, then save
   const saveOffset = useCallback(async (id, dx, dy) => {
-    setData((d) => d && { ...d, nodes: d.nodes.map((n) => (n.id === id ? { ...n, dx, dy } : n)) });
+    setData((d) => d && draftOps.place(d, { id, dx, dy }));
+    if (latest.current?.isDraft) return;
     if (!(await hrCall({ url: `${O.NODES}/${id}/place`, method: "PUT", data: { dx, dy } }))) load(code);
   }, [code, load]);
 
@@ -146,6 +202,18 @@ export default function OrgStructure() {
         {data && !data.canEdit && <span className="text-gray-600">View only</span>}
       </div>
 
+      {data?.isDraft && (
+        <div className="flex flex-wrap items-center gap-2 border border-[#d9a441] bg-[#fdf6e3] px-3 py-2">
+          <div className="flex-1 min-w-[260px]">
+            <b>Suggested structure, not saved yet.</b>{" "}
+            It is made from the designation names, so check who reports to whom
+            and correct it. Nobody sees anyone&apos;s tasks through it until you save.
+          </div>
+          <Btn kind="plain" disabled={busy} onClick={startEmpty}>Start empty</Btn>
+          <Btn kind="submit" loading={busy} disabled={!nodes.length} onClick={saveDraft}>Save structure</Btn>
+        </div>
+      )}
+
       {!data ? <PageLoader /> : (
         <div className="flex flex-col lg:flex-row gap-3 items-stretch">
           <Section
@@ -167,7 +235,7 @@ export default function OrgStructure() {
             )}
           >
             <OrgCanvas
-              canvasRef={canvas} viewKey={code} nodes={nodes} roots={roots} closed={closed} toggle={toggle}
+              canvasRef={canvas} viewKey={code} colors={data.colors} onColor={setColor} look={look} setLook={setLook} nodes={nodes} roots={roots} closed={closed} toggle={toggle}
               selId={selId} setSelId={setSelId} canEdit={canEdit} showAdd={data.canEdit} connect={connect} targetId={link?.targetId}
               place={place} onPlaced={placed} onOffset={saveOffset} onDropRole={drop}
               empty={data.canEdit
@@ -181,7 +249,7 @@ export default function OrgStructure() {
               <Details
                 key={sel.id} node={sel} nodes={nodes} canEdit={canEdit} showActions={data.canEdit}
                 onAdd={(placement) => setAdding({ placement, node: sel })}
-                onMove={(p) => move(sel, p)}
+                onMove={(p) => move(sel, p)} onLook={(v) => run("look", { id: sel.id, ...v })}
                 onRemove={() => setRemoving(sel)}
               />
             )}
@@ -220,17 +288,17 @@ export default function OrgStructure() {
 
       <ConnectOverlay
         key={link?.mode === "pick" ? "pick" : "hover"} state={link} unplaced={data?.unplaced || []} busy={busy} onClose={closeLink}
-        onPick={async (role) => {
+        onPick={async (role, gap) => {
           // dropped on empty space: the card goes there. A new senior takes over the place of the card below it.
           const w = link.to && link.placement !== "parent" ? canvas.current.toWorld(link.to.x, link.to.y) : null;
           const at = w && { x: w.x - { bottom: CARD_W / 2, left: CARD_W, right: 0 }[link.side], y: link.side === "bottom" ? w.y : w.y - 38 };
-          if (await add(role, link.placement, link.node, at)) setLink(null);
+          if (await add(role, link.placement, link.node, at, link.placement === "child" ? gap : 1)) setLink(null);
         }}
       />
       {adding && (
         <AddDialog
           {...adding} unplaced={data.unplaced} busy={busy} onClose={() => setAdding(null)}
-          onAdd={async (role) => { if (await add(role, adding.placement, adding.node)) setAdding(null); }}
+          onAdd={async (role, gap) => { if (await add(role, adding.placement, adding.node, null, gap)) setAdding(null); }}
         />
       )}
       {arranging && (
@@ -241,14 +309,14 @@ export default function OrgStructure() {
               <Btn kind="plain" onClick={() => setArranging(false)}>Cancel</Btn>
               <Btn
                 loading={busy}
-                onClick={async () => { if (await change({ url: O.ARRANGE, method: "POST", data: { projectCode: code } })) setArranging(false); }}
+                onClick={async () => { if (await run("arrange", {})) setArranging(false); }}
               >
                 Arrange
               </Btn>
             </>
           )}
         >
-          <p>Every card goes back to a tidy tree, for everyone who opens this project. Who reports to whom does not change.</p>
+          <p>Every card goes back to its automatic place, for everyone who opens this project. Who reports to whom does not change.</p>
         </HrDialog>
       )}
       {removing && (
@@ -260,7 +328,7 @@ export default function OrgStructure() {
               <Btn
                 kind="danger" loading={busy}
                 onClick={async () => {
-                  if (await change({ url: `${O.NODES}/${removing.id}`, method: "DELETE" }, `${removing.designation} removed`)) {
+                  if (await run("remove", { id: removing.id }, `${removing.designation} removed`)) {
                     setRemoving(null);
                     setSelId(null);
                   }
@@ -283,7 +351,9 @@ export default function OrgStructure() {
 
 /* ───────────────────────── side panel ───────────────────────── */
 
-function Details({ node, nodes, canEdit, showActions, onAdd, onMove, onRemove }) {
+function Details({ node, nodes, canEdit, showActions, onAdd, onMove, onLook, onRemove }) {
+  const level = levelsOf(nodes)[node.id];
+  const first = level - (node.levelGap || 1) + 1;          // the level right under the senior
   const below = descendantIds(nodes, node.id);
   const above = new Set(ancestorIds(nodes, node.id));
   const names = (ids) => nodes.filter((n) => ids.has(n.id)).map(roleLabel).join(", ") || "Nobody";
@@ -303,6 +373,24 @@ function Details({ node, nodes, canEdit, showActions, onAdd, onMove, onRemove })
                 options={nodes.filter((n) => n.id !== node.id && !below.has(n.id)).map((n) => ({ value: n.id, label: roleLabel(n) }))}
               />
             </div>
+            {node.parentId != null && (
+              <div>
+                <div className="mb-1 text-[#1c3a5e]">Shown on</div>
+                <SelectInput
+                  value={node.levelGap} disabled={!canEdit} placeholder="Next level" onChange={(v) => onLook({ levelGap: Number(v) || 1 })}
+                  options={[1, 2, 3, 4].map((g) => ({ value: g, label: `Level ${first + g}${g === 1 ? " (child)" : g === 2 ? " (grandchild)" : ""}` }))}
+                />
+              </div>
+            )}
+            {nodes.some((n) => n.parentId === node.id) && (
+              <div>
+                <div className="mb-1 text-[#1c3a5e]">People below are drawn</div>
+                <SelectInput
+                  value={node.childSide ?? ""} disabled={!canEdit} placeholder="Automatic" onChange={(v) => onLook({ childSide: v || null })}
+                  options={[{ value: "bottom", label: "Below" }, { value: "left", label: "On the left" }, { value: "right", label: "On the right" }]}
+                />
+              </div>
+            )}
             <div className="flex flex-wrap gap-1.5">
               <Btn size="sm" disabled={!canEdit} onClick={() => onAdd("child")}>Add below</Btn>
               <Btn size="sm" disabled={!canEdit} onClick={() => onAdd("parallel")}>Add same level</Btn>
@@ -318,6 +406,7 @@ function Details({ node, nodes, canEdit, showActions, onAdd, onMove, onRemove })
 
 function AddDialog({ placement, node, unplaced, busy, onClose, onAdd }) {
   const [key, setKey] = useState("");
+  const [gap, setGap] = useState("1");
   const role = unplaced.find((r) => roleKey(r) === key);
   return (
     <HrDialog
@@ -325,10 +414,15 @@ function AddDialog({ placement, node, unplaced, busy, onClose, onAdd }) {
       footer={(
         <>
           <Btn kind="plain" onClick={onClose}>Cancel</Btn>
-          <Btn data-shortcut="submit" loading={busy} disabled={!role} onClick={() => onAdd(role)}>Add</Btn>
+          <Btn data-shortcut="submit" loading={busy} disabled={!role} onClick={() => onAdd(role, Number(gap) || 1)}>Add</Btn>
         </>
       )}
     >
+      {placement === "child" && unplaced.length > 0 && (
+        <Field label="Show as">
+          <SelectInput value={gap} onChange={setGap} placeholder="Child" options={[{ value: "1", label: "Child (next level)" }, { value: "2", label: "Grandchild (one level lower)" }]} />
+        </Field>
+      )}
       {unplaced.length ? (
         <Field label="Designation" required>
           <SelectInput
