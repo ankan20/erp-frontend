@@ -11,7 +11,7 @@ import {
 } from "@/lib/misTasks";
 import { getCookie } from "@/lib/cookies";
 import { GuideHint } from "@/components/mis/guide/Guide";
-import WavyTabs from "@/components/common/WavyTabs";
+import StepTabs from "@/components/common/StepTabs";
 import RepeatFields, { NO_REPEAT, repeatError, repeatFrom, repeatPayload } from "./task/RepeatFields";
 import { Clashes } from "./task/OrgTaskPanel";
 import { HINTS } from "@/config/guideContent";
@@ -294,8 +294,8 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
         </div>
 
         {!isEdit && !series && (
-          <div className="px-3 pt-2 border-b border-[#3f7f94] bg-[#f7f7f7]">
-            <WavyTabs label="Kind of task" tabs={kinds} value={kind} onChange={setPicked} />
+          <div className="px-3 pt-3">
+            <StepTabs label="Kind of task" tabs={kinds} value={kind} onChange={setPicked} />
           </div>
         )}
         <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">

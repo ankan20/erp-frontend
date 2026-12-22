@@ -165,7 +165,7 @@ export default function DeepSearchView({ kind, id, initialTab }) {
         </p>
       ) : (
         <>
-          <div className="mt-3 flex flex-wrap items-end gap-1 border-b-2 border-[#144664]" role="tablist">
+          <div className="step-tabs flex-wrap mt-3" role="tablist">
             {tabs.map((tab, i) => {
               const selected = tab.key === activeKey;
               return (
@@ -176,21 +176,13 @@ export default function DeepSearchView({ kind, id, initialTab }) {
                   aria-selected={selected}
                   title={i < 9 ? `Shortcut: ${i + 1}` : undefined}
                   onClick={() => setChosenTab(tab.key)}
-                  className={`flex cursor-pointer items-center gap-1.5 rounded-t-md border border-b-0 px-3 py-1 text-[12.5px] font-medium ${
-                    selected
-                      ? "border-[#144664] bg-[#144664] text-white"
-                      : tab.kind !== "ledger" && !tab.count
-                        ? "border-[#d8e1ea] bg-[#f6f8fa] text-gray-400 hover:bg-[#eef4fa]"
-                        : "border-[#b5c7d8] bg-white text-[#144664] hover:bg-[#eef4fa]"
-                  }`}
+                  className={`step-tab ${!selected && tab.kind !== "ledger" && !tab.count ? "opacity-60" : ""}`}
                 >
-                  {i < 9 && <span className={`font-mono text-[10px] ${selected ? "text-white/70" : "text-gray-400"}`}>{i + 1}</span>}
+                  {i < 9 && <span className={`font-mono text-[10px] ${selected ? "" : "text-gray-400"}`}>{i + 1}</span>}
                   {tab.label}
                   {tab.kind !== "ledger" && (
                     <span
-                      className={`rounded-full px-1.5 text-[11px] ${
-                        selected ? "bg-white/20 text-white" : "bg-[#e8f2ff] text-[#144664]"
-                      }`}
+                      className="step-count"
                     >
                       {tab.count}
                     </span>

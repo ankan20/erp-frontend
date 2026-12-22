@@ -293,7 +293,7 @@ export default function GuidePanel({ open, onClose }) {
               className="w-full rounded-sm border border-[#b8c7da] py-1 pl-7 pr-2 text-[12.5px] focus:outline-none focus:ring-1 focus:ring-[#4d8ea3]"
             />
           </div>
-          <div role="tablist" className="-mb-px flex flex-wrap gap-x-1">
+          <div role="tablist" className="step-tabs flex-wrap pb-1.5">
             {tabs.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
@@ -301,9 +301,7 @@ export default function GuidePanel({ open, onClose }) {
                 role="tab"
                 aria-selected={active === id}
                 onClick={() => setTab(id)}
-                className={`flex shrink-0 cursor-pointer items-center gap-1 border-b-2 px-2 py-1.5 text-[12.5px] ${active === id
-                  ? "border-[#144664] font-semibold text-[#144664]"
-                  : "border-transparent text-gray-600 hover:text-gray-900"}`}
+                className="step-tab"
               >
                 <Icon className="h-3.5 w-3.5" /> {label}
               </button>

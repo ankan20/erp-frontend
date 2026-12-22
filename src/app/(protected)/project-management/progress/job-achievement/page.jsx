@@ -249,10 +249,10 @@ export default function Page() {
   return (
     <HeaderWrapper header={<PageHeader actions={getPageActions({ router })} />}>
       <div className="space-y-3 p-3">
-        <div className="flex gap-1 border-b border-gray-200" role="tablist">
+        <div className="step-tabs" role="tablist">
           {[["entry", "Daily entry"], ["report", "Report"]].map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-              className={`-mb-px border-b-2 px-3 py-1.5 text-[13px] font-semibold ${tab === k ? "border-[#1e40af] text-[#1e40af]" : "border-transparent text-gray-500"}`}>
+              className="step-tab">
               {l}
             </button>
           ))}

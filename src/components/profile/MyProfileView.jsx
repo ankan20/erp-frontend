@@ -332,10 +332,10 @@ function ProfileBody({ me, score, tab, changeTab, onPhoto }) {
       </div>
 
       {/* tabs */}
-      <div className="flex gap-0.5 px-1 pt-1 border-b border-[#8ea3bf] overflow-x-auto bg-[#dfe6ef]">
+      <div className="step-tabs overflow-x-auto" role="tablist">
         {TABS.map((t) => (
           <button key={t.id} onClick={() => changeTab(t.id)}
-            className={`px-4 py-1.5 text-[13px] font-semibold border border-b-0 -mb-px whitespace-nowrap ${tab === t.id ? "bg-white border-[#8ea3bf] text-[#1f3864]" : "bg-gradient-to-b from-[#f4f4f4] to-[#d9d9d9] border-[#b4b4b4] text-[#404040] hover:from-white"}`}>
+            role="tab" aria-selected={tab === t.id} className="step-tab">
             {t.label}
           </button>
         ))}

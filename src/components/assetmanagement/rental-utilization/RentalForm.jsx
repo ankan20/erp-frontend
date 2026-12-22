@@ -172,10 +172,10 @@ export default function RentalForm({ mode = "create", docId }) {
     <div className="p-4 space-y-4 pb-10">
       {mode !== "create" && (
         <div className="flex items-center justify-between flex-wrap gap-2">
-          <div className="flex border-b gap-1">
+          <div className="step-tabs overflow-x-auto" role="tablist">
             {tabs.map((t) => (
               <button key={t} onClick={() => setActiveTab(t)}
-                className={`px-4 py-2 text-sm font-medium border-b-2 capitalize transition-colors ${activeTab === t ? "border-[#144664] text-[#144664]" : "border-transparent text-gray-500 hover:text-gray-700"}`}>
+                role="tab" aria-selected={activeTab === t} className="step-tab capitalize">
                 {t === "utilization" ? "Utilization Log" : t === "timeline" ? "Activity Timeline" : "Details"}
               </button>
             ))}

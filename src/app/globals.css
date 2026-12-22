@@ -405,6 +405,88 @@ table.erp-skin > tfoot > tr > td { background-color: #d6e4f5 !important; }
   letter-spacing: 0.025em;
 }
 
+/*
+ * ── STEPPED TABS (components/common/StepTabs, ui/tabs and hand-made tab rows) ──
+ * One continuous line: over the 1st tab, under the 2nd, over the 3rd ... The open tab
+ * ([aria-selected="true"]) is highlighted. Neighbours overlap by the line width, and each
+ * tab draws its sides only up to where the neighbour's rounded corner starts.
+ */
+.step-tabs {
+  --step-line: #1f2937;
+  --step-on: #7c3aed;
+  --step-tint: #f1eaff;
+  --step-w: 2px;
+  --step-r: 9px;
+  display: flex;
+  align-items: stretch;
+  max-width: 100%;
+  row-gap: 6px;
+}
+.step-tab {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 7px 20px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #111827;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.step-tab + .step-tab { margin-left: calc(-1 * var(--step-w)); }
+.step-tab::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 var(--step-r) 0;
+  border: var(--step-w) solid var(--step-line);
+  border-bottom: 0;
+  border-radius: var(--step-r) var(--step-r) 0 0;
+  pointer-events: none;
+}
+.step-tab:nth-child(even)::before {
+  inset: var(--step-r) 0 0 0;
+  border-top: 0;
+  border-bottom: var(--step-w) solid var(--step-line);
+  border-radius: 0 0 var(--step-r) var(--step-r);
+}
+.step-tab { border-radius: var(--step-r) var(--step-r) 0 0; }
+.step-tab:nth-child(even) { border-radius: 0 0 var(--step-r) var(--step-r); }
+/* the line is open at both ends */
+.step-tab:first-child::before { border-left: 0; border-top-left-radius: 0; }
+.step-tab:not(:has(+ .step-tab))::before { border-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.step-tab:hover { background: #f3f4f6; }
+.step-tab[aria-selected="true"] {
+  z-index: 1;
+  background: var(--step-tint);
+  color: #5b21b6;
+  font-weight: 700;
+}
+.step-tab[aria-selected="true"]::before { border-color: var(--step-on); }
+.step-tab:focus-visible { outline: 2px solid var(--step-on); outline-offset: -5px; }
+.step-tab:disabled { opacity: 0.5; cursor: not-allowed; }
+.step-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #e5e7eb;
+  color: #111827;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+.step-tab[aria-selected="true"] .step-count { background: var(--step-on); color: #fff; }
+
 /* GUEST users: hide the company logo, letterhead image and signatures */
 html[data-guest="true"] img[src*="erp_company_img"],
 html[data-guest="true"] img[src*="company_logo"],

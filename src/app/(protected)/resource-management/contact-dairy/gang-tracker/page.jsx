@@ -546,12 +546,12 @@ export default function GangTrackerPage() {
       <div className="p-4 space-y-3">
 
         {/* tabs */}
-        <div className="inline-flex bg-white rounded-xl border border-gray-200 p-1 gap-1">
+        <div className="step-tabs overflow-x-auto" role="tablist">
           {[["mobilization", Truck, "Gang Mobilization"], ["conv", MessageSquare, "Conversations", convCounts.open],
             ["gangs", UserCheck, "Active Gang Members", activeCount], ["members", Users, "Gang List", members.length]].map(([k, Icon, l, n]) => (
             <button key={k} onClick={() => { setTab(k); if (k === "members" || k === "gangs") fetchMembers(); }}
-              className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-2 ${tab === k ? "bg-blue-600 text-white" : "text-gray-600 hover:bg-gray-50"}`}>
-              <Icon className="w-3.5 h-3.5" />{l}{n != null && <span className={`text-[10px] px-1.5 rounded-full ${tab === k ? "bg-white/20" : "bg-gray-100 text-gray-500"}`}>{n}</span>}
+              role="tab" aria-selected={tab === k} className="step-tab">
+              <Icon className="w-3.5 h-3.5" />{l}{n != null && <span className="step-count">{n}</span>}
             </button>
           ))}
         </div>

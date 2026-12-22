@@ -436,15 +436,11 @@ export default function SaleClaimBillForm({ mode = "create", billId, onAfterSubm
 
   // ── TAB BAR ────────────────────────────────────────────────────────────────────
   const tabBarJsx = (
-    <div className="flex border-b border-[#b5b5b5] mb-3">
+    <div className="step-tabs overflow-x-auto mb-3" role="tablist">
       <button
         type="button"
         onClick={() => setActiveTab("entry")}
-        className={`flex items-center gap-1.5 px-4 py-2 text-[13px] font-medium border-b-2 transition-colors ${
-          activeTab === "entry"
-            ? "border-[#3b6ea5] text-[#3b6ea5] bg-[#eef4fb]"
-            : "border-transparent text-[#666] hover:text-[#3b6ea5] hover:bg-[#f5f9fd]"
-        }`}
+        role="tab" aria-selected={activeTab === "entry"} className="step-tab"
       >
         <ClipboardList size={15} />
         Entry
@@ -452,11 +448,7 @@ export default function SaleClaimBillForm({ mode = "create", billId, onAfterSubm
       <button
         type="button"
         onClick={() => setActiveTab("view")}
-        className={`flex items-center gap-1.5 px-4 py-2 text-[13px] font-medium border-b-2 transition-colors ${
-          activeTab === "view"
-            ? "border-[#3b6ea5] text-[#3b6ea5] bg-[#eef4fb]"
-            : "border-transparent text-[#666] hover:text-[#3b6ea5] hover:bg-[#f5f9fd]"
-        }`}
+        role="tab" aria-selected={activeTab === "view"} className="step-tab"
       >
         <TableProperties size={15} />
         Certification Statement

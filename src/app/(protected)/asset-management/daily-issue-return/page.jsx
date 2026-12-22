@@ -86,11 +86,10 @@ export default function Page() {
   return (
     <HeaderWrapper header={<PageHeader actions={actions} />}>
       <div className="space-y-3 p-3">
-        <div className="flex flex-wrap items-center gap-1 border-b border-gray-200">
+        <div className="step-tabs flex-wrap" role="tablist">
           {TABS.map((t) => (
             <button key={t.key} type="button" onClick={() => setTab(t.key)}
-              className={`-mb-px border-b-2 px-3 py-1.5 text-[13px] font-semibold ${
-                tab === t.key ? "border-[#1e40af] text-[#1e40af]" : "border-transparent text-gray-600 hover:text-gray-900"}`}>
+              role="tab" aria-selected={tab === t.key} className="step-tab">
               {t.label}
               {t.key === "overdue" && rows.some((r) => r.overdue) && (
                 <span className="ml-1 rounded bg-red-100 px-1.5 text-[11px] text-red-700">{rows.filter((r) => r.overdue).length}</span>

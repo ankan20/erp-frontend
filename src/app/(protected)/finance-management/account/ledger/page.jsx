@@ -378,7 +378,7 @@ export default function LedgerViewPage() {
       <div className="p-3 space-y-3">
 
         {/* ── TAB TOGGLE ─────────────────────────────────────────────────── */}
-        <div className="flex items-center gap-0 border-b border-[#c4d1df] pb-0">
+        <div className="step-tabs overflow-x-auto" role="tablist">
           {[
             { key: "my",     label: "My Ledger" },
             { key: "vendor", label: "Vendor Ledger" },
@@ -386,11 +386,7 @@ export default function LedgerViewPage() {
             <button
               key={key}
               onClick={() => { setLedgerType(key); handleReset(); }}
-              className={`px-5 py-1.5 text-[13px] font-semibold border-b-2 transition-colors -mb-px ${
-                ledgerType === key
-                  ? "border-[#5a5aaa] text-[#3a3a8a] bg-[#f0f0fc]"
-                  : "border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50"
-              }`}
+              role="tab" aria-selected={ledgerType === key} className="step-tab"
             >
               {label}
             </button>

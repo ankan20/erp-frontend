@@ -20,7 +20,7 @@ import RepeatingTasks from "./task/RepeatingTasks";
 import MyTaskDashboard from "./task/MyTaskDashboard";
 import PeopleDashboard from "./task/PeopleDashboard";
 import RescheduleRequestsDialog from "./task/RescheduleRequestsDialog";
-import WavyTabs, { WavyPanel } from "@/components/common/WavyTabs";
+import StepTabs from "@/components/common/StepTabs";
 import { Btn, FigureStrip } from "@/components/hr/common/HrKit";
 import { GuideHelpButton, GuideTour } from "@/components/mis/guide/Guide";
 import { HINTS } from "@/config/guideContent";
@@ -82,8 +82,8 @@ const SCORE_HELP = {
 const readPref = (k, d) => { try { return sessionStorage.getItem(k) || d; } catch { return d; } };
 const writePref = (k, v) => { try { sessionStorage.setItem(k, v); } catch {} };
 
-/** The opened tab's content; without tabs (My Profile) just the content. */
-const Frame = ({ bare, children }) => (bare ? <div className="space-y-2">{children}</div> : <WavyPanel className="space-y-2">{children}</WavyPanel>);
+/** The opened tab's content. */
+const Frame = ({ bare, children }) => <div role={bare ? undefined : "tabpanel"} className={`space-y-2 ${bare ? "" : "pt-2"}`}>{children}</div>;
 
 /**
  * The whole Self Task screen. Reused by My Profile with lockScope="mine".
@@ -320,7 +320,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
       <div className="flex flex-wrap-reverse items-end justify-between gap-x-2 gap-y-1">
         {tabs.length > 0 && (
           <div className="min-w-0 max-w-full">
-            <WavyTabs label="Task views" value={tab} tabs={tabs.map((t) => ({ value: t.id, label: t.label, count: waitingFor[t.id] }))}
+            <StepTabs label="Task views" value={tab} tabs={tabs.map((t) => ({ value: t.id, label: t.label, count: waitingFor[t.id] }))}
               onChange={(id) => { const t = TABS.find((x) => x.id === id); setPerson(null); setScope(t.scopes ? t.scopes[0][0] : t.id); }} />
           </div>
         )}

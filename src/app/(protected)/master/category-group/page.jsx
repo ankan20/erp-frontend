@@ -47,17 +47,12 @@ export default function Page() {
 
           {/* TABS */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex border border-gray-200 rounded-lg overflow-hidden bg-gray-50 p-0.5 gap-0.5">
+            <div className="step-tabs overflow-x-auto" role="tablist">
               {TABS.map((tab) => (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={[
-                    "px-4 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer",
-                    activeTab === tab.id
-                      ? "bg-white text-[#1c3a5e] shadow-sm"
-                      : "text-gray-500 hover:text-gray-700",
-                  ].join(" ")}
+                  role="tab" aria-selected={activeTab === tab.id} className="step-tab"
                 >
                   {tab.label}
                 </button>

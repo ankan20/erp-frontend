@@ -501,10 +501,10 @@ export default function CashFlowPage({ isAdmin }) {
           {week && (
             <section className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex rounded-lg border border-gray-200 bg-white p-0.5">
+                <div className="step-tabs overflow-x-auto" role="tablist">
                   {weeks.map((w) => (
                     <button key={w.weekNo} type="button" onClick={() => setSelected(w.weekNo)}
-                      className={`rounded-md px-3 py-1 text-xs font-semibold ${selected === w.weekNo ? "bg-indigo-600 text-white shadow-sm" : "text-gray-600 hover:bg-gray-50"}`}>
+                      role="tab" aria-selected={selected === w.weekNo} className="step-tab">
                       {w.label}
                     </button>
                   ))}

@@ -183,7 +183,7 @@ export function Btn({ kind = "primary", size = "md", loading, disabled, children
 // ─── tabs (same chip look as the search labels) ──────────────────
 export function Tabs({ tabs, value, onChange }) {
   return (
-    <div className="flex flex-wrap gap-1 border-b border-[#b5b5b5] mb-3">
+    <div className="step-tabs flex-wrap mb-3" role="tablist">
       {tabs.map((t) => {
         const active = t.value === value;
         return (
@@ -191,9 +191,7 @@ export function Tabs({ tabs, value, onChange }) {
             key={t.value}
             type="button"
             onClick={() => onChange(t.value)}
-            className={`px-3 h-7 text-[13px] border border-b-0 rounded-t-sm -mb-px ${
-              active ? "bg-[#7fc3d4] border-[#4d8ea3] font-semibold" : "bg-[#f2f2f2] border-[#b5b5b5] hover:bg-[#e6e6e6]"
-            }`}
+            role="tab" aria-selected={active} className="step-tab"
           >
             {t.label}
             {t.count !== undefined && t.count !== null && (

@@ -112,16 +112,12 @@ export default function Page() {
         <div className="p-3">
 
           {/* ── Tabs ── */}
-          <div className="flex border-b border-[#b8c7da] mb-3">
+          <div className="step-tabs overflow-x-auto mb-3" role="tablist">
             {TABS.map((tab) => (
               <button
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
-                className={`px-5 py-2 text-[13px] font-semibold border-b-2 transition-colors ${
-                  activeTab === tab.key
-                    ? "border-[#1c3a5e] text-[#1c3a5e]"
-                    : "border-transparent text-gray-500 hover:text-gray-700"
-                }`}
+                role="tab" aria-selected={activeTab === tab.key} className="step-tab"
               >
                 {tab.label}
               </button>

@@ -61,13 +61,13 @@ export default function IssueTracker({ status }) {
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded border border-gray-300 overflow-hidden text-sm">
+            <div className="step-tabs overflow-x-auto" role="tablist">
               {["open", "done", "all"].map((f) => (
                 <button
                   key={f}
                   type="button"
                   onClick={() => { setLoading(true); setFilter(f); }}
-                  className={`px-3 py-1.5 capitalize cursor-pointer ${filter === f ? "bg-[#4f86b9] text-white" : "bg-white hover:bg-gray-50"}`}
+                  role="tab" aria-selected={filter === f} className="step-tab capitalize"
                 >
                   {f}
                 </button>

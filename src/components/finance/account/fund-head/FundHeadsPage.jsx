@@ -28,6 +28,7 @@ import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
 import {
   AdjustDialog, Adjustments, AllocationDonut, ChangeAfterSubmitSwitch, HeadBars, NewHeadDialog, SummaryCards, colourOf,
 } from "./FundHeadParts";
+import StepTabs from "@/components/common/StepTabs";
 import { canPutFundMoney, fetchFundHeadSettings } from "@/components/finance/account/common/FundHeadPicker";
 
 const EP = API_ENDPOINTS.FINANCE.FUND_HEAD;
@@ -689,12 +690,9 @@ export default function FundHeadsPage({ canEdit = false }) {
             labelKey="label" valueKey="id" placeholder="Select bank / cash account" searchKeys={["label", "bankCode"]} />
         </div>
         <ChangeAfterSubmitSwitch projectCode={projectCode} fetchSettings={fetchFundHeadSettings} />
-        <div className="ml-auto flex flex-wrap gap-1 rounded-lg bg-white/15 p-0.5">
-          {[["heads", "Heads"], ["transfers", "Transfers & Loans"], ["adjustments", "Adjustments"], ["loans", "Outstanding Loans"]].map(([k, l]) => (
-            <Btn key={k} onClick={() => setTab(k)} className={tab === k ? "bg-white font-semibold text-indigo-700 shadow-sm" : "text-white hover:bg-white/20"}>{l}</Btn>
-          ))}
-        </div>
       </div>
+      <StepTabs label="Fund head views" value={tab} onChange={setTab}
+        tabs={[["heads", "Heads"], ["transfers", "Transfers & Loans"], ["adjustments", "Adjustments"], ["loans", "Outstanding Loans"]].map(([value, label]) => ({ value, label }))} />
 
       <SummaryCards totals={totals} headCount={flat.length} loansOutstanding={loansOut} />
 

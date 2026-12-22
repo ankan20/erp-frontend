@@ -65,15 +65,14 @@ export function TabbedSection({ id, tabs = [], value, onChange, className = "" }
   if (!cur) return null;
   return (
     <section id={id} className={`bg-white rounded-xl border border-gray-200 min-w-0 ${className}`}>
-      <div className="flex flex-wrap items-center gap-x-1 gap-y-2 px-3 pt-2 border-b border-gray-100" role="tablist">
+      <div className="step-tabs flex-wrap px-3 pt-2" role="tablist">
         {tabs.map((t) => {
           const on = t.key === cur.key;
           return (
             <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => onChange?.(t.key)}
-              className={`relative px-3 py-2 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${on ? "text-blue-700" : "text-gray-500 hover:text-gray-800"}`}>
+              className="step-tab">
               {t.label}
-              {t.count != null && <span className={`text-[10px] px-1.5 rounded-full tabular-nums ${on ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-500"}`}>{fmtInt(t.count)}</span>}
-              {on && <span className="absolute left-2 right-2 -bottom-px h-0.5 rounded-full bg-blue-600" />}
+              {t.count != null && <span className="step-count tabular-nums">{fmtInt(t.count)}</span>}
             </button>
           );
         })}

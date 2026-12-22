@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
-import WavyTabs, { WavyPanel } from "@/components/common/WavyTabs";
+import StepTabs from "@/components/common/StepTabs";
 import SearchableSelect from "@/components/common/SearchableSelect";
 import { FigureStrip, GridTable } from "@/components/hr/common/HrKit";
 import { misTaskApi, TASKS_CHANGED } from "@/lib/misTasks";
@@ -64,8 +64,8 @@ export default function PeopleDashboard({ openId, onOpenTask, person, onPerson }
         { label: "Delayed", value: t.delayed, tone: t.delayed ? "text-red-700" : undefined }, { label: "Completed", value: t.completed, tone: "text-emerald-700" },
       ]} />
       <div>
-        <WavyTabs label="Group by" value={tab} onChange={setTab} tabs={[{ value: "people", label: "By Person" }, { value: "projects", label: "By Project" }, { value: "teams", label: "By Team" }]} />
-        <WavyPanel>
+        <StepTabs label="Group by" value={tab} onChange={setTab} tabs={[{ value: "people", label: "By Person" }, { value: "projects", label: "By Project" }, { value: "teams", label: "By Team" }]} />
+        <div role="tabpanel" className="pt-2">
           {tab === "people" && <GridTable rowKey="userId" rows={people} empty="Nobody found" onRowClick={(r) => onPerson(r.userId)} columns={[
             { key: "name", header: "Person", render: (r) => <span className="text-blue-700 font-medium">{r.name}{r.empCode ? ` (${r.empCode})` : ""}</span> },
             { key: "teams", header: "Team", render: (r) => r.teams.join(", ") || "-" }, ...COUNTS,
@@ -73,7 +73,7 @@ export default function PeopleDashboard({ openId, onOpenTask, person, onPerson }
           ]} />}
           {tab === "projects" && <GridTable rowKey="k" rows={data.projects.map((r) => ({ ...r, k: r.projectCode || "-" }))} empty="No tasks" columns={[site, count, ...COUNTS]} />}
           {tab === "teams" && <GridTable rowKey="k" rows={data.teams.map((r) => ({ ...r, k: `${r.projectCode}|${r.team}` }))} empty="No tasks" columns={[{ key: "team", header: "Team" }, site, count, ...COUNTS]} />}
-        </WavyPanel>
+        </div>
       </div>
     </div>
   );

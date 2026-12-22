@@ -91,10 +91,10 @@ export default function BankStatementImport({ canImport = false }) {
         </div>
       )}
 
-      <div className="flex gap-1 border-b">
+      <div className="step-tabs overflow-x-auto" role="tablist">
         {[["upload", "Upload statement"], ["transactions", "Transactions"], ["history", "Import history"]].map(([k, l]) => (
           <button key={k} type="button" onClick={() => setTab(k)}
-            className={`px-3 py-1.5 text-[12.5px] -mb-px border-b-2 ${tab === k ? "border-blue-600 text-gray-900 font-medium" : "border-transparent text-gray-500 hover:text-gray-700"}`}>
+            role="tab" aria-selected={tab === k} className="step-tab">
             {l}
           </button>
         ))}
