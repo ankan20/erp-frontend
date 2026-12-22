@@ -23,6 +23,13 @@ const ADD_TITLE = {
   parallel: (n) => `Add at the same level as ${n.designation}`,
 };
 
+// where each + sits on a card (the one below moves aside for the show / hide button)
+const ADD_AT = {
+  parent: "left-1/2 -translate-x-1/2 -top-[17px]",
+  parallel: "top-1/2 -translate-y-1/2 -right-[10px]",
+  child: "left-1/2 -translate-x-1/2 -bottom-[10px]",
+};
+
 export default function OrgStructure() {
   const [projects, setProjects] = useState(null);
   const [code, setCode] = useState("");
@@ -107,7 +114,10 @@ export default function OrgStructure() {
   if (!projects) return <PageLoader />;
   if (!projects.length) return <PageNotAvailable />;
 
-  const ctx = { selId, setSelId, closed, toggle, canEdit, drop };
+  const ctx = {
+    selId, setSelId, closed, toggle, canEdit, drop, showAdd: data?.canEdit,
+    onAdd: (placement, node) => setAdding({ placement, node }),
+  };
   return (
     <div className="p-3 text-[13px] space-y-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -146,7 +156,7 @@ export default function OrgStructure() {
             )}
           >
             <div
-              className="overflow-auto min-h-[420px] max-h-[calc(100vh-230px)] p-4"
+              className="overflow-auto min-h-[420px] max-h-[calc(100vh-230px)] p-4 pt-7"
               onDragOver={(e) => canEdit && e.preventDefault()}
               onDrop={(e) => drop(e, null)}
               onClick={() => setSelId(null)}
@@ -246,7 +256,7 @@ export default function OrgStructure() {
 /* ─────────────────────────── tree ─────────────────────────── */
 
 function Branch({ node, ctx }) {
-  const { selId, setSelId, closed, toggle, canEdit, drop } = ctx;
+  const { selId, setSelId, closed, toggle, canEdit, drop, showAdd, onAdd } = ctx;
   const [over, setOver] = useState(false);
   const kids = node.children;
   const isClosed = closed.has(node.id);
@@ -281,6 +291,21 @@ function Branch({ node, ctx }) {
             {node.team && <span className="block text-gray-600 break-words">{node.team}</span>}
           </span>
         </div>
+        {showAdd && Object.entries(ADD_AT).map(([placement, at]) => (
+          <button
+            key={placement}
+            type="button"
+            disabled={!canEdit}
+            title={ADD_TITLE[placement](node)}
+            aria-label={ADD_TITLE[placement](node)}
+            onClick={(e) => { e.stopPropagation(); onAdd(placement, node); }}
+            className={`absolute z-10 w-5 h-5 flex items-center justify-center border border-[#4d8ea3] bg-[#e3f2f7] hover:bg-[#7fc3d4] cursor-pointer disabled:cursor-not-allowed ${
+              placement === "child" && kids.length ? "left-1/2 ml-[22px] -bottom-[10px]" : at
+            }`}
+          >
+            <Plus size={12} />
+          </button>
+        ))}
         {kids.length > 0 && (
           <button
             type="button"

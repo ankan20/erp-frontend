@@ -13,11 +13,11 @@
 }
 .org-tree ul {
   position: relative;
-  padding-top: 40px;
+  padding-top: 48px;
 }
 .org-tree li {
   position: relative;
-  padding: 0 10px;
+  padding: 0 14px;
   text-align: center;
 }
 /* stem down from the parent */
@@ -26,7 +26,7 @@
   position: absolute;
   top: 0;
   left: 50%;
-  height: 22px;
+  height: 30px;
   border-left: 1px solid #6f7f8f;
 }
 /* half a rail to each side + stem down to the child */
