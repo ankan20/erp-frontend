@@ -15,7 +15,7 @@ import { HINTS } from "@/config/guideContent";
 const EMPTY = {
   title: "", description: "", priority: "Scheduled",
   projectCode: "", ownerUserId: "", handoverUserId: "", startDate: "", startTime: "", dueDate: "", dueTime: "",
-  estimatedHours: "", tags: "",
+  estimatedHours: "", tags: "", taskType: "", jobQty: "", jobUnit: "",
 };
 
 const inputCls =
@@ -56,6 +56,13 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
 
   const canAssign = !!(access.isSuperAdmin || access.canEditOthers) && !isTeam;
 
+  // task types + units (same lists as the Daily Report table)
+  const [lists, setLists] = useState({ types: [], units: [] });
+  useEffect(() => {
+    if (!open) return;
+    misTaskApi.dailyMeta().then((r) => r?.data && setLists(r.data)).catch(() => {});
+  }, [open]);
+
   // team members: anyone in the company
   useEffect(() => {
     if (!open || !isTeam || isEdit) return;
@@ -81,6 +88,9 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
         dueDate: task.dueDate || "",
         dueTime: task.dueTime || "",
         estimatedHours: task.estimatedHours ?? "",
+        taskType: task.taskType || "",
+        jobQty: task.jobQty ?? "",
+        jobUnit: task.jobUnit || "",
         tags: (task.tags || []).join(", "),
       });
     } else {
@@ -162,6 +172,9 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
       dueDate: form.dueDate || null,
       dueTime: form.dueTime || null,
       estimatedHours: form.estimatedHours === "" ? null : Number(form.estimatedHours),
+      taskType: form.taskType || null,
+      jobQty: form.jobQty === "" ? null : Number(form.jobQty),
+      jobUnit: form.jobUnit.trim() || null,
       tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
       handoverUserId: form.handoverUserId ? Number(form.handoverUserId) : null,
     };
@@ -228,6 +241,21 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
             <input type="number" min="0" step="0.25" value={form.estimatedHours} onChange={set("estimatedHours")} className={inputCls}
               placeholder="e.g. 3 — work time is compared to this" />
             {form.estimatedHours === "" && <GuideHint>{HINTS.noEstimate}</GuideHint>}
+          </Field>
+
+          <Field label="Type">
+            <select value={form.taskType} onChange={set("taskType")} className={inputCls}>
+              <option value="">{isEdit ? "Not set" : `Default (${lists.types[0]?.code || "…"})`}</option>
+              {form.taskType && !lists.types.some((t) => t.code === form.taskType) && <option value={form.taskType}>{form.taskType}</option>}
+              {lists.types.map((t) => <option key={t.code} value={t.code}>{t.name ? `${t.code} — ${t.name}` : t.code}</option>)}
+            </select>
+          </Field>
+          <Field label="Job qty & unit">
+            <div className="flex gap-2">
+              <input type="number" min="0" step="any" value={form.jobQty} onChange={set("jobQty")} className={inputCls} aria-label="Job qty" placeholder="Qty" />
+              <input value={form.jobUnit} onChange={set("jobUnit")} maxLength={50} list="task-form-units" className={inputCls} aria-label="Job unit" placeholder="Unit, e.g. Nos" />
+              <datalist id="task-form-units">{lists.units.map((u) => <option key={u} value={u} />)}</datalist>
+            </div>
           </Field>
 
           <Field label="Project">

@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { getCookie } from "@/lib/cookies";
 import SearchableSelect from "@/components/common/SearchableSelect";
 import { useResizableTable } from "@/hooks/useResizableTable";
+import DailyReportView from "./DailyReportView";
 import TaskBoard from "./TaskBoard";
 import TaskFormDialog from "./TaskFormDialog";
 import TaskDetailSheet from "./TaskDetailSheet";
@@ -27,6 +28,7 @@ const BOARD_LIMIT = 200;
 
 const SCOPES = [
   { id: "my_all", label: "All Tasks" },               // everything I am in: mine, given by me, my team tasks
+  { id: "daily", label: "Daily Report" },             // the day as a table; seniors open their people's (DailyReportView)
   { id: "self", label: "Self Task" },                 // only tasks I created (not team tasks)
   { id: "team_task", label: "Team Task" },            // team tasks I created or am a member of
   { id: "team", label: "Staff Tasks", needsView: true }, // managers: tasks of the people they manage
@@ -126,7 +128,8 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
   }, [searchText]);
   useEffect(() => { setPage(1); }, [filters, scope, view]);
 
-  const apiScope = scope === "team" && access.isSuperAdmin ? "all" : scope;
+  const daily = scope === "daily";
+  const apiScope = daily ? "my_all" : scope === "team" && access.isSuperAdmin ? "all" : scope;
 
   const query = useMemo(() => ({
     scope: apiScope,
@@ -254,8 +257,8 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
         </button>
       )}
 
-      {/* KPI cards */}
-      {!compact && (
+      {/* KPI cards (the Daily Report tab shows only its table) */}
+      {!compact && !daily && (
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           {[
             { label: "To Do", value: stats?.byStatus?.["To Do"], color: "text-gray-700", f: { status: "To Do", overdue: false } },
@@ -275,7 +278,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
       )}
 
       {/* Effort / Result / Productive Hour Ratio — tasks done this month */}
-      {!compact && (
+      {!compact && !daily && (
         <div className="bg-white border border-gray-200 rounded-xl">
           <div className="px-4 py-2 border-b border-gray-200 bg-gray-50 rounded-t-xl flex items-center justify-between">
             <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Performance — tasks done this month</p>
@@ -315,7 +318,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
           ))}
         </div>
         <div className="flex items-center gap-2 pb-2">
-          <div className="flex rounded-md border border-gray-300 overflow-hidden" role="group" aria-label="View">
+          {!daily && <div className="flex rounded-md border border-gray-300 overflow-hidden" role="group" aria-label="View">
             <button onClick={() => changeView("list")} aria-pressed={view === "list"} title="List"
               className={`px-2.5 py-1.5 ${view === "list" ? "bg-blue-600 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>
               <ListIcon size={15} />
@@ -324,7 +327,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
               className={`px-2.5 py-1.5 border-l border-gray-300 ${view === "board" ? "bg-blue-600 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}>
               <LayoutGrid size={15} />
             </button>
-          </div>
+          </div>}
           <button onClick={load} title="Refresh" aria-label="Refresh"
             className="p-2 rounded-md border border-gray-300 bg-white text-gray-600 hover:bg-gray-50">
             <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
@@ -341,8 +344,10 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
         </div>
       </div>
 
+      {daily && <DailyReportView myId={myId} onOpenTask={setOpenId} />}
+
       {/* filters */}
-      <div className="flex flex-wrap gap-2 items-center">
+      {!daily && <div className="flex flex-wrap gap-2 items-center">
         <div className="relative">
           <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
           <input data-shortcut="search" type="text" placeholder="Search title / code…" value={searchText}
@@ -377,10 +382,10 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
           <button onClick={() => { setSearchText(""); setFilters({ search: "", status: "", priority: "", ownerUserId: "", projectCode: "", overdue: false }); }}
             className="text-xs text-blue-600 hover:underline">Clear filters</button>
         )}
-      </div>
+      </div>}
 
       {/* content */}
-      {loading && data.items.length === 0 ? (
+      {daily ? null : loading && data.items.length === 0 ? (
         <div className="flex items-center justify-center py-16 text-gray-500 gap-2 text-sm"><Loader2 size={16} className="animate-spin" /> Loading…</div>
       ) : data.items.length === 0 ? (
         <div className="bg-white rounded-xl border border-dashed border-gray-300 py-14 text-center">

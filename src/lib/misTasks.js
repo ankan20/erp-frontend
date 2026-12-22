@@ -95,6 +95,12 @@ export const misTaskApi = {
   workHours: () => apiRequest({ url: T.WORK_HOURS }),
   saveWorkHours: (data) => apiRequest({ url: T.WORK_HOURS, method: "PUT", data }),
   dashboard: (params) => apiRequest({ url: T.DASHBOARD, params: clean(params) }),
+  // Daily Task Report
+  daily: (params) => apiRequest({ url: T.DAILY, params: clean(params) }),
+  dailyMeta: () => apiRequest({ url: `${T.DAILY}/meta` }),
+  addDaily: (data) => mutate({ url: T.DAILY, method: "POST", data }),
+  saveDay: (id, data) => mutate({ url: `${T.ONE}${id}/day-log`, method: "PUT", data }),
+  saveTypes: (types) => apiRequest({ url: T.TYPES, method: "PUT", data: { types } }),
   requestReopen: (id, reason) => mutate({ url: `${T.ONE}${id}/reopen-request`, method: "POST", data: { reason } }),
   reopen: (id, note) => mutate({ url: `${T.ONE}${id}/reopen`, method: "POST", data: clean({ note }) }),
   reopenRequests: (scope = "decide") => apiRequest({ url: `${T.LIST}/reopen-requests`, params: { scope } }),

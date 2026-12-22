@@ -1161,8 +1161,10 @@ export const API_ENDPOINTS = {
       DASHBOARD:  "/mis/tasks/dashboard",        // GET ?month=YYYY-MM &projectCode (mis_task_dashboard.VIEW)
       ASSIGNABLE: "/mis/tasks/assignable-users", // GET ?projectCode
       OWNERS:     "/mis/tasks/owners",           // GET
+      DAILY:      "/mis/tasks/daily-report",     // GET ?date &userId=<id>|all &open=1 · POST add a row (creates a task) · /meta GET
+      TYPES:      "/mis/tasks/task-types",       // PUT { types: [{ code, name }] } (mis_task_dashboard.EDIT)
       BY_UUID:    "/mis/tasks/uuid/",            // /:uuid GET
-      ONE:        "/mis/tasks/",                 // /:id GET | PUT | DELETE · /:id/status PATCH · /:id/comments POST
+      ONE:        "/mis/tasks/",                 // /:id GET | PUT | DELETE · /:id/status PATCH · /:id/comments POST · /:id/day-log PUT { date, startTime?, endTime?, progress? }
     },
     SPRINTS: {
       LIST:   "/mis/sprints",                    // GET ?projectCode=<code>|company &status &sprintType · POST create
