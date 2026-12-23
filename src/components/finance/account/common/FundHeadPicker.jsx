@@ -510,7 +510,7 @@ export default function FundHeadPicker({
               Available to project {projectCode} in this account&apos;s heads: <b className="text-[14px]">{rs(totals?.available)}</b>
               {totals?.reserved > 0 && <span className="rounded bg-amber-300/90 px-1.5 text-[11px] text-amber-950">reserved {rs(totals.reserved)}</span>}
             </span>
-            {Number(amount) > 0 && <span className="rounded bg-white/20 px-2 py-0.5">This {direction === "in" ? "receipt" : "payment"}: <b>{rs(amount)}</b></span>}
+            {Number(amount) > 0 && <span className="rounded bg-white/20 px-2 py-0.5">{direction === "in" ? "To divide" : "This payment"}: <b>{rs(amount)}</b></span>}
           </div>
 
           <div className="flex items-center gap-2">

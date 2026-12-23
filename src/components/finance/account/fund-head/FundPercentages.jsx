@@ -92,9 +92,13 @@ export default function FundPercentages({ bankId, projectCode, heads, colourFor,
                     {h.path}{h.lost && <span className="ml-1 text-red-600">not usable now — clear it</span>}
                   </td>
                   <td className="px-2 text-right">
-                    <input value={values[h.id] ?? ""} disabled={!canEdit} onChange={(e) => set(h.id, e.target.value)} inputMode="decimal"
-                      aria-label={`Percent for ${h.path}`} placeholder="0"
-                      className="h-[28px] w-[80px] rounded-md border px-2 text-right tabular-nums disabled:bg-gray-50" /> %
+                    {/* border on the wrapper: the app's table styles strip it from inputs */}
+                    <span className={`inline-flex h-[28px] w-[90px] items-center rounded-md border border-gray-300 px-2 focus-within:border-indigo-500 ${canEdit ? "bg-white" : "bg-gray-50"}`}>
+                      <input value={values[h.id] ?? ""} disabled={!canEdit} onChange={(e) => set(h.id, e.target.value)} inputMode="decimal"
+                        aria-label={`Percent for ${h.path}`} placeholder="0"
+                        className="min-w-0 flex-1 bg-transparent text-right tabular-nums outline-none" />
+                      <span className="pl-1 text-gray-500">%</span>
+                    </span>
                   </td>
                   <td className="px-2 text-right tabular-nums text-gray-700">{num(values[h.id]) > 0 ? rs(num(sample) * num(values[h.id]) / 100) : ""}</td>
                 </tr>

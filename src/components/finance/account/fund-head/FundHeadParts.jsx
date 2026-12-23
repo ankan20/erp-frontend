@@ -3,7 +3,7 @@
 /**
  * Fund Heads — visual blocks and dialogs used by FundHeadsPage.
  *
- *   SummaryCards    colourful KPI tiles (balance / reserved / available / heads / loans)
+ *   SummaryCards    plain KPI boxes (balance / reserved / available / heads / loans)
  *   AllocationDonut where the account's money sits, one slice per top-level head
  *   HeadBars        every head: available vs reserved bar, biggest first
  *   NewHeadDialog   name + Bank / Cash account (or Shared) + optional parent + opening balance
@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Trash2, TrendingUp, Wallet, Lock, Layers, HandCoins, Scale } from "lucide-react";
+import { Loader2, Trash2, Scale } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import SearchableSelect from "@/components/common/SearchableSelect";
@@ -30,26 +30,15 @@ export const colourOf = (rootIndex) => PALETTE[rootIndex % PALETTE.length];
 
 // ── KPI tiles ────────────────────────────────────────────────────────────────
 
-const TILE = {
-  indigo:  "from-indigo-500 to-blue-500",
-  amber:   "from-amber-400 to-orange-500",
-  emerald: "from-emerald-500 to-teal-500",
-  violet:  "from-violet-500 to-fuchsia-500",
-  rose:    "from-rose-500 to-pink-500",
-};
-
-function Tile({ icon: Icon, label, value, sub, tone, meter }) {
+// plain bordered box with a pale title strip, same look as the P&L / Balance Sheet tables
+function Tile({ label, value, sub, alert }) {
   return (
-    <div className={`relative overflow-hidden rounded-xl bg-gradient-to-br ${TILE[tone]} p-3 text-white shadow-sm`}>
-      <Icon className="absolute -right-2 -top-2 h-16 w-16 opacity-15" />
-      <p className="text-[11px] font-semibold uppercase tracking-wide opacity-90">{label}</p>
-      <p className="mt-0.5 text-[20px] font-bold leading-7 tabular-nums">{value}</p>
-      {meter != null && (
-        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/30">
-          <div className="h-full rounded-full bg-white" style={{ width: `${Math.max(0, Math.min(100, meter))}%` }} />
-        </div>
-      )}
-      {sub && <p className="mt-0.5 truncate text-[11px] opacity-90">{sub}</p>}
+    <div className="overflow-hidden rounded-sm border border-[#b5b5b5] bg-white">
+      <p className="truncate border-b border-[#b5b5b5] bg-[#eef3f7] px-2.5 py-1 text-[12px] font-semibold text-gray-700">{label}</p>
+      <div className="px-2.5 py-1.5">
+        <p className={`text-[16px] font-semibold leading-6 tabular-nums ${alert ? "text-red-700" : "text-gray-900"}`}>{value}</p>
+        {sub && <p className="truncate text-[11px] text-gray-500">{sub}</p>}
+      </div>
     </div>
   );
 }
@@ -61,11 +50,11 @@ export function SummaryCards({ totals, headCount, loansOutstanding }) {
   const pctFree = bal > 0 ? (avl / bal) * 100 : 0;
   return (
     <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
-      <Tile icon={Wallet} tone="indigo" label="Balance in heads" value={rs(bal)} sub="money put into heads" />
-      <Tile icon={Lock} tone="amber" label="Reserved" value={rs(res)} sub="held by pending payments / loans" meter={bal > 0 ? (res / bal) * 100 : 0} />
-      <Tile icon={TrendingUp} tone="emerald" label="Available" value={rs(avl)} sub={`${pctFree.toFixed(0)}% of balance free`} meter={pctFree} />
-      <Tile icon={Layers} tone="violet" label="Heads" value={headCount} sub="incl. sub-heads & shared" />
-      <Tile icon={HandCoins} tone="rose" label="Loans outstanding" value={rs(loansOutstanding)} sub="this project still owes" />
+      <Tile label="Balance in heads" value={rs(bal)} sub="money put into heads" />
+      <Tile label="Reserved" value={rs(res)} sub="held by pending payments / loans" />
+      <Tile label="Available" value={rs(avl)} sub={`${pctFree.toFixed(0)}% of balance free`} />
+      <Tile label="Heads" value={headCount} sub="incl. sub-heads & shared" />
+      <Tile label="Loans outstanding" value={rs(loansOutstanding)} sub="this project still owes" alert={Number(loansOutstanding) > 0} />
     </div>
   );
 }

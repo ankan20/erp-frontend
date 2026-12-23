@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller }          from "react-hook-form";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { z }              from "zod";
@@ -69,7 +69,7 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
   const [fundHeadLabel, setFundHeadLabel] = useState("");
   const [fundSplit,    setFundSplit]    = useState([]);   // [{headId, path, amount}] — 2+ rows = split
   const [fundPlan,     setFundPlan]     = useState(null);   // loans this receipt repays first + default % split
-  const fundTouched = useRef(false);     // user chose heads → the default split no longer overwrites
+  const [fundTouched,  setFundTouched]  = useState(false);  // user chose heads → the default split no longer overwrites
   const [linkedTxn,    setLinkedTxn]    = useState(null);   // bank statement CR line
   const [initialTxn,   setInitialTxn]   = useState(null);
   const [initialParts, setInitialParts] = useState([]);     // saved heads, for Cancel
@@ -125,10 +125,10 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
       }
       if (!live) return;
       setFundPlan(plan && { ...plan, accountId: receiptAcId });
-      if (mode === "create" && !fundTouched.current) showHeads(plan?.defaultSplit || []);
+      if (mode === "create" && !fundTouched) showHeads(plan?.defaultSplit || []);
     }, 350);
     return () => { live = false; clearTimeout(timer); };
-  }, [projectCode, receiptAcId, watchTotal, mode, receiptId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [projectCode, receiptAcId, watchTotal, mode, receiptId, fundTouched]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the plan belongs to what is on screen (not to the amount typed a moment ago)
   const planNow    = !!fundPlan && fundPlan.accountId === receiptAcId && Number(fundPlan.amount) === Number(watchTotal);
@@ -179,7 +179,7 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
   // ── Save ──────────────────────────────────────────────────────────────────
   const onSubmit = async (v) => {
     // heads not chosen by the user and the preview is behind → let the server apply loans + percentages
-    const auto = mode === "create" && !fundTouched.current && !planNow;
+    const auto = mode === "create" && !fundTouched && !planNow;
     const payload = {
       projectCode,
       paymentMode:    v.paymentMode,
@@ -402,7 +402,7 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
               amount={toDivide}
               value={field.value}
               valueLabel={fundHeadLabel}
-              onChange={(id, path) => { fundTouched.current = true; field.onChange(id); setFundHeadLabel(path || ""); }}
+              onChange={(id, path) => { setFundTouched(true); field.onChange(id); setFundHeadLabel(path || ""); }}
               split={fundSplit}
               onSplitChange={setFundSplit}
               defaultSplit={fundPlan?.defaultSplit || []}
