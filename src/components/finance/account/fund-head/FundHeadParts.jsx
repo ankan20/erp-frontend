@@ -3,7 +3,7 @@
 /**
  * Fund Heads — visual blocks and dialogs used by FundHeadsPage.
  *
- *   SummaryCards    plain KPI boxes (balance / reserved / available / heads / loans)
+ *   SummaryCards    one plain strip (balance / reserved / available / heads / loans)
  *   AllocationDonut where the account's money sits, one slice per top-level head
  *   HeadBars        every head: available vs reserved bar, biggest first
  *   NewHeadDialog   name + Bank / Cash account (or Shared) + optional parent + opening balance
@@ -30,32 +30,26 @@ export const colourOf = (rootIndex) => PALETTE[rootIndex % PALETTE.length];
 
 // ── KPI tiles ────────────────────────────────────────────────────────────────
 
-// plain bordered box with a pale title strip, same look as the P&L / Balance Sheet tables
-function Tile({ label, value, sub, alert }) {
-  return (
-    <div className="overflow-hidden rounded-sm border border-[#b5b5b5] bg-white">
-      <p className="truncate border-b border-[#b5b5b5] bg-[#eef3f7] px-2.5 py-1 text-[12px] font-semibold text-gray-700">{label}</p>
-      <div className="px-2.5 py-1.5">
-        <p className={`text-[16px] font-semibold leading-6 tabular-nums ${alert ? "text-red-700" : "text-gray-900"}`}>{value}</p>
-        {sub && <p className="truncate text-[11px] text-gray-500">{sub}</p>}
-      </div>
-    </div>
-  );
-}
-
+// one bordered strip, a cell per figure; the explanation is in the tooltip
 export function SummaryCards({ totals, headCount, loansOutstanding }) {
   const bal = Number(totals?.balance || 0);
-  const res = Number(totals?.reserved || 0);
   const avl = Number(totals?.available || 0);
-  const pctFree = bal > 0 ? (avl / bal) * 100 : 0;
+  const cells = [
+    ["Balance", rs(bal), "Money put into heads"],
+    ["Reserved", rs(totals?.reserved), "Held by pending payments / loans"],
+    ["Available", rs(avl), `${bal > 0 ? ((avl / bal) * 100).toFixed(0) : 0}% of the balance is free`],
+    ["Heads", headCount, "Including sub-heads and shared heads"],
+    ["Loans owed", rs(loansOutstanding), "This project still owes", Number(loansOutstanding) > 0],
+  ];
   return (
-    <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
-      <Tile label="Balance in heads" value={rs(bal)} sub="money put into heads" />
-      <Tile label="Reserved" value={rs(res)} sub="held by pending payments / loans" />
-      <Tile label="Available" value={rs(avl)} sub={`${pctFree.toFixed(0)}% of balance free`} />
-      <Tile label="Heads" value={headCount} sub="incl. sub-heads & shared" />
-      <Tile label="Loans outstanding" value={rs(loansOutstanding)} sub="this project still owes" alert={Number(loansOutstanding) > 0} />
-    </div>
+    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-sm border border-[#b5b5b5] bg-[#d0d0d0] text-[12px] md:grid-cols-5">
+      {cells.map(([label, value, hint, alert]) => (
+        <div key={label} title={hint} className="flex items-baseline justify-between gap-2 bg-white px-2.5 py-1.5">
+          <dt className="text-gray-600">{label}</dt>
+          <dd className={`text-[13px] font-semibold tabular-nums ${alert ? "text-red-700" : "text-gray-900"}`}>{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -93,7 +87,7 @@ export function AllocationDonut({ tree }) {
       <ul className="min-w-[180px] flex-1 space-y-1 text-[12px]">
         {slices.map((s) => (
           <li key={s.id} onMouseEnter={() => setHover(s.id)} onMouseLeave={() => setHover(null)}
-            className={`flex items-center gap-2 rounded-md px-2 py-1 ${hover === s.id ? "bg-gray-50" : ""}`}>
+            className={`flex items-center gap-2 rounded-sm px-2 py-1 ${hover === s.id ? "bg-gray-50" : ""}`}>
             <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: s.color }} />
             <span className="truncate font-medium text-gray-700">{s.label}</span>
             <span className="ml-auto tabular-nums text-gray-500">{((s.value / total) * 100).toFixed(0)}%</span>
@@ -115,22 +109,22 @@ export function HeadBars({ flat, rootColour, onSelect, limit = 8 }) {
   return (
     <div className="space-y-1.5">
       <div className="flex gap-3 text-[11px] text-gray-500">
-        <span className="flex items-center gap-1"><span className="h-2 w-3 rounded-sm bg-emerald-500" />Available</span>
-        <span className="flex items-center gap-1"><span className="h-2 w-3 rounded-sm bg-amber-400" />Reserved</span>
+        <span className="flex items-center gap-1"><span className="h-2 w-3 bg-gray-600" />Available (head colour)</span>
+        <span className="flex items-center gap-1"><span className="h-2 w-3 bg-gray-300" />Reserved</span>
       </div>
       {rows.map((h) => {
         const bal = Number(h.own.balance), res = Number(h.own.reserved), avl = Math.max(0, Number(h.own.available));
         return (
-          <button key={h.id} type="button" onClick={() => onSelect?.(h)} className="block w-full rounded-md px-1 py-0.5 text-left hover:bg-gray-50">
+          <button key={h.id} type="button" onClick={() => onSelect?.(h)} className="block w-full rounded-sm px-1 py-0.5 text-left hover:bg-gray-50">
             <div className="flex items-baseline justify-between gap-2 text-[11px]">
               <span className="flex min-w-0 items-center gap-1 truncate font-medium text-gray-700">
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: rootColour(h) }} />{h.path}
               </span>
               <span className="shrink-0 tabular-nums text-gray-500">{rs(avl)} / {rs(bal)}</span>
             </div>
-            <div className="mt-0.5 flex h-2.5 overflow-hidden rounded-full bg-gray-100" style={{ width: `${Math.max(8, (bal / max) * 100)}%` }}>
-              <div className="h-full bg-emerald-500" style={{ width: `${bal ? (avl / bal) * 100 : 0}%` }} />
-              <div className="h-full bg-amber-400" style={{ width: `${bal ? (res / bal) * 100 : 0}%` }} />
+            <div className="mt-0.5 flex h-2 overflow-hidden bg-gray-100" style={{ width: `${Math.max(8, (bal / max) * 100)}%` }}>
+              <div className="h-full" style={{ width: `${bal ? (avl / bal) * 100 : 0}%`, background: rootColour(h) }} />
+              <div className="h-full bg-gray-300" style={{ width: `${bal ? (res / bal) * 100 : 0}%` }} />
             </div>
           </button>
         );
@@ -177,10 +171,10 @@ export function NewHeadDialog({ open, onClose, accounts, defaultBankId, parent, 
         <div className="space-y-2 text-[12px]">
           <label className="block"><span className="text-gray-600">Head name</span>
             <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()}
-              className="mt-0.5 h-[32px] w-full rounded-md border px-2 text-[13px]" placeholder="e.g. Direct Expense" />
+              className="mt-0.5 h-[32px] w-full rounded-sm border px-2 text-[13px]" placeholder="e.g. Direct Expense" />
           </label>
           {parent ? (
-            <p className="rounded-md bg-indigo-50 px-2 py-1.5 text-indigo-700">
+            <p className="rounded-sm border border-[#d0d0d0] bg-[#eef3f7] px-2 py-1.5 text-gray-700">
               Account: <b>{parent.isShared ? "Shared (all accounts)" : parent.bankCash || "same as parent"}</b> — sub-heads follow their parent.
             </p>
           ) : (
@@ -192,12 +186,12 @@ export function NewHeadDialog({ open, onClose, accounts, defaultBankId, parent, 
               {account && account !== "SHARED" && others.length > 0 && (
                 <div className="mt-2">
                   <span className="text-gray-600">Also share with (optional)</span>
-                  <div className="mt-0.5 max-h-[150px] space-y-0.5 overflow-y-auto rounded-md border p-1.5">
+                  <div className="mt-0.5 max-h-[150px] space-y-0.5 overflow-y-auto rounded-sm border p-1.5">
                     {others.map((a) => (
                       <label key={a.id} className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 hover:bg-gray-50">
-                        <input type="checkbox" className="accent-indigo-600" checked={shareIds.includes(Number(a.id))}
+                        <input type="checkbox" className="accent-[#3b6ea5]" checked={shareIds.includes(Number(a.id))}
                           onChange={() => setShareIds((cur) => (cur.includes(Number(a.id)) ? cur.filter((x) => x !== Number(a.id)) : [...cur, Number(a.id)]))} />
-                        <span className={`rounded px-1 text-[10px] ${a.type === "CASH" ? "bg-amber-100 text-amber-800" : "bg-sky-100 text-sky-800"}`}>{a.type === "CASH" ? "Cash" : "Bank"}</span>
+                        <span className="rounded-sm border border-[#c8c8c8] px-1 text-[10px] text-gray-600">{a.type === "CASH" ? "Cash" : "Bank"}</span>
                         <span className="truncate">{a.label.replace(/^(Cash|Bank) · /, "")}</span>
                       </label>
                     ))}
@@ -209,15 +203,15 @@ export function NewHeadDialog({ open, onClose, accounts, defaultBankId, parent, 
           {canPutMoney && (
             <label className="block"><span className="text-gray-600">Opening balance (optional)</span>
               <input value={opening} onChange={(e) => setOpening(e.target.value)} inputMode="decimal" placeholder="0.00"
-                className="mt-0.5 h-[32px] w-[180px] rounded-md border px-2 text-right text-[13px]" />
+                className="mt-0.5 h-[32px] w-[180px] rounded-sm border px-2 text-right text-[13px]" />
               <span className="ml-2 text-gray-500">recorded as a manual adjustment</span>
             </label>
           )}
         </div>
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="h-[30px] rounded-md border px-3 text-[12px]">Cancel</button>
+          <button type="button" onClick={onClose} className="h-[30px] rounded-sm border px-3 text-[12px]">Cancel</button>
           <button type="button" onClick={save} disabled={saving}
-            className="h-[30px] rounded-md bg-gradient-to-r from-indigo-500 to-blue-500 px-4 text-[12px] font-medium text-white disabled:opacity-60">
+            className="h-[30px] rounded-sm bg-[#3b6ea5] px-4 text-[12px] font-medium text-white disabled:opacity-60">
             {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : "Create head"}
           </button>
         </div>
@@ -257,26 +251,26 @@ export function AdjustDialog({ head, projectCode, onClose, onSaved }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="w-[95vw] max-w-[640px] sm:max-w-[640px]">
-        <DialogHeader><DialogTitle className="flex items-center gap-2 text-[15px]"><Scale className="h-4 w-4 text-indigo-500" />Adjust balance — {head.path} <span className="font-normal text-gray-500">· project {projectCode}</span></DialogTitle></DialogHeader>
-        <div className="grid grid-cols-3 gap-1 rounded-lg bg-gray-100 p-1 text-[12px]">
+        <DialogHeader><DialogTitle className="flex items-center gap-2 text-[15px]"><Scale className="h-4 w-4 text-gray-600" />Adjust balance — {head.path} <span className="font-normal text-gray-500">· project {projectCode}</span></DialogTitle></DialogHeader>
+        <div className="grid grid-cols-3 gap-1 rounded-sm bg-gray-100 p-1 text-[12px]">
           {[["IN", "Add money"], ["OUT", "Reduce"], ["SET", "Set available to"]].map(([k, l]) => (
             <button key={k} type="button" onClick={() => setMode(k)}
-              className={`rounded-md py-1.5 font-medium ${mode === k ? (k === "OUT" ? "bg-rose-500 text-white" : k === "IN" ? "bg-emerald-500 text-white" : "bg-indigo-500 text-white") : "text-gray-600"}`}>{l}</button>
+              className={`rounded-sm py-1.5 font-medium ${mode === k ? "bg-[#3b6ea5] text-white" : "text-gray-600"}`}>{l}</button>
           ))}
         </div>
         <div className="grid grid-cols-2 gap-2 text-[12px]">
-          <div className="rounded-lg bg-gray-50 p-2"><p className="text-gray-500">Available now</p><b className="text-[15px]">{rs(now)}</b></div>
-          <div className={`rounded-lg p-2 ${after < 0 ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>
+          <div className="rounded-sm bg-gray-50 p-2"><p className="text-gray-500">Available now</p><b className="text-[15px]">{rs(now)}</b></div>
+          <div className={`rounded-sm p-2 ${after < 0 ? "bg-red-50 text-red-700" : "bg-gray-50 text-gray-900"}`}>
             <p className="opacity-80">After</p><b className="text-[15px]">{rs(after)}</b></div>
         </div>
         <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" autoFocus
-          placeholder={mode === "SET" ? "New available amount" : "Amount"} className="h-[32px] w-full rounded-md border px-2 text-right text-[13px]" />
+          placeholder={mode === "SET" ? "New available amount" : "Amount"} className="h-[32px] w-full rounded-sm border px-2 text-right text-[13px]" />
         <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder="Reason (required — shown in the statement)"
-          className="w-full rounded-md border p-2 text-[12px]" />
+          className="w-full rounded-sm border p-2 text-[12px]" />
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="h-[30px] rounded-md border px-3 text-[12px]">Cancel</button>
+          <button type="button" onClick={onClose} className="h-[30px] rounded-sm border px-3 text-[12px]">Cancel</button>
           <button type="button" onClick={save} disabled={saving || after < 0}
-            className="h-[30px] rounded-md bg-gradient-to-r from-indigo-500 to-violet-500 px-4 text-[12px] font-medium text-white disabled:opacity-50">
+            className="h-[30px] rounded-sm bg-[#3b6ea5] px-4 text-[12px] font-medium text-white disabled:opacity-50">
             {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : "Save adjustment"}
           </button>
         </div>
@@ -324,9 +318,9 @@ export function Adjustments({ bankId, projectCode, canEdit, refreshKey, onChange
   return (
     <div className="space-y-2">
       <label className="flex items-center gap-1 text-[12px]"><input type="checkbox" checked={showDeleted} onChange={(e) => setShowDeleted(e.target.checked)} /> Show deleted</label>
-      <div className="overflow-auto rounded-lg border">
+      <div className="overflow-auto rounded-sm border">
         <table className="w-full text-[12px]">
-          <thead className="bg-gradient-to-r from-indigo-50 to-violet-50 text-gray-600">
+          <thead className="bg-[#eef3f7] text-gray-700">
             <tr><th className="px-2 py-1.5 text-left">No</th><th className="px-2 text-left">Date</th><th className="px-2 text-left">Head</th>
               <th className="px-2 text-right">Amount</th><th className="px-2 text-left">Reason</th><th className="px-2 text-left">By</th><th className="px-2" /></tr>
           </thead>
@@ -335,16 +329,16 @@ export function Adjustments({ bankId, projectCode, canEdit, refreshKey, onChange
               : !rows.length ? <tr><td colSpan={7} className="py-6 text-center text-gray-500">No manual adjustments</td></tr>
               : rows.map((a) => (
                 <tr key={a.id} className={`border-t ${a.status === "Reversed" ? "text-gray-400 line-through" : ""}`}>
-                  <td className="px-2 py-1 font-medium">{a.adjustmentNo}{a.isOpening && <span className="ml-1 rounded bg-indigo-100 px-1 text-[10px] text-indigo-700 no-underline">opening</span>}</td>
+                  <td className="px-2 py-1 font-medium">{a.adjustmentNo}{a.isOpening && <span className="ml-1 rounded-sm border border-[#c8c8c8] px-1 text-[10px] text-gray-600 no-underline">opening</span>}</td>
                   <td className="px-2">{getfmtDisplaydate(a.adjustmentDate)}</td>
                   <td className="px-2">{a.head}</td>
-                  <td className={`px-2 text-right font-semibold tabular-nums ${a.direction === "IN" ? "text-emerald-600" : "text-rose-600"}`}>
+                  <td className={`px-2 text-right font-semibold tabular-nums ${a.direction === "IN" ? "text-gray-900" : "text-red-700"}`}>
                     {a.direction === "IN" ? "+" : "−"}{rs(a.amount)}</td>
                   <td className="max-w-[260px] truncate px-2" title={a.status === "Reversed" ? `Deleted: ${a.reversalReason}` : a.reason}>{a.reason}</td>
                   <td className="px-2">{a.createdBy}</td>
                   <td className="px-2 text-right">
                     {canEdit && a.status === "Active" && (
-                      <button type="button" onClick={() => { setDeleting(a); setDelReason(""); }} title="Delete (reverse)" className="text-rose-500 hover:text-rose-700"><Trash2 className="h-3.5 w-3.5" /></button>
+                      <button type="button" onClick={() => { setDeleting(a); setDelReason(""); }} title="Delete (reverse)" className="text-gray-500 hover:text-red-700"><Trash2 className="h-3.5 w-3.5" /></button>
                     )}
                   </td>
                 </tr>
@@ -355,16 +349,16 @@ export function Adjustments({ bankId, projectCode, canEdit, refreshKey, onChange
       {deleting && (
         <Dialog open onOpenChange={(o) => !o && setDeleting(null)}>
           <DialogContent className="w-[95vw] max-w-[560px] sm:max-w-[560px]">
-            <DialogHeader><DialogTitle className="flex items-center gap-2 text-[15px]"><Trash2 className="h-4 w-4 text-rose-500" />Delete {deleting.adjustmentNo}?</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle className="flex items-center gap-2 text-[15px]"><Trash2 className="h-4 w-4 text-gray-600" />Delete {deleting.adjustmentNo}?</DialogTitle></DialogHeader>
             <p className="text-[13px] text-gray-700">
-              <b className={deleting.direction === "IN" ? "text-emerald-600" : "text-rose-600"}>{deleting.direction === "IN" ? "+" : "−"}{rs(deleting.amount)}</b> on <b>{deleting.head}</b>.
+              <b className={deleting.direction === "IN" ? "text-gray-900" : "text-red-700"}>{deleting.direction === "IN" ? "+" : "−"}{rs(deleting.amount)}</b> on <b>{deleting.head}</b>.
               The head&apos;s balance goes back by this amount. The record stays (struck through) for audit.
             </p>
             <textarea autoFocus value={delReason} onChange={(e) => setDelReason(e.target.value)} rows={2} placeholder="Reason for deleting (required)"
-              className="w-full rounded-md border p-2 text-[12px]" />
+              className="w-full rounded-sm border p-2 text-[12px]" />
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setDeleting(null)} className="h-[30px] rounded-md border px-3 text-[12px]">Cancel</button>
-              <button type="button" onClick={del} className="h-[30px] rounded-md bg-rose-600 px-4 text-[12px] font-medium text-white">Delete</button>
+              <button type="button" onClick={() => setDeleting(null)} className="h-[30px] rounded-sm border px-3 text-[12px]">Cancel</button>
+              <button type="button" onClick={del} className="h-[30px] rounded-sm bg-red-700 px-4 text-[12px] font-medium text-white">Delete</button>
             </div>
           </DialogContent>
         </Dialog>
@@ -398,8 +392,8 @@ export function ChangeAfterSubmitSwitch({ projectCode, fetchSettings }) {
   return (
     <button type="button" onClick={flip} disabled={busy} role="switch" aria-checked={on}
       title="Admin switch — lets users change only the fund head on a submitted / approved payment or receipt"
-      className="flex items-center gap-2 rounded-lg bg-white/15 px-2 py-1 text-[11px] text-white hover:bg-white/25 disabled:opacity-60">
-      <span className={`relative h-4 w-7 rounded-full transition ${on ? "bg-emerald-400" : "bg-white/40"}`}>
+      className="flex items-center gap-2 rounded-sm border border-[#b5b5b5] bg-white px-2 py-1 text-[11px] text-gray-700 hover:bg-gray-50 disabled:opacity-60">
+      <span className={`relative h-4 w-7 rounded-full transition ${on ? "bg-[#3b6ea5]" : "bg-gray-300"}`}>
         <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white shadow transition-all ${on ? "left-3.5" : "left-0.5"}`} />
       </span>
       Change head after approval: <b>{on ? "ON" : "OFF"}</b>

@@ -55,11 +55,11 @@ function AccountChecklist({ accounts, value, onChange, exclude }) {
   const set = new Set((value || []).map(String));
   const flip = (id) => { const n = new Set(set); n.has(String(id)) ? n.delete(String(id)) : n.add(String(id)); onChange([...n].map(Number)); };
   return (
-    <div className="max-h-[200px] space-y-0.5 overflow-y-auto rounded-md border p-1.5">
+    <div className="max-h-[200px] space-y-0.5 overflow-y-auto rounded-sm border p-1.5">
       {list.map((a) => (
         <label key={a.id} className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 hover:bg-gray-50">
-          <input type="checkbox" checked={set.has(String(a.id))} onChange={() => flip(a.id)} className="accent-indigo-600" />
-          <span className={`rounded px-1 text-[10px] ${a.type === "CASH" ? "bg-amber-100 text-amber-800" : "bg-sky-100 text-sky-800"}`}>{a.type === "CASH" ? "Cash" : "Bank"}</span>
+          <input type="checkbox" checked={set.has(String(a.id))} onChange={() => flip(a.id)} className="accent-[#3b6ea5]" />
+          <span className="rounded-sm border border-[#c8c8c8] px-1 text-[10px] text-gray-600">{a.type === "CASH" ? "Cash" : "Bank"}</span>
           <span className="truncate">{a.label.replace(/^(Cash|Bank) · /, "")}</span>
         </label>
       ))}
@@ -88,15 +88,15 @@ function ShareDialog({ node, accounts, projectCode, onClose, onSaved }) {
         <DialogHeader><DialogTitle className="text-[15px]">Share &apos;{node.headName}&apos;</DialogTitle></DialogHeader>
         <div className="space-y-2 text-[12px]">
           {node.bankCash && !node.isShared && <p className="text-gray-600">Own account: <b>{node.bankCash}</b>. Sub-heads are shared with it.</p>}
-          <label className="flex items-center gap-2"><input type="radio" checked={!all} onChange={() => setAll(false)} className="accent-indigo-600" /> Share with these bank / cash accounts</label>
+          <label className="flex items-center gap-2"><input type="radio" checked={!all} onChange={() => setAll(false)} className="accent-[#3b6ea5]" /> Share with these bank / cash accounts</label>
           {!all && <AccountChecklist accounts={accounts} value={ids} onChange={setIds} exclude={node.bankCashId} />}
-          <label className="flex items-center gap-2"><input type="radio" checked={all} onChange={() => setAll(true)} className="accent-indigo-600" /> Share with every bank / cash account</label>
+          <label className="flex items-center gap-2"><input type="radio" checked={all} onChange={() => setAll(true)} className="accent-[#3b6ea5]" /> Share with every bank / cash account</label>
           <p className="text-gray-500">Receipts and payments of a shared account can use this head, and loans / transfers between them are allowed.</p>
         </div>
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="h-[30px] rounded-md border px-3 text-[12px]">Cancel</button>
+          <button type="button" onClick={onClose} className="h-[30px] rounded-sm border px-3 text-[12px]">Cancel</button>
           <button type="button" onClick={save} disabled={saving}
-            className="h-[30px] rounded-md bg-gradient-to-r from-indigo-500 to-blue-500 px-4 text-[12px] font-medium text-white disabled:opacity-60">
+            className="h-[30px] rounded-sm bg-[#3b6ea5] px-4 text-[12px] font-medium text-white disabled:opacity-60">
             {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : "Save"}
           </button>
         </div>
@@ -106,10 +106,10 @@ function ShareDialog({ node, accounts, projectCode, onClose, onSaved }) {
 }
 
 const STATUS_CLS = {
-  Approved: "bg-green-100 text-green-700", Rejected: "bg-red-100 text-red-700",
-  Reback: "bg-amber-100 text-amber-700", Draft: "bg-gray-100 text-gray-700",
+  Approved: "text-green-800", Rejected: "text-red-700",
+  Reback: "text-amber-800", Draft: "text-gray-600",
 };
-const statusCls = (s) => STATUS_CLS[s] || (String(s).startsWith("Pending") ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600");
+const statusCls = (s) => STATUS_CLS[s] || (String(s).startsWith("Pending") ? "text-[#3b6ea5]" : "text-gray-600");
 
 function Btn({ children, className = "", ...p }) {
   return (
@@ -140,7 +140,7 @@ function TreeRow({ node, depth, expanded, toggle, selectedId, onSelect, onAddChi
         onDragLeave={() => drag.over === node.id && drag.setOver(null)}
         onDrop={(e) => { e.preventDefault(); if (canDrop) drag.drop(siblings, drag.cur.id, node.id, parentKey); }}
         className={`group border-b border-gray-100 text-[13px] ${selectedId === node.id ? "bg-[#e3eef9]" : "hover:bg-gray-50"} ${inactive ? "text-gray-400" : ""}
-          ${drag.over === node.id && canDrop ? "outline outline-2 -outline-offset-2 outline-indigo-400" : ""} ${drag.cur?.id === node.id ? "opacity-40" : ""}`}>
+          ${drag.over === node.id && canDrop ? "outline outline-2 -outline-offset-2 outline-[#3b6ea5]" : ""} ${drag.cur?.id === node.id ? "opacity-40" : ""}`}>
         <td className="py-1.5 pr-2" style={{ paddingLeft: depth * 18 + 6 }}>
           <span className="inline-flex items-center gap-1">
             {canEdit && <GripVertical className="h-3.5 w-3.5 shrink-0 cursor-grab text-gray-300 group-hover:text-gray-500" title="Drag to move (among its siblings)" />}
@@ -148,38 +148,40 @@ function TreeRow({ node, depth, expanded, toggle, selectedId, onSelect, onAddChi
               {kids.length ? (open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />) : null}
             </button>
             <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colour, opacity: depth ? 0.55 : 1 }} />
+            <span className="flex min-w-0 flex-wrap items-center gap-x-1">
             <button type="button" onClick={() => onSelect(node)} className={`text-left hover:underline ${depth ? "" : "font-semibold"}`}>{node.headName}</button>
-            {node.isShared && depth === 0 && <span className="rounded bg-purple-100 px-1 text-[10px] text-purple-700">shared · all</span>}
+            {node.isShared && depth === 0 && <span className="whitespace-nowrap rounded-sm border border-[#c8c8c8] px-1 text-[10px] text-gray-600">shared · all</span>}
             {!node.isShared && depth === 0 && (node.sharedWith || []).length > 0 && (
-              <span className="rounded bg-purple-100 px-1 text-[10px] text-purple-700" title={`Shared with: ${node.sharedWith.map((x) => x.label).join(", ")}`}>
+              <span className="whitespace-nowrap rounded-sm border border-[#c8c8c8] px-1 text-[10px] text-gray-600" title={`Shared with: ${node.sharedWith.map((x) => x.label).join(", ")}`}>
                 shared · {node.sharedWith.length}
               </span>
             )}
-            {sharedIn && <span className="rounded bg-sky-100 px-1 text-[10px] text-sky-700" title="Shared into this account">from {node.bankCash}</span>}
-            {inactive && <span className="rounded bg-gray-200 px-1 text-[10px]">inactive</span>}
+            {sharedIn && <span className="max-w-[130px] truncate text-[11px] text-gray-500" title={`Shared into this account from ${node.bankCash}`}>from {node.bankCash}</span>}
+            {inactive && <span className="rounded-sm border border-[#c8c8c8] px-1 text-[10px]">inactive</span>}
+            </span>
           </span>
         </td>
         <td className="px-2 text-right tabular-nums">{rs(node.own.balance)}</td>
-        <td className="px-2 text-right tabular-nums text-amber-700">{node.own.reserved ? rs(node.own.reserved) : ""}</td>
-        <td className={`px-2 text-right tabular-nums font-semibold ${node.own.available < 0 ? "text-red-600" : node.own.available > 0 ? "text-emerald-700" : "text-gray-400"}`}>
+        <td className="px-2 text-right tabular-nums text-gray-600">{node.own.reserved ? rs(node.own.reserved) : ""}</td>
+        <td className={`px-2 text-right tabular-nums font-semibold ${node.own.available < 0 ? "text-red-600" : node.own.available > 0 ? "text-gray-900" : "text-gray-400"}`}>
           {rs(node.own.available)}
           {node.own.balance > 0 && (
-            <div className="ml-auto mt-0.5 flex h-1 w-[70px] overflow-hidden rounded-full bg-gray-100" title="green = available, amber = reserved">
-              <div className="h-full bg-emerald-500" style={{ width: `${Math.max(0, node.own.available) / node.own.balance * 100}%` }} />
-              <div className="h-full bg-amber-400" style={{ width: `${node.own.reserved / node.own.balance * 100}%` }} />
+            <div className="ml-auto mt-0.5 flex h-1 w-[70px] overflow-hidden bg-gray-100" title="head colour = available, grey = reserved">
+              <div className="h-full" style={{ width: `${Math.max(0, node.own.available) / node.own.balance * 100}%`, background: colour }} />
+              <div className="h-full bg-gray-300" style={{ width: `${node.own.reserved / node.own.balance * 100}%` }} />
             </div>
           )}
         </td>
         <td className="px-2 text-right tabular-nums text-gray-500">{kids.length ? rs(node.total.available) : ""}</td>
-        <td className="w-[150px] px-1 text-right">
+        <td className="w-[130px] whitespace-nowrap px-1 text-right">
           {canEdit && (
             <span className="inline-flex gap-1.5 opacity-60 group-hover:opacity-100">
-              {!inactive && <button type="button" title="Add sub-head" onClick={() => onAddChild(node)} className="text-[#3b6ea5]"><Plus className="h-3.5 w-3.5" /></button>}
-              {depth === 0 && <button type="button" title="Share with other bank / cash accounts" onClick={() => onShare(node)} className="text-purple-600"><Share2 className="h-3.5 w-3.5" /></button>}
-              {!inactive && canAdjust && <button type="button" title="Adjust balance (add / reduce / set)" onClick={() => onAdjust(node)} className="text-violet-600"><Scale className="h-3.5 w-3.5" /></button>}
+              {!inactive && <button type="button" title="Add sub-head" onClick={() => onAddChild(node)} className="text-gray-600"><Plus className="h-3.5 w-3.5" /></button>}
+              {depth === 0 && <button type="button" title="Share with other bank / cash accounts" onClick={() => onShare(node)} className="text-gray-600"><Share2 className="h-3.5 w-3.5" /></button>}
+              {!inactive && canAdjust && <button type="button" title="Adjust balance (add / reduce / set)" onClick={() => onAdjust(node)} className="text-gray-600"><Scale className="h-3.5 w-3.5" /></button>}
               <button type="button" title="Rename" onClick={() => onRename(node)} className="text-gray-600"><Pencil className="h-3.5 w-3.5" /></button>
               <button type="button" title={inactive ? "Activate" : "Deactivate"} onClick={() => onStatus(node)} className="text-gray-600"><Power className="h-3.5 w-3.5" /></button>
-              <button type="button" title="Delete (not if used in a receipt / payment / transfer)" onClick={() => onDelete(node)} className="text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
+              <button type="button" title="Delete (not if used in a receipt / payment / transfer)" onClick={() => onDelete(node)} className="text-gray-600 hover:text-red-700"><Trash2 className="h-3.5 w-3.5" /></button>
             </span>
           )}
         </td>
@@ -237,7 +239,7 @@ function Statement({ head, scope }) {
       )}
       <div className="max-h-[420px] overflow-auto rounded-sm border">
         <table className="w-full text-[12px]">
-          <thead className="sticky top-0 bg-[#eef3f9] text-gray-600">
+          <thead className="sticky top-0 bg-[#eef3f7] text-gray-600">
             <tr><th className="px-2 py-1 text-left">Date</th><th className="px-2 text-left">Document</th><th className="px-2 text-left">State</th>
               <th className="px-2 text-right">In</th><th className="px-2 text-right">Out</th><th className="px-2 text-right">Balance</th></tr>
           </thead>
@@ -250,7 +252,7 @@ function Statement({ head, scope }) {
               <tr key={e.id} className={`border-t ${e.isReversal || e.isReversed ? "text-gray-400 line-through decoration-gray-300" : ""}`}>
                 <td className="px-2 py-1">{getfmtDisplaydate(e.date)}</td>
                 <td className="px-2">{e.sourceLabel} {e.sourceNo}{e.projectCode ? <span className="text-gray-400"> · {e.projectCode}</span> : null}</td>
-                <td className="px-2">{e.state === "RESERVED" ? <span className="text-amber-700">Reserved</span> : e.isReversal ? "Reversal" : "Posted"}</td>
+                <td className="px-2">{e.state === "RESERVED" ? <span className="text-gray-500">Reserved</span> : e.isReversal ? "Reversal" : "Posted"}</td>
                 <td className="px-2 text-right tabular-nums">{e.in ? rs(e.in) : ""}</td>
                 <td className="px-2 text-right tabular-nums">{e.out ? rs(e.out) : ""}</td>
                 <td className="px-2 text-right tabular-nums">{e.state === "POSTED" ? rs(e.balance) : ""}</td>
@@ -349,7 +351,7 @@ function TransferForm({ projectCode, onDone }) {
   };
 
   return (
-    <div className="rounded-sm border border-[#c4d1df] bg-[#f6f9fc] p-2 text-[12px] space-y-2">
+    <div className="rounded-sm border border-[#b5b5b5] bg-[#f6f9fc] p-2 text-[12px] space-y-2">
       <div className="flex flex-wrap items-center gap-3">
         <b className="text-[13px]">New transfer</b>
         {[["LOAN", "Loan"], ["REPAYMENT", "Repayment"], ["TRANSFER", "Transfer (nothing owed)"]].map(([v, l]) => (
@@ -438,7 +440,7 @@ function ActionDialog({ action, onClose, onDone }) {
           className="w-full rounded-sm border p-2 text-[13px]" />
         <div className="flex justify-end gap-2">
           <Btn onClick={onClose} className="border">Cancel</Btn>
-          <Btn onClick={go} disabled={busy} className={kind === "reject" ? "bg-red-600 text-white" : kind === "reback" ? "bg-amber-600 text-white" : "bg-green-600 text-white"}>
+          <Btn onClick={go} disabled={busy} className={kind === "reject" ? "bg-red-700 text-white" : "bg-[#3b6ea5] text-white"}>
             {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <span className="capitalize">{kind}</span>}
           </Btn>
         </div>
@@ -505,7 +507,7 @@ function Transfers({ heads, projectCode, canEdit, onChanged }) {
       </div>
       <div className="overflow-auto rounded-sm border">
         <table className="w-full text-[12px]">
-          <thead className="bg-[#eef3f9] text-gray-600">
+          <thead className="bg-[#eef3f7] text-gray-600">
             <tr><th className="px-2 py-1 text-left">No</th><th className="px-2 text-left">Date</th><th className="px-2 text-left">Type</th>
               <th className="px-2 text-left">From</th><th className="px-2 text-left">To</th><th className="px-2 text-right">Amount</th>
               <th className="px-2 text-left">Reason</th><th className="px-2 text-left">Status</th><th className="px-2" /></tr>
@@ -519,19 +521,19 @@ function Transfers({ heads, projectCode, canEdit, onChanged }) {
               <tr key={r.id} className="border-t">
                 <td className="px-2 py-1 font-medium">{r.transferNo}</td>
                 <td className="px-2">{getfmtDisplaydate(r.transferDate)}</td>
-                <td className="px-2">{r.transferType}{r.isAuto && <span className="ml-1 rounded bg-emerald-100 px-1 text-[10px] text-emerald-700" title={r.reason}>auto</span>}</td>
+                <td className="px-2">{r.transferType}{r.isAuto && <span className="ml-1 rounded-sm border border-[#c8c8c8] px-1 text-[10px] text-gray-600" title={r.reason}>auto</span>}</td>
                 <td className="px-2">{r.isInterProject && <b>{r.fromProjectCode} · </b>}{r.fromHead}</td>
                 <td className="px-2">{r.isInterProject && <b>{r.toProjectCode} · </b>}{r.toHead}</td>
                 <td className="px-2 text-right tabular-nums">{rs(r.amount)}</td>
                 <td className="max-w-[200px] truncate px-2" title={r.reason}>{r.reason}</td>
-                <td className="px-2"><span className={`rounded px-1.5 py-0.5 text-[11px] ${statusCls(r.workflowStatus)}`}>{r.workflowStatus}</span></td>
+                <td className="px-2"><span className={`whitespace-nowrap font-medium ${statusCls(r.workflowStatus)}`}>{r.workflowStatus}</span></td>
                 <td className="whitespace-nowrap px-2 text-right">
                   <span className="inline-flex gap-1">
                     {r.canEdit && <Btn onClick={() => submit(r)} className="bg-[#3b6ea5] text-white">Submit</Btn>}
                     {r.canAct && <>
-                      <Btn onClick={() => setAction({ kind: "approve", row: r })} className="bg-green-600 text-white">Approve</Btn>
-                      <Btn onClick={() => setAction({ kind: "reback", row: r })} className="bg-amber-500 text-white">Reback</Btn>
-                      <Btn onClick={() => setAction({ kind: "reject", row: r })} className="bg-red-600 text-white">Reject</Btn>
+                      <Btn onClick={() => setAction({ kind: "approve", row: r })} className="bg-[#3b6ea5] text-white">Approve</Btn>
+                      <Btn onClick={() => setAction({ kind: "reback", row: r })} className="border border-[#b5b5b5] bg-white text-gray-700">Reback</Btn>
+                      <Btn onClick={() => setAction({ kind: "reject", row: r })} className="border border-[#b5b5b5] bg-white text-red-700">Reject</Btn>
                     </>}
                     {r.canDelete && <Btn onClick={() => del(r)} className="border text-red-600"><Trash2 className="h-3 w-3" /></Btn>}
                   </span>
@@ -560,7 +562,7 @@ function Loans({ refreshKey, projectCode }) {
     <div className="space-y-2">
       <label className="flex items-center gap-1 text-[12px]"><input type="checkbox" checked={settled} onChange={(e) => setSettled(e.target.checked)} /> Show settled</label>
       <table className="w-full rounded-sm border text-[12px]">
-        <thead className="bg-[#eef3f9] text-gray-600">
+        <thead className="bg-[#eef3f7] text-gray-600">
           <tr><th className="px-2 py-1 text-left">Borrower (owes)</th><th className="px-2 text-left">Lender</th>
             <th className="px-2 text-right">Lent</th><th className="px-2 text-right">Repaid</th><th className="px-2 text-right">Outstanding</th></tr>
         </thead>
@@ -719,17 +721,17 @@ export default function FundHeadsPage({ canEdit = false }) {
 
   return (
     <div className="space-y-2 p-2">
-      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 px-3 py-2 text-white shadow">
-        <Wallet className="h-5 w-5" />
-        <b className="text-[15px]">Fund Heads</b>
-        <div className="ml-2 w-[320px] rounded-md bg-white text-gray-800">
+      <div className="flex flex-wrap items-center gap-2 rounded-sm border border-[#b5b5b5] bg-[#eef3f7] px-2.5 py-1.5 text-gray-800">
+        <Wallet className="h-4 w-4 text-gray-600" />
+        <b className="text-[14px]">Fund Heads</b>
+        <div className="ml-2 w-[320px] rounded-sm bg-white text-gray-800">
           <SearchableSelect options={accounts} value={bankId} onChange={(v) => { setBankId(v ? String(v) : ""); setSelected(null); setExpanded(new Set()); }}
             labelKey="label" valueKey="id" placeholder="Select bank / cash account" searchKeys={["label", "bankCode"]} />
         </div>
-        <div className="inline-flex rounded-lg bg-white/15 p-0.5 text-[12px]" role="group" aria-label="Whose balances to show">
+        <div className="inline-flex overflow-hidden rounded-sm border border-[#b5b5b5] text-[12px]" role="group" aria-label="Whose balances to show">
           {[[false, `Project ${projectCode}`], [true, "All projects"]].map(([v, l]) => (
             <button key={l} type="button" aria-pressed={allProjects === v} onClick={() => setAllProjects(v)}
-              className={`rounded-md px-2.5 py-1 ${allProjects === v ? "bg-white font-semibold text-indigo-700" : "text-white"}`}>{l}</button>
+              className={`px-2.5 py-1 ${allProjects === v ? "bg-[#3b6ea5] font-semibold text-white" : "bg-white text-gray-700"}`}>{l}</button>
           ))}
         </div>
         <ChangeAfterSubmitSwitch projectCode={projectCode} fetchSettings={fetchFundHeadSettings} />
@@ -741,12 +743,12 @@ export default function FundHeadsPage({ canEdit = false }) {
 
       {tab === "heads" && (
         <div className="grid gap-2 lg:grid-cols-2">
-          <div className="rounded-xl border border-indigo-100 bg-white p-3 shadow-sm">
-            <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-indigo-700">Where the money sits</p>
+          <div className="rounded-sm border border-[#b5b5b5] bg-white p-2.5">
+            <p className="-mx-2.5 -mt-2.5 mb-2 border-b border-[#b5b5b5] bg-[#eef3f7] px-2.5 py-1 text-[12px] font-semibold text-gray-700">Where the money sits</p>
             <AllocationDonut tree={tree} />
           </div>
-          <div className="rounded-xl border border-emerald-100 bg-white p-3 shadow-sm">
-            <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-emerald-700">Available vs reserved — top heads</p>
+          <div className="rounded-sm border border-[#b5b5b5] bg-white p-2.5">
+            <p className="-mx-2.5 -mt-2.5 mb-2 border-b border-[#b5b5b5] bg-[#eef3f7] px-2.5 py-1 text-[12px] font-semibold text-gray-700">Available vs reserved — top heads</p>
             <HeadBars flat={flat} rootColour={(h) => rootOf[h.id]} onSelect={setSelected} />
           </div>
         </div>
@@ -754,14 +756,15 @@ export default function FundHeadsPage({ canEdit = false }) {
 
       {tab === "heads" && (
         <div className="grid gap-2 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-          <div className="rounded-xl border border-[#c4d1df] bg-white p-2 shadow-sm">
+          <div className="rounded-sm border border-[#b5b5b5] bg-white p-2">
             <div className="mb-1 flex items-center gap-2 text-[12px]">
-              {canEdit && <Btn onClick={() => setNewHead({ parent: null })} className="bg-gradient-to-r from-indigo-500 to-blue-500 text-white shadow-sm"><Plus className="h-3 w-3" /> New head</Btn>}
+              {canEdit && <Btn onClick={() => setNewHead({ parent: null })} className="bg-[#3b6ea5] text-white"><Plus className="h-3 w-3" /> New head</Btn>}
               <label className="flex items-center gap-1"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Show inactive</label>
               <Btn onClick={changed} className="ml-auto border"><RefreshCw className="h-3 w-3" /></Btn>
             </div>
+            <div className="overflow-x-auto">
             <table className="w-full">
-              <thead className="border-b text-[11px] uppercase text-gray-500">
+              <thead className="border-y border-[#b5b5b5] bg-[#eef3f7] text-[12px] text-gray-700">
                 <tr><th className="py-1 pl-6 text-left">Head</th><th className="px-2 text-right">Balance</th><th className="px-2 text-right">Reserved</th>
                   <th className="px-2 text-right">Available</th><th className="px-2 text-right">With sub-heads</th><th /></tr>
               </thead>
@@ -779,8 +782,9 @@ export default function FundHeadsPage({ canEdit = false }) {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
-          <div className="rounded-xl border border-[#c4d1df] bg-white p-2 shadow-sm"><Statement head={selected} scope={scope} key={`${selected?.id}-${refreshKey}`} /></div>
+          <div className="rounded-sm border border-[#b5b5b5] bg-white p-2"><Statement head={selected} scope={scope} key={`${selected?.id}-${refreshKey}`} /></div>
         </div>
       )}
 
@@ -793,24 +797,24 @@ export default function FundHeadsPage({ canEdit = false }) {
       )}
 
       {tab === "transfers" && (
-        <div className="rounded-sm border border-[#c4d1df] bg-white p-2">
+        <div className="rounded-sm border border-[#b5b5b5] bg-white p-2">
           <Transfers heads={flat} projectCode={projectCode} canEdit={canEdit} onChanged={changed} />
         </div>
       )}
 
       {tab === "percent" && (
-        <div className="rounded-xl border border-[#c4d1df] bg-white p-2 shadow-sm">
+        <div className="rounded-sm border border-[#b5b5b5] bg-white p-2">
           <FundPercentages bankId={bankId} projectCode={projectCode} heads={flat} colourFor={(id) => rootOf[id]} canEdit={canEdit} />
         </div>
       )}
 
       {tab === "adjustments" && (
-        <div className="rounded-xl border border-[#c4d1df] bg-white p-2 shadow-sm">
+        <div className="rounded-sm border border-[#b5b5b5] bg-white p-2">
           <Adjustments bankId={bankId} projectCode={projectCode} canEdit={canEdit} refreshKey={refreshKey} onChanged={changed} />
         </div>
       )}
 
-      {tab === "loans" && <div className="rounded-sm border border-[#c4d1df] bg-white p-2"><Loans refreshKey={refreshKey} projectCode={projectCode} /></div>}
+      {tab === "loans" && <div className="rounded-sm border border-[#b5b5b5] bg-white p-2"><Loans refreshKey={refreshKey} projectCode={projectCode} /></div>}
 
       {newHead && (
         <NewHeadDialog open onClose={() => setNewHead(null)} accounts={accounts} defaultBankId={bankId} parent={newHead.parent}

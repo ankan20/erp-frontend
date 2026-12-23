@@ -69,17 +69,17 @@ export default function FundPercentages({ bankId, projectCode, heads, colourFor,
   return (
     <div className="space-y-2 text-[12px]">
       <div className="flex flex-wrap items-center gap-2">
-        <Percent className="h-4 w-4 text-indigo-600" />
+        <Percent className="h-4 w-4 text-gray-600" />
         <b className="text-[13px]">Project {projectCode}: how each receipt is divided</b>
         <span className="text-gray-500">Loans are repaid first; the rest is divided by these percentages. Users can still change it on a receipt.</span>
         <label className="ml-auto flex items-center gap-1 text-gray-600">Try with ₹
           <input value={sample} inputMode="decimal" onChange={(e) => setSample(e.target.value.replace(/[^0-9.]/g, ""))}
-            className="h-[28px] w-[120px] rounded-md border px-2 text-right tabular-nums" />
+            className="h-[28px] w-[120px] rounded-sm border px-2 text-right tabular-nums" />
         </label>
       </div>
-      <div className="overflow-auto rounded-lg border">
+      <div className="overflow-auto rounded-sm border">
         <table className="w-full">
-          <thead className="bg-indigo-50 text-left text-gray-600">
+          <thead className="bg-[#eef3f7] text-left text-gray-700">
             <tr><th className="px-2 py-1.5">Head</th><th className="w-[130px] px-2 text-right">Percent</th><th className="w-[150px] px-2 text-right">Amount</th></tr>
           </thead>
           <tbody>
@@ -93,7 +93,7 @@ export default function FundPercentages({ bankId, projectCode, heads, colourFor,
                   </td>
                   <td className="px-2 text-right">
                     {/* border on the wrapper: the app's table styles strip it from inputs */}
-                    <span className={`inline-flex h-[28px] w-[90px] items-center rounded-md border border-gray-300 px-2 focus-within:border-indigo-500 ${canEdit ? "bg-white" : "bg-gray-50"}`}>
+                    <span className={`inline-flex h-[28px] w-[90px] items-center rounded-sm border border-gray-300 px-2 focus-within:border-[#3b6ea5] ${canEdit ? "bg-white" : "bg-gray-50"}`}>
                       <input value={values[h.id] ?? ""} disabled={!canEdit} onChange={(e) => set(h.id, e.target.value)} inputMode="decimal"
                         aria-label={`Percent for ${h.path}`} placeholder="0"
                         className="min-w-0 flex-1 bg-transparent text-right tabular-nums outline-none" />
@@ -107,12 +107,12 @@ export default function FundPercentages({ bankId, projectCode, heads, colourFor,
         </table>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`rounded-full px-2 py-0.5 tabular-nums ${empty ? "bg-gray-100 text-gray-600" : left === 0 ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"}`}>
+        <span className={`rounded-sm border border-[#c8c8c8] px-2 py-0.5 tabular-nums ${empty || left === 0 ? "text-gray-700" : "font-semibold text-red-700"}`}>
           {empty ? "No percentages set" : left === 0 ? "✓ 100%" : left > 0 ? `${total}% — ${left}% left` : `${total}% — ${-left}% too much`}
         </span>
         {canEdit && (
           <button type="button" onClick={save} disabled={!valid || saving || (empty && !saved.length)}
-            className="ml-auto h-[30px] rounded-md bg-gradient-to-r from-indigo-500 to-blue-500 px-4 font-medium text-white disabled:opacity-40">
+            className="ml-auto h-[30px] rounded-sm bg-[#3b6ea5] px-4 font-medium text-white disabled:opacity-40">
             {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : empty && saved.length ? "Remove percentages" : "Save percentages"}
           </button>
         )}
