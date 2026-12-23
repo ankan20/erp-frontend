@@ -144,16 +144,12 @@ export default function StockReportPage() {
     <HeaderWrapper header={<PageHeader actions={headerActions} />}>
       <div className="px-3 py-3">
         {/* Tab Bar */}
-        <div className="flex items-center gap-0 mb-3 border-b border-[#b0c4ce]">
+        <div className="step-tabs flex-wrap mb-3" role="tablist">
           {TABS.map((tab) => (
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
-              className={`px-4 py-1.5 text-xs font-medium border-b-2 transition cursor-pointer whitespace-nowrap ${
-                activeTab === tab.key
-                  ? "border-[#4d8ea3] text-[#2c6e80] bg-[#eef6fa]"
-                  : "border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50"
-              }`}
+              role="tab" aria-selected={activeTab === tab.key} className="step-tab"
             >
               {tab.label}
             </button>

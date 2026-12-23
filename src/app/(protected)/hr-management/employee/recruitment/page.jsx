@@ -13,15 +13,24 @@ import {
 } from "@/components/hr/recruitment/shared";
 import { Btn, Tabs, FigureStrip, Section, GridTable, Notice, Pill, PageLoader, today } from "@/components/hr/common/HrKit";
 import CandidateFormModal from "@/components/hr/recruitment/CandidateFormModal";
+import VacancyFormModal from "@/components/hr/recruitment/VacancyFormModal";
 import CandidateDrawer from "@/components/hr/recruitment/CandidateDrawer";
 import MoveStageModal from "@/components/hr/recruitment/MoveStageModal";
 import { ScheduleInterviewModal, InterviewResultModal } from "@/components/hr/recruitment/InterviewModals";
 
-const EMPTY_JOB = {
-  title: "", department: "", location: "", openings_count: 1,
-  experience_required: "", job_type: "Full-time", status: "Open",
-  salary_band: "", deadline: "", description: "",
-};
+/** Where a vacancy stands on the website careers page. */
+function WebsiteCell({ j }) {
+  if (j.website_live) {
+    return (
+      <>
+        <span className="text-[12px] font-semibold text-[#2f6b1f] whitespace-nowrap">Live on website</span>
+        <div><a href={j.website_url} target="_blank" rel="noopener noreferrer" className="text-[11px] text-blue-700 underline hover:text-blue-900">Open page</a></div>
+      </>
+    );
+  }
+  if (!j.show_on_website) return <span className="text-[12px] text-gray-600">Off</span>;
+  return <span className="text-[12px] text-[#7a5b00]">Hidden: {j.status !== "Open" ? j.status.toLowerCase() : "deadline over"}</span>;
+}
 
 const TABS = [
   { key: "overview", label: "Overview" },
@@ -85,7 +94,7 @@ export default function RecruitmentPage() {
   const [allSearch, setAllSearch] = useState("");
 
   /* modals */
-  const [jobModal, setJobModal] = useState(null); // {form, id?}
+  const [jobModal, setJobModal] = useState(null); // {job?}
   const [candModal, setCandModal] = useState(null); // {candidate?, jobId?}
   const [drawerId, setDrawerId] = useState(null);
   const [move, setMove] = useState(null); // {candidate, stage}
@@ -145,17 +154,9 @@ export default function RecruitmentPage() {
   const pendingFeedback = interviews.filter((i) => i.status === "Scheduled" && i.scheduled_date && i.scheduled_date < today());
 
   /* ── vacancy actions ── */
-  const saveJob = async () => {
-    const { form, id } = jobModal;
-    if (!form.title?.trim()) return toast.error("Job title is required");
-    const r = await call(id
-      ? { url: `${API_ENDPOINTS.HR.RECRUITMENT.JOBS_UPDATE}${id}`, method: "PUT", data: form }
-      : { url: API_ENDPOINTS.HR.RECRUITMENT.JOBS_CREATE, method: "POST", data: form });
-    if (r?.data) { toast.success(id ? "Vacancy updated" : "Vacancy posted"); setJobModal(null); fetchAll(); }
-  };
-  const setJobState = async (jobId, status) => {
+  const setJobState = async (jobId, status, done = status.toLowerCase()) => {
     const r = await call({ url: `${API_ENDPOINTS.HR.RECRUITMENT.JOBS_UPDATE}${jobId}`, method: "PUT", data: { status } });
-    if (r?.data) { toast.success(`Vacancy ${status === "Open" ? "reopened" : status.toLowerCase()}`); fetchAll(); }
+    if (r?.data) { toast.success(`Vacancy ${done}`); fetchAll(); }
   };
 
   const openCandidates = (jobId, v = "active") => { setJobFilter(jobId ? String(jobId) : ""); setView(v); setTab("candidates"); };
@@ -189,7 +190,7 @@ export default function RecruitmentPage() {
             {jobs.map((j) => <option key={j.id} value={j.id}>{j.title}{j.status !== "Open" ? ` (${j.status})` : ""}</option>)}
           </select>
           <div className="ml-auto flex gap-2">
-            <Btn kind="plain" onClick={() => setJobModal({ form: { ...EMPTY_JOB } })}>Post Vacancy</Btn>
+            <Btn kind="plain" onClick={() => setJobModal({})}>Post Vacancy</Btn>
             <Btn kind="plain" onClick={() => setSchedule({})}>Schedule Interview</Btn>
             <Btn onClick={() => setCandModal({ jobId: jobFilter || undefined })}>Add Candidate</Btn>
           </div>
@@ -356,7 +357,9 @@ export default function RecruitmentPage() {
                         if (!nx || needsReason(c.stage) || c.stage === "Offer") return null;
                         return (
                           <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-                            <Btn size="sm" onClick={() => askMove(c, nx)}>{nx === "Shortlisted" ? "Shortlist" : `To ${nx}`}</Btn>
+                            {["Selected", "Offer"].includes(nx)
+                              ? <Btn size="sm" kind="plain" onClick={() => setDrawerId(c.id)}>{nx === "Selected" ? "Interview" : "Offer letter"}</Btn>
+                              : <Btn size="sm" onClick={() => askMove(c, nx)}>{nx === "Shortlisted" ? "Shortlist" : `To ${nx}`}</Btn>}
                             <Btn size="sm" kind="danger" onClick={() => askMove(c, "Rejected")}>Reject</Btn>
                           </div>
                         );
@@ -376,7 +379,7 @@ export default function RecruitmentPage() {
                     <input type="text" placeholder="Search role" value={jobSearch} onChange={(e) => setJobSearch(e.target.value)} className={`${inputCls} !w-48`} />
                     <select value={jobStatus} onChange={(e) => setJobStatus(e.target.value)} className={`${inputCls} !w-32`}>
                       <option value="">All status</option>
-                      <option>Open</option><option>On Hold</option><option>Closed</option>
+                      <option>Draft</option><option>Open</option><option>On Hold</option><option>Closed</option>
                     </select>
                   </>
                 }
@@ -399,14 +402,15 @@ export default function RecruitmentPage() {
                     { key: "salary_band", header: "Salary band", render: (j) => j.salary_band || "-" },
                     { key: "deadline", header: "Deadline", width: 105, render: (j) => fmtDate(j.deadline) },
                     { key: "status", header: "Status", width: 85, render: (j) => <Pill value={j.status} /> },
+                    { key: "website", header: "Website", width: 110, render: (j) => <WebsiteCell j={j} /> },
                     { key: "created", header: "Created On", width: 140, render: (j) => createdOnText(j) },
                     { key: "act", header: "", width: 230, render: (j) => (
                       <div className="flex gap-1 flex-wrap">
-                        {j.status !== "Closed" && <Btn size="sm" onClick={() => setCandModal({ jobId: j.id })}>Candidate</Btn>}
-                        <Btn size="sm" kind="plain" onClick={() => setJobModal({ id: j.id, form: Object.fromEntries(Object.keys(EMPTY_JOB).map((k) => [k, j[k] ?? ""])) })}>Edit</Btn>
+                        {!["Closed", "Draft"].includes(j.status) && <Btn size="sm" onClick={() => setCandModal({ jobId: j.id })}>Candidate</Btn>}
+                        <Btn size="sm" kind="plain" onClick={() => setJobModal({ job: j })}>Edit</Btn>
                         {j.status === "Open" && <Btn size="sm" kind="draft" onClick={() => setJobState(j.id, "On Hold")}>Hold</Btn>}
                         {j.status !== "Closed" && <Btn size="sm" kind="danger" onClick={() => setJobState(j.id, "Closed")}>Close</Btn>}
-                        {j.status !== "Open" && <Btn size="sm" kind="approve" onClick={() => setJobState(j.id, "Open")}>Reopen</Btn>}
+                        {j.status !== "Open" && <Btn size="sm" kind="approve" onClick={() => setJobState(j.id, "Open", j.status === "Draft" ? "posted" : "reopened")}>{j.status === "Draft" ? "Post" : "Reopen"}</Btn>}
                       </div>
                     ) },
                   ]}
@@ -547,40 +551,11 @@ export default function RecruitmentPage() {
 
       {/* ══ VACANCY MODAL ══ */}
       {jobModal && (
-        <Modal
-          title={jobModal.id ? "Edit Vacancy" : "Post New Vacancy"}
+        <VacancyFormModal
+          job={jobModal.job}
           onClose={() => setJobModal(null)}
-          width="max-w-xl"
-          footer={
-            <>
-              <Btn kind="plain" onClick={() => setJobModal(null)}>Cancel</Btn>
-              <Btn data-shortcut="submit" kind="submit" onClick={saveJob}>{jobModal.id ? "Save" : "Post Vacancy"}</Btn>
-            </>
-          }
-        >
-          <div className="grid grid-cols-2 gap-3">
-            {[["Job Title *", "title", "text"], ["Department", "department", "text"], ["Location", "location", "text"], ["Experience Required", "experience_required", "text"], ["Salary Band", "salary_band", "text"], ["Deadline", "deadline", "date"]].map(([lbl, key, type]) => (
-              <div key={key}>
-                <label className={labelCls}>{lbl}</label>
-                <input type={type} value={jobModal.form[key] ?? ""} onChange={(e) => setJobModal((m) => ({ ...m, form: { ...m.form, [key]: e.target.value } }))} className={inputCls} />
-              </div>
-            ))}
-            <div>
-              <label className={labelCls}>Seats</label>
-              <input type="number" min={1} value={jobModal.form.openings_count} onChange={(e) => setJobModal((m) => ({ ...m, form: { ...m.form, openings_count: Number(e.target.value) } }))} className={inputCls} />
-            </div>
-            <div>
-              <label className={labelCls}>Job Type</label>
-              <select value={jobModal.form.job_type ?? ""} onChange={(e) => setJobModal((m) => ({ ...m, form: { ...m.form, job_type: e.target.value } }))} className={inputCls}>
-                <option>Full-time</option><option>Part-time</option><option>Contract</option><option>Intern</option>
-              </select>
-            </div>
-            <div className="col-span-2">
-              <label className={labelCls}>Job Description <span className="font-normal text-gray-600">(CVs are scored against this)</span></label>
-              <textarea rows={4} value={jobModal.form.description ?? ""} onChange={(e) => setJobModal((m) => ({ ...m, form: { ...m.form, description: e.target.value } }))} className={`${inputCls} resize-none`} />
-            </div>
-          </div>
-        </Modal>
+          onSaved={() => { setJobModal(null); fetchAll(); }}
+        />
       )}
 
       {candModal && (

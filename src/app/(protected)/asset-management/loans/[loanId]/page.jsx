@@ -180,11 +180,10 @@ export default function Page() {
           </div>
         )}
 
-        <div className="flex gap-1 border-b border-gray-200">
+        <div className="step-tabs overflow-x-auto" role="tablist">
           {TABS.map((t) => (
             <button key={t} type="button" onClick={() => setTab(t)}
-              className={`-mb-px border-b-2 px-3 py-1.5 text-[13px] font-semibold ${
-                tab === t ? "border-[#1e40af] text-[#1e40af]" : "border-transparent text-gray-600 hover:text-gray-900"}`}>
+              role="tab" aria-selected={tab === t} className="step-tab">
               {t}
               {t === "Receipts" && loan.receipts.length ? ` (${loan.receipts.length})` : ""}
               {t === "Returns" && loan.returns.length ? ` (${loan.returns.length})` : ""}

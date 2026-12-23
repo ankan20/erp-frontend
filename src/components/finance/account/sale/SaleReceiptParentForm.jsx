@@ -68,8 +68,11 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
   const [bankCashOpts, setBankCashOpts] = useState([]);
   const [fundHeadLabel, setFundHeadLabel] = useState("");
   const [fundSplit,    setFundSplit]    = useState([]);   // [{headId, path, amount}] — 2+ rows = split
+  const [fundPlan,     setFundPlan]     = useState(null);   // loans this receipt repays first + default % split
+  const [fundTouched,  setFundTouched]  = useState(false);  // user chose heads → the default split no longer overwrites
   const [linkedTxn,    setLinkedTxn]    = useState(null);   // bank statement CR line
   const [initialTxn,   setInitialTxn]   = useState(null);
+  const [initialParts, setInitialParts] = useState([]);     // saved heads, for Cancel
   const [pickerOpen,   setPickerOpen]   = useState(false);
 
   const {
@@ -102,6 +105,38 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
       .catch(() => {});
   }, [projectCode]);
 
+  const showHeads = (rows) => {      // [{headId, path, amount}] → picker state (1 row = one head)
+    setFundSplit(rows.length > 1 ? rows : []);
+    setValue("fundHeadId", rows[0]?.headId || null);
+    setFundHeadLabel(rows.length === 1 ? rows[0].path : "");
+  };
+
+  // ── Loans first, then the project's percentages ───────────────────────────
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(async () => {
+      let plan = null;
+      if (projectCode && receiptAcId && Number(watchTotal) > 0) {
+        const qs = new URLSearchParams({ projectCode, bankCashId: String(receiptAcId), amount: String(watchTotal) });
+        if (mode !== "create" && receiptId) qs.set("receiptId", String(receiptId));
+        try {
+          plan = (await apiRequest({ url: `${API_ENDPOINTS.FINANCE.FUND_HEAD.RECEIPT_PLAN}?${qs}`, method: "GET" })).data || null;
+        } catch { /* only a preview: the server divides the receipt again on save */ }
+      }
+      if (!live) return;
+      setFundPlan(plan && { ...plan, accountId: receiptAcId });
+      if (mode === "create" && !fundTouched) showHeads(plan?.defaultSplit || []);
+    }, 350);
+    return () => { live = false; clearTimeout(timer); };
+  }, [projectCode, receiptAcId, watchTotal, mode, receiptId, fundTouched]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the plan belongs to what is on screen (not to the amount typed a moment ago)
+  const planNow    = !!fundPlan && fundPlan.accountId === receiptAcId && Number(fundPlan.amount) === Number(watchTotal);
+  const loanTotal  = Number(fundPlan?.loanTotal || 0);
+  const toDivide   = fundPlan ? Number(fundPlan.rest) : Number(watchTotal || 0);
+  const splitTotal = fundSplit.reduce((t, r) => t + Number(r.amount || 0), 0);
+  const splitOff   = planNow && fundSplit.length > 1 && Math.abs(splitTotal - toDivide) >= 0.005;
+
   // ── Fetch parent detail (edit/view) ──────────────────────────────────────
   useEffect(() => {
     const loadId = isCopy ? copyFromId : receiptId;
@@ -110,6 +145,8 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
     apiRequest({ url: `${API_ENDPOINTS.FINANCE.SALE_RECEIPT.GET_BY_ID}${loadId}`, method: "GET" })
       .then((res) => {
         const d = res.data || {};
+        // the loan-repayment parts are the system's; the user only divides the rest
+        const ownParts = (d.fundHeadSplit || []).filter((r) => !r.isLoanRepayment);
         const values = {
           paymentMode:    d.paymentMode    || "Bank",
           cashAcId:       d.cashAcId       || null,
@@ -117,11 +154,12 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
           utrVoucherNo:   d.utrVoucherNo   || "",
           paymentRemarks: d.paymentRemarks || "",
           totalAmount:    Number(d.totalAmount || 0),
-          fundHeadId:     isCopy ? null : (d.fundHeadId || null),
+          fundHeadId:     isCopy ? null : (ownParts[0]?.headId || null),
         };
         if (!isCopy) {
-          setFundHeadLabel(d.fundHead || "");
-          setFundSplit((d.fundHeadSplit || []).length > 1 ? d.fundHeadSplit : []);
+          setFundHeadLabel(ownParts.length === 1 ? ownParts[0].path || "" : "");
+          setFundSplit(ownParts.length > 1 ? ownParts : []);
+          setInitialParts(ownParts);
           setLinkedTxn(d.bankTransaction || null);
           setInitialTxn(d.bankTransaction || null);
         }
@@ -140,6 +178,8 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
 
   // ── Save ──────────────────────────────────────────────────────────────────
   const onSubmit = async (v) => {
+    // heads not chosen by the user and the preview is behind → let the server apply loans + percentages
+    const auto = mode === "create" && !fundTouched && !planNow;
     const payload = {
       projectCode,
       paymentMode:    v.paymentMode,
@@ -148,10 +188,14 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
       utrVoucherNo:   v.utrVoucherNo   || "",
       paymentRemarks: v.paymentRemarks || "",
       totalAmount:    Number(v.totalAmount),
-      fundHeadId:     v.fundHeadId || null,
-      fundHeadSplit:  fundSplit.length > 1 ? fundSplit.map((r) => ({ headId: r.headId, amount: Number(r.amount) })) : [],
+      fundHeadId:     auto ? null : v.fundHeadId || null,
+      fundHeadSplit:  !auto && fundSplit.length > 1 ? fundSplit.map((r) => ({ headId: r.headId, amount: Number(r.amount) })) : [],
       bankTxnId:      activeTxn ? activeTxn.id : "",
     };
+    if (splitOff) {
+      toast.error(`The fund head split adds up to ${formatAmount(splitTotal)} but ${formatAmount(toDivide)} is to be divided — open Fund Head and correct it`);
+      return;
+    }
     if (txnOver(payload.totalAmount, activeTxn)) {
       toast.error(`Total amount ${formatAmount(payload.totalAmount)} is more than the ${formatAmount(txnAvailable(activeTxn))} available on the bank CR line`);
       return;
@@ -161,7 +205,8 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
         const res = await apiRequest({
           url: API_ENDPOINTS.FINANCE.SALE_RECEIPT.CREATE, method: "POST", data: payload,
         });
-        toast.success("Receipt created");
+        const repaid = Number(res.data?.loanRepaid || 0);
+        toast.success(repaid > 0 ? `Receipt created — ₹${formatAmount(repaid)} repaid loans` : "Receipt created");
         const newId = res.data?.id;
         if (newId) setTimeout(() => router.push(`/finance-management/account/receipt/${newId}`), 350);
       } else {
@@ -171,6 +216,7 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
         toast.success("Receipt updated");
         setIsEditing(false);
         setInitialData(v);
+        setInitialParts(fundSplit.length > 1 ? fundSplit : v.fundHeadId ? [{ headId: v.fundHeadId, path: fundHeadLabel, amount: toDivide }] : []);
         const saved = activeTxn ? { ...activeTxn, mine: true } : null;
         setInitialTxn(saved);
         setLinkedTxn(saved);
@@ -184,6 +230,7 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
   const handleEdit = () => {
     if (isEditing) {
       if (initialData) reset(initialData);
+      showHeads(initialParts);
       setLinkedTxn(initialTxn);
       setIsEditing(false);
     } else {
@@ -329,22 +376,48 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
         )}
 
         <PMFormRow label="Fund Head" labelWidth="sm:w-[150px] sm:min-w-[150px]">
+          <div className="w-full space-y-1.5">
+          {loanTotal > 0 && (
+            <div className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-[12px] text-amber-900">
+              <b>₹{formatAmount(loanTotal)} {mode === "create" ? "will repay" : "repays"} loans first</b>
+              {(fundPlan.repayments || []).map((p, i) => (
+                <div key={i} className="tabular-nums">
+                  ₹{formatAmount(p.amount)} → {p.isInterProject ? `project ${p.lenderProjectCode} · ` : ""}{p.lenderHead}
+                  <span className="text-amber-700"> (borrowed into {p.borrowerHead})</span>
+                </div>
+              ))}
+              <div className="mt-0.5 border-t border-amber-200 pt-0.5">Left to divide: <b>₹{formatAmount(toDivide)}</b></div>
+            </div>
+          )}
+          {isEditing && Number(fundPlan?.notPayableHere) > 0 && (
+            <p className="text-[11.5px] text-gray-500">
+              ₹{formatAmount(fundPlan.notPayableHere)} of loans is owed in another bank / cash account, so this receipt cannot repay it.
+            </p>
+          )}
+          {!(loanTotal > 0 && toDivide <= 0) && (
           <Controller name="fundHeadId" control={control} render={({ field }) => (
             <FundHeadPicker
               direction="in"
               bankCashId={receiptAcId}
-              amount={watchTotal}
+              amount={toDivide}
               value={field.value}
               valueLabel={fundHeadLabel}
-              onChange={(id, path) => { field.onChange(id); setFundHeadLabel(path || ""); }}
+              onChange={(id, path) => { setFundTouched(true); field.onChange(id); setFundHeadLabel(path || ""); }}
               split={fundSplit}
               onSplitChange={setFundSplit}
+              defaultSplit={fundPlan?.defaultSplit || []}
               disabled={disabled}
               projectCode={projectCode}
               lockedDoc={mode !== "create" && receiptId ? { sourceType: "sale_receipt", sourceId: Number(receiptId) } : undefined}
-              error={errors.fundHeadId?.message}
+              error={errors.fundHeadId?.message || (isEditing && splitOff
+                ? `Split adds up to ₹${formatAmount(splitTotal)}, but ₹${formatAmount(toDivide)} is to be divided` : undefined)}
             />
           )} />
+          )}
+          {mode === "create" && planNow && !watch("fundHeadId") && fundPlan.defaultSplit?.length > 0 && (
+            <p className="text-[11.5px] text-gray-500">Left empty: the project&apos;s percentages are used.</p>
+          )}
+          </div>
         </PMFormRow>
 
         <PMFormRow label="UTR / Voucher No" labelWidth="sm:w-[150px] sm:min-w-[150px]">

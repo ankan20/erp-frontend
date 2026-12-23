@@ -106,6 +106,32 @@ export const misTaskApi = {
   reopenRequests: (scope = "decide") => apiRequest({ url: `${T.LIST}/reopen-requests`, params: { scope } }),
   decideReopen: (rid, approve, note) =>
     mutate({ url: `${T.LIST}/reopen-requests/${rid}/decide`, method: "POST", data: clean({ approve, note }) }),
+  // dashboards + notifications
+  myDashboard: (params) => apiRequest({ url: T.MY_DASHBOARD, params: clean(params) }),
+  people: (params) => apiRequest({ url: T.PEOPLE, params: clean(params) }),
+  // calendar: everything dated; entries = events, meetings, notices
+  calendar: (params) => apiRequest({ url: T.CALENDAR, params: clean(params) }),
+  calendarEntry: (id) => apiRequest({ url: `${T.CALENDAR}/entries/${id}` }),
+  createEntry: (data) => apiRequest({ url: `${T.CALENDAR}/entries`, method: "POST", data }),
+  updateEntry: (id, data) => apiRequest({ url: `${T.CALENDAR}/entries/${id}`, method: "PUT", data }),
+  cancelEntry: (id, date) => apiRequest({ url: `${T.CALENDAR}/entries/${id}`, method: "DELETE", params: clean({ date }) }),
+  alerts: () => apiRequest({ url: T.ALERTS }),
+  readAlerts: (ids) => apiRequest({ url: `${T.ALERTS}/read`, method: "POST", data: { ids } }),
+  // repeating solo tasks
+  series: () => apiRequest({ url: T.SERIES }),
+  createSeries: (data) => mutate({ url: T.SERIES, method: "POST", data }),
+  updateSeries: (id, data) => mutate({ url: `${T.SERIES}/${id}`, method: "PUT", data }),
+  previewSeries: (data) => apiRequest({ url: `${T.SERIES}/preview`, method: "POST", data }),
+  // tasks given by a superior
+  checkNew: (data) => apiRequest({ url: T.CHECK, method: "POST", data }),
+  check: (id) => apiRequest({ url: `${T.ONE}${id}/schedule-check` }),
+  accept: (id) => mutate({ url: `${T.ONE}${id}/accept`, method: "POST" }),
+  askReschedule: (id, data) => mutate({ url: `${T.ONE}${id}/reschedule-request`, method: "POST", data }),
+  autoReschedule: (id) => mutate({ url: `${T.ONE}${id}/auto-reschedule`, method: "POST" }),
+  rescheduleRequests: (scope = "decide") => apiRequest({ url: T.RESCHEDULES, params: { scope } }),
+  decideReschedule: (rid, approve, note) =>
+    mutate({ url: `${T.RESCHEDULES}/${rid}/decide`, method: "POST", data: clean({ approve, note }) }),
+  movePart: (id, mid, move) => mutate({ url: `${T.ONE}${id}/members/${mid}`, method: "PUT", data: { move } }),
   // team tasks: members[] = [{ userId, part }]; each member moves only their own part
   addMembers: (id, members) => mutate({ url: `${T.ONE}${id}/members`, method: "POST", data: { members } }),
   editPart: (id, mid, part) => mutate({ url: `${T.ONE}${id}/members/${mid}`, method: "PUT", data: { part } }),
@@ -123,8 +149,8 @@ export const PART_STYLE = {
   Closed: "bg-gray-50 text-gray-500 border-gray-200",
 };
 
-/** Everyone in the company, for team members. */
-export const loadTeamUsers = () => misTaskApi.assignable(undefined, "team").then((r) => (r?.data || []).map((u) => ({
+/** People who may join a team task: those of the project (everyone for a company task). */
+export const loadTeamUsers = (projectCode) => misTaskApi.assignable(projectCode || undefined, "team").then((r) => (r?.data || []).map((u) => ({
   value: String(u.id), label: u.empCode ? `${u.name} (${u.empCode})` : u.name,
 })));
 
@@ -188,6 +214,16 @@ export const stampFetched = (rows) => {
 
 /** "2026-12-01" + "17:45" → "01-12-2026 17:45" */
 export const fmtDateTimeParts = (d, t) => (d ? `${fmtDate(d)}${t ? ` ${t}` : ""}` : "—");
+
+/** { startDate, startTime, dueDate, dueTime } → "05-01-2027 10:00 to 12:00" */
+export const fmtSchedule = (s) => {
+  if (!s) return "—";
+  const a = fmtDateTimeParts(s.startDate, s.startTime);
+  if (s.startDate && s.startDate === s.dueDate) return s.dueTime ? `${a} to ${s.dueTime}` : a;
+  return `${a} to ${fmtDateTimeParts(s.dueDate, s.dueTime)}`;
+};
+
+export const CATEGORY_LABEL = { solo: "Solo", team: "Team", org: "Organisation" };
 
 /** % done / effort score colours: below 70 red (not done) · 70 to below 100 blue (under progress) · 100 green (done). */
 export const DONE_BANDS = [

@@ -144,22 +144,16 @@ export default function ServiceDataPage({ canAdd = false }) {
     <HeaderWrapper header={<PageHeader actions={actions} />}>
       <div className="p-3">
         {/* Tabs */}
-        <div className="flex gap-0 mb-3 border-b border-[#9e9e9e]">
+        <div className="step-tabs overflow-x-auto mb-3" role="tablist">
           <button
             onClick={() => setActiveTab("history")}
-            className={`px-5 py-1.5 text-sm font-medium border-t border-l border-r rounded-t transition-colors
-              ${activeTab === "history"
-                ? "bg-[#b7cfa5] border-[#9e9e9e] text-gray-800"
-                : "bg-[#f0f0f0] border-[#d0d0d0] text-gray-500 hover:bg-[#e4e4e4]"}`}
+            role="tab" aria-selected={activeTab === "history"} className="step-tab"
           >
             Service History
           </button>
           <button
             onClick={() => setActiveTab("schedule")}
-            className={`px-5 py-1.5 text-sm font-medium border-t border-l border-r rounded-t transition-colors
-              ${activeTab === "schedule"
-                ? "bg-[#b7cfa5] border-[#9e9e9e] text-gray-800"
-                : "bg-[#f0f0f0] border-[#d0d0d0] text-gray-500 hover:bg-[#e4e4e4]"}`}
+            role="tab" aria-selected={activeTab === "schedule"} className="step-tab"
           >
             Service Schedule
           </button>

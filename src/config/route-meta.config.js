@@ -1010,6 +1010,18 @@ export const routeMetaConfig = [
     breadcrumbs: ["HR Management", "Administration", "Attendance"],
   },
   {
+    basePath: "/hr-management/reports/fy-kra",
+    breadcrumbs: ["HR Management", "Reports & Analytics", "Financial KRA"],
+  },
+  {
+    basePath: "/hr-management/circular",
+    breadcrumbs: ["HR Management", "Circular"],
+  },
+  {
+    basePath: "/hr-management/notice",
+    breadcrumbs: ["HR Management", "Notice"],
+  },
+  {
     basePath: "/hr-management/dashboard",
     breadcrumbs: ["HR Management", "Dashboard"],
   },

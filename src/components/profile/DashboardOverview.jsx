@@ -388,10 +388,10 @@ export default function DashboardOverview({ onOpenTasks, onOpenPerformance, scor
               </button>
             </div>
           }>
-          <div id="approval-inbox" className="flex gap-0.5 px-1.5 pt-1.5 border-b border-[#8ea3bf] bg-[#dfe6ef] text-[12px]">
+          <div id="approval-inbox" className="step-tabs overflow-x-auto py-1" role="tablist">
             {[["pending", `Pending on me (${t?.pending ?? 0})`], ["waiting", `My documents waiting (${t?.waiting ?? 0})`]].map(([k, l]) => (
               <button key={k} onClick={() => setInbox(k)}
-                className={`px-3 py-1 font-semibold border border-b-0 -mb-px ${inbox === k ? "bg-white border-[#8ea3bf] text-[#1f3864]" : "bg-gradient-to-b from-[#f4f4f4] to-[#d9d9d9] border-[#b4b4b4] text-[#404040] hover:from-white"}`}>{l}</button>
+                role="tab" aria-selected={inbox === k} className="step-tab">{l}</button>
             ))}
           </div>
           <div className="overflow-x-auto max-h-[340px] overflow-y-auto">

@@ -70,6 +70,7 @@ const LoginForm = () => {
     }
 
     setLocalStorage("token", user.token)
+    sessionStorage.removeItem("noticesLater"); // a new login shows unread circulars again
     setCookie("userId", user.id);
     setLocalStorage("userName", user.username);
     setCookie("role", user.role);

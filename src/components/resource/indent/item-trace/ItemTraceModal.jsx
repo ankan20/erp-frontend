@@ -145,7 +145,7 @@ export default function ItemTraceModal({ open, onClose, indentItemId, fallbackIt
                 />
 
                 <Tabs value={tab} onValueChange={setTab}>
-                  <TabsList className="h-9">
+                  <TabsList className="overflow-x-auto">
                     <TabsTrigger value="lifecycle" className="px-3">
                       <GitBranch /> Item Lifecycle
                     </TabsTrigger>

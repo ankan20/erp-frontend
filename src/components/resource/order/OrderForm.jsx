@@ -484,31 +484,22 @@ export default function OrderForm({ mode = "create", orderId, onUuid, onAfterSub
           <div className="min-w-[900px]">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3 mb-[2px]">
-              <TabsList className="h-auto bg-transparent p-0 gap-[2px] rounded-none border-0 shadow-none flex flex-wrap">
+              <TabsList className="flex-wrap">
                 <TabsTrigger
                   value="summary"
-                  className="relative h-[40px] min-w-[125px] rounded-none border border-[#5B6B8C] border-b-0 bg-[#E5E5E5] px-5 text-[15px] font-semibold text-black data-[state=active]:bg-[#F4C400] data-[state=active]:shadow-none transition-none"
-                  style={{
-                    clipPath: "polygon(0 0, 84% 0, 100% 100%, 0% 100%)",
-                  }}
+                  className="px-6"
                 >
                   Summary
                 </TabsTrigger>
                 <TabsTrigger
                   value="items"
-                  className="relative h-[40px] min-w-[125px] rounded-none border border-[#5B6B8C] border-b-0 bg-[#E5E5E5] px-5 text-[15px] font-semibold text-black data-[state=active]:bg-[#F4C400] data-[state=active]:shadow-none transition-none"
-                  style={{
-                    clipPath: "polygon(0 0, 84% 0, 100% 100%, 0% 100%)",
-                  }}
+                  className="px-6"
                 >
                   Details
                 </TabsTrigger>
                 <TabsTrigger
                   value="terms"
-                  className="relative h-[40px] min-w-[220px] rounded-none border border-[#5B6B8C] border-b-0 bg-[#E5E5E5] px-5 text-[15px] font-semibold text-black data-[state=active]:bg-[#F4C400] data-[state=active]:shadow-none transition-none"
-                  style={{
-                    clipPath: "polygon(0 0, 92% 0, 100% 100%, 0% 100%)",
-                  }}
+                  className="px-6"
                 >
                   Terms & Conditions
                 </TabsTrigger>

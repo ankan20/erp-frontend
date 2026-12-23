@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from "react";
 import {
-  Ban, CheckCircle2, Pencil, Play, Plus, RotateCcw, Trash2, Undo2, Users, X,
+  ArrowDown, ArrowUp, Ban, CheckCircle2, Pencil, Play, Plus, RotateCcw, Trash2, Undo2, Users, X,
 } from "lucide-react";
 import SearchableSelect from "@/components/common/SearchableSelect";
 import { misTaskApi, PART_STYLE, fmtDateTime, loadTeamUsers } from "@/lib/misTasks";
@@ -25,6 +25,8 @@ export const TEAM_ACTION_TEXT = {
   PART_STARTED: () => <>started their part</>,
   PART_DONE: () => <>finished their part</>,
   PART_SENT_BACK: (a) => <>sent <b>{a.newValue}</b>’s part back</>,
+  HANDED_OVER: (a) => (a.oldValue ? <>handed the work over to <b>{a.newValue}</b></> : <>passed the turn to <b>{a.newValue}</b></>),
+  ORDER_CHANGED: (a) => <>swapped the places of <b>{a.newValue}</b> and <b>{a.oldValue}</b></>,
   PART_CLOSED: (a) => <>closed <b>{a.newValue}</b>’s open part</>,
 };
 
@@ -48,14 +50,17 @@ export default function TeamTaskPanel({ task, busy, run, confirm }) {
 
   useEffect(() => {
     if (!adding || users.length) return;
-    loadTeamUsers().then(setUsers).catch(() => setUsers([]));
-  }, [adding, users.length]);
+    loadTeamUsers(task.projectCode).then(setUsers).catch(() => setUsers([]));
+  }, [adding, users.length, task.projectCode]);
 
   const reset = () => {
     setNote(""); setFinishing(false); setBackFor(null); setReason("");
     setEditFor(null); setPartText(""); setAdding(false); setNewUser(""); setNewPart("");
   };
   const act = (fn, ok) => run(async () => { await fn(); reset(); }, ok);
+  const chain = !!task.isSequential;
+  const current = members.find((m) => m.isCurrent);
+  const waiting = members.filter((m) => m.status === "Pending");
   const taken = new Set(members.map((m) => String(m.userId)));
 
   return (
@@ -69,17 +74,20 @@ export default function TeamTaskPanel({ task, busy, run, confirm }) {
         </div>
       </div>
 
+      {chain && live && (
+        <p className="text-[13px] text-gray-800">One after another. {current ? <>The work is now with <b>{current.userName}</b>.</> : null}</p>
+      )}
       <ul className="space-y-2">
-        {members.map((m) => {
+        {members.map((m, i) => {
           const mine = m.id === task.myPartId;
           return (
-            <li key={m.id} className={`rounded-sm border bg-white p-2.5 space-y-1.5 ${mine ? "border-blue-300" : "border-[#b5b5b5]"}`}>
+            <li key={m.id} className={`rounded-sm border p-2.5 space-y-1.5 ${m.isCurrent && live ? "bg-[#e3f2f7] border-[#4d8ea3]" : "bg-white"} ${mine ? "border-blue-300" : "border-[#b5b5b5]"}`}>
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-gray-800 truncate">
-                  {m.userName}{m.empCode ? <span className="font-normal text-gray-500"> ({m.empCode})</span> : null}
+                  {chain ? `${i + 1}. ` : ""}{m.userName}{m.empCode ? <span className="font-normal text-gray-500"> ({m.empCode})</span> : null}
                   {mine && <span className="ml-1 text-[10px] text-blue-600">you</span>}
                 </span>
-                <span className={`ml-auto text-[11px] px-2 py-0.5 rounded-sm border font-medium whitespace-nowrap ${PART_STYLE[m.status] || ""}`}>{m.status}</span>
+                <span className={`ml-auto text-[11px] px-2 py-0.5 rounded-sm border font-medium whitespace-nowrap ${PART_STYLE[m.status] || ""}`}>{m.isWaiting ? "Waiting for turn" : m.isCurrent && m.status === "Pending" ? "To start" : m.status}</span>
               </div>
 
               {editFor === m.id ? (
@@ -104,7 +112,8 @@ export default function TeamTaskPanel({ task, busy, run, confirm }) {
               )}
 
               {/* my own part */}
-              {mine && live && m.status === "Pending" && (
+              {mine && live && m.isWaiting && current && <p className="text-[12px] text-gray-600">You will be told when {current.userName} hands the work over.</p>}
+              {mine && live && m.status === "Pending" && !m.isWaiting && (
                 <button className={primary} disabled={busy} onClick={() => act(() => misTaskApi.startPart(task.id, m.id), "Your part is started")}>
                   <Play size={14} /> Start my part
                 </button>
@@ -112,10 +121,10 @@ export default function TeamTaskPanel({ task, busy, run, confirm }) {
               {mine && live && m.status === "In Progress" && (
                 finishing ? (
                   <div className="space-y-1.5">
-                    <textarea autoFocus rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What did you do?" className={area} />
+                    <textarea autoFocus rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={chain && waiting.length ? "What did you do? The next person reads this." : "What did you do?"} className={area} />
                     <div className="flex gap-2">
                       <button className={primary} disabled={busy || !note.trim()} onClick={() => act(() => misTaskApi.finishPart(task.id, m.id, note.trim()), "Your part is done")}>
-                        <CheckCircle2 size={14} /> Mark my part done
+                        <CheckCircle2 size={14} /> {chain && waiting.length ? "Done, hand over" : "Mark my part done"}
                       </button>
                       <button className={secondary} onClick={() => setFinishing(false)}>Cancel</button>
                     </div>
@@ -138,6 +147,12 @@ export default function TeamTaskPanel({ task, busy, run, confirm }) {
                       <Undo2 size={11} /> Send back
                     </button>
                   )}
+                  {chain && m.status === "Pending" && waiting.length > 1 && ["up", "down"].map((dir) => (
+                    <button key={dir} aria-label={`Move ${m.userName} ${dir}`} disabled={busy || (dir === "up" ? waiting[0] : waiting[waiting.length - 1]).id === m.id}
+                      className={`${small} border-[#b5b5b5] text-gray-600 hover:bg-gray-50`} onClick={() => act(() => misTaskApi.movePart(task.id, m.id, dir), "Order changed")}>
+                      {dir === "up" ? <ArrowUp size={11} /> : <ArrowDown size={11} />}
+                    </button>
+                  ))}
                   {m.status === "Pending" && members.length > 1 && (
                     <button className={`${small} border-red-200 text-red-600 hover:bg-red-50`} disabled={busy}
                       onClick={() => confirm({

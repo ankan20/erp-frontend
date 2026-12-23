@@ -100,9 +100,9 @@ export function Avatar({ name, className = "" }) {
   );
 }
 
-export function Modal({ title, subtitle, onClose, children, footer, width = "max-w-lg" }) {
+export function Modal({ title, subtitle, onClose, children, footer, width = "max-w-lg", keepOpen = false }) {
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/30 p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/30 p-4" onMouseDown={keepOpen ? undefined : onClose}>
       <div
         role="dialog"
         data-state="open"

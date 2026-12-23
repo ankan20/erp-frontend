@@ -9,6 +9,7 @@ import CommFab from "@/components/communication/CommFab";
 import ChatFloat from "@/components/communication/ChatFloat";
 import QuickTaskFab from "@/components/mis/QuickTaskFab";
 import TaskClockGuard from "@/components/mis/TaskClockGuard";
+import TaskAlerts from "@/components/mis/task/TaskAlerts";
 // CommProvider + CallPopup live in the root layout (CommRoot) so calls survive navigation
 import { usePathname } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -19,6 +20,7 @@ import { useIsInsidePane } from "@/components/split-view/splitStore";
 import { RecordMetaProvider } from "@/context/RecordMetaContext";
 import RecordMeta from "@/components/common/RecordMeta";
 import ShortcutProvider from "@/components/shortcuts/ShortcutProvider";
+import NoticePopup from "@/components/hr/notices/NoticePopup";
 import AutoCapitalize from "@/components/common/AutoCapitalize";
 import FormKeyboard from "@/components/shortcuts/FormKeyboard";
 
@@ -77,6 +79,9 @@ export default function ProtectedLayout({ children }) {
         {!inPane && <QuickTaskFab />}
         {/* task clock vs working hours: overtime question + end-of-day reminder */}
         {!inPane && <TaskClockGuard />}
+        {!inPane && <TaskAlerts />}
+        {/* new HR circulars and notices, until read */}
+        {!inPane && <NoticePopup />}
         {inPane && (
           <Suspense fallback={null}>
             <PaneBridge />

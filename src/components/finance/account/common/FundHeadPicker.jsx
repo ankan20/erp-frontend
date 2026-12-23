@@ -9,7 +9,10 @@
  *   • Receipt: any active head can be chosen.
  *   • Payment: a head can only be chosen when its OWN available money covers
  *     the amount; otherwise "Take loan" raises a Fund Head Transfer (LOAN) from
- *     another head, which goes through L1/L2 approval.
+ *     another head, or from another project when this one has no money; it goes
+ *     through L1/L2 approval (of the lending project) and is repaid
+ *     automatically from the next receipts.
+ * All balances are this project's own (heads are common, money is per project).
  * Heads are created, shared, ordered and deleted only on Finance › Fund Heads —
  * not from here (receipt / payment users just pick one).
  *
@@ -97,29 +100,47 @@ function NewHeadRow({ parent, bankCashId, projectCode, onCreated, onCancel }) {
   );
 }
 
-function LoanForm({ borrower, need, heads, projectCode, onDone, onCancel }) {
-  const lenders = heads.filter((h) => h.id !== borrower.id && h.status === "Active" && h.own.available > 0);
-  const [fromId, setFromId] = useState(lenders[0]?.id || "");
+function LoanForm({ borrower, need, projectCode, onDone, onCancel }) {
+  // who can lend: this project's other heads first, then other projects (their approvers decide)
+  const [lenders, setLenders] = useState(null);
+  const [fromKey, setFromKey] = useState("");
   const short = Math.max(0, Number(need || 0) - Number(borrower.own.available || 0));
   const [amount, setAmount] = useState(short ? short.toFixed(2) : "");
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
+  const keyOf = (l) => `${l.projectCode}|${l.headId}`;
+  const from = (lenders || []).find((l) => keyOf(l) === fromKey);
+
+  useEffect(() => {
+    let live = true;
+    const qs = new URLSearchParams({ projectCode, headId: String(borrower.id) });
+    apiRequest({ url: `${EP.LENDERS}?${qs}`, method: "GET" })
+      .then((r) => {
+        if (!live) return;
+        const list = r.data || [];
+        setLenders(list);
+        const best = list.find((l) => l.available >= short) || list[0];   // own project comes first in the list
+        if (best) setFromKey(keyOf(best));
+      })
+      .catch((e) => { if (live) { setLenders([]); toast.error(e?.message || "Could not load who can lend"); } });
+    return () => { live = false; };
+  }, [projectCode, borrower.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const send = async () => {
-    if (!fromId) return toast.error("Choose the head to borrow from");
+    if (!from) return toast.error("Choose the head to borrow from");
     if (!(Number(amount) > 0)) return toast.error("Enter the loan amount");
     if (!reason.trim()) return toast.error("Enter a reason");
     setSaving(true);
     try {
       const res = await apiRequest({
         url: EP.TRANSFER.CREATE, method: "POST",
-        data: { projectCode, transferType: "LOAN", fromHeadId: Number(fromId), toHeadId: borrower.id,
+        data: { projectCode, otherProjectCode: from.projectCode, transferType: "LOAN", fromHeadId: from.headId, toHeadId: borrower.id,
                 amount: Number(amount), reason: reason.trim() },
       });
       const sub = await apiRequest({ url: `${EP.TRANSFER.SUBMIT}${res.data.id}`, method: "POST" });
       toast.success(sub.data?.workflowStatus === "Approved"
         ? `Loan ${res.data.transferNo} approved — money moved`
-        : `Loan ${res.data.transferNo} sent for approval`);
+        : `Loan ${res.data.transferNo} sent for approval${from.isOwnProject ? "" : ` to project ${from.projectCode}`}`);
       onDone();
     } catch (e) {
       toast.error(e?.message || "Could not raise the loan");
@@ -133,22 +154,35 @@ function LoanForm({ borrower, need, heads, projectCode, onDone, onCancel }) {
       <div className="font-medium text-amber-800">
         Take loan into “{borrower.headName}” {short > 0 && <>— short by {rs(short)}</>}
       </div>
-      {lenders.length === 0 ? (
-        <div className="text-amber-700">No other head of this account has money available.</div>
+      {lenders === null ? <Loader2 className="h-4 w-4 animate-spin text-amber-600" /> : lenders.length === 0 ? (
+        <div className="text-amber-700">No other head or project has money available in this account.</div>
       ) : (
         <>
           <div className="flex gap-2">
-            <select value={fromId} onChange={(e) => setFromId(e.target.value)}
+            <select value={fromKey} onChange={(e) => setFromKey(e.target.value)} aria-label="Borrow from"
               className="h-[28px] flex-1 rounded-sm border border-gray-300 bg-white px-1 text-[12px]">
-              {lenders.map((h) => (
-                <option key={h.id} value={h.id}>{h.path} — {rs(h.own.available)} available</option>
-              ))}
+              {[["This project", true], ["Other projects", false]].map(([label, own]) => {
+                const list = lenders.filter((l) => l.isOwnProject === own);
+                return list.length > 0 && (
+                  <optgroup key={label} label={label}>
+                    {list.map((l) => (
+                      <option key={keyOf(l)} value={keyOf(l)}>
+                        {own ? "" : `${l.projectCode} · `}{l.path} — {rs(l.available)} available
+                      </option>
+                    ))}
+                  </optgroup>
+                );
+              })}
             </select>
             <input value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount" inputMode="decimal"
               className="h-[28px] w-[110px] rounded-sm border border-gray-300 px-2 text-right" />
           </div>
           <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for the loan"
             className="h-[28px] w-full rounded-sm border border-gray-300 px-2" />
+          <p className="text-amber-700">
+            {from && !from.isOwnProject && <>Project {from.projectCode} must approve this loan. </>}
+            It is repaid automatically from this project&apos;s next receipts, before anything else.
+          </p>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={onCancel} className="px-2 text-gray-600">Cancel</button>
             <button type="button" onClick={send} disabled={saving}
@@ -159,6 +193,25 @@ function LoanForm({ borrower, need, heads, projectCode, onDone, onCancel }) {
         </>
       )}
     </div>
+  );
+}
+
+const pctOf = (amount, total) => (total > 0 && Number(amount) > 0 ? String(Math.round((Number(amount) / total) * 10000) / 100) : "");
+
+/** Share of the total in %, kept in step with the ₹ amount next to it. */
+function PercentInput({ amount, total, onAmount }) {
+  const [draft, setDraft] = useState(null);     // text while typing, else derived from the amount
+  return (
+    <span className="flex items-center gap-0.5">
+      <input value={draft ?? pctOf(amount, total)} inputMode="decimal" aria-label="Percent" placeholder="0"
+        onChange={(e) => {
+          const v = e.target.value.replace(/[^0-9.]/g, "");
+          setDraft(v);
+          onAmount(Math.round(total * (Number(v) || 0)) / 100);
+        }}
+        onBlur={() => setDraft(null)}
+        className="h-[28px] w-[62px] rounded-md border border-gray-300 bg-white px-1.5 text-right tabular-nums" />%
+    </span>
   );
 }
 
@@ -236,7 +289,7 @@ function HeadNode({ node, depth, direction, amount, selectedId, expanded, toggle
       </div>
       {loanFor === node.id && (
         <div style={{ paddingLeft: depth * 18 }}>
-          <LoanForm borrower={node} need={amount} heads={ctx.flat} projectCode={ctx.projectCode}
+          <LoanForm borrower={node} need={amount} projectCode={ctx.projectCode}
             onDone={() => { setLoanFor(null); ctx.reload(); }} onCancel={() => setLoanFor(null)} />
         </div>
       )}
@@ -275,6 +328,7 @@ export default function FundHeadPicker({
   lockedDoc,   // { sourceType: "bill_payment" | "sale_receipt", sourceId } — saved document; lets the head change while locked
   split = [],          // [{ headId, path, amount }] — 2+ rows = the amount is split across heads
   onSplitChange,       // (rows) => void; [] = one head (value)
+  defaultSplit = [],   // receipt: the project's percentage split of `amount` (loans already taken off)
 }) {
   const isSplit = (split || []).length > 1;
   const [open, setOpen] = useState(false);
@@ -309,6 +363,7 @@ export default function FundHeadPicker({
     setLoading(true);
     try {
       const qs = new URLSearchParams({ bankCashId: String(bankCashId), includeShared: "true" });
+      if (projectCode) qs.set("projectCode", projectCode);      // balances are per project
       if (direction === "out" && Number(amount) > 0) qs.set("amount", String(amount));
       const res = await apiRequest({ url: `${EP.TREE}?${qs.toString()}`, method: "GET" });
       const t = res.data?.tree || [];
@@ -329,7 +384,7 @@ export default function FundHeadPicker({
     } finally {
       setLoading(false);
     }
-  }, [bankCashId, amount, direction, value]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [bankCashId, projectCode, amount, direction, value]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (open) load(); }, [open, load]);
 
@@ -452,10 +507,10 @@ export default function FundHeadPicker({
           <div className="flex items-center justify-between gap-2 rounded-lg bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-500 px-3 py-2 text-[12.5px] text-white shadow">
             <span className="flex items-center gap-2">
               <Wallet className="h-4 w-4" />
-              Total available in this account&apos;s heads: <b className="text-[14px]">{rs(totals?.available)}</b>
+              Available to project {projectCode} in this account&apos;s heads: <b className="text-[14px]">{rs(totals?.available)}</b>
               {totals?.reserved > 0 && <span className="rounded bg-amber-300/90 px-1.5 text-[11px] text-amber-950">reserved {rs(totals.reserved)}</span>}
             </span>
-            {Number(amount) > 0 && <span className="rounded bg-white/20 px-2 py-0.5">This {direction === "in" ? "receipt" : "payment"}: <b>{rs(amount)}</b></span>}
+            {Number(amount) > 0 && <span className="rounded bg-white/20 px-2 py-0.5">{direction === "in" ? "To divide" : "This payment"}: <b>{rs(amount)}</b></span>}
           </div>
 
           <div className="flex items-center gap-2">
@@ -465,7 +520,11 @@ export default function FundHeadPicker({
                   className={`rounded-md px-3 py-1 ${mode === k ? "bg-white font-semibold text-indigo-700 shadow-sm" : "text-gray-600"}`}>{l}</button>
               ))}
             </div>
-            {mode === "split" && <span className="text-[11.5px] text-gray-500">Click heads below to add them, then set each part.</span>}
+            {mode === "split" && <span className="text-[11.5px] text-gray-500">Click heads below to add them, then set each part in % or ₹.</span>}
+            {defaultSplit.length > 0 && !lockedChange && (
+              <button type="button" onClick={() => { setMode("split"); setRows(defaultSplit.map((r) => ({ ...r }))); }}
+                className="ml-auto text-[11.5px] text-indigo-600 hover:underline">Use project percentages</button>
+            )}
           </div>
 
           {mode === "split" && (
@@ -483,6 +542,8 @@ export default function FundHeadPicker({
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: headColour[r.headId] || colourOf(i) }} />
                       <span className="flex-1 truncate font-medium text-gray-800" title={r.path}>{r.path}</span>
                       {direction === "out" && n && <span className="text-[11px] text-gray-500">avail {rs(n.own.available)}</span>}
+                      <PercentInput amount={r.amount} total={total}
+                        onAmount={(a) => setRows((cur) => cur.map((x) => (x.headId === r.headId ? { ...x, amount: a } : x)))} />
                       <input value={r.amount} inputMode="decimal"
                         onChange={(e) => { const v = e.target.value.replace(/[^0-9.]/g, ""); setRows((cur) => cur.map((x) => (x.headId === r.headId ? { ...x, amount: v } : x))); }}
                         className={`h-[28px] w-[130px] rounded-md border px-2 text-right tabular-nums ${over ? "border-red-400 bg-red-50 text-red-700" : "border-gray-300 bg-white"}`} />
@@ -553,7 +614,7 @@ export default function FundHeadPicker({
           {direction === "out" && mode === "one" && (
             <p className="text-[11px] text-gray-500">
               Greyed heads don&apos;t have enough money for this payment. Use <HandCoins className="inline h-3 w-3 text-amber-600" /> to
-              take a loan from another head — it moves after approval.
+              take a loan from another head or another project — it moves after approval.
             </p>
           )}
         </DialogContent>

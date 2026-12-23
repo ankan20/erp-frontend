@@ -176,7 +176,7 @@ export default function Page() {
         />
 
         {/* Minimal tab switcher */}
-        <div className="flex gap-0 border-b border-gray-200 mb-3">
+        <div className="step-tabs overflow-x-auto mb-3" role="tablist">
           {[
             { key: "workflow", label: "Workflow Status" },
             { key: "transit",  label: "Transit Status"  },
@@ -185,11 +185,7 @@ export default function Page() {
               key={key}
               type="button"
               onClick={() => switchTab(key)}
-              className={`px-4 py-1.5 text-[13px] font-medium transition-colors border-b-2 -mb-px ${
-                tab === key
-                  ? "border-[#144664] text-[#144664]"
-                  : "border-transparent text-gray-500 hover:text-gray-700"
-              }`}
+              role="tab" aria-selected={tab === key} className="step-tab"
             >
               {label}
             </button>

@@ -53,19 +53,14 @@ const LABEL = `${labelClass} w-full sm:w-[180px] sm:min-w-[180px] sm:max-w-[180p
 
 // ── Tab bar styles ────────────────────────────────────────────────────────────
 
-const TAB_CLIP = "polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%)";
-
 function TabButton({ label, active, onClick }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      style={{ clipPath: TAB_CLIP }}
-      className={`px-5 h-[30px] text-[12px] font-semibold transition-colors select-none
-        ${active
-          ? "bg-[#ffd966] text-[#3d3200] border border-[#c9a800]"
-          : "bg-white text-gray-600 border border-gray-300 hover:bg-gray-50"
-        }`}
+      role="tab"
+      aria-selected={active}
+      className="step-tab"
     >
       {label}
     </button>
@@ -563,7 +558,7 @@ export default function DLRForm({
         <div className="w-full flex-1 min-w-0 flex flex-col">
 
           {/* Tab bar */}
-          <div className="flex items-end gap-1 mb-2">
+          <div className="step-tabs overflow-x-auto mb-2" role="tablist">
             <TabButton
               label="DLR Details"
               active={activeTab === "details"}

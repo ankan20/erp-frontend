@@ -363,13 +363,12 @@ export default function BRRBillingForm({ mode = "create", billingType, brrId, bi
           <div className="min-w-[900px]">
             <Tabs value={activeTab} onValueChange={setActiveTab}>
               <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3 mb-[2px]">
-                <TabsList className="h-auto bg-transparent p-0 gap-[2px] rounded-none border-0 shadow-none flex flex-wrap">
+                <TabsList className="flex-wrap">
                   {["summary", "details"].map((tab) => (
                     <TabsTrigger
                       key={tab}
                       value={tab}
-                      className="relative h-[40px] min-w-[125px] rounded-none border border-[#5B6B8C] border-b-0 bg-[#E5E5E5] px-5 text-[15px] font-semibold text-black data-[state=active]:bg-[#F4C400] data-[state=active]:shadow-none transition-none capitalize"
-                      style={{ clipPath: "polygon(0 0, 84% 0, 100% 100%, 0% 100%)" }}
+                      className="px-6 capitalize"
                     >
                       {tab}
                     </TabsTrigger>

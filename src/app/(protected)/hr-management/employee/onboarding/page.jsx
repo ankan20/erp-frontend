@@ -10,7 +10,7 @@ import DataTable from "@/components/common/DataTable";
 import PageNotAvailable from "@/components/common/PageNotAvailable";
 import { getPageAccess } from "@/helper/getPageAccess";
 import { API_ENDPOINTS } from "@/config/api.config";
-import { Btn, Field, FigureStrip, GridTable, HrDialog, PageLoader, Pill, SelectInput, Tabs, fmtDate, hrCall } from "@/components/hr/common/HrKit";
+import { Btn, Field, FigureStrip, GridTable, HrDialog, PageLoader, Pill, Section, SelectInput, Tabs, TextInput, fmtDate, hrCall } from "@/components/hr/common/HrKit";
 
 const O = API_ENDPOINTS.HR.ONBOARDING;
 
@@ -31,6 +31,8 @@ export default function OnboardingPage() {
   const pageActions = getPageActions({ router });
   const [list, setList] = useState([]);
   const [waiting, setWaiting] = useState([]);
+  const [ready, setReady] = useState([]); // appointment letter accepted, not joined yet
+  const [join, setJoin] = useState(null); // {row, date}
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("open");
   const [search, setSearch] = useState("");
@@ -39,12 +41,14 @@ export default function OnboardingPage() {
   const [starting, setStarting] = useState(false);
 
   const load = useCallback(async () => {
-    const [l, w] = await Promise.all([
+    const [l, w, r] = await Promise.all([
       hrCall({ url: O.LIST, method: "GET" }),
       hrCall({ url: O.PENDING_START, method: "GET" }),
+      hrCall({ url: O.READY_TO_JOIN, method: "GET" }),
     ]);
     setList(l?.data || []);
     setWaiting(w?.data || []);
+    setReady(r?.data || []);
     setLoading(false);
   }, []);
 
@@ -59,6 +63,13 @@ export default function OnboardingPage() {
     const r = await hrCall({ url: `${O.INIT}${empId}/init`, method: "POST", data: {} }, { success: "Onboarding checklist started" });
     setStarting(false);
     if (r) router.push(`/hr-management/employee/onboarding/${empId}`);
+  };
+
+  const markJoined = async () => {
+    setStarting(true);
+    const r = await hrCall({ url: `${O.JOIN}${join.row.candidate_id}`, method: "POST", data: { date_of_joining: join.date } }, { success: true });
+    setStarting(false);
+    if (r?.data?.employee_id) router.push(`/hr-management/employee/onboarding/${r.data.employee_id}`);
   };
 
   const by = (s) => list.filter((r) => r.onboarding_status === s).length;
@@ -104,6 +115,31 @@ export default function OnboardingPage() {
             { label: "Completed", value: by("Completed"), tone: "text-green-700", onClick: () => setTab("Completed"), active: tab === "Completed" },
           ]}
         />
+        {ready.length > 0 && (
+          <div className="mb-3">
+            <Section title={`Ready to join (${ready.length})`}>
+              <GridTable
+                rowKey="candidate_id"
+                columns={[
+                  { key: "full_name", header: "Name" },
+                  { key: "designation", header: "Designation", render: (r) => r.designation || "-" },
+                  { key: "department", header: "Department", render: (r) => r.department || "-" },
+                  { key: "date_of_joining", header: "Joining", render: (r) => fmtDate(r.date_of_joining) },
+                  { key: "ref_no", header: "Appointment Letter", render: (r) => (
+                    <>
+                      <button type="button" className="text-[#1f5f8b] underline cursor-pointer" onClick={() => router.push(`/hr-management/employee/appointment-letter/${r.letter_id}`)}>{r.ref_no}</button> accepted
+                    </>
+                  ) },
+                  { key: "act", header: "", width: 240, align: "center", render: (r) => (
+                    r.blocked ? <span className="text-[12px] text-[#9c2b27]">{r.blocked}</span>
+                      : access.canAdd ? <Btn size="sm" disabled={starting} onClick={() => setJoin({ row: r, date: r.date_of_joining || "" })}>Mark Joined</Btn> : "-"
+                  ) },
+                ]}
+                rows={ready}
+              />
+            </Section>
+          </div>
+        )}
         <Tabs
           value={tab}
           onChange={setTab}
@@ -144,6 +180,25 @@ export default function OnboardingPage() {
       </div>
 
       <HrDialog
+        open={!!join}
+        onClose={() => setJoin(null)}
+        title="Mark as joined"
+        footer={
+          <>
+            <Btn kind="plain" onClick={() => setJoin(null)}>Close</Btn>
+            <Btn kind="submit" loading={starting} disabled={!join?.date} onClick={markJoined} data-shortcut="submit">Mark Joined</Btn>
+          </>
+        }
+      >
+        <p className="text-[13px]">
+          This makes the employee record of <b>{join?.row.full_name}</b> and starts the onboarding checklist. In Recruitment they move to <b>Joined</b>, which can&apos;t be undone.
+        </p>
+        <Field label="Date of joining" required>
+          <TextInput type="date" value={join?.date || ""} onChange={(v) => setJoin((j) => ({ ...j, date: v }))} />
+        </Field>
+      </HrDialog>
+
+      <HrDialog
         open={startOpen}
         onClose={() => setStartOpen(false)}
         title="Start onboarding"
@@ -155,7 +210,7 @@ export default function OnboardingPage() {
         }
       >
         <p className="text-[12px] text-gray-600">
-          Candidates marked <b>Joined</b> in Recruitment get a checklist on their own. Use this for employees added directly in Employee Master.
+          Candidates who accept the appointment letter show under <b>Ready to join</b>. Use this for employees added directly in Employee Master.
           Due dates are set from the date of joining and can be changed task by task.
         </p>
         <Field label="Employee" required>

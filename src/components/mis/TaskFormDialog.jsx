@@ -7,16 +7,26 @@ import SearchableSelect from "@/components/common/SearchableSelect";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import {
-  misTaskApi, TASK_PRIORITIES, currentProject, loadTeamUsers,
+  misTaskApi, TASK_PRIORITIES, currentProject, loadTeamUsers, todayISO,
 } from "@/lib/misTasks";
+import { getCookie } from "@/lib/cookies";
 import { GuideHint } from "@/components/mis/guide/Guide";
+import StepTabs from "@/components/common/StepTabs";
+import RepeatFields, { NO_REPEAT, repeatError, repeatFrom, repeatPayload } from "./task/RepeatFields";
+import { Clashes } from "./task/OrgTaskPanel";
 import { HINTS } from "@/config/guideContent";
 
 const EMPTY = {
   title: "", description: "", priority: "Scheduled",
   projectCode: "", ownerUserId: "", handoverUserId: "", startDate: "", startTime: "", dueDate: "", dueTime: "",
-  estimatedHours: "", tags: "", taskType: "", jobQty: "1", jobUnit: "Nos",
+  estimatedHours: "", tags: "", taskType: "", jobQty: "1", jobUnit: "Nos", dueAfterDays: "0",
 };
+
+const KINDS = [
+  { value: "solo", label: "Solo Task", hint: "Your own work. It can repeat." },
+  { value: "team", label: "Team Task", hint: "Several people, each with their own part." },
+  { value: "org", label: "Organisation Task", hint: "Give work to someone below you. They are told at once." },
+];
 
 const inputCls =
   "w-full border border-[#8f8f8f] rounded-sm px-2 py-1 min-h-[30px] text-sm bg-white focus:outline-none focus:border-blue-700 disabled:bg-gray-50";
@@ -39,12 +49,20 @@ const NEW_MEMBER = () => ({ key: Math.random().toString(36).slice(2), userId: ""
  *   task      — existing task to edit (null = create)
  *   access    — { isSuperAdmin, canEditOthers } from /mis/tasks/access
  *   defaults  — prefill for create (e.g. { ownerUserId })
- *   team      — create a Team Task: pick any users, each with their own part
- *               (members of an existing team task are managed in the detail panel)
+ *   kind      — solo | team | org to start with (members of an existing team task are managed in the detail panel)
+ *   series    — change this repeating task
  */
-export default function TaskFormDialog({ open, onClose, task = null, access = {}, defaults = {}, onSaved, team = false }) {
+export default function TaskFormDialog({ open, onClose, task = null, access = {}, defaults = {}, onSaved, kind: firstKind = "solo", series = null }) {
   const isEdit = !!task;
-  const isTeam = isEdit ? !!task.isTeam : team;
+  const [picked, setPicked] = useState(firstKind);
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) { setWasOpen(open); if (open) setPicked(firstKind); }
+  const kind = isEdit ? task.category || (task.isTeam ? "team" : "solo") : series ? "solo" : picked;
+  const isTeam = kind === "team";
+  const isOrg = kind === "org";
+  const [repeat, setRepeat] = useState(NO_REPEAT);
+  const [oneByOne, setOneByOne] = useState(false);
+  const [clash, setClash] = useState(null);           // { key, conflict, reason, clashes }
   const [members, setMembers] = useState([NEW_MEMBER()]);
   const [teamUsers, setTeamUsers] = useState([]);
   const [form, setForm] = useState(EMPTY);
@@ -55,7 +73,13 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
   const [projects, setProjects] = useState([]);
   const [handoverUsers, setHandoverUsers] = useState([]);
 
-  const canAssign = !!(access.isSuperAdmin || access.canEditOthers) && !isTeam;
+  const maySend = !!(access.isSuperAdmin || access.canEditOthers);
+  const canAssign = maySend && (isEdit ? !isTeam : isOrg);
+  // the time a superior set is changed through rescheduling, not here
+  const myId = Number(getCookie("userId")) || null;
+  const timeLocked = isEdit && isOrg && !!task.acceptStatus && task.ownerUserId === myId;
+  const repeats = !isEdit && kind === "solo" && !!repeat.type;
+  const kinds = KINDS.filter((k) => k.value !== "org" || maySend);
 
   // task types + units (same lists as the Daily Report table)
   const [lists, setLists] = useState({ types: [], units: [] });
@@ -64,18 +88,34 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
     misTaskApi.dailyMeta().then((r) => r?.data && setLists(r.data)).catch(() => {});
   }, [open]);
 
-  // team members: anyone in the company
+  // team members: people of the chosen project (anyone for a company task)
   useEffect(() => {
-    if (!open || !isTeam || isEdit) return;
-    setMembers([NEW_MEMBER()]);
-    loadTeamUsers().then(setTeamUsers).catch(() => setTeamUsers([]));
-  }, [open, isTeam, isEdit]);
+    if (!open || !isTeam || isEdit) return undefined;
+    let alive = true;
+    loadTeamUsers(form.projectCode).then((list) => {
+      if (!alive) return;
+      setTeamUsers(list);
+      const ok = new Set(list.map((u) => u.value));
+      setMembers((ms) => ms.map((m) => (m.userId && !ok.has(m.userId) ? { ...m, userId: "" } : m)));
+    }).catch(() => alive && setTeamUsers([]));
+    return () => { alive = false; };
+  }, [open, isTeam, isEdit, form.projectCode]);
   const setMember = (key, k, v) => setMembers((ms) => ms.map((m) => (m.key === key ? { ...m, [k]: v } : m)));
 
   // reset whenever the dialog opens
   useEffect(() => {
     if (!open) return;
-    setMore(!!task && !!(task.description || task.estimatedHours || task.handoverUserId || task.startDate || task.tags?.length || task.priority === "Immediate"));
+    setMembers([NEW_MEMBER()]);
+    setOneByOne(!!task?.isSequential);
+    setClash(null);
+    setRepeat(series ? repeatFrom(series.repeat) : NO_REPEAT);
+    if (series) {
+      setMore(!!(series.description || series.estimatedHours || series.handoverUserId || series.tags?.length));
+      setForm({ ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).filter((k) => series[k] != null).map((k) => [k, String(series[k])])),
+        jobQty: series.jobQty ?? "", jobUnit: series.jobUnit || "", projectCode: series.projectCode || "", tags: (series.tags || []).join(", ") });
+      return;
+    }
+    setMore(!task ? !!defaults.startTime : !!(task.description || task.estimatedHours || task.handoverUserId || task.startDate || task.tags?.length || task.priority === "Immediate"));
     if (task) {
       setForm({
         ...EMPTY,
@@ -101,7 +141,7 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
         ownerUserId: defaults.ownerUserId ? String(defaults.ownerUserId) : "" });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, task]);
+  }, [open, task, series]);
 
   // project options: company + current project (+ every project for super admin)
   useEffect(() => {
@@ -152,16 +192,34 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? e.target.value : e }));
 
   const dateError = useMemo(() => {
+    if (repeats) return "";                            // the repeat box has its own dates
     if (form.startTime && !form.startDate) return "Pick a start date for the start time";
     if (form.dueTime && !form.dueDate) return "Pick a due date for the due time";
     if (form.startDate && form.dueDate && form.dueDate < form.startDate) return "Due date is before start date";
     if (form.startDate && form.startDate === form.dueDate && form.startTime && form.dueTime && form.dueTime <= form.startTime)
       return "Due time must be after start time";
     return "";
-  }, [form.startDate, form.startTime, form.dueDate, form.dueTime]);
+  }, [form.startDate, form.startTime, form.dueDate, form.dueTime, repeats]);
+
+  // giving work to someone: does the time fit their schedule?
+  const checkKey = open && isOrg && form.ownerUserId && !dateError && (form.startDate || form.dueDate) ? JSON.stringify({
+    ownerUserId: Number(form.ownerUserId), projectCode: form.projectCode || null, taskId: task?.id, startDate: form.startDate || null,
+    startTime: form.startTime || null, dueDate: form.dueDate || null, dueTime: form.dueTime || null,
+    estimatedHours: form.estimatedHours === "" ? null : Number(form.estimatedHours),
+  }) : "";
+  useEffect(() => {
+    if (!checkKey) return undefined;
+    let alive = true;
+    const t = setTimeout(() => misTaskApi.checkNew(JSON.parse(checkKey))
+      .then((r) => alive && setClash({ key: checkKey, ...r?.data })).catch(() => {}), 400);
+    return () => { alive = false; clearTimeout(t); };
+  }, [checkKey]);
 
   const submit = async (e) => {
     e?.preventDefault();
+    const badRepeat = repeats ? repeatError(repeat, form.startDate) : "";
+    if (badRepeat) return toast.error(badRepeat);
+    if (isOrg && !isEdit && !form.ownerUserId) return toast.error("Choose who gets the task");
     if (!form.title.trim()) return toast.error("Write the task description");
     if (dateError) return toast.error(dateError);
     const payload = {
@@ -181,18 +239,26 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
       handoverUserId: form.handoverUserId ? Number(form.handoverUserId) : null,
     };
     if (canAssign && form.ownerUserId) payload.ownerUserId = Number(form.ownerUserId);
-    if (isTeam) delete payload.handoverUserId;
+    if (timeLocked) ["startDate", "startTime", "dueDate", "dueTime"].forEach((k) => delete payload[k]);
+    if (isTeam) { delete payload.handoverUserId; payload.isSequential = oneByOne; }
+    if (repeats) {
+      delete payload.dueDate;
+      payload.dueAfterDays = Number(form.dueAfterDays) || 0;
+      payload.repeat = repeatPayload(repeat);
+    }
     if (isTeam && !isEdit) {
-      const picked = members.filter((m) => m.userId);
-      if (!picked.length) return toast.error("Add at least one team member");
-      if (new Set(picked.map((m) => m.userId)).size !== picked.length) return toast.error("A member is added twice");
+      const chosen = members.filter((m) => m.userId);
+      if (!chosen.length) return toast.error("Add at least one team member");
+      if (new Set(chosen.map((m) => m.userId)).size !== chosen.length) return toast.error("A member is added twice");
       payload.isTeam = true;
-      payload.members = picked.map((m) => ({ userId: Number(m.userId), part: m.part.trim() || null }));
+      payload.members = chosen.map((m) => ({ userId: Number(m.userId), part: m.part.trim() || null }));
     }
     setSaving(true);
     try {
-      const r = isEdit ? await misTaskApi.update(task.id, payload) : await misTaskApi.create(payload);
-      toast.success(isEdit ? "Task updated" : isTeam ? "Team task created — members are told" : "Task created");
+      const r = isEdit ? await misTaskApi.update(task.id, payload)
+        : series ? await misTaskApi.updateSeries(series.id, payload)
+          : repeats ? await misTaskApi.createSeries(payload) : await misTaskApi.create(payload);
+      toast.success(isEdit ? "Task updated" : repeats ? "Repeating task saved" : isTeam ? "Team task created. Members are told" : isOrg ? "Task given. The person is told" : "Task created");
       onSaved?.(r?.data);
       onClose?.();
     } catch (err) {
@@ -213,11 +279,13 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
     >
       <form
         onSubmit={submit}
+        // Enter in a search list only picks the entry; it must not send the form
+        onKeyDown={(e) => { if (e.key === "Enter" && e.target.getAttribute?.("role") === "combobox") e.preventDefault(); }}
         className="bg-white rounded-sm border border-[#6f7f8f] shadow-lg w-full max-w-2xl my-8 flex flex-col"
       >
         <div className="flex items-center justify-between px-3 py-1.5 border-b border-[#6f7f8f] bg-[#d6e6f2]">
           <h2 className="text-[14px] font-semibold text-black">
-            {isEdit ? `Edit ${isTeam ? "Team Task" : "Task"} · ${task.taskCode}` : isTeam ? "New Team Task" : "New Task"}
+            {isEdit ? `Edit ${KINDS.find((k) => k.value === kind)?.label} · ${task.taskCode}` : series ? "Change Repeating Task" : "New Task"}
           </h2>
           <button type="button" onClick={onClose} aria-label="Close"
             className="w-7 h-7 rounded-sm flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600">
@@ -225,7 +293,13 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
           </button>
         </div>
 
+        {!isEdit && !series && (
+          <div className="px-3 pt-3">
+            <StepTabs label="Kind of task" tabs={kinds} value={kind} onChange={setPicked} />
+          </div>
+        )}
         <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {!isEdit && !series && <p className="sm:col-span-2 text-[13px] text-gray-700">{KINDS.find((k) => k.value === kind)?.hint}</p>}
           <Field label="Type">
             <select value={form.taskType} onChange={set("taskType")} className={inputCls}>
               <option value="">{isEdit ? "Not set" : `Default (${lists.types[0]?.code || "…"})`}</option>
@@ -248,26 +322,70 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
               <datalist id="task-form-units">{lists.units.map((u) => <option key={u} value={u} />)}</datalist>
             </div>
           </Field>
-          <Field label="Due date & time">
-            <div className="flex gap-2">
-              <input type="date" value={form.dueDate} onChange={set("dueDate")} className={inputCls} aria-label="Due date" />
-              <input type="time" value={form.dueTime} onChange={set("dueTime")} className={`${inputCls} w-32`} aria-label="Due time (optional)" />
-            </div>
-            {dateError ? <span className="text-[11px] text-red-600">{dateError}</span>
-              : <span className="text-[11px] text-gray-400">Time is optional — no time = end of the day</span>}
-            {!form.dueDate && !dateError && <GuideHint>{HINTS.noDueDate}</GuideHint>}
-          </Field>
           {canAssign && (
-            <Field label="Assign to">
-              <SearchableSelect options={users} value={form.ownerUserId} loading={usersLoading} clearLabel="Myself"
-                onChange={(v) => setForm((f) => ({ ...f, ownerUserId: v ?? "" }))} placeholder="Myself" />
+            <Field label="Assign to" required={isOrg}>
+              <SearchableSelect options={isEdit ? users : users.filter((u) => u.value !== String(myId))} value={form.ownerUserId} loading={usersLoading}
+                clearLabel={isEdit ? "Myself" : "No one"} onChange={(v) => setForm((f) => ({ ...f, ownerUserId: v ?? "" }))} placeholder={isEdit ? "Myself" : "Choose the person"} />
+              {!isEdit && !usersLoading && !users.some((u) => u.value !== String(myId)) && <span className="text-[11px] text-gray-600">Nobody is below you in this project.</span>}
             </Field>
+          )}
+          {!isEdit && kind === "solo" && (
+            <Field label="Repeat" className="sm:col-span-2">
+              <RepeatFields value={repeat} startDate={form.startDate}
+                onChange={(r) => { setRepeat(r); if (r.type && !form.startDate) setForm((f) => ({ ...f, startDate: todayISO() })); }} />
+            </Field>
+          )}
+          {(repeats || isOrg || isEdit) && (
+            <Field label={repeats ? (repeat.type === "dates" ? "Start time" : "First date & start time") : "Start date & time"}>
+              <div className="flex gap-2">
+                {!(repeats && repeat.type === "dates") && <input type="date" value={form.startDate} onChange={set("startDate")} disabled={timeLocked} className={inputCls} aria-label="Start date" />}
+                <input type="time" value={form.startTime} onChange={set("startTime")} disabled={timeLocked} className={`${inputCls} w-32`} aria-label="Start time (optional)" />
+              </div>
+            </Field>
+          )}
+          {repeats ? (
+            <Field label="Finish by">
+              <div className="flex gap-2">
+                <select value={form.dueAfterDays} onChange={set("dueAfterDays")} className={inputCls} aria-label="Deadline day">
+                  {[...new Set([0, 1, 2, 3, 5, 7, 10, 15, Number(form.dueAfterDays) || 0])].sort((x, y) => x - y).map((n) => (
+                    <option key={n} value={n}>{n === 0 ? "The same day" : `${n} day${n > 1 ? "s" : ""} later`}</option>
+                  ))}
+                </select>
+                <input type="time" value={form.dueTime} onChange={set("dueTime")} className={`${inputCls} w-32`} aria-label="Finish time (optional)" />
+              </div>
+            </Field>
+          ) : (
+            <Field label="Due date & time">
+              <div className="flex gap-2">
+                <input type="date" value={form.dueDate} onChange={set("dueDate")} disabled={timeLocked} className={inputCls} aria-label="Due date" />
+                <input type="time" value={form.dueTime} onChange={set("dueTime")} disabled={timeLocked} className={`${inputCls} w-32`} aria-label="Due time (optional)" />
+              </div>
+              {dateError ? <span className="text-[11px] text-red-600">{dateError}</span>
+                : <span className="text-[11px] text-gray-500">{timeLocked ? "Set by your superior. Ask for another time from the task." : "Time is optional. No time means the end of the day"}</span>}
+              {!form.dueDate && !dateError && !timeLocked && <GuideHint>{HINTS.noDueDate}</GuideHint>}
+            </Field>
+          )}
+          {isOrg && (
+            <Field label="Estimated hours">
+              <input type="number" min="0" step="0.25" value={form.estimatedHours} onChange={set("estimatedHours")} className={inputCls} placeholder="Used to check their free time" />
+            </Field>
+          )}
+          {isOrg && clash?.key === checkKey && checkKey && (
+            <div className="sm:col-span-2">
+              {clash.conflict ? <><Clashes check={clash} /><p className="mt-1 text-[12px] text-gray-600">You can still give it. The person can ask for another time.</p></>
+                : <p className="text-[13px] text-[#006100]">This time fits their schedule.</p>}
+            </div>
           )}
           {isTeam && !isEdit && (
             <div className="sm:col-span-2 rounded-sm border border-indigo-200 bg-indigo-50/40 p-3 space-y-2">
               <p className="text-[11px] font-semibold text-indigo-800 uppercase tracking-wide inline-flex items-center gap-1.5">
                 <Users size={13} /> Team members <span className="text-red-500">*</span>
               </p>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]" role="radiogroup" aria-label="How they work">
+                {[[false, "All work together"], [true, "One after another (handover)"]].map(([v, l]) => (
+                  <label key={l} className="inline-flex items-center gap-1.5"><input type="radio" name="team-order" checked={oneByOne === v} onChange={() => setOneByOne(v)} /> {l}</label>
+                ))}
+              </div>
               {members.map((m, i) => (
                 <div key={m.key} className="flex flex-wrap sm:flex-nowrap gap-2 items-start">
                   <div className="w-full sm:w-60 shrink-0">
@@ -286,15 +404,16 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
               <button type="button" onClick={() => setMembers((ms) => [...ms, NEW_MEMBER()])}
                 className="inline-flex items-center gap-1 text-sm text-indigo-700 hover:underline"><Plus size={14} /> Add member</button>
               <p className="text-[11px] text-gray-500">
-                Each member starts and finishes their own part with a note. The task is Done when every part is done
-                (or you close it). Every step is kept in the follow-up chain.
+                {form.projectCode ? "Only people of this project can be chosen. " : ""}
+                {oneByOne ? "The work starts with member 1. When a part is done, the next person is told and can start."
+                  : "Everyone can start their part at any time."} The task is Done when every part is done.
               </p>
             </div>
           )}
 
           <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more}
             className="sm:col-span-2 justify-self-start text-sm text-blue-700 hover:underline">
-            {more ? "Hide more options" : "More options (details, priority, estimate, handover, start date, tags)"}
+            {more ? "Hide more options" : "More options"}
           </button>
           {more && (
             <>
@@ -306,31 +425,35 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
                   {TASK_PRIORITIES.map((p) => <option key={p}>{p}</option>)}
                 </select>
               </Field>
-              <Field label="Estimated hours">
-                <input type="number" min="0" step="0.25" value={form.estimatedHours} onChange={set("estimatedHours")} className={inputCls}
-                  placeholder="e.g. 3 — work time is compared to this" />
-                {form.estimatedHours === "" && <GuideHint>{HINTS.noEstimate}</GuideHint>}
-              </Field>
+              {!isOrg && (
+                <Field label="Estimated hours">
+                  <input type="number" min="0" step="0.25" value={form.estimatedHours} onChange={set("estimatedHours")} className={inputCls}
+                    placeholder="e.g. 3 — work time is compared to this" />
+                  {form.estimatedHours === "" && <GuideHint>{HINTS.noEstimate}</GuideHint>}
+                </Field>
+              )}
               {!isTeam && (
                 <Field label="Handover to">
                   <SearchableSelect options={handoverUsers} value={form.handoverUserId} clearLabel="No one"
                     onChange={(v) => setForm((f) => ({ ...f, handoverUserId: v ?? "" }))} placeholder="Who gets the finished work?" />
                 </Field>
               )}
-              <Field label="Start date & time">
-                <div className="flex gap-2">
-                  <input type="date" value={form.startDate} onChange={set("startDate")} className={inputCls} aria-label="Start date" />
-                  <input type="time" value={form.startTime} onChange={set("startTime")} className={`${inputCls} w-32`} aria-label="Start time (optional)" />
-                </div>
-              </Field>
+              {!repeats && !isOrg && !isEdit && (
+                <Field label="Start date & time">
+                  <div className="flex gap-2">
+                    <input type="date" value={form.startDate} onChange={set("startDate")} className={inputCls} aria-label="Start date" />
+                    <input type="time" value={form.startTime} onChange={set("startTime")} className={`${inputCls} w-32`} aria-label="Start time (optional)" />
+                  </div>
+                </Field>
+              )}
               <Field label="Tags (comma separated)" className="sm:col-span-2">
                 <input value={form.tags} onChange={set("tags")} className={inputCls} placeholder="e.g. billing, site visit" />
               </Field>
             </>
           )}
-          {canAssign && form.ownerUserId && !isEdit && (
+          {isOrg && form.ownerUserId && !isEdit && (
             <p className="sm:col-span-2 text-[11px] text-gray-500">
-              The assignee gets a WhatsApp message with the task details.
+              The person is told at once on the screen and by WhatsApp.
             </p>
           )}
         </div>
@@ -341,7 +464,7 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
           <button type="submit" data-shortcut="submit" disabled={saving}
             className="px-4 h-[30px] text-[13px] rounded-sm border border-[#4d8ea3] bg-[#7fc3d4] text-black hover:bg-[#6bb3c6] disabled:opacity-60 inline-flex items-center gap-2">
             {saving && <Loader2 size={14} className="animate-spin" />}
-            {isEdit ? "Save changes" : "Create task"}
+            {isEdit || series ? "Save changes" : isOrg ? "Assign task" : "Create task"}
           </button>
         </div>
       </form>

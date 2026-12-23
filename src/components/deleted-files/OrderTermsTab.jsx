@@ -176,14 +176,10 @@ export default function OrderTermsTab({
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-gray-300">
+        <div className="step-tabs overflow-x-auto" role="tablist">
           {tabs.map((tab) => (
             <button key={tab.key} type="button" onClick={() => setActiveTab(tab.key)}
-              className={`px-5 py-2 text-sm font-medium border-b-2 transition-colors ${
-                activeTab === tab.key
-                  ? "border-sky-500 text-sky-600 bg-sky-50"
-                  : "border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50"
-              }`}>
+              role="tab" aria-selected={activeTab === tab.key} className="step-tab">
               {tab.label}
               <span className={`ml-2 rounded-full px-1.5 py-0.5 text-xs font-semibold ${
                 activeTab === tab.key ? "bg-sky-100 text-sky-700" : "bg-gray-100 text-gray-500"

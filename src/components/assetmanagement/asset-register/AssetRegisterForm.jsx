@@ -263,11 +263,7 @@ export default function AssetRegisterForm({ mode = "create", assetId: routeId, o
   const TabBtn = ({ id, label }) => (
     <button
       onClick={() => setActiveTab(id)}
-      className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-        activeTab === id
-          ? "border-[#144664] text-[#144664]"
-          : "border-transparent text-gray-500 hover:text-gray-700"
-      }`}
+      role="tab" aria-selected={activeTab === id} className="step-tab"
     >
       {label}
     </button>
@@ -280,7 +276,7 @@ export default function AssetRegisterForm({ mode = "create", assetId: routeId, o
       {/* ── Edit / Cancel bar ── */}
       {mode !== "create" && (
         <div className="flex items-center justify-between mb-1">
-          <div className="flex border-b gap-1">
+          <div className="step-tabs overflow-x-auto" role="tablist">
             <TabBtn id="details"  label="Asset Details" />
             <TabBtn id="activity" label="Activity Timeline" />
           </div>

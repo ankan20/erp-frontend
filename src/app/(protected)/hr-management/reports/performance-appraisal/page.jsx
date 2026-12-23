@@ -150,12 +150,12 @@ export default function PerformancePage() {
         )}
 
         {/* Tabs */}
-        <div className="flex gap-0 border-b border-gray-200">
+        <div className="step-tabs overflow-x-auto" role="tablist">
           {["Performance Reviews", "Discipline Cases", "PIP Tracker", "Performance Score"].map((t, i) => (
             <button
               key={t}
               onClick={() => setTab(i)}
-              className={`px-5 py-2.5 text-sm font-medium border-b-2 transition-colors ${tab === i ? "border-blue-600 text-blue-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}
+              role="tab" aria-selected={tab === i} className="step-tab"
             >
               {t}
             </button>

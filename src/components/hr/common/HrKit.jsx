@@ -183,7 +183,7 @@ export function Btn({ kind = "primary", size = "md", loading, disabled, children
 // ─── tabs (same chip look as the search labels) ──────────────────
 export function Tabs({ tabs, value, onChange }) {
   return (
-    <div className="flex flex-wrap gap-1 border-b border-[#b5b5b5] mb-3">
+    <div className="step-tabs flex-wrap mb-3" role="tablist">
       {tabs.map((t) => {
         const active = t.value === value;
         return (
@@ -191,9 +191,7 @@ export function Tabs({ tabs, value, onChange }) {
             key={t.value}
             type="button"
             onClick={() => onChange(t.value)}
-            className={`px-3 h-7 text-[13px] border border-b-0 rounded-t-sm -mb-px ${
-              active ? "bg-[#7fc3d4] border-[#4d8ea3] font-semibold" : "bg-[#f2f2f2] border-[#b5b5b5] hover:bg-[#e6e6e6]"
-            }`}
+            role="tab" aria-selected={active} className="step-tab"
           >
             {t.label}
             {t.count !== undefined && t.count !== null && (
@@ -254,6 +252,11 @@ const PILL = {
   scheduled: "bg-amber-100 text-amber-700",
   "on hold": "bg-amber-100 text-amber-700",
   closed: "bg-gray-100 text-gray-700",
+  "with employee": "bg-amber-100 text-amber-700",
+  "manager review": "bg-blue-100 text-blue-700",
+  "hr review": "bg-blue-100 text-blue-700",
+  published: "bg-green-100 text-green-700",
+  withdrawn: "bg-red-100 text-red-600",
   "no show": "bg-red-100 text-red-600",
 };
 export function Pill({ value, label }) {
@@ -316,16 +319,17 @@ export function GridTable({ columns, rows, empty = "No records", rowKey = "id", 
 }
 
 // ─── dialog (works with the app's Ctrl+Enter / Esc shortcuts) ────
-export function HrDialog({ open, title, onClose, children, footer, width = 520 }) {
+// keepOpen: only the buttons close it, not Esc or a click outside (long forms)
+export function HrDialog({ open, title, onClose, children, footer, width = 520, keepOpen = false }) {
   useEffect(() => {
-    if (!open) return;
+    if (!open || keepOpen) return;
     const onKey = (e) => e.key === "Escape" && onClose?.();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, onClose, keepOpen]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[70] bg-black/30 flex items-center justify-center p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-[70] bg-black/30 flex items-center justify-center p-4" onMouseDown={keepOpen ? undefined : onClose}>
       <div
         role="dialog"
         data-state="open"

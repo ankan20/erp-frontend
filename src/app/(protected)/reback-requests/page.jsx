@@ -169,13 +169,13 @@ export default function Page() {
       <div className="p-3">
         <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px]">
           <span className="font-semibold text-[#144664]">Reback Requests</span>
-          <div className="flex rounded-sm border border-[#6d9dc5] overflow-hidden">
+          <div className="step-tabs overflow-x-auto" role="tablist">
             {STATUS_TABS.map((t) => (
               <button
                 key={t.label}
                 type="button"
                 onClick={() => setStatus(t.value)}
-                className={`px-2.5 py-[3px] cursor-pointer ${status === t.value ? "bg-[#144664] text-white" : "bg-white text-[#144664] hover:bg-[#e8f2ff]"}`}
+                role="tab" aria-selected={status === t.value} className="step-tab"
               >
                 {t.label}
               </button>

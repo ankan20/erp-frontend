@@ -784,13 +784,16 @@ export const API_ENDPOINTS = {
       RESET_WEEKS: "/finance/cash-flow/weeks/reset",   // POST { month, projectCode }
     },
     FUND_HEAD: {
-      TREE:      "/finance/fund-head/tree",          // GET ?bankCashId&includeShared&amount — heads + own / total available, canUse
+      TREE:      "/finance/fund-head/tree",          // GET ?projectCode&bankCashId&includeShared&amount — heads + own / total available, canUse
       CREATE:    "/finance/fund-head/create",        // POST { projectCode, headName, parentId | bankCashId, isShared }
       EDIT:      "/finance/fund-head/edit/",         // /:id PUT { projectCode, headName, status, remarks }
       DELETE:    "/finance/fund-head/delete/",       // /:id DELETE ?projectCode (heads no receipt / payment / transfer used)
       REORDER:   "/finance/fund-head/reorder",       // POST { projectCode, ids: [sibling ids in new order] }
       STATEMENT: "/finance/fund-head/",              // /:id/statement GET ?fromDate&toDate
-      LOANS:     "/finance/fund-head/loans",         // GET ?headId — outstanding loans between heads
+      LOANS:     "/finance/fund-head/loans",         // GET ?headId&projectCode — outstanding loans between heads / projects
+      LENDERS:   "/finance/fund-head/lenders",       // GET ?projectCode&headId — heads with money: own project first, then others
+      PERCENTAGES:  "/finance/fund-head/percentages",  // GET ?projectCode&bankCashId · PUT { projectCode, bankCashId, rows: [{headId, percent}] }
+      RECEIPT_PLAN: "/finance/fund-head/receipt-plan", // GET ?projectCode&bankCashId&amount[&receiptId] — loans first, then the split of the rest
       SETTINGS:    "/finance/fund-head/settings",      // GET / PUT { projectCode, changeHeadAfterSubmit } (admin)
       CHANGE_HEAD: "/finance/fund-head/change-head",   // POST { projectCode, sourceType bill_payment|sale_receipt, sourceId, fundHeadId }
       ADJUSTMENT: {
@@ -799,7 +802,7 @@ export const API_ENDPOINTS = {
         DELETE:  "/finance/fund-head/adjustment/delete/",  // /:id DELETE ?projectCode { reason } — reverses, kept for audit
       },
       TRANSFER: {
-        CREATE:  "/finance/fund-head/transfer/create",   // POST { projectCode, transferType LOAN|REPAYMENT|TRANSFER, fromHeadId, toHeadId, amount, reason }
+        CREATE:  "/finance/fund-head/transfer/create",   // POST { projectCode, otherProjectCode?, transferType LOAN|REPAYMENT|TRANSFER, fromHeadId, toHeadId, amount, reason }
         LIST:    "/finance/fund-head/transfer/list",     // GET ?projectCode&workflowStatus&headId
         GET_BY_ID: "/finance/fund-head/transfer/",       // /:id GET
         EDIT:    "/finance/fund-head/transfer/edit/",    // /:id PUT
@@ -1075,6 +1078,7 @@ export const API_ENDPOINTS = {
       JOBS_LIST:   "/hr/recruitment/jobs",           // GET ?search&status&department
       JOBS_CREATE: "/hr/recruitment/jobs",           // POST
       JOBS_UPDATE: "/hr/recruitment/jobs/",          // /:id PUT
+      JOBS_PICTURE: "/hr/recruitment/jobs/pictures", // POST multipart file → { url }
       CANDIDATES_LIST:   "/hr/recruitment/candidates",      // GET ?jobId&stage&search
       CANDIDATES_CREATE: "/hr/recruitment/candidates",      // POST
       CANDIDATES_UPDATE: "/hr/recruitment/candidates/",     // /:id GET detail | PUT profile · /:id/move POST · /:id/cv POST
@@ -1082,8 +1086,6 @@ export const API_ENDPOINTS = {
       CHECK_DUPLICATES:  "/hr/recruitment/candidates/check-duplicates", // POST {email, mobile}
       META:              "/hr/recruitment/meta",            // GET stages, reasons, sources, rounds
       PIPELINE_STATS:    "/hr/recruitment/stats",           // GET
-      MARK_OFFER_LETTER:       "/hr/recruitment/candidates/",  // /:id/mark-offer-letter PUT
-      MARK_APPOINTMENT_LETTER: "/hr/recruitment/candidates/",  // /:id/mark-appointment-letter PUT
       INTERVIEWS_LIST:   "/hr/recruitment/interviews",      // GET ?candidate_id&status
       INTERVIEWS_CREATE: "/hr/recruitment/interviews",      // POST
       INTERVIEWS_UPDATE: "/hr/recruitment/interviews/",     // /:id PUT
@@ -1115,6 +1117,14 @@ export const API_ENDPOINTS = {
     OFFER_LETTER: {
       GET_CANDIDATE_DATA: "/hr/recruitment/offer-letter/",   // /:candidateId GET
     },
+    KRA: {
+      META:   "/hr/kra/meta",    // GET ?fy  years, rights; for HR also templates, ERP figures, projects, employees
+      SHEETS: "/hr/kra/sheets",  // GET ?fy&scope=mine|team|all | POST · /:id GET, PUT, DELETE · /:id/action POST
+    },
+    NOTICES: {
+      BASE: "/hr/notices",       // GET ?kind list | POST create · /:id GET, PUT, DELETE · /:id/publish|withdraw|website|whatsapp|read POST
+      MINE: "/hr/notices/mine",  // GET ?unread=1&kind — the logged-in user's own
+    },
     ONBOARDING: {
       LIST:        "/hr/onboarding",              // GET ?search
       STATS:       "/hr/onboarding/stats",        // GET
@@ -1123,6 +1133,8 @@ export const API_ENDPOINTS = {
       ADD_TASK:    "/hr/onboarding/",             // /:empId/tasks POST
       UPDATE_TASK: "/hr/onboarding/task/",        // /:taskId PUT, DELETE
       PENDING_START: "/hr/onboarding/pending-start", // GET employees without a checklist
+      READY_TO_JOIN: "/hr/onboarding/ready-to-join", // GET appointment letter accepted, not joined yet
+      JOIN:          "/hr/onboarding/join/",         // /:candidateId POST {date_of_joining}
     },
     GANG_TRACKER: {
       LIST:     "/hr/gang-tracker",          // GET ?search&status&skill
@@ -1166,6 +1178,13 @@ export const API_ENDPOINTS = {
       ASSIGNABLE: "/mis/tasks/assignable-users", // GET ?projectCode
       OWNERS:     "/mis/tasks/owners",           // GET
       DAILY:      "/mis/tasks/daily-report",     // GET ?date &userId=<id>|all &open=1 · POST add a row (creates a task) · /meta GET
+      MY_DASHBOARD: "/mis/tasks/my-dashboard",   // GET ?userId (me, or someone below me) &projectCode
+      PEOPLE:     "/mis/tasks/people",           // GET ?projectCode &days — superiors: per person / project / team
+      CALENDAR:   "/mis/tasks/calendar",         // GET ?from &to &userId · /entries POST · /entries/:id GET|PUT|DELETE (?date = only that date)
+      ALERTS:     "/mis/tasks/alerts",           // GET unread task notifications · /read POST { ids }
+      SERIES:     "/mis/tasks/series",           // GET · POST (task fields + repeat) · /:id PUT · /preview POST
+      CHECK:      "/mis/tasks/schedule-check",   // POST { ownerUserId, projectCode, dates, estimatedHours } → conflicts
+      RESCHEDULES: "/mis/tasks/reschedule-requests", // GET ?scope=decide|mine · /:id/decide POST { approve, note }
       TYPES:      "/mis/tasks/task-types",       // PUT { types: [{ code, name }] } (mis_task_dashboard.EDIT)
       BY_UUID:    "/mis/tasks/uuid/",            // /:uuid GET
       ONE:        "/mis/tasks/",                 // /:id GET | PUT | DELETE · /:id/status PATCH · /:id/comments POST · /:id/day-log PUT { date, startTime?, endTime?, progress? }

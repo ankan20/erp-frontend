@@ -196,7 +196,7 @@ export default function DeleteRequestsPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-white border border-gray-200 rounded-lg p-1 w-fit mb-5 shadow-sm">
+      <div className="step-tabs overflow-x-auto mb-5" role="tablist">
         {[
           { key: "all",  label: "All Notifications" },
           { key: "mine", label: "My Requests"        },
@@ -205,11 +205,7 @@ export default function DeleteRequestsPage() {
             key={tab.key}
             type="button"
             onClick={() => handleTabChange(tab.key)}
-            className={`px-4 py-1.5 rounded-md text-sm font-medium transition ${
-              activeTab === tab.key
-                ? "bg-blue-600 text-white shadow"
-                : "text-gray-500 hover:text-gray-700"
-            }`}
+            role="tab" aria-selected={activeTab === tab.key} className="step-tab"
           >
             {tab.label}
           </button>

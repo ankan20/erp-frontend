@@ -156,11 +156,10 @@ export default function Page() {
           </button>
         </div>
 
-        <div className="flex gap-1 border-b border-gray-200" role="tablist">
+        <div className="step-tabs overflow-x-auto" role="tablist">
           {TABS.filter((t) => !t.orgOnly || org).map((t) => (
             <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
-              className={`border-b-2 px-3 py-1.5 text-xs font-semibold ${
-                tab === t.key ? "border-[#1e40af] text-[#1e40af]" : "border-transparent text-gray-600 hover:text-gray-900"}`}>
+              className="step-tab">
               {t.label}
             </button>
           ))}

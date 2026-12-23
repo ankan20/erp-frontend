@@ -102,14 +102,13 @@ export default function Page() {
             {!summary && <div className="text-[13px] text-gray-500">Nothing of this code is in {projectCode} now.</div>}
           </div>
 
-          <div className="flex gap-1 border-b border-gray-200">
+          <div className="step-tabs overflow-x-auto" role="tablist">
             {TABS.filter((t) => t.key !== "units" || individual).map((t) => (
               <button
                 key={t.key}
                 type="button"
                 onClick={() => setTab(t.key)}
-                className={`-mb-px border-b-2 px-3 py-1.5 text-[13px] font-semibold ${
-                  tab === t.key ? "border-[#1e40af] text-[#1e40af]" : "border-transparent text-gray-500 hover:text-gray-800"}`}
+                role="tab" aria-selected={tab === t.key} className="step-tab"
               >
                 {t.label}
               </button>

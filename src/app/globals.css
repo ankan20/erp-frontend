@@ -405,6 +405,87 @@ table.erp-skin > tfoot > tr > td { background-color: #d6e4f5 !important; }
   letter-spacing: 0.025em;
 }
 
+/*
+ * ── STEPPED TABS (components/common/StepTabs, ui/tabs and hand-made tab rows) ──
+ * One continuous line: over the 1st tab, under the 2nd, over the 3rd ... The open tab
+ * ([aria-selected="true"]) keeps the same line and gets a light tint that fades out on its open side.
+ *
+ * Each lower tab draws its whole curve, from the top line on its left, down, under and up to the top line
+ * on its right, as ONE picture; upper tabs draw only the straight part between two curves. Never split a
+ * vertical line between two tabs: at 110 % / 125 % screen scaling the halves land on different pixels.
+ * In the pictures: line 2px (#1f2937), curve radius 8px, 7px of curve on each side of the tab.
+ */
+.step-tabs {
+  --step-tint: #e6defa;
+  --step-w: 2px;
+  --step-r: 9px;
+  --step-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%231f2937' stroke-width='2'%3E%3Cpath d='M0 1H9999'/%3E%3C/svg%3E");
+  --step-under: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%231f2937' stroke-width='2'%3E%3Cpath d='M0 1A8 8 0 0 1 8 9'/%3E%3Csvg y='-9' height='100%' overflow='visible'%3E%3Cline x1='8' x2='8' y1='18' y2='100%' stroke-linecap='square'/%3E%3C/svg%3E%3Csvg y='100%' overflow='visible'%3E%3Cpath d='M8 -9A8 8 0 0 0 16 -1'/%3E%3C/svg%3E%3Csvg y='100%' overflow='visible'%3E%3Csvg x='-16' width='100%' overflow='visible'%3E%3Cline x1='32' x2='100%' y1='-1' y2='-1' stroke-linecap='square'/%3E%3C/svg%3E%3C/svg%3E%3Csvg x='100%' overflow='visible'%3E%3Cpath d='M0 1A8 8 0 0 0 -8 9'/%3E%3Csvg y='-9' height='100%' overflow='visible'%3E%3Cline x1='-8' x2='-8' y1='18' y2='100%' stroke-linecap='square'/%3E%3C/svg%3E%3Csvg y='100%' overflow='visible'%3E%3Cpath d='M-8 -9A8 8 0 0 1 -16 -1'/%3E%3C/svg%3E%3C/svg%3E%3C/svg%3E");
+  --step-under-last: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%231f2937' stroke-width='2'%3E%3Cpath d='M0 1A8 8 0 0 1 8 9'/%3E%3Csvg y='-9' height='100%' overflow='visible'%3E%3Cline x1='8' x2='8' y1='18' y2='100%' stroke-linecap='square'/%3E%3C/svg%3E%3Csvg y='100%' overflow='visible'%3E%3Cpath d='M8 -9A8 8 0 0 0 16 -1'/%3E%3C/svg%3E%3Csvg y='100%' overflow='visible'%3E%3Cline x1='16' x2='100%' y1='-1' y2='-1'/%3E%3C/svg%3E%3C/svg%3E");
+  display: flex;
+  align-items: stretch;
+  max-width: 100%;
+  row-gap: 6px;
+}
+.step-tab {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 7px 20px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #111827;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.step-tab + .step-tab { margin-left: calc(-1 * var(--step-w)); }
+.step-tab::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 8px;
+  background: var(--step-top) no-repeat 0 0 / 100% 100%;
+  pointer-events: none;
+}
+.step-tab { border-radius: var(--step-r) var(--step-r) 0 0; }
+/* above the neighbours, so their tint never covers a curve */
+.step-tab:nth-child(even) { z-index: 1; border-radius: 0 0 var(--step-r) var(--step-r); }
+.step-tab:nth-child(even)::before { inset: 0 -7px; background-image: var(--step-under); }
+/* the line is open at both ends */
+.step-tab:first-child::before { left: 0; }
+.step-tab:not(:has(+ .step-tab))::before { right: 0; }
+.step-tab:nth-child(even):not(:has(+ .step-tab))::before { background-image: var(--step-under-last); }
+.step-tab:hover { color: #5b21b6; }
+/* between the side lines only */
+.step-tab[aria-selected="true"] {
+  background: linear-gradient(var(--step-tint), transparent) center / calc(100% - 2 * var(--step-w)) 100% no-repeat;
+}
+.step-tab[aria-selected="true"]:nth-child(even) {
+  background-image: linear-gradient(transparent, var(--step-tint));
+}
+.step-tab:focus-visible { outline: 2px solid #7c3aed; outline-offset: -5px; }
+.step-tab:disabled { opacity: 0.5; cursor: not-allowed; }
+.step-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #e5e7eb;
+  color: #111827;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+
 /* GUEST users: hide the company logo, letterhead image and signatures */
 html[data-guest="true"] img[src*="erp_company_img"],
 html[data-guest="true"] img[src*="company_logo"],

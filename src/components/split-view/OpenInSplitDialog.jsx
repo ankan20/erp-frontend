@@ -108,7 +108,7 @@ export default function OpenInSplitDialog() {
               />
             </div>
 
-            <div className="flex gap-1 text-[12.5px]" role="tablist">
+            <div className="step-tabs" role="tablist">
               {[
                 ["pages", "Pages", LayoutList],
                 ["docs", "Documents", FileText],
@@ -119,9 +119,7 @@ export default function OpenInSplitDialog() {
                   role="tab"
                   aria-selected={tab === key}
                   onClick={() => setTab(key)}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 font-medium ${
-                    tab === key ? "bg-[#144664] text-white" : "border border-[#b5c7d8] text-[#144664] hover:bg-[#f0f6ff]"
-                  }`}
+                  className="step-tab"
                 >
                   <Icon className="h-3.5 w-3.5" /> {label}
                 </button>
