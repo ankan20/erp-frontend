@@ -20,6 +20,7 @@ import { useIsInsidePane } from "@/components/split-view/splitStore";
 import { RecordMetaProvider } from "@/context/RecordMetaContext";
 import RecordMeta from "@/components/common/RecordMeta";
 import ShortcutProvider from "@/components/shortcuts/ShortcutProvider";
+import NoticePopup from "@/components/hr/notices/NoticePopup";
 import AutoCapitalize from "@/components/common/AutoCapitalize";
 import FormKeyboard from "@/components/shortcuts/FormKeyboard";
 
@@ -79,6 +80,8 @@ export default function ProtectedLayout({ children }) {
         {/* task clock vs working hours: overtime question + end-of-day reminder */}
         {!inPane && <TaskClockGuard />}
         {!inPane && <TaskAlerts />}
+        {/* new HR circulars and notices, until read */}
+        {!inPane && <NoticePopup />}
         {inPane && (
           <Suspense fallback={null}>
             <PaneBridge />

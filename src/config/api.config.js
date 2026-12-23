@@ -1117,6 +1117,10 @@ export const API_ENDPOINTS = {
     OFFER_LETTER: {
       GET_CANDIDATE_DATA: "/hr/recruitment/offer-letter/",   // /:candidateId GET
     },
+    NOTICES: {
+      BASE: "/hr/notices",       // GET ?kind list | POST create · /:id GET, PUT, DELETE · /:id/publish|withdraw|website|whatsapp|read POST
+      MINE: "/hr/notices/mine",  // GET ?unread=1&kind — the logged-in user's own
+    },
     ONBOARDING: {
       LIST:        "/hr/onboarding",              // GET ?search
       STATS:       "/hr/onboarding/stats",        // GET

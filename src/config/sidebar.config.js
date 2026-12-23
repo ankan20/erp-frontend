@@ -959,12 +959,14 @@ export const sidebarConfig = [
         path: "/hr-management/circular",
         activePaths: ["/hr-management/circular"],
         permissionKey: "circular",
+        selfService: true, // everyone reads their own; HR (View/Edit) manages
       },
       {
         title: "Notice",
         path: "/hr-management/notice",
         activePaths: ["/hr-management/notice"],
         permissionKey: "notice",
+        selfService: true,
       },
     ],
   },

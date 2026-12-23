@@ -26,6 +26,8 @@ import ProjectSelectPopup from "@/components/common/ProjectSelectPopup";
 import TaskClockGuard from "@/components/mis/TaskClockGuard";
 import { followupApi } from "@/lib/misFollowups";
 import { TASKS_CHANGED, fmtDate } from "@/lib/misTasks";
+import DashboardNotices from "@/components/hr/notices/DashboardNotices";
+import NoticePopup from "@/components/hr/notices/NoticePopup";
 import DashboardOverview from "@/components/profile/DashboardOverview";
 import { GuideHelpButton, GuideTour } from "@/components/mis/guide/Guide";
 
@@ -341,6 +343,7 @@ function ProfileBody({ me, score, tab, changeTab, onPhoto }) {
         ))}
       </div>
 
+      {tab === "overview" && <DashboardNotices />}
       {tab === "overview" && <DashboardOverview score={score} onOpenTasks={() => changeTab("tasks")} onOpenPerformance={() => changeTab("performance")} />}
       {tab === "profile" && <DriveConnectCard />}
       {tab === "profile" && <Overview me={me} />}
@@ -391,6 +394,7 @@ function HomeShell({ name, children }) {
   return (
     <div className="min-h-screen bg-[#e4e9f0]">
       <TaskClockGuard />
+      <NoticePopup />
       <header style={{ background: `linear-gradient(#2f5597, ${NAVY})` }} className="text-white border-b-2 border-[#bf9000] shadow">
         <div className="max-w-[1400px] mx-auto flex items-center justify-between gap-3 px-4 py-2.5">
           <div>
