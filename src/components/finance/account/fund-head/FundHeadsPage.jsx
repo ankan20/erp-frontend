@@ -8,7 +8,11 @@
  *              delete, and the statement of the selected head.
  *   Transfers  Loan / Repayment / Transfer between heads — create, submit,
  *              approve · reback · reject (level-wise approval, module fund_head).
- *   Loans      what each head still owes another.
+ *              A loan can come from another project; the lending project approves.
+ *   Percent    how this project's receipts are divided into heads.
+ *   Loans      what is still owed; receipts repay it automatically, before the split.
+ *
+ * Heads are common to all projects, balances are per project ("All projects" = view only).
  */
 import { shortcutForLabel } from "@/lib/shortcuts";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -28,6 +32,7 @@ import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
 import {
   AdjustDialog, Adjustments, AllocationDonut, ChangeAfterSubmitSwitch, HeadBars, NewHeadDialog, SummaryCards, colourOf,
 } from "./FundHeadParts";
+import FundPercentages from "./FundPercentages";
 import StepTabs from "@/components/common/StepTabs";
 import { canPutFundMoney, fetchFundHeadSettings } from "@/components/finance/account/common/FundHeadPicker";
 
@@ -119,7 +124,7 @@ function Btn({ children, className = "", ...p }) {
 // ── Heads tab ────────────────────────────────────────────────────────────────
 
 function TreeRow({ node, depth, expanded, toggle, selectedId, onSelect, onAddChild, onRename, onStatus, onDelete, onAdjust, onShare,
-  canEdit, colour, siblings, drag, bankId }) {
+  canEdit, canAdjust, colour, siblings, drag, bankId }) {
   const open = expanded.has(node.id);
   const kids = node.children || [];
   const inactive = node.status !== "Active";
@@ -171,7 +176,7 @@ function TreeRow({ node, depth, expanded, toggle, selectedId, onSelect, onAddChi
             <span className="inline-flex gap-1.5 opacity-60 group-hover:opacity-100">
               {!inactive && <button type="button" title="Add sub-head" onClick={() => onAddChild(node)} className="text-[#3b6ea5]"><Plus className="h-3.5 w-3.5" /></button>}
               {depth === 0 && <button type="button" title="Share with other bank / cash accounts" onClick={() => onShare(node)} className="text-purple-600"><Share2 className="h-3.5 w-3.5" /></button>}
-              {!inactive && <button type="button" title="Adjust balance (add / reduce / set)" onClick={() => onAdjust(node)} className="text-violet-600"><Scale className="h-3.5 w-3.5" /></button>}
+              {!inactive && canAdjust && <button type="button" title="Adjust balance (add / reduce / set)" onClick={() => onAdjust(node)} className="text-violet-600"><Scale className="h-3.5 w-3.5" /></button>}
               <button type="button" title="Rename" onClick={() => onRename(node)} className="text-gray-600"><Pencil className="h-3.5 w-3.5" /></button>
               <button type="button" title={inactive ? "Activate" : "Deactivate"} onClick={() => onStatus(node)} className="text-gray-600"><Power className="h-3.5 w-3.5" /></button>
               <button type="button" title="Delete (not if used in a receipt / payment / transfer)" onClick={() => onDelete(node)} className="text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
@@ -182,14 +187,14 @@ function TreeRow({ node, depth, expanded, toggle, selectedId, onSelect, onAddChi
       {open && kids.map((c) => (
         <TreeRow key={c.id} node={c} depth={depth + 1} expanded={expanded} toggle={toggle} selectedId={selectedId}
           onSelect={onSelect} onAddChild={onAddChild} onRename={onRename} onStatus={onStatus} onDelete={onDelete}
-          onAdjust={onAdjust} onShare={onShare} canEdit={canEdit} colour={colour}
+          onAdjust={onAdjust} onShare={onShare} canEdit={canEdit} canAdjust={canAdjust} colour={colour}
           siblings={kids.map((k) => k.id)} drag={drag} bankId={bankId} />
       ))}
     </>
   );
 }
 
-function Statement({ head }) {
+function Statement({ head, scope }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [data, setData] = useState(null);
@@ -200,6 +205,7 @@ function Statement({ head }) {
     setLoading(true);
     try {
       const qs = new URLSearchParams();
+      if (scope) qs.set("projectCode", scope);
       if (from) qs.set("fromDate", from);
       if (to) qs.set("toDate", to);
       const res = await apiRequest({ url: `${EP.STATEMENT}${head.id}/statement?${qs}`, method: "GET" });
@@ -209,7 +215,7 @@ function Statement({ head }) {
     } finally {
       setLoading(false);
     }
-  }, [head, from, to]);
+  }, [head, scope, from, to]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -217,7 +223,7 @@ function Statement({ head }) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2 text-[12px]">
-        <b className="text-[13px]">{head.path}</b>
+        <b className="text-[13px]">{head.path}</b><span className="text-gray-500">{scope ? `project ${scope}` : "all projects"}</span>
         <span className="ml-auto">From</span>
         <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-[26px] rounded-sm border px-1" />
         <span>To</span>
@@ -266,29 +272,46 @@ function TransferForm({ projectCode, onDone }) {
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
-  // heads of every bank / cash account (a loan may be between heads of any account), and open loans
+  // this project's heads of every account, who can lend to the chosen head, and this project's open loans
   const [allHeads, setAllHeads] = useState([]);
+  const [lenders, setLenders] = useState([]);
   const [loans, setLoans] = useState([]);
   const [loanKey, setLoanKey] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const pc = encodeURIComponent(projectCode);
   useEffect(() => {
     let live = true;
     Promise.all([
-      apiRequest({ url: `${EP.TREE}?includeShared=true`, method: "GET" }),
-      apiRequest({ url: EP.LOANS, method: "GET" }),
+      apiRequest({ url: `${EP.TREE}?includeShared=true&projectCode=${pc}`, method: "GET" }),
+      apiRequest({ url: `${EP.LOANS}?projectCode=${pc}`, method: "GET" }),
     ]).then(([t, l]) => {
       if (!live) return;
       setAllHeads(flatten(t.data?.tree || []).filter((h) => h.status === "Active"));
-      setLoans((l.data || []).filter((x) => Number(x.outstanding) > 0));
+      setLoans((l.data || []).filter((x) => Number(x.outstanding) > 0 && x.borrowerProjectCode === projectCode));
     }).catch((e) => toast.error(e?.message || "Could not load heads"));
     return () => { live = false; };
-  }, [reloadKey]);
+  }, [reloadKey, pc, projectCode]);
+  useEffect(() => {
+    setLenders([]);
+    if (type !== "LOAN" || !toId) return;
+    let live = true;
+    apiRequest({ url: `${EP.LENDERS}?projectCode=${pc}&headId=${toId}`, method: "GET" })
+      .then((r) => { if (live) setLenders(r.data || []); })
+      .catch((e) => toast.error(e?.message || "Could not load who can lend"));
+    return () => { live = false; };
+  }, [type, toId, pc, reloadKey]);
   const opts = allHeads.map((h) => ({
     id: h.id,
     label: `${h.path} · ${h.isShared ? "Shared" : h.bankCash || "—"} — ${rs(h.own.available)} available` }));
+  const lenderOpts = lenders.map((l) => ({
+    id: `${l.projectCode}|${l.headId}`,
+    label: `${l.isOwnProject ? "This project" : `Project ${l.projectCode}`} · ${l.path} — ${rs(l.available)} available`, ...l }));
+  const lender = lenderOpts.find((l) => l.id === fromId);       // LOAN: fromId = "project|head"
+  const who = (project, head) => (project === projectCode ? head : `${project} · ${head}`);
   const loanOpts = loans.map((l) => ({
-    id: `${l.borrowerHeadId}-${l.lenderHeadId}`,
-    label: `${l.borrowerHead} owes ${l.lenderHead} — ${rs(l.outstanding)}`, ...l }));
+    id: `${l.borrowerHeadId}-${l.lenderProjectCode}-${l.lenderHeadId}`,
+    label: `${l.borrowerHead} owes ${who(l.lenderProjectCode, l.lenderHead)} — ${rs(l.outstanding)}`, ...l }));
+  const loan = loanOpts.find((x) => x.id === loanKey);
   const pickLoan = (key) => {
     setLoanKey(key || "");
     const l = loanOpts.find((x) => x.id === key);
@@ -297,24 +320,23 @@ function TransferForm({ projectCode, onDone }) {
     setAmount(l ? String(l.outstanding) : "");
   };
   const switchType = (v) => { setType(v); setLoanKey(""); setFromId(""); setToId(""); setAmount(""); };
-  const fromLabel = type === "REPAYMENT" ? "Paid back by (borrower)" : "From head (lender)";
-  const toLabel = type === "REPAYMENT" ? "Paid back to (lender)" : "To head";
-  const nameOf = (id) => allHeads.find((h) => String(h.id) === String(id))?.path || "—";
 
   const save = async (submit) => {
-    if (!fromId || !toId) return toast.error("Choose both heads");
+    if (!fromId || !toId || (type === "LOAN" && !lender)) return toast.error("Choose both heads");
     if (!(Number(amount) > 0)) return toast.error("Enter the amount");
     if (!reason.trim()) return toast.error("Enter a reason");
     setSaving(true);
     try {
       const res = await apiRequest({ url: EP.TRANSFER.CREATE, method: "POST", data: {
-        projectCode, transferType: type, fromHeadId: Number(fromId), toHeadId: Number(toId),
+        projectCode, transferType: type, toHeadId: Number(toId),
+        fromHeadId: type === "LOAN" ? lender?.headId : Number(fromId),
+        otherProjectCode: type === "LOAN" ? lender?.projectCode : type === "REPAYMENT" ? loan?.lenderProjectCode : projectCode,
         amount: Number(amount), reason: reason.trim() } });
       if (submit) {
         const s = await apiRequest({ url: `${EP.TRANSFER.SUBMIT}${res.data.id}`, method: "POST" });
         toast.success(s.data?.workflowStatus === "Approved" ? `${res.data.transferNo} approved` : `${res.data.transferNo} sent for approval`);
       } else {
-        toast.success(`${res.data.transferNo} saved as draft — the amount is held on the 'from' head`);
+        toast.success(`${res.data.transferNo} saved as draft${type === "LOAN" && !lender.isOwnProject ? "" : " — the amount is held on the 'from' head"}`);
       }
       setAmount(""); setReason(""); setLoanKey(""); setFromId(""); setToId("");
       setReloadKey((k) => k + 1);
@@ -346,16 +368,28 @@ function TransferForm({ projectCode, onDone }) {
           </div>
           {loanKey && (
             <p className="rounded-sm bg-white px-2 py-1.5 text-gray-700">
-              {fromLabel}: <b>{nameOf(fromId)}</b> → {toLabel}: <b>{nameOf(toId)}</b>
+              Paid back by: <b>{loan?.borrowerHead}</b> → Paid back to: <b>{loan && who(loan.lenderProjectCode, loan.lenderHead)}</b>
               <span className="ml-2 text-gray-500">(you can repay part of it — change the amount)</span>
             </p>
           )}
         </div>
+      ) : type === "LOAN" ? (
+        <div className="grid gap-2 md:grid-cols-2">
+          <div><div className="mb-0.5 text-gray-600">Head that needs money (this project)</div>
+            <SearchableSelect options={opts} value={toId ? String(toId) : ""} onChange={(v) => { setToId(v); setFromId(""); }} labelKey="label" valueKey="id" placeholder="Choose head" searchKeys={["label"]} /></div>
+          <div><div className="mb-0.5 text-gray-600">Borrow from (this or another project)</div>
+            <SearchableSelect options={lenderOpts} value={fromId} onChange={(v) => setFromId(v ? String(v) : "")} disabled={!toId} labelKey="label" valueKey="id"
+              placeholder={!toId ? "Choose the head first" : lenderOpts.length ? "Choose who lends" : "Nobody has money in this account"} searchKeys={["label"]} /></div>
+          <p className="text-gray-500 md:col-span-2">
+            {lender && !lender.isOwnProject ? `Project ${lender.projectCode} approves this loan. ` : ""}
+            Loans are repaid automatically from this project&apos;s next receipts, before the percentage split.
+          </p>
+        </div>
       ) : (
         <div className="grid gap-2 md:grid-cols-2">
-          <div><div className="mb-0.5 text-gray-600">{fromLabel}</div>
+          <div><div className="mb-0.5 text-gray-600">From head</div>
             <SearchableSelect options={opts} value={fromId ? String(fromId) : ""} onChange={(v) => setFromId(v)} labelKey="label" valueKey="id" placeholder="Choose head" searchKeys={["label"]} /></div>
-          <div><div className="mb-0.5 text-gray-600">{toLabel}</div>
+          <div><div className="mb-0.5 text-gray-600">To head</div>
             <SearchableSelect options={opts} value={toId ? String(toId) : ""} onChange={(v) => setToId(v)} labelKey="label" valueKey="id" placeholder="Choose head" searchKeys={["label"]} /></div>
         </div>
       )}
@@ -397,7 +431,8 @@ function ActionDialog({ action, onClose, onDone }) {
       <DialogContent className="w-[95vw] max-w-[640px] sm:max-w-[640px]">
         <DialogHeader><DialogTitle className="text-[15px] capitalize">{kind} {row.transferNo}</DialogTitle></DialogHeader>
         <div className="text-[13px] text-gray-700">
-          {row.transferType} of <b>{rs(row.amount)}</b> from <b>{row.fromHead}</b> to <b>{row.toHead}</b>
+          {row.transferType} of <b>{rs(row.amount)}</b> from <b>{row.isInterProject ? `${row.fromProjectCode} · ` : ""}{row.fromHead}</b> to{" "}
+          <b>{row.isInterProject ? `${row.toProjectCode} · ` : ""}{row.toHead}</b>
         </div>
         <textarea value={comments} onChange={(e) => setComments(e.target.value)} rows={3} placeholder="Comments"
           className="w-full rounded-sm border p-2 text-[13px]" />
@@ -464,7 +499,7 @@ function Transfers({ heads, projectCode, canEdit, onChanged }) {
         <span>Status</span>
         <select value={status} onChange={(e) => setStatus(e.target.value)} className="h-[26px] rounded-sm border px-1">
           <option value="">All</option>
-          {["Draft", "Pending_L1", "Pending_L2", "Pending_L3", "Reback", "Approved", "Rejected"].map((s) => <option key={s}>{s}</option>)}
+          {["Draft", "Pending_L1", "Pending_L2", "Pending_L3", "Reback", "Approved", "Rejected", "Cancelled"].map((s) => <option key={s}>{s}</option>)}
         </select>
         <Btn onClick={load} className="border"><RefreshCw className="h-3 w-3" /> Refresh</Btn>
       </div>
@@ -484,9 +519,9 @@ function Transfers({ heads, projectCode, canEdit, onChanged }) {
               <tr key={r.id} className="border-t">
                 <td className="px-2 py-1 font-medium">{r.transferNo}</td>
                 <td className="px-2">{getfmtDisplaydate(r.transferDate)}</td>
-                <td className="px-2">{r.transferType}</td>
-                <td className="px-2">{r.fromHead}</td>
-                <td className="px-2">{r.toHead}</td>
+                <td className="px-2">{r.transferType}{r.isAuto && <span className="ml-1 rounded bg-emerald-100 px-1 text-[10px] text-emerald-700" title={r.reason}>auto</span>}</td>
+                <td className="px-2">{r.isInterProject && <b>{r.fromProjectCode} · </b>}{r.fromHead}</td>
+                <td className="px-2">{r.isInterProject && <b>{r.toProjectCode} · </b>}{r.toHead}</td>
                 <td className="px-2 text-right tabular-nums">{rs(r.amount)}</td>
                 <td className="max-w-[200px] truncate px-2" title={r.reason}>{r.reason}</td>
                 <td className="px-2"><span className={`rounded px-1.5 py-0.5 text-[11px] ${statusCls(r.workflowStatus)}`}>{r.workflowStatus}</span></td>
@@ -514,26 +549,26 @@ function Transfers({ heads, projectCode, canEdit, onChanged }) {
 
 // ── Loans tab ────────────────────────────────────────────────────────────────
 
-function Loans({ refreshKey }) {
+function Loans({ refreshKey, projectCode }) {
   const [rows, setRows] = useState([]);
   const [settled, setSettled] = useState(false);
   useEffect(() => {
-    apiRequest({ url: `${EP.LOANS}${settled ? "?includeSettled=true" : ""}`, method: "GET" })
+    apiRequest({ url: `${EP.LOANS}?projectCode=${encodeURIComponent(projectCode)}${settled ? "&includeSettled=true" : ""}`, method: "GET" })
       .then((r) => setRows(r.data || [])).catch((e) => toast.error(e?.message || "Could not load loans"));
-  }, [settled, refreshKey]);
+  }, [settled, refreshKey, projectCode]);
   return (
     <div className="space-y-2">
       <label className="flex items-center gap-1 text-[12px]"><input type="checkbox" checked={settled} onChange={(e) => setSettled(e.target.checked)} /> Show settled</label>
       <table className="w-full rounded-sm border text-[12px]">
         <thead className="bg-[#eef3f9] text-gray-600">
-          <tr><th className="px-2 py-1 text-left">Borrower head (owes)</th><th className="px-2 text-left">Lender head</th>
+          <tr><th className="px-2 py-1 text-left">Borrower (owes)</th><th className="px-2 text-left">Lender</th>
             <th className="px-2 text-right">Lent</th><th className="px-2 text-right">Repaid</th><th className="px-2 text-right">Outstanding</th></tr>
         </thead>
         <tbody>
-          {!rows.length ? <tr><td colSpan={5} className="py-6 text-center text-gray-500">No loans between heads</td></tr>
+          {!rows.length ? <tr><td colSpan={5} className="py-6 text-center text-gray-500">No loans</td></tr>
             : rows.map((r) => (
-              <tr key={`${r.lenderHeadId}-${r.borrowerHeadId}`} className="border-t">
-                <td className="px-2 py-1">{r.borrowerHead}</td><td className="px-2">{r.lenderHead}</td>
+              <tr key={`${r.lenderProjectCode}-${r.lenderHeadId}-${r.borrowerProjectCode}-${r.borrowerHeadId}`} className="border-t">
+                <td className="px-2 py-1"><b>{r.borrowerProjectCode}</b> · {r.borrowerHead}</td><td className="px-2"><b>{r.lenderProjectCode}</b> · {r.lenderHead}</td>
                 <td className="px-2 text-right tabular-nums">{rs(r.lent)}</td>
                 <td className="px-2 text-right tabular-nums">{rs(r.repaid)}</td>
                 <td className="px-2 text-right font-medium tabular-nums">{rs(r.outstanding)}</td>
@@ -550,6 +585,8 @@ function Loans({ refreshKey }) {
 export default function FundHeadsPage({ canEdit = false }) {
   const projectCode = getLocalStorage("projectInfo")?.projectCode || "";
   const [tab, setTab] = useState("heads");
+  const [allProjects, setAllProjects] = useState(false);   // view only; money is always moved in the current project
+  const scope = allProjects ? "" : projectCode;
   const [accounts, setAccounts] = useState([]);
   const [bankId, setBankId] = useState("");
   const [tree, setTree] = useState([]);
@@ -586,7 +623,7 @@ export default function FundHeadsPage({ canEdit = false }) {
     setLoading(true);
     try {
       const res = await apiRequest({
-        url: `${EP.TREE}?bankCashId=${bankId}&includeShared=true&includeInactive=${showInactive}`, method: "GET" });
+        url: `${EP.TREE}?bankCashId=${bankId}&includeShared=true&includeInactive=${showInactive}&projectCode=${encodeURIComponent(scope)}`, method: "GET" });
       const t = res.data?.tree || [];
       setTree(t);
       setTotals(res.data?.totals || null);
@@ -597,7 +634,7 @@ export default function FundHeadsPage({ canEdit = false }) {
     } finally {
       setLoading(false);
     }
-  }, [bankId, showInactive]);
+  }, [bankId, showInactive, scope]);
 
   useEffect(() => { loadTree(); }, [loadTree, refreshKey]);
 
@@ -609,10 +646,10 @@ export default function FundHeadsPage({ canEdit = false }) {
   }, [tree]);
 
   useEffect(() => {
-    apiRequest({ url: EP.LOANS, method: "GET" })
-      .then((r) => setLoansOut((r.data || []).reduce((t, l) => t + Number(l.outstanding || 0), 0)))
+    apiRequest({ url: `${EP.LOANS}?projectCode=${encodeURIComponent(projectCode)}`, method: "GET" })
+      .then((r) => setLoansOut((r.data || []).filter((l) => l.borrowerProjectCode === projectCode).reduce((t, l) => t + Number(l.outstanding || 0), 0)))
       .catch(() => {});
-  }, [refreshKey]);
+  }, [refreshKey, projectCode]);
   // drag & drop among siblings → saved on the server, so everyone sees the same order (even after logout)
   const dropOn = async (siblings, dragId, targetId, parentId) => {
     setDragCur(null); setDragOver(null);
@@ -689,10 +726,16 @@ export default function FundHeadsPage({ canEdit = false }) {
           <SearchableSelect options={accounts} value={bankId} onChange={(v) => { setBankId(v ? String(v) : ""); setSelected(null); setExpanded(new Set()); }}
             labelKey="label" valueKey="id" placeholder="Select bank / cash account" searchKeys={["label", "bankCode"]} />
         </div>
+        <div className="inline-flex rounded-lg bg-white/15 p-0.5 text-[12px]" role="group" aria-label="Whose balances to show">
+          {[[false, `Project ${projectCode}`], [true, "All projects"]].map(([v, l]) => (
+            <button key={l} type="button" aria-pressed={allProjects === v} onClick={() => setAllProjects(v)}
+              className={`rounded-md px-2.5 py-1 ${allProjects === v ? "bg-white font-semibold text-indigo-700" : "text-white"}`}>{l}</button>
+          ))}
+        </div>
         <ChangeAfterSubmitSwitch projectCode={projectCode} fetchSettings={fetchFundHeadSettings} />
       </div>
       <StepTabs label="Fund head views" value={tab} onChange={setTab}
-        tabs={[["heads", "Heads"], ["transfers", "Transfers & Loans"], ["adjustments", "Adjustments"], ["loans", "Outstanding Loans"]].map(([value, label]) => ({ value, label }))} />
+        tabs={[["heads", "Heads"], ["percent", "Percentage Split"], ["transfers", "Transfers & Loans"], ["adjustments", "Adjustments"], ["loans", "Outstanding Loans"]].map(([value, label]) => ({ value, label }))} />
 
       <SummaryCards totals={totals} headCount={flat.length} loansOutstanding={loansOut} />
 
@@ -731,13 +774,13 @@ export default function FundHeadsPage({ canEdit = false }) {
                   <TreeRow key={n.id} node={n} depth={0} expanded={expanded} toggle={toggle} selectedId={selected?.id} onSelect={setSelected}
                     onAddChild={(node) => setNewHead({ parent: node })} onAdjust={setAdjusting} colour={rootOf[n.id]}
                     onRename={(node) => setEditor({ mode: "rename", node, name: node.headName })}
-                    onStatus={setStatus} onDelete={remove} onShare={setSharing} canEdit={canEdit}
+                    onStatus={setStatus} onDelete={remove} onShare={setSharing} canEdit={canEdit} canAdjust={!allProjects}
                     siblings={tree.map((x) => x.id)} drag={drag} bankId={bankId} />
                 ))}
               </tbody>
             </table>
           </div>
-          <div className="rounded-xl border border-[#c4d1df] bg-white p-2 shadow-sm"><Statement head={selected} key={`${selected?.id}-${refreshKey}`} /></div>
+          <div className="rounded-xl border border-[#c4d1df] bg-white p-2 shadow-sm"><Statement head={selected} scope={scope} key={`${selected?.id}-${refreshKey}`} /></div>
         </div>
       )}
 
@@ -755,13 +798,19 @@ export default function FundHeadsPage({ canEdit = false }) {
         </div>
       )}
 
+      {tab === "percent" && (
+        <div className="rounded-xl border border-[#c4d1df] bg-white p-2 shadow-sm">
+          <FundPercentages bankId={bankId} projectCode={projectCode} heads={flat} colourFor={(id) => rootOf[id]} canEdit={canEdit} />
+        </div>
+      )}
+
       {tab === "adjustments" && (
         <div className="rounded-xl border border-[#c4d1df] bg-white p-2 shadow-sm">
           <Adjustments bankId={bankId} projectCode={projectCode} canEdit={canEdit} refreshKey={refreshKey} onChanged={changed} />
         </div>
       )}
 
-      {tab === "loans" && <div className="rounded-sm border border-[#c4d1df] bg-white p-2"><Loans refreshKey={refreshKey} /></div>}
+      {tab === "loans" && <div className="rounded-sm border border-[#c4d1df] bg-white p-2"><Loans refreshKey={refreshKey} projectCode={projectCode} /></div>}
 
       {newHead && (
         <NewHeadDialog open onClose={() => setNewHead(null)} accounts={accounts} defaultBankId={bankId} parent={newHead.parent}

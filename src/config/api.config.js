@@ -784,13 +784,16 @@ export const API_ENDPOINTS = {
       RESET_WEEKS: "/finance/cash-flow/weeks/reset",   // POST { month, projectCode }
     },
     FUND_HEAD: {
-      TREE:      "/finance/fund-head/tree",          // GET ?bankCashId&includeShared&amount — heads + own / total available, canUse
+      TREE:      "/finance/fund-head/tree",          // GET ?projectCode&bankCashId&includeShared&amount — heads + own / total available, canUse
       CREATE:    "/finance/fund-head/create",        // POST { projectCode, headName, parentId | bankCashId, isShared }
       EDIT:      "/finance/fund-head/edit/",         // /:id PUT { projectCode, headName, status, remarks }
       DELETE:    "/finance/fund-head/delete/",       // /:id DELETE ?projectCode (heads no receipt / payment / transfer used)
       REORDER:   "/finance/fund-head/reorder",       // POST { projectCode, ids: [sibling ids in new order] }
       STATEMENT: "/finance/fund-head/",              // /:id/statement GET ?fromDate&toDate
-      LOANS:     "/finance/fund-head/loans",         // GET ?headId — outstanding loans between heads
+      LOANS:     "/finance/fund-head/loans",         // GET ?headId&projectCode — outstanding loans between heads / projects
+      LENDERS:   "/finance/fund-head/lenders",       // GET ?projectCode&headId — heads with money: own project first, then others
+      PERCENTAGES:  "/finance/fund-head/percentages",  // GET ?projectCode&bankCashId · PUT { projectCode, bankCashId, rows: [{headId, percent}] }
+      RECEIPT_PLAN: "/finance/fund-head/receipt-plan", // GET ?projectCode&bankCashId&amount[&receiptId] — loans first, then the split of the rest
       SETTINGS:    "/finance/fund-head/settings",      // GET / PUT { projectCode, changeHeadAfterSubmit } (admin)
       CHANGE_HEAD: "/finance/fund-head/change-head",   // POST { projectCode, sourceType bill_payment|sale_receipt, sourceId, fundHeadId }
       ADJUSTMENT: {
@@ -799,7 +802,7 @@ export const API_ENDPOINTS = {
         DELETE:  "/finance/fund-head/adjustment/delete/",  // /:id DELETE ?projectCode { reason } — reverses, kept for audit
       },
       TRANSFER: {
-        CREATE:  "/finance/fund-head/transfer/create",   // POST { projectCode, transferType LOAN|REPAYMENT|TRANSFER, fromHeadId, toHeadId, amount, reason }
+        CREATE:  "/finance/fund-head/transfer/create",   // POST { projectCode, otherProjectCode?, transferType LOAN|REPAYMENT|TRANSFER, fromHeadId, toHeadId, amount, reason }
         LIST:    "/finance/fund-head/transfer/list",     // GET ?projectCode&workflowStatus&headId
         GET_BY_ID: "/finance/fund-head/transfer/",       // /:id GET
         EDIT:    "/finance/fund-head/transfer/edit/",    // /:id PUT

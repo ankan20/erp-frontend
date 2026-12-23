@@ -65,7 +65,7 @@ export function SummaryCards({ totals, headCount, loansOutstanding }) {
       <Tile icon={Lock} tone="amber" label="Reserved" value={rs(res)} sub="held by pending payments / loans" meter={bal > 0 ? (res / bal) * 100 : 0} />
       <Tile icon={TrendingUp} tone="emerald" label="Available" value={rs(avl)} sub={`${pctFree.toFixed(0)}% of balance free`} meter={pctFree} />
       <Tile icon={Layers} tone="violet" label="Heads" value={headCount} sub="incl. sub-heads & shared" />
-      <Tile icon={HandCoins} tone="rose" label="Loans outstanding" value={rs(loansOutstanding)} sub="owed between heads" />
+      <Tile icon={HandCoins} tone="rose" label="Loans outstanding" value={rs(loansOutstanding)} sub="this project still owes" />
     </div>
   );
 }
@@ -268,7 +268,7 @@ export function AdjustDialog({ head, projectCode, onClose, onSaved }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="w-[95vw] max-w-[640px] sm:max-w-[640px]">
-        <DialogHeader><DialogTitle className="flex items-center gap-2 text-[15px]"><Scale className="h-4 w-4 text-indigo-500" />Adjust balance — {head.path}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle className="flex items-center gap-2 text-[15px]"><Scale className="h-4 w-4 text-indigo-500" />Adjust balance — {head.path} <span className="font-normal text-gray-500">· project {projectCode}</span></DialogTitle></DialogHeader>
         <div className="grid grid-cols-3 gap-1 rounded-lg bg-gray-100 p-1 text-[12px]">
           {[["IN", "Add money"], ["OUT", "Reduce"], ["SET", "Set available to"]].map(([k, l]) => (
             <button key={k} type="button" onClick={() => setMode(k)}
@@ -309,14 +309,14 @@ export function Adjustments({ bankId, projectCode, canEdit, refreshKey, onChange
     if (!bankId) return;
     setLoading(true);
     try {
-      const res = await apiRequest({ url: `${EP.ADJUSTMENT.LIST}?bankCashId=${bankId}${showDeleted ? "" : "&status=Active"}`, method: "GET" });
+      const res = await apiRequest({ url: `${EP.ADJUSTMENT.LIST}?bankCashId=${bankId}&projectCode=${encodeURIComponent(projectCode)}${showDeleted ? "" : "&status=Active"}`, method: "GET" });
       setRows(res.data || []);
     } catch (e) {
       toast.error(e?.message || "Could not load adjustments");
     } finally {
       setLoading(false);
     }
-  }, [bankId, showDeleted]);
+  }, [bankId, projectCode, showDeleted]);
 
   useEffect(() => { load(); }, [load, refreshKey]);
 
