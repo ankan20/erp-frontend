@@ -1127,6 +1127,8 @@ export const API_ENDPOINTS = {
       ADD_TASK:    "/hr/onboarding/",             // /:empId/tasks POST
       UPDATE_TASK: "/hr/onboarding/task/",        // /:taskId PUT, DELETE
       PENDING_START: "/hr/onboarding/pending-start", // GET employees without a checklist
+      READY_TO_JOIN: "/hr/onboarding/ready-to-join", // GET appointment letter accepted, not joined yet
+      JOIN:          "/hr/onboarding/join/",         // /:candidateId POST {date_of_joining}
     },
     GANG_TRACKER: {
       LIST:     "/hr/gang-tracker",          // GET ?search&status&skill

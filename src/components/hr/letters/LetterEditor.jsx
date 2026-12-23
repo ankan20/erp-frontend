@@ -204,7 +204,7 @@ export default function LetterEditor({ type: typeProp, id }) {
               <Notice tone="ok">
                 Accepted on {fmtDateTime(letter.responded_at)}{letter.response_remarks ? ` — ${letter.response_remarks}` : ""}.
                 {type === "offer" && <> Next: prepare the <b>appointment letter</b>.</>}
-                {type === "appointment" && letter.candidate_stage === "Offer" && <> Next: mark the candidate <b>Joined</b> in Recruitment — the employee record and onboarding checklist are made then.</>}
+                {type === "appointment" && letter.candidate_stage === "Offer" && <> Next: press <b>Mark Joined</b> in <button type="button" className="text-[#1f5f8b] underline cursor-pointer" onClick={() => router.push("/hr-management/employee/onboarding")}>Onboarding</button> when they join.</>}
               </Notice>
             )}
             {status === "Declined" && <Notice tone="error">Declined on {fmtDateTime(letter.responded_at)}{letter.response_remarks ? ` — ${letter.response_remarks}` : ""}.</Notice>}
