@@ -431,7 +431,7 @@ export default function BankCashForm({ mode = "create", disabled = false, record
 
           <div className="flex gap-2 items-center">
             <div className={label}>Branch Manager Mail id</div>
-            <Input {...register("branchManagerMailId")} disabled={fieldDisabled} placeholder="Text"
+            <Input {...register("branchManagerMailId")} inputMode="email" autoCapitalize="none" disabled={fieldDisabled} placeholder="Text"
               className={`flex-1 h-[30px] text-[13px] ${getInputClass(false, fieldDisabled)}`} />
           </div>
         </div>

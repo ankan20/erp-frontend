@@ -15,12 +15,31 @@ import { useEffect } from "react";
  *   - inputs that are not text (email, password, number, date, url, tel, search…), read-only / disabled
  *   - fields whose name / id / placeholder / label / autocomplete look like a login, e-mail, password,
  *     link, code, search or filter box, or a tax / bank / UPI id (see SKIP)
+ *   - fields whose visible label says e-mail or mail id
  *   - anything inside an element with `data-no-capitalize`, or with autoCapitalize="off" / "none"
  */
 const SKIP =
-  /user\s*-?\s*(name|id)\b|login|e-?mail|\bmail\b|pass(word|wd)?\b|\botp\b|token|secret|api\s*key|url|link|website|http|domain|slug|path|code|search|filter|find|upi|vpa|ifsc|\bpan\b|gstin?|\bhsn\b|\bsac\b|account\s*(no|number)|a\/c/i;
+  /user\s*-?\s*(name|id)\b|login|e-?mail|\bmail\b|mail[-_\s]?id\b|pass(word|wd)?\b|\botp\b|token|secret|api\s*key|url|link|website|http|domain|slug|path|code|search|filter|find|upi|vpa|ifsc|\bpan\b|gstin?|\bhsn\b|\bsac\b|account\s*(no|number)|a\/c/i;
+
+const EMAIL_LABEL = /e-?\s?mail|\bmail\s*id\b/i;
 
 const TEXT_TYPES = new Set(["", "text"]);
+
+/** The label people see for a box: its <label>, the column heading in a table, or the text just before it. */
+function visibleLabel(el) {
+  if (el.labels?.length) return el.labels[0].textContent;
+  const cell = el.closest("td");
+  if (cell) return cell.closest("table")?.tHead?.rows[0]?.cells[cell.cellIndex]?.textContent || "";
+  let node = el;
+  for (let up = 0; up < 4 && node && node !== document.body; up += 1, node = node.parentElement) {
+    for (let prev = node.previousElementSibling; prev; prev = prev.previousElementSibling) {
+      if (prev.matches("input, select, textarea") || prev.querySelector("input, select, textarea")) return "";
+      const text = prev.textContent.trim();
+      if (text) return text.length <= 60 ? text : "";
+    }
+  }
+  return "";
+}
 
 export function shouldCapitalize(el) {
   if (!el || el.readOnly || el.disabled) return false;
@@ -34,7 +53,7 @@ export function shouldCapitalize(el) {
   const hint = [
     el.name, el.id, el.placeholder, el.getAttribute("aria-label"), el.getAttribute("autocomplete"), el.title,
   ].filter(Boolean).join(" ");
-  return !SKIP.test(hint);
+  return !SKIP.test(hint) && !EMAIL_LABEL.test(visibleLabel(el));
 }
 
 // first letter (after leading spaces) to capital; everything else untouched

@@ -8,9 +8,11 @@ import { getCookie } from "@/lib/cookies";
 import { ROLE } from "@/config/role.config";
 import { useIssueTrackerStatus } from "@/lib/issueTrackerStatus";
 import { canOpenRoute } from "@/lib/routeAccess";
+import { activeMenuPath, hasActiveItem, isActiveItem } from "@/lib/menuMatch";
 
 export default function AppSidebar({ collapsed, setCollapsed }) {
   const pathname = usePathname();
+  const activePath = activeMenuPath(sidebarConfig, pathname);
   const router = useRouter();
   const [manualOpen, setManualOpen] = useState({});
   const [prevPathname, setPrevPathname] = useState(pathname);
@@ -32,15 +34,8 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
 
   // ─── ALL EXISTING LOGIC BELOW — UNCHANGED 
 
-  const hasActiveChild = (item) => {
-    if (!item) return false;
-    if (item.path && pathname.startsWith(item.path)) return true;
-    if (item.activePaths?.some((p) => pathname.startsWith(p))) return true;
-    if (item.children && Array.isArray(item.children)) {
-      return item.children.some((child) => hasActiveChild(child));
-    }
-    return false;
-  };
+  // only the closest menu entry is active, see lib/menuMatch
+  const hasActiveChild = (item) => hasActiveItem(item, activePath);
 
   const isMenuOpen = (key, item) => {
     if (manualOpen[key] !== undefined) return manualOpen[key];
@@ -68,8 +63,6 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
       return updated;
     });
   };
-
-  const isActive = (path) => path && pathname.startsWith(path);
 
   const getBgColor = (level, isParentActive, isChildActive) => {
     if (collapsed) return "";
@@ -131,8 +124,7 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
       const hasChildren = item.children && Array.isArray(item.children);
       const open = isMenuOpen(key, item);
       const isParentActive = hasActiveChild(item);
-      const isChildActive = (item.path && pathname === item.path) ||
-        (item.activePaths?.some((p) => pathname.startsWith(p)) ?? false);
+      const isChildActive = isActiveItem(item, activePath);
       const isLastLevel = !item.children || item.children.length === 0;
 
       return (
@@ -405,7 +397,7 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
         {children?.map((leaf, li) => {
           // FIXED: item may have further children (e.g. Order → Material Order, Service Order)
           const hasNested = leaf.children && leaf.children.length > 0;
-          const leafActive = leaf.path ? isActive(leaf.path) : hasActiveChild(leaf);
+          const leafActive = hasActiveChild(leaf);
 
           return (
             <div
@@ -461,7 +453,7 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
 
         <div className="overflow-y-auto overscroll-contain">
         {children?.map((item, i) => {
-          const itemActive = item.path ? isActive(item.path) : false;
+          const itemActive = hasActiveChild(item);
 
           return (
             <div
