@@ -306,6 +306,25 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
               </div>
             )}
             {c.notes && <p className="text-xs text-gray-600 mt-3"><b>Notes:</b> {c.notes}</p>}
+            {c.application_no && (
+              <p className="text-[13px] mt-3">
+                <b>Application ID:</b> {c.application_no}
+                {c.track_url && (
+                  <>
+                    {" · "}<a href={c.track_url} target="_blank" rel="noopener noreferrer" className="text-[#1f5f8b] underline">Applicant&apos;s tracking page</a>
+                    {" · "}
+                    <button
+                      type="button"
+                      className="text-[#1f5f8b] underline cursor-pointer"
+                      onClick={() => navigator.clipboard.writeText(c.track_url)
+                        .then(() => toast.success("Tracking link copied"), () => toast.error("The link could not be copied"))}
+                    >
+                      Copy link
+                    </button>
+                  </>
+                )}
+              </p>
+            )}
             {c.assessment_answer && (
               <div className="mt-3 text-[13px] border border-[#b5b5b5] rounded-sm">
                 <p className="bg-[#f2f2f2] px-2 py-1 border-b border-[#b5b5b5] font-semibold">Assessment answer</p>
