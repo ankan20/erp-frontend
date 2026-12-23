@@ -1117,6 +1117,10 @@ export const API_ENDPOINTS = {
     OFFER_LETTER: {
       GET_CANDIDATE_DATA: "/hr/recruitment/offer-letter/",   // /:candidateId GET
     },
+    KRA: {
+      META:   "/hr/kra/meta",    // GET ?fy  years, rights; for HR also templates, ERP figures, projects, employees
+      SHEETS: "/hr/kra/sheets",  // GET ?fy&scope=mine|team|all | POST · /:id GET, PUT, DELETE · /:id/action POST
+    },
     NOTICES: {
       BASE: "/hr/notices",       // GET ?kind list | POST create · /:id GET, PUT, DELETE · /:id/publish|withdraw|website|whatsapp|read POST
       MINE: "/hr/notices/mine",  // GET ?unread=1&kind — the logged-in user's own

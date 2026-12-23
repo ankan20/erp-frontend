@@ -951,6 +951,7 @@ export const sidebarConfig = [
             path: "/hr-management/reports/fy-kra",
             activePaths: ["/hr-management/reports/fy-kra"],
             permissionKey: "fy_kra",
+            selfService: true, // own KRA and own team for everyone; HR (View/Edit) sees all
           },
         ],
       },
