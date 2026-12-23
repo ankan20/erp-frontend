@@ -22,8 +22,8 @@ export const API_ENDPOINTS = {
     GET_ALL_PROJECTS: "/setting/project-list",
     CREATE_PROJECT: "/setting/create-project",
     GET_PROJECT_BY_ID: "/setting/project", //get and put for update
-    PROJECT_DESIGNATIONS: "/setting/project-designations", // GET /:projectCode — designations, people, rights counts
-    DESIGNATION_NODE: "/setting/designation-node", // /:id/permissions GET | PUT { permissions: ["page.EDIT"] } (names and people: HR.ORG.DESIGNATIONS)
+    PROJECT_DESIGNATIONS: "/setting/project-designations", // GET /:projectCode — designations by department, people, rights counts
+    DESIGNATION_RIGHTS: "/setting/designation-rights", // /:projectCode/:teamId/:designationId GET | PUT { permissions: ["page.EDIT"], allProjects? }
 
     PROJECT_LOCATION: {
       LIST:   "/setting/project-location", // GET  /{projectCode}
@@ -1008,15 +1008,12 @@ export const API_ENDPOINTS = {
       HOME:       "/hr/dashboard",              // GET ?view=hr|self&project_id&department — HR view or own details
       MY_PAYSLIP: "/hr/dashboard/my-payslip/",  // /:entryId GET — own payslip only
     },
-    ORG: {
-      PROJECTS: "/hr/org-structure/projects", // GET projects whose structure I may open
-      TREE:     "/hr/org-structure",          // GET ?projectCode → { canEdit, nodes, unplaced, teams }
-      DESIGNATIONS: "/hr/org-structure/designations", // POST { projectCode, designationName, teamId, userId? } · PUT { projectCode, designationId, teamId, designationName?, userId? } · DELETE { projectCode, designationId, teamId }
-      PEOPLE:   "/hr/org-structure/people",   // GET ?projectCode → active users, names only
-      NODES:    "/hr/org-structure/nodes",    // POST { projectCode, designationId, teamId, placement, refNodeId } · /:id/move PUT { parentId } · /:id/place PUT { dx, dy } · /:id/look PUT { levelGap?, childSide? } · /:id DELETE
-      COLORS:   "/hr/org-structure/colors",   // POST { projectCode, colors: [hex per level] }
-      DRAFT:    "/hr/org-structure/draft",    // POST { projectCode, colors, nodes } — save the suggested first tree
-      ARRANGE:  "/hr/org-structure/arrange",  // POST { projectCode } — all cards back to the tidy tree
+    ORG: { // one chart for the company; every change answers with the whole fresh chart
+      CHART:       "/hr/org-structure",             // GET { access, teams, projects, positions }
+      PEOPLE:      "/hr/org-structure/people",      // GET active users, names only
+      ASSIGNMENTS: "/hr/org-structure/assignments", // PUT { positionId, userId, all? | projectIds: [] } — [] removes the person
+      POSITIONS:   "/hr/org-structure/positions",   // POST { kind: designation|department, title, parentId, … } · /:id PUT { title?, icon?, scope?, teamId? } · /:id/place PUT { parentId, index? } · /:id DELETE
+      OLD:         "/hr/org-structure/old",         // Admin 2: GET people on designations from before the chart · POST { projectId, designationId, teamId, positionId }
     },
     EMPLOYEE: {
       LIST:        "/hr/employee",         // GET ?search&department&status

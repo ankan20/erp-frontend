@@ -1,0 +1,46 @@
+/* Lines of the organization chart: a stem down from a card, a bar over its row, an arrow into
+   each card. Pure CSS, so nothing is measured and the chart prints as it looks. */
+.chart { --line: #0b2a63; --drop: 24px; display: inline-flex; flex-direction: column; align-items: center; min-width: 100%; }
+.branch { display: flex; flex-direction: column; align-items: center; }
+
+.stem { position: relative; width: 2px; height: 20px; background: var(--line); }
+.arrow { position: relative; width: 2px; height: 26px; background: var(--line); }
+.arrow::after, .child > .drop::after {
+  content: ""; position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+  border: 5px solid transparent; border-top: 8px solid var(--line); border-bottom: 0;
+}
+
+.row { display: flex; justify-content: center; align-items: flex-start; }
+.child { position: relative; padding: 0 5px; display: flex; flex-direction: column; align-items: center; }
+/* the bar: every child draws its own half to each side; the outer halves are left out */
+.child::before, .child::after { content: ""; position: absolute; top: 0; height: 2px; width: 50%; background: var(--line); }
+.child::before { left: 0; }
+.child::after { right: 0; }
+.child:first-child::before, .child:last-child::after { display: none; }
+.child > .drop { position: relative; width: 2px; height: var(--drop); background: var(--line); }
+
+.panel {
+  border: 1.5px solid #2c5fa8; border-radius: 10px; background: #edf4fc;
+  padding: 10px 8px 12px; display: flex; flex-direction: column; align-items: center;
+}
+
+.card { outline: none; transition: box-shadow 0.15s; }
+.card:hover { box-shadow: 0 3px 10px rgb(11 42 99 / 0.28); }
+.card:focus-visible { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2b78c5; }
+.selected, .selected:hover { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #e08a1e; }
+.into { box-shadow: 0 0 0 3px #e08a1e; }
+.before { box-shadow: -5px 0 0 0 #e08a1e; }
+.after { box-shadow: 5px 0 0 0 #e08a1e; }
+.beforeRow { box-shadow: 0 -4px 0 0 #e08a1e; }
+.afterRow { box-shadow: 0 4px 0 0 #e08a1e; }
+
+/* designations on a line at the left of their department (or of the one they report to) */
+.jobs { margin-left: 14px; }
+.jobs > li { position: relative; padding: 7px 0 0 13px; }
+.jobs > li::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; border-left: 2px solid var(--job); }
+.jobs > li:last-child::before { bottom: auto; height: 28px; }
+.jobs > li::after { content: ""; position: absolute; left: 0; top: 26px; width: 13px; border-top: 2px solid var(--job); }
+
+.dim { opacity: 0.35; }
+
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } }

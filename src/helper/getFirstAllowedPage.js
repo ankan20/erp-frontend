@@ -1,18 +1,10 @@
-import { ROLE } from "@/config/role.config";
+import { ROLE_HOME } from "@/config/role.config";
 
 import { getCookie } from "@/lib/cookies";
 export const getFirstAllowedPage = (sidebarConfig, permissions) => {
   const role = getCookie("role");
 
-  // SUPER ADMIN
-  if (role === ROLE.SUPER_ADMIN) {
-    return "/settings/company-details";
-  }
-
-  // ADMIN
-  if (role === ROLE.ADMIN) {
-    return "/master/ledger-code";
-  }
+  if (ROLE_HOME[role]) return ROLE_HOME[role];
 
   const findFirstPath = (items) => {
     for (const item of items) {

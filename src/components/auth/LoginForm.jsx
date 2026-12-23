@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { getCookie, setCookie } from "@/lib/cookies";
-import { ROLE } from "@/config/role.config";
+import { ROLE, ROLE_HOME } from "@/config/role.config";
 import { getLocalStorage, setLocalStorage } from "@/lib/localStorage";
 
 const LoginForm = () => {
@@ -92,13 +92,7 @@ const LoginForm = () => {
       router.replace("/consent");
     } else {
       setLocalStorage("consent_accepted", "true");
-      if (role === ROLE.SUPER_ADMIN) {
-        router.replace("/settings/company-details");
-      } else if (role === ROLE.ADMIN) {
-        router.replace("/master/ledger-code");
-      } else {
-        router.replace("/");
-      }
+      router.replace(ROLE_HOME[role] || "/");
     }
   }
 
@@ -119,13 +113,7 @@ useEffect(()=>{
     if (getLocalStorage("consent_accepted") !== "false") {
       setLocalStorage("consent_accepted", "true");
     }
-    if (role === ROLE.SUPER_ADMIN) {
-      router.replace("/settings/company-details");
-    } else if (role === ROLE.ADMIN) {
-      router.replace("/master/ledger-code");
-    } else {
-      router.replace("/"); //need to be change
-    }
+    router.replace(ROLE_HOME[role] || "/");
   }
 },[])
 

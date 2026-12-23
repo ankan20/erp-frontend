@@ -15,7 +15,7 @@ import { toast } from "sonner";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ROLE } from "@/config/role.config";
+import { ROLE, roleMap } from "@/config/role.config";
 import { getInputClass, labelClass } from "@/lib/formStyles";
 import { useRouter } from "next/navigation";
 
@@ -462,6 +462,7 @@ export default function UserForm({ mode = "create", data }) {
           <option value={ROLE.USER}>General User</option>
           <option value={ROLE.SUPER_ADMIN}>Super Admin</option>
           <option value={ROLE.ADMIN}>Admin</option>
+          <option value={ROLE.ADMIN2}>{roleMap.admin2}</option>
           <option value={ROLE.GUEST}>Guest</option>
         </select>
       </div>

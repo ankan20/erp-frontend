@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
-import { ROLE } from "@/config/role.config";
+import { ROLE_HOME } from "@/config/role.config";
 import { getCookie } from "@/lib/cookies";
 import { getLocalStorage } from "@/lib/localStorage";
 
@@ -11,14 +11,11 @@ import { getLocalStorage } from "@/lib/localStorage";
 const noSubscribe = () => () => {};
 const readTarget = () => {
   if (!getLocalStorage("token")) return "/login";
-  const role = getCookie("role");
-  if (role === ROLE.SUPER_ADMIN) return "/settings/company-details";
-  if (role === ROLE.ADMIN) return "/master/ledger-code";
-  return "/dashboard";
+  return ROLE_HOME[getCookie("role")] || "/dashboard";
 };
 
 /**
- * After login. Admin and super admin go straight to their pages; everyone else lands on
+ * After login. Admin, Admin 2 and super admin go straight to their pages; everyone else lands on
  * their own dashboard (/dashboard), whose "Project List" button opens the project picker.
  */
 export default function HomePage() {

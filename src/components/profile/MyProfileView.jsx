@@ -39,7 +39,7 @@ const TABS = [
   { id: "performance", label: "My Performance" },
 ];
 
-const ROLE_LABEL = { super_admin: "Super Admin", admin: "Admin", user: "User", guest: "Guest" };
+const ROLE_LABEL = { super_admin: "Super Admin", admin: "Admin", admin2: "Admin 2 (IT & System Control)", user: "User", guest: "Guest" };
 
 // one short, practical tip for the weakest part of the score
 const TIPS = {

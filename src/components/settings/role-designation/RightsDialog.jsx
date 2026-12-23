@@ -12,9 +12,10 @@ import { API_ENDPOINTS } from "@/config/api.config";
 import { ALL_KEYS, EDIT, NONE, RIGHTS_ROWS, VIEW, levelOf, pageTitle, sameRights, withLevel } from "@/lib/designationRights";
 import { FOUND, matchesAll, searchWords } from "./search";
 
-const NODE = API_ENDPOINTS.SETTINGS.DESIGNATION_NODE;
-const loadRights = async (id) => {
-  const r = await apiRequest({ url: `${NODE}/${id}/permissions` });
+const rightsUrl = (project, n) =>
+  `${API_ENDPOINTS.SETTINGS.DESIGNATION_RIGHTS}/${encodeURIComponent(project.projectCode)}/${n.teamId}/${n.designationId}`;
+const loadRights = async (project, node) => {
+  const r = await apiRequest({ url: rightsUrl(project, node) });
   return new Set(r.data.granted);
 };
 
@@ -42,6 +43,7 @@ export default function RightsDialog({ node, project, onClose, onSaved }) {
   const [saved, setSaved] = useState(null);     // rights in the database; null = loading
   const [granted, setGranted] = useState(null); // rights as edited
   const [failed, setFailed] = useState(false);
+  const [everywhere, setEverywhere] = useState(false); // save for all projects, also new ones
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
   const [onlyGranted, setOnlyGranted] = useState(false);
@@ -49,10 +51,11 @@ export default function RightsDialog({ node, project, onClose, onSaved }) {
 
   useEffect(() => {
     let live = true;
-    loadRights(node.id)
+    loadRights(project, node)
       .then((g) => { if (live) { setSaved(g); setGranted(g); } })
       .catch((err) => { if (live) { setFailed(true); toast.error(err.message || "Could not load the rights"); } });
     return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mounted anew for every designation
   }, [node.id]);
 
   const team = project.teams.find((t) => t.id === node.teamId)?.name;
@@ -91,7 +94,7 @@ export default function RightsDialog({ node, project, onClose, onSaved }) {
     if (!id) return;
     setBusy(true);
     try {
-      setGranted(await loadRights(id));
+      setGranted(await loadRights(project, project.nodes.find((n) => n.id === id)));
       toast.success("Rights copied. Save to apply them.");
     } catch (err) {
       toast.error(err.message || "Could not copy the rights");
@@ -103,12 +106,12 @@ export default function RightsDialog({ node, project, onClose, onSaved }) {
   const save = async () => {
     setBusy(true);
     try {
-      const r = await apiRequest({ url: `${NODE}/${node.id}/permissions`, method: "PUT", data: { permissions: [...granted] } });
+      const r = await apiRequest({ url: rightsUrl(project, node), method: "PUT", data: { permissions: [...granted], ...(everywhere ? { allProjects: true } : {}) } });
       const skipped = r.data?.skippedPages || [];
       if (skipped.length) {
         toast.warning(`Saved, except ${skipped.map(pageTitle).join(", ")}: not set up on the server yet.`, { duration: 8000 });
       } else {
-        toast.success(`Rights of ${node.name} saved`);
+        toast.success(`Rights of ${node.name} saved${everywhere ? ` in all ${r.data.projects} projects` : ""}`);
       }
       onSaved();
     } catch (err) {
@@ -216,8 +219,14 @@ export default function RightsDialog({ node, project, onClose, onSaved }) {
           </div>
 
           <div className="flex items-center justify-end gap-2 border-t border-[#cfcfcf] bg-white px-3 py-2">
+            {node.onChart && (
+              <label className="mr-auto flex items-center gap-1.5 text-[12px] text-[#334155] cursor-pointer select-none">
+                <input type="checkbox" checked={everywhere} disabled={busy} onChange={(e) => setEverywhere(e.target.checked)} />
+                Same rights in all projects, also new ones
+              </label>
+            )}
             <button type="button" onClick={close} disabled={busy} className="erp-btn-quiet">Cancel</button>
-            <SaveButton onClick={save} loading={busy && dirty} disabled={!dirty || busy} />
+            <SaveButton onClick={save} loading={busy && (dirty || everywhere)} disabled={!(dirty || (granted && everywhere)) || busy} />
           </div>
         </DialogContent>
       </Dialog>

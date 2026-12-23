@@ -53,6 +53,7 @@ export function canOpenRoute(path) {
   const title = info.title;
   const role  = getCookie("role");
 
+  if (role === ROLE.ADMIN2) return { allowed: info.permissionKey === "org_structure", title }; // works on that page only
   if (info.section === "Settings") return { allowed: role === ROLE.SUPER_ADMIN, title };
   if (info.section === "Master")   return { allowed: true, title };   // master pages check access themselves
   if (!info.permissionKey)         return { allowed: true, title };

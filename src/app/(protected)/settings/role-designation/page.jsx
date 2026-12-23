@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { MapPin, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -70,12 +70,7 @@ function RoleDesignation() {
     router.replace(code ? `/settings/role-designation?project=${encodeURIComponent(code)}` : "/settings/role-designation", { scroll: false });
   };
 
-  const byTeam = useMemo(() => {
-    const map = new Map();
-    [...(project?.nodes || [])].sort((a, b) => a.name.localeCompare(b.name))
-      .forEach((n) => map.set(n.teamId, [...(map.get(n.teamId) || []), n]));
-    return map;
-  }, [project]);
+  const old = project?.nodes.filter((n) => !n.onChart) || [];
   const rightsNode = project?.nodes.find((n) => n.id === rightsId);
 
   return (
@@ -141,13 +136,26 @@ function RoleDesignation() {
                 {project.teams.map((t) => (
                   <DesignationSection
                     key={t.id}
-                    team={t}
-                    nodes={byTeam.get(t.id) || []}
+                    title={`${t.name} team`}
+                    nodes={project.nodes.filter((n) => n.onChart && n.teamId === t.id)}
+                    departments={project.departments}
                     query={query}
                     onRights={setRightsId}
                   />
                 ))}
               </div>
+              {old.length > 0 && (
+                <div className="mt-3">
+                  <DesignationSection
+                    title="Old designations"
+                    note="From before the organization chart. Their people keep these rights until Admin 2 moves them onto the chart."
+                    nodes={old}
+                    departments={project.departments}
+                    query={query}
+                    onRights={setRightsId}
+                  />
+                </div>
+              )}
             </div>
             {approvalOpened && (
               <div className={tab === "approval" ? "" : "hidden"}>

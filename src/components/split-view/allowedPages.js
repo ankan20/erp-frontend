@@ -21,6 +21,7 @@ const NEW_ROUTES = new Set(routeMetaConfig.map((r) => r.basePath).filter((p) => 
 function topLevelAllowed(item, role) {
   if (role === ROLE.SUPER_ADMIN) return item.title === "Settings" || item.title === "Master";
   if (role === ROLE.ADMIN) return item.title === "Master";
+  if (role === ROLE.ADMIN2) return item.key === "hr";
   return item.title !== "Settings";
 }
 
@@ -36,7 +37,7 @@ export function getAllowedPages() {
     for (const item of items || []) {
       if (!item) continue;
       if (item.path && !item.children?.length) {
-        const keyOk = !needsPermission || !item.permissionKey || hasPermission(permissions, item.permissionKey);
+        const keyOk = role === ROLE.ADMIN2 ? item.permissionKey === "org_structure" : !needsPermission || !item.permissionKey || hasPermission(permissions, item.permissionKey);
         if (keyOk) {
           const newPath = `${item.path}/new`;
           const mayCreate = !needsPermission || !item.permissionKey || canEditKey(permissions, item.permissionKey);

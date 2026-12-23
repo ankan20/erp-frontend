@@ -94,6 +94,7 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
       return false;
     }
     if (role === ROLE.ADMIN) return item.title === "Master";
+    if (role === ROLE.ADMIN2) return item.key === "hr"; // only Organization Structure, see canOpenRoute
     // General user: Resources etc., plus Master only when on a /master/* page
     if (item.title === "Settings") return false;
     if (item.title === "Master") return pathname.startsWith("/master");

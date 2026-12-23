@@ -2,6 +2,7 @@
 
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { ROLE_HOME } from "@/config/role.config";
 import { getCookie } from "@/lib/cookies";
 import { getLocalStorage } from "@/lib/localStorage";
 
@@ -36,13 +37,7 @@ export const useAuthGuard = () => {
     }
 
     if (pathname === "/login") {
-      if (role === "super_admin") {
-        router.replace("/settings/company-details");
-      } else if (role === "admin") {
-        router.replace("/master/ledger-code");
-      } else {
-        router.replace("/");
-      }
+      router.replace(ROLE_HOME[role] || "/");
     }
   }, [token, role, pathname]);
 
