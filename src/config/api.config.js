@@ -1078,6 +1078,7 @@ export const API_ENDPOINTS = {
       JOBS_LIST:   "/hr/recruitment/jobs",           // GET ?search&status&department
       JOBS_CREATE: "/hr/recruitment/jobs",           // POST
       JOBS_UPDATE: "/hr/recruitment/jobs/",          // /:id PUT
+      JOBS_PICTURE: "/hr/recruitment/jobs/pictures", // POST multipart file → { url }
       CANDIDATES_LIST:   "/hr/recruitment/candidates",      // GET ?jobId&stage&search
       CANDIDATES_CREATE: "/hr/recruitment/candidates",      // POST
       CANDIDATES_UPDATE: "/hr/recruitment/candidates/",     // /:id GET detail | PUT profile · /:id/move POST · /:id/cv POST

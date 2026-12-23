@@ -306,6 +306,16 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
               </div>
             )}
             {c.notes && <p className="text-xs text-gray-600 mt-3"><b>Notes:</b> {c.notes}</p>}
+            {c.assessment_answer && (
+              <div className="mt-3 text-[13px] border border-[#b5b5b5] rounded-sm">
+                <p className="bg-[#f2f2f2] px-2 py-1 border-b border-[#b5b5b5] font-semibold">Assessment answer</p>
+                <p className="px-2 py-1.5 whitespace-pre-line break-words">
+                  {c.assessment_answer.split(/(https?:\/\/[^\s<>"]+)/).map((part, i) => (i % 2
+                    ? <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="text-[#1f5f8b] underline">{part}</a>
+                    : part))}
+                </p>
+              </div>
+            )}
           </section>
 
           {/* Interviews */}

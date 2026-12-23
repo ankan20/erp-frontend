@@ -52,7 +52,7 @@ export default function CandidateFormModal({ jobs, meta, candidate, defaultJobId
     setAutoKeys((s) => { if (!s.has(k)) return s; const n = new Set(s); n.delete(k); return n; });
   };
 
-  const openJobs = jobs.filter((j) => j.status !== "Closed" || String(j.id) === String(form.job_opening_id));
+  const openJobs = jobs.filter((j) => !["Closed", "Draft"].includes(j.status) || String(j.id) === String(form.job_opening_id));
   const selectedJob = jobs.find((j) => String(j.id) === String(form.job_opening_id));
 
   const readCv = async (file) => {
