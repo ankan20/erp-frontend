@@ -357,7 +357,9 @@ export default function RecruitmentPage() {
                         if (!nx || needsReason(c.stage) || c.stage === "Offer") return null;
                         return (
                           <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-                            <Btn size="sm" onClick={() => askMove(c, nx)}>{nx === "Shortlisted" ? "Shortlist" : `To ${nx}`}</Btn>
+                            {["Selected", "Offer"].includes(nx)
+                              ? <Btn size="sm" kind="plain" onClick={() => setDrawerId(c.id)}>{nx === "Selected" ? "Interview" : "Offer letter"}</Btn>
+                              : <Btn size="sm" onClick={() => askMove(c, nx)}>{nx === "Shortlisted" ? "Shortlist" : `To ${nx}`}</Btn>}
                             <Btn size="sm" kind="danger" onClick={() => askMove(c, "Rejected")}>Reject</Btn>
                           </div>
                         );

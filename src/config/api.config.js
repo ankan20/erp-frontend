@@ -1086,8 +1086,6 @@ export const API_ENDPOINTS = {
       CHECK_DUPLICATES:  "/hr/recruitment/candidates/check-duplicates", // POST {email, mobile}
       META:              "/hr/recruitment/meta",            // GET stages, reasons, sources, rounds
       PIPELINE_STATS:    "/hr/recruitment/stats",           // GET
-      MARK_OFFER_LETTER:       "/hr/recruitment/candidates/",  // /:id/mark-offer-letter PUT
-      MARK_APPOINTMENT_LETTER: "/hr/recruitment/candidates/",  // /:id/mark-appointment-letter PUT
       INTERVIEWS_LIST:   "/hr/recruitment/interviews",      // GET ?candidate_id&status
       INTERVIEWS_CREATE: "/hr/recruitment/interviews",      // POST
       INTERVIEWS_UPDATE: "/hr/recruitment/interviews/",     // /:id PUT

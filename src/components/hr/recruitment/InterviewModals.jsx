@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { API_ENDPOINTS } from "@/config/api.config";
-import { Modal, StageBadge, call, inputCls, labelCls, fmtDate, PARKED_STAGES, CLOSED_STAGES } from "./shared";
+import { Modal, StageBadge, call, inputCls, labelCls, fmtDate } from "./shared";
 
-const SCHEDULABLE = (c) => !["Offer", "Joined", ...PARKED_STAGES, ...CLOSED_STAGES].includes(c.stage);
+const SCHEDULABLE = (c) => ["Shortlisted", "Interview"].includes(c.stage);
 
 export function ScheduleInterviewModal({ candidates, meta, candidate, interview, onClose, onDone }) {
   const editing = !!interview;
@@ -34,7 +34,7 @@ export function ScheduleInterviewModal({ candidates, meta, candidate, interview,
   return (
     <Modal
       title={editing ? "Reschedule Interview" : "Schedule Interview"}
-      subtitle={!editing ? "Candidates at Applied / Screening / Shortlisted move to Interview." : undefined}
+      subtitle={!editing ? "Only for Shortlisted candidates or those already at Interview. Rounds can be skipped." : undefined}
       onClose={onClose}
       width="max-w-md"
       footer={
@@ -88,7 +88,7 @@ export function ScheduleInterviewModal({ candidates, meta, candidate, interview,
 
 const DECISIONS = [
   { key: "Advance", label: "Next round", help: "Stays at Interview — schedule the next round", cls: "border-[#4d8ea3] bg-[#eef5fb]" },
-  { key: "Select", label: "Select", help: "Moves to Selected — ready for offer", cls: "border-[#6a9a4b] bg-[#eef6e9]" },
+  { key: "Select", label: "Select", help: "Moves to Selected — rounds left are skipped", cls: "border-[#6a9a4b] bg-[#eef6e9]" },
   { key: "Hold", label: "Hold", help: "Moves to On Hold — needs a reason", cls: "border-[#b38f2a] bg-[#fdf6e3]" },
   { key: "Reject", label: "Reject", help: "Moves to Rejected — needs a reason", cls: "border-[#c0504d] bg-[#fbeaea]" },
 ];

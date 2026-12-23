@@ -268,15 +268,15 @@ export default function CandidateFormModal({ jobs, meta, candidate, defaultJobId
             <label className={labelCls}>Applied On</label>
             <input type="date" value={form.applied_date ?? ""} onChange={(e) => set("applied_date", e.target.value)} className={inputCls} />
           </div>
-          {!editing && (
+          {!editing && (meta?.entry_stages?.length || 0) > 1 && (
             <div>
               <label className={labelCls}>Start at stage</label>
               <select value={form.stage} onChange={(e) => set("stage", e.target.value)} className={inputCls}>
-                {(meta?.entry_stages || ["Applied", "Screening", "Shortlisted"]).map((s) => <option key={s}>{s}</option>)}
+                {meta.entry_stages.map((s) => <option key={s}>{s}</option>)}
               </select>
             </div>
           )}
-          <div className={editing ? "col-span-2" : ""}>
+          <div className={editing || (meta?.entry_stages?.length || 0) <= 1 ? "col-span-2" : ""}>
             <label className={labelCls}>Notes</label>
             <input value={form.notes ?? ""} onChange={(e) => set("notes", e.target.value)} className={inputCls} />
           </div>

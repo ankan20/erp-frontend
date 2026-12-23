@@ -121,8 +121,8 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
   const offerLetter = (c.letters || []).find((l) => l.letter_type === "offer");
   const apptLetter = (c.letters || []).find((l) => l.letter_type === "appointment");
   const offerOk = offerLetter ? offerLetter.status === "Accepted" : c.offer_letter_generated;
-  const apptOk = apptLetter ? ["Issued", "Accepted"].includes(apptLetter.status) : c.appointment_letter_generated;
-  const joinedLocked = c.stage === "Offer" && (!offerOk || !apptOk);
+  const locks = c.locks || {}; // stage → what is missing, from the server
+  const pendingRound = c.stage === "Interview" ? c.interviews?.find((iv) => iv.status === "Scheduled") : null;
   const atForExit = needsReason(c.stage) ? c.stage_before_exit : c.stage;
   const canDecline = ["Selected", "Offer"].includes(atForExit) && !isClosed(c.stage);
 
@@ -131,7 +131,7 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
     if (isParked(c.stage)) return { label: `Resume at ${c.stage_before_exit || "Applied"}`, stage: c.stage_before_exit || "Applied" };
     if (isClosed(c.stage)) return { label: "Reopen…", stage: c.stage_before_exit || "Applied" };
     if (next === "Interview" || c.stage === "Interview") return { label: c.stage === "Interview" ? "Schedule next round" : "Schedule interview", schedule: true };
-    if (next) return { label: `Move to ${next}`, stage: next, locked: next === "Joined" && joinedLocked };
+    if (next) return { label: `Move to ${next}`, stage: next, lock: locks[next] };
     return null;
   })();
 
@@ -189,17 +189,20 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
               {primary && (
                 <button
                   onClick={() => {
-                    if (primary.locked) return toast.error(!offerOk ? "Record the candidate's acceptance on the offer letter first" : "Issue the appointment letter first");
+                    if (primary.lock) return toast.error(primary.lock);
                     if (primary.schedule) return onSchedule(c);
                     onMove(c, primary.stage);
                   }}
-                  className={`h-[30px] px-3 text-[13px] rounded-sm border text-black ${primary.locked ? "bg-[#e3e3e3] border-[#b5b5b5] text-gray-600" : "bg-[#7fc3d4] border-[#4d8ea3] hover:bg-[#6bb3c6]"}`}
-                  title={primary.locked ? "Letters are not complete yet" : ""}
+                  className={`h-[30px] px-3 text-[13px] rounded-sm border text-black ${primary.lock ? "bg-[#e3e3e3] border-[#b5b5b5] text-gray-600" : "bg-[#7fc3d4] border-[#4d8ea3] hover:bg-[#6bb3c6]"}`}
+                  title={primary.lock || ""}
                 >
-                  {primary.label}{primary.locked ? " (letters pending)" : ""}
+                  {primary.label}{primary.lock ? " (locked)" : ""}
                 </button>
               )}
-              {c.stage === "Interview" && (
+              {pendingRound && (
+                <button onClick={() => onResult({ ...pendingRound, candidate_stage: c.stage })} className="h-[30px] px-3 text-[13px] rounded-sm border border-[#6a9a4b] bg-[#a9d18e] hover:brightness-95">Record result</button>
+              )}
+              {c.stage === "Interview" && !pendingRound && !locks.Selected && (
                 <button onClick={() => onMove(c, "Selected")} className="h-[30px] px-3 text-[13px] rounded-sm border border-[#6a9a4b] bg-[#a9d18e] hover:brightness-95">Mark Selected</button>
               )}
               {secondary.map((s) => (
@@ -210,15 +213,23 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
               <div className="relative ml-auto">
                 <button onClick={() => setMoreOpen((v) => !v)} className="px-2.5 py-1.5 text-sm rounded-sm border border-[#8f8f8f] bg-white text-black hover:bg-gray-50">Move to… ▾</button>
                 {moreOpen && (
-                  <div className="absolute right-0 mt-1 w-44 bg-white border border-gray-200 rounded-sm  z-10 py-1">
+                  <div className="absolute right-0 mt-1 w-64 bg-white border border-[#8f8f8f] rounded-sm z-10 py-1">
                     {PIPELINE_STAGES.filter((s) => s !== c.stage).map((s) => (
-                      <button key={s} onClick={() => { setMoreOpen(false); onMove(c, s); }} className="block w-full text-left text-sm px-3 py-1.5 hover:bg-gray-50">
-                        {s}
+                      <button
+                        key={s}
+                        disabled={!!locks[s] && !(s === "Interview" && c.stage === "Shortlisted")}
+                        onClick={() => { setMoreOpen(false); onMove(c, s); }}
+                        className="block w-full text-left text-sm px-3 py-1.5 hover:bg-gray-50 disabled:text-gray-500 disabled:cursor-not-allowed"
+                      >
+                        {s}{locks[s] ? " (locked)" : ""}
+                        {locks[s] && <span className="block text-[11px] text-gray-600">{locks[s]}</span>}
                       </button>
                     ))}
                   </div>
                 )}
               </div>
+              {primary?.lock && <p className="w-full text-[12px] text-[#7a5b00]"><b>Next step:</b> {primary.lock}</p>}
+              {c.stage === "Interview" && locks.Selected && <p className="w-full text-[12px] text-[#7a5b00]"><b>To select:</b> {locks.Selected}</p>}
             </div>
           )}
         </div>
@@ -232,7 +243,7 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
                 <tbody>
                   {[
                     ["offer", "Offer letter", offerLetter, offerOk, "/hr-management/employee/offer-letter"],
-                    ["appointment", "Appointment letter", apptLetter, apptOk, "/hr-management/employee/appointment-letter"],
+                    ["appointment", "Appointment letter", apptLetter, !apptLetter && c.appointment_letter_generated, "/hr-management/employee/appointment-letter"],
                   ].map(([k, label, l, ok, base]) => (
                     <tr key={k}>
                       <td className="border-b border-[#e3e3e3] px-2 py-1 w-[160px]">{label}</td>
