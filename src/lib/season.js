@@ -1,6 +1,7 @@
 // Christmas season: one place for "is it on?" — snow and the Christmas dark theme.
 // Kept in cookies, not localStorage, because logging out clears localStorage.
 import { getCookie, setCookie } from "@/lib/cookies";
+import { SANTA_KEY } from "@/lib/intro";
 
 // Banner by date ("month-day", month 1-12); no entry = no banner.
 const GREETINGS = { "12-24": "Christmas Eve", "12-25": "Merry Christmas" };
@@ -21,7 +22,6 @@ const listeners = new Set();
 let state = null;
 let channel = null;
 let clock = 0;
-const SANTA_KEY = "edox:santaShown"; // the day it was shown; cleared on logout
 let flight = null; // { id, wish, gifts } while he is in the air
 let flights = 0;
 const dayKey = (d = new Date()) => `${d.getMonth() + 1}-${d.getDate()}`;
@@ -66,7 +66,7 @@ export const getSeason = () => (state ??= read());
 export const getServerSeason = () => SERVER;
 
 /**
- * Santa takes off: once per login on his days. `preview` shows it at once, whatever the day:
+ * Santa takes off: on his days, once after login and after each project choice. `preview` shows it at once, whatever the day:
  * ?santa = today's version, ?santa=24 or ?santa=25 = that day's.
  */
 export function flySanta(preview = null) {

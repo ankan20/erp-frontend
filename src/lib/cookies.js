@@ -1,3 +1,5 @@
+import { replayIntro } from "@/lib/intro";
+
 // SET COOKIE
 export const setCookie = (name, value, options = {}) => {
   const {
@@ -43,6 +45,6 @@ export const clearAuthCookies = () => {
     localStorage.removeItem("userName");
     localStorage.removeItem("projectInfo");
     // next login shows the Edox intro splash again (ProtectedLayoutAuth)
-    try { sessionStorage.removeItem("edox:splashShown"); sessionStorage.removeItem("edox:santaShown"); } catch {}
+    replayIntro();
   }
 };

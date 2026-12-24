@@ -22,6 +22,7 @@ import { toast } from "sonner";
 
 import { getLocalStorage } from "@/lib/localStorage";
 import { selectProject } from "@/lib/projectSelect";
+import { replayIntro } from "@/lib/intro";
 
 // ── BAND COLORS — cycles through 4 matching the infographic ──────────────────
 const BAND_COLORS = ["#c0392b", "#27ae60", "#2471a3", "#7d3c98"];
@@ -86,6 +87,7 @@ export default function ProjectSelectPopup({
       setLoadingSelect(true);
 
       const permissions = await selectProject(item);
+      replayIntro(); // the new project opens with the Edox animation
 
       toast.success("Project Selected");
 

@@ -5,8 +5,9 @@ import { useAuthGuard } from "@/hooks/useAuthGuard";
 import PageNotAvailable from "./PageNotAvailable";
 import { EdoxSplash } from "./EdoxLoader";
 import { flySanta } from "@/lib/season";
+import { SPLASH_KEY } from "@/lib/intro";
 
-const SPLASH_KEY = "edox:splashShown"; // once per browser tab session (i.e. right after login)
+// plays once after login and after choosing a project (lib/intro)
 const SPLASH_MS = 2300;                // long enough for the logo intro to finish
 const LEAVE_MS = 450;                  // fade-out
 
@@ -37,7 +38,7 @@ export default function ProtectedLayoutAuth({ children }) {
     return () => clearTimeout(t);
   }, [phase]);
 
-  // Santa on 24 and 25 December, once per login
+  // Santa on 24 and 25 December, after login and after choosing a project
   useEffect(() => { if (authorized) flySanta(); }, [authorized]);
 
   if (loading) return <EdoxSplash />;
