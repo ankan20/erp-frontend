@@ -48,6 +48,19 @@ export function notifyDataChanged(method, url) {
   }
 }
 
+/** Something the user did was saved or refused: { method, url, ok }. The snowman reacts to it. */
+export const ACTION_EVENT = "erp:action";
+export function announceAction(method, url, ok) {
+  try {
+    if (!isDataChange(method, url)) return;
+    const detail = { method: String(method).toUpperCase(), url: String(url).split("?")[0], ok };
+    // a split-view window passes it to the main page
+    window.top.dispatchEvent(new window.top.CustomEvent(ACTION_EVENT, { detail }));
+  } catch {
+    /* never break the request */
+  }
+}
+
 /** Ask THIS window to re-mount its page so lists fetch fresh data
  *  (e.g. after a bulk approve). Handled by DataSyncBoundary. */
 export const RELOAD_PAGE_EVENT = "erp:reload-page";

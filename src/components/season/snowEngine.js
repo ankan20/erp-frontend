@@ -1,9 +1,14 @@
+import { ACTION_EVENT } from "@/lib/dataSync";
+
 /**
  * Snow for the whole window. Flakes fall over every page and settle on the top edge of
  * tables and along the bottom of the screen.
  *
  *  - press on settled snow and drag: a snowball forms under the cursor and grows as it rolls
  *  - drag a ball anywhere and drop it on another one: it stays there; two make a snowman, three a big one with a scarf
+ *  - a very large ball dropped on a snowman crushes him into a heap of snow
+ *  - snowmen watch the cursor and react when something is saved, approved, rejected …
+ *    (ACTION_EVENT); with no snowman around, one pops up from the snow for a moment
  *  - moving a ball carries whatever stands on it; double-click breaks it up
  *
  * The canvas never catches the mouse. The window listeners take a press only when it is on
@@ -13,25 +18,49 @@ const COL = 4;            // px per snow column
 const MAX_DEPTH = 13;
 const START_DEPTH = 6;    // enough to play with straight away
 const MIN_R = 9;
-const MAX_R = 25;
+const MAX_R = 46;
+const CRUSH_R = 32;       // a ball this big flattens a snowman
+const MAX_HEAP = 48;
 const MAX_BALLS = 15;
 const GRAVITY = 1500;
 const SINK = 0.72;        // how closely stacked balls sit together
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const CONTROL = "button,a,input,select,textarea,label,[role=button],[role=option],[role=menuitem],[contenteditable=true]";
+// first match wins; url is the API path
+const REACTIONS = [
+  [/approve/i, { mood: "party", text: "Approved!" }],
+  [/reject/i, { mood: "sad", text: "Rejected…" }],
+  [/reback/i, { mood: "sad", text: "Sent back" }],
+  [/cancel|reverse/i, { mood: "sad", text: "Cancelled" }],
+  [/submit/i, { mood: "party", text: "Submitted!" }],
+];
+function reactionTo({ method, url, ok }) {
+  if (!ok) return { mood: "oops", text: "Oops!" };
+  const known = REACTIONS.find(([re]) => re.test(url));
+  if (known) return known[1];
+  if (method === "DELETE" || /delete/i.test(url)) return { mood: "wow", text: "Deleted!" };
+  if (method === "POST") return { mood: "happy", text: "Saved!" };
+  return { mood: "happy", text: "Updated!" };
+}
 const DIALOG = "[role=dialog],[role=alertdialog]";
 
 export function startSnow(canvas, { isDark }) {
   const ctx = canvas.getContext("2d");
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let W = 0, H = 0, raf = 0, last = 0, scanAt = 0, busy = true;
+  let dpr = 1, W = 0, H = 0, raf = 0, last = 0, scanAt = 0, busy = true;
   let flakes = [];
   let balls = [];        // { x, y, r, vx, vy, on, off, spin, ledge }
   let ledges = [];       // { el, x, w, y, depth }
   let drag = null;       // { ball, dx, dy, trail } or { ledge, x, y } until the ball forms
   let dialogOpen = false;
   let hovering = false;
+  let crush = null;      // { stack, big, t, x, base, tall, el }
+  let bits = [];         // flying snow and confetti
+  let debris = [];       // hat, carrot … left on a heap
+  let act = null;        // { mood, text, t, guest }
+  let lastInput = -1e9;
+  const eye = { x: null, y: null, tx: null, ty: null };
   const depths = new WeakMap();
   const floor = { el: null, x: 0, w: 0, y: 0, depth: new Float32Array(0) };
 
@@ -90,7 +119,7 @@ export function startSnow(canvas, { isDark }) {
     const c = col(l, x);
     for (let k = -2; k <= 2; k++) {
       const i = c + k;
-      if (i >= 0 && i < l.depth.length) l.depth[i] = Math.min(MAX_DEPTH, l.depth[i] + amount * (1 - Math.abs(k) / 3));
+      if (i >= 0 && i < l.depth.length) l.depth[i] = Math.max(0, Math.min(Math.max(MAX_DEPTH, l.depth[i]), l.depth[i] + amount * (1 - Math.abs(k) / 3)));
     }
   }
 
@@ -129,11 +158,73 @@ export function startSnow(canvas, { isDark }) {
     return best;
   }
 
+  // ─── crushing
+  const crushes = (b, target) => b.r >= CRUSH_R && stackOf(target).length > 1 && b.r > target.r * 1.25;
+  function startCrush(big, target) {
+    const stack = stackOf(target), root = stack[0], base = root.y + root.r;
+    crush = { stack, big, t: 0, x: root.x, base, tall: base - (target.y - target.r), el: (root.ledge || floor).el };
+    big.vx = big.vy = 0;
+    big.ledge = null;
+  }
+  const flatness = () => { const k = Math.min(1, crush.t); return 1 - 0.8 * k * k; };
+  function stepCrush(dt) {
+    const c = crush;
+    c.t += dt / 0.2;
+    c.big.x += (c.x - c.big.x) * 0.3;
+    c.big.y = c.base - c.tall * flatness() - c.big.r;
+    place(c.big);
+    if (c.t < 1) return;
+    crush = null;
+    balls = balls.filter((b) => !c.stack.includes(b));
+    const l = all().find((g) => g.el === c.el) || floor;
+    const area = c.stack.reduce((sum, b) => sum + Math.PI * b.r * b.r, 0);
+    const wide = clamp(Math.sqrt(area) * 0.55, 24, 64);
+    const high = Math.min(MAX_HEAP, (area * 0.7) / (wide * 2.5));
+    for (let i = 0; i < l.depth.length; i++) {
+      const d = (l.x + i * COL - c.x) / wide;
+      if (Math.abs(d) < 3) l.depth[i] = Math.min(MAX_HEAP, l.depth[i] + high * Math.exp(-d * d / 2) * (0.9 + Math.random() * 0.2));
+    }
+    const at = c.x - l.x;
+    debris = debris.filter((d) => d.el !== l.el || Math.abs(d.at - at) > 90);
+    const r = c.stack[c.stack.length - 1].r;
+    debris.push(
+      { el: l.el, at: at - wide * 0.3, kind: "twig", turn: -0.6, r, age: 0 }, { el: l.el, at: at + wide * 0.75, kind: "twig", turn: 0.7, r, age: 0 },
+      { el: l.el, at: at + wide * 0.28, kind: "carrot", turn: 0.5, r, age: 0 }, { el: l.el, at: at - wide * 0.05, kind: "hat", turn: -0.35, r, age: 0 },
+    );
+    for (let i = 0; i < (calm ? 0 : 46); i++) {
+      const a = -Math.PI * Math.random();
+      const v = 90 + Math.random() * 260;
+      bits.push({ x: c.x + (Math.random() - 0.5) * wide, y: c.base - 8, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 1.5 + Math.random() * 4, life: 1.1 });
+    }
+    c.big.vy = -330; // bounces off to the side
+    c.big.vx = (c.x > W / 2 ? -1 : 1) * 210;
+  }
+
+  // ─── reactions
+  const GUEST_X = () => W * 0.5;
+  function react(e) {
+    if (performance.now() - lastInput > 12000) return; // background saves are not the user's doing
+    const next = reactionTo(e.detail);
+    if (act && act.text === next.text && act.t < 2.4) return; // bulk actions: once is enough
+    const men = balls.filter((b) => !b.on && above(b));
+    act = { ...next, t: 0, guest: !men.length || dialogOpen };
+    if (next.mood === "party" && !calm) {
+      const spots = act.guest ? [{ x: GUEST_X(), y: H - 90 }] : men.map((b) => ({ x: b.x, y: topOf(b).y }));
+      for (const s of spots) for (let i = 0; i < 34; i++) {
+        const a = -Math.PI * (0.15 + Math.random() * 0.7), v = 160 + Math.random() * 260;
+        bits.push({ x: s.x, y: s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 2 + Math.random() * 2.5, life: 1.7, wait: act.guest ? 0.35 : 0,
+          color: ["#e0483f", "#f1c24b", "#4fb573", "#5aa9e0"][i % 4], turn: Math.random() * 6 });
+      }
+    }
+    busy = true;
+  }
+  const onInput = () => { lastInput = performance.now(); };
+
   // ─── physics
   function step(dt) {
     let moving = false;
     for (const b of balls) {
-      if (b.on || b === drag?.ball) continue;
+      if (b.on || b === drag?.ball || b === crush?.big || crush?.stack.includes(b)) continue;
       const was = b.y + b.r;
       b.vy = b.ledge ? 0 : b.vy + GRAVITY * dt;
       b.x += b.vx * dt;
@@ -144,8 +235,9 @@ export function startSnow(canvas, { isDark }) {
       if (b.ledge && !over(b.ledge, b.x)) b.ledge = null; // rolled off the edge
 
       if (!b.ledge && b.vy > 0) {
-        const hit = balls.find((o) => o !== b && !above(o) && o !== drag?.ball && rootOf(o) !== b
+        const hit = !crush && balls.find((o) => o !== b && !above(o) && o !== drag?.ball && rootOf(o) !== b
           && Math.hypot(b.x - o.x, b.y - o.y) < b.r + o.r && b.y < o.y - o.r * 0.35);
+        if (hit && crushes(b, hit)) { startCrush(b, hit); moving = true; continue; }
         if (hit && stackOn(b, hit)) { moving = true; continue; }
         for (const l of all()) {
           const rest = l.y - depthAt(l, b.x) * 0.4;
@@ -164,7 +256,7 @@ export function startSnow(canvas, { isDark }) {
       }
       // side by side balls push apart
       for (const o of balls) {
-        if (o === b || o.on || o === drag?.ball) continue;
+        if (o === b || o.on || o === drag?.ball || o === crush?.big) continue;
         const dx = b.x - o.x, gap = b.r + o.r - Math.hypot(dx, b.y - o.y);
         if (gap > 0.5) { const push = Math.sign(dx || 1) * Math.min(gap, 6) * 0.5; b.x += push; o.x -= push; b.vx += push * 4; }
       }
@@ -184,7 +276,7 @@ export function startSnow(canvas, { isDark }) {
       let taken = 0;
       for (let i = a; i <= z; i++) { const bite = Math.max(0, l.depth[i] - 1.5) * 0.55; l.depth[i] -= bite; taken += bite * COL; }
       // grows with the distance too, so rolling back and forth keeps working
-      b.r = Math.min(MAX_R, Math.sqrt(b.r * b.r + taken / 3 + Math.abs(b.x - fromX) * 0.35));
+      b.r = Math.min(MAX_R, Math.sqrt(b.r * b.r + taken / 3 + Math.abs(b.x - fromX) * 0.55));
       return;
     }
   }
@@ -215,7 +307,7 @@ export function startSnow(canvas, { isDark }) {
     setCursor("grabbing");
   }
   function press(x, y, target) {
-    if (dialogOpen) return false;
+    if (dialogOpen || crush) return false;
     const b = ballAt(x, y);
     if (b) { grab(b, x, y); return true; }
     const ledge = snowAt(x, y, target);
@@ -256,6 +348,13 @@ export function startSnow(canvas, { isDark }) {
     busy = true;
     const b = d.ball;
     const target = dropTarget(b);
+    if (target && crushes(b, target)) { // comes down on his head
+      b.x += (target.x - b.x) * 0.75;
+      b.y = Math.min(b.y, target.y - (target.r + b.r) * 0.95);
+      b.vy = 260;
+      place(b);
+      return;
+    }
     if (target && stackOn(b, target)) return;
     const recent = d.trail.filter((t) => performance.now() - t[0] < 90);
     if (recent.length > 1) {
@@ -269,12 +368,15 @@ export function startSnow(canvas, { isDark }) {
   let swallowClick = false;
   const eat = (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); };
   const onDown = (e) => {
+    onInput();
     swallowClick = false;
     if (e.button || e.pointerType === "touch") return;
     if (press(e.clientX, e.clientY, e.target)) { swallowClick = true; eat(e); }
   };
   const onMouseDown = (e) => { if (drag) eat(e); }; // no text selection while dragging
   const onMove = (e) => {
+    eye.tx = e.clientX;
+    eye.ty = e.clientY;
     if (e.pointerType === "touch") return;
     if (drag) { if (!e.buttons) return letGo(); moveTo(e.clientX, e.clientY); e.stopPropagation(); return; }
     const can = !dialogOpen && (ballAt(e.clientX, e.clientY) || snowAt(e.clientX, e.clientY, e.target));
@@ -294,7 +396,10 @@ export function startSnow(canvas, { isDark }) {
     busy = true;
   };
   const onTouchStart = (e) => {
+    onInput();
     const t = e.touches[0];
+    eye.tx = t.clientX;
+    eye.ty = t.clientY;
     if (e.touches.length === 1 && press(t.clientX, t.clientY, e.target)) eat(e);
   };
   const onTouchMove = (e) => { if (drag) { eat(e); moveTo(e.touches[0].clientX, e.touches[0].clientY); } };
@@ -332,7 +437,7 @@ export function startSnow(canvas, { isDark }) {
     ctx.lineTo(l.x + l.w, l.y + 0.5);
     ctx.lineTo(l.x, l.y + 0.5);
     ctx.closePath();
-    const g = ctx.createLinearGradient(0, l.y - MAX_DEPTH, 0, l.y);
+    const g = ctx.createLinearGradient(0, l.y - Math.max(MAX_DEPTH, ...l.depth), 0, l.y);
     g.addColorStop(0, "#fff");
     g.addColorStop(1, ink.pile);
     ctx.fillStyle = g;
@@ -354,22 +459,31 @@ export function startSnow(canvas, { isDark }) {
       dot(x + Math.cos(b.spin + a) * r * d, y + Math.sin(b.spin + a) * r * d, r * 0.09, ink.shade);
     }
   }
-  function twig(x0, y0, side, len) {
-    const x1 = x0 + side * len, y1 = y0 - len * 0.55;
+  function twig(x0, y0, side, len, lift = 0.55) {
+    const x1 = x0 + side * len, y1 = y0 - len * lift;
     ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
-    ctx.moveTo(x0 + side * len * 0.68, y0 - len * 0.37); ctx.lineTo(x1 + side, y1 + len * 0.36);
-    ctx.moveTo(x0 + side * len * 0.68, y0 - len * 0.37); ctx.lineTo(x0 + side * len * 0.72, y1 - len * 0.22);
+    ctx.moveTo(x0 + side * len * 0.68, y0 - len * lift * 0.68); ctx.lineTo(x1 + side, y1 + len * 0.36);
+    ctx.moveTo(x0 + side * len * 0.68, y0 - len * lift * 0.68); ctx.lineTo(x0 + side * len * 0.72, y1 - len * 0.22);
   }
   // two balls: the lower one is the body; three: arms on the middle one, and a scarf
-  function dress(stack, ink) {
+  function hat(r) { // drawn around the middle of the brim
+    ctx.fillStyle = isDark() ? "#3a4650" : "#26323b";
+    ctx.fillRect(-r * 1.05, -r * 0.14, r * 2.1, r * 0.24);
+    ctx.fillRect(-r * 0.66, -r * 1.2, r * 1.32, r * 1.15);
+    ctx.fillStyle = "#cf3a32";
+    ctx.fillRect(-r * 0.66, -r * 0.44, r * 1.32, r * 0.3);
+  }
+  function dress(stack, ink, mood) {
     const head = stack[stack.length - 1], mid = stack[stack.length - 2];
     const m = mid.r, r = head.r;
     ctx.strokeStyle = isDark() ? "#a5744d" : "#7a5236";
     ctx.lineWidth = Math.max(1.5, m * 0.1);
     ctx.lineCap = "round";
     ctx.beginPath();
-    twig(mid.x - m * 0.85, mid.y - m * 0.1, -1, m * 1.25);
-    twig(mid.x + m * 0.85, mid.y - m * 0.1, 1, m * 1.25);
+    const wave = calm || !mood || !act ? 0 : Math.sin(act.t * 16) * 0.35; // no act while being crushed
+    const lift = mood === "party" || mood === "wow" ? 1.15 : mood === "sad" || mood === "oops" ? -0.55 : 0.55;
+    twig(mid.x - m * 0.85, mid.y - m * 0.1, -1, m * 1.25, lift + (mood === "party" ? wave : 0));
+    twig(mid.x + m * 0.85, mid.y - m * 0.1, 1, m * 1.25, lift + (mood === "party" || mood === "happy" ? wave + (mood === "happy" ? 0.5 : 0) : 0));
     ctx.stroke();
     stack.forEach((b) => drawBall(b, ink, true));
     for (const k of [-0.15, 0.25, 0.62]) dot(mid.x, mid.y + m * k, m * 0.09, "#2f3d48");
@@ -383,46 +497,189 @@ export function startSnow(canvas, { isDark }) {
       ctx.stroke();
     }
     // face
-    dot(head.x - r * 0.33, head.y - r * 0.25, r * 0.12, "#222e38");
-    dot(head.x + r * 0.33, head.y - r * 0.25, r * 0.12, "#222e38");
-    for (const a of [0.75, 1.2, 1.65, 2.1]) dot(head.x + Math.cos(a) * r * 0.52, head.y + Math.sin(a) * r * 0.48, r * 0.055, "#222e38");
+    // looks at the cursor: the pupils move, and the whole face turns a little
+    let lx = 0, ly = 0;
+    if (eye.x !== null) {
+      const dx = eye.x - head.x, dy = eye.y - head.y, d = Math.hypot(dx, dy) || 1, near = Math.min(1, d / 70);
+      lx = (dx / d) * near;
+      ly = (dy / d) * near;
+    }
+    const COAL = "#222e38";
+    const fx = head.x + lx * r * 0.16, fy = head.y + ly * r * 0.1;
+    const shut = (performance.now() + stack[0].r * 997) % 4300 < 130;
+    for (const side of [-1, 1]) {
+      const ex = fx + side * r * 0.34, ey = fy - r * 0.24;
+      ctx.strokeStyle = COAL;
+      ctx.lineWidth = Math.max(1, r * 0.07);
+      if (shut || mood === "party") { // closed: a blink, or happy ^ ^
+        ctx.beginPath();
+        if (mood === "party") ctx.arc(ex, ey + r * 0.1, r * 0.2, Math.PI * 1.12, Math.PI * 1.88);
+        else { ctx.moveTo(ex - r * 0.2, ey); ctx.lineTo(ex + r * 0.2, ey); }
+        ctx.stroke();
+        continue;
+      }
+      const big = mood === "wow" || mood === "oops" ? 1.25 : 1;
+      dot(ex, ey, r * 0.23 * big, "#fff");
+      ctx.stroke();
+      dot(ex + lx * r * 0.1, ey + ly * r * 0.1, r * 0.125, COAL);
+      if (mood === "sad" || mood === "oops") {
+        ctx.beginPath();
+        ctx.moveTo(ex - r * 0.24, ey - r * (0.38 - side * -0.1));
+        ctx.lineTo(ex + r * 0.24, ey - r * (0.38 - side * 0.1));
+        ctx.stroke();
+      }
+    }
+    if (mood === "sad" && !calm) dot(fx - r * 0.42, fy + ((act.t * 1.2) % 1) * r * 0.9, r * 0.09, "#5aa9e0"); // tear
+    if (mood === "wow" || mood === "oops") dot(fx, fy + r * 0.52, r * 0.14, COAL);
+    else {
+      const sad = mood === "sad";
+      for (const a of [0.75, 1.2, 1.65, 2.1]) dot(fx + Math.cos(a) * r * 0.5, fy + (sad ? r * 0.98 - Math.sin(a) * r * 0.48 : Math.sin(a) * r * 0.5), r * 0.06, COAL);
+    }
+    const nose = lx < -0.15 ? -1 : 1; // points where he looks
     ctx.beginPath();
-    ctx.moveTo(head.x, head.y - r * 0.1);
-    ctx.lineTo(head.x + r * 0.95, head.y + r * 0.1);
-    ctx.lineTo(head.x, head.y + r * 0.2);
+    ctx.moveTo(fx, fy - r * 0.08);
+    ctx.lineTo(fx + nose * r * 0.85, fy + r * (0.1 + ly * 0.12));
+    ctx.lineTo(fx, fy + r * 0.2);
     ctx.fillStyle = "#ee8432";
     ctx.fill();
     // hat
     ctx.save();
     ctx.translate(head.x, head.y - r * 0.72);
     ctx.rotate(-0.07);
-    ctx.fillStyle = isDark() ? "#3a4650" : "#26323b";
-    ctx.fillRect(-r * 1.05, -r * 0.14, r * 2.1, r * 0.24);
-    ctx.fillRect(-r * 0.66, -r * 1.2, r * 1.32, r * 1.15);
-    ctx.fillStyle = "#cf3a32";
-    ctx.fillRect(-r * 0.66, -r * 0.44, r * 1.32, r * 0.3);
+    hat(r);
     ctx.restore();
+  }
+
+  // hop, shake … while something is being celebrated or mourned
+  function perform(stack, ink) {
+    const mood = act && act.t < 2.6 ? act.mood : null;
+    let dx = 0, dy = 0;
+    if (mood && !calm) {
+      const t = act.t, fade = Math.max(0, 1 - t / 2.2), r = stack[0].r;
+      if (mood === "party") dy = -Math.abs(Math.sin(t * 7)) * r * 0.9 * fade;
+      if (mood === "happy") dy = -Math.abs(Math.sin(t * 6)) * r * 0.5 * Math.max(0, 1 - t / 1.1);
+      if (mood === "wow") dy = -Math.max(0, Math.sin(t * 9)) * r * 0.7 * Math.max(0, 1 - t / 0.5);
+      if (mood === "sad") dx = Math.sin(t * 5) * r * 0.12 * fade;
+      if (mood === "oops") dx = Math.sin(t * 26) * r * 0.22 * Math.max(0, 1 - t / 0.8);
+    }
+    ctx.save();
+    ctx.translate(dx, dy);
+    dress(stack, ink, mood);
+    ctx.restore();
+    if (mood) bubble(stack[stack.length - 1], dy);
+  }
+  function bubble(head, dy) {
+    const show = Math.min(1, act.t * 6, (2.6 - act.t) * 5);
+    ctx.save();
+    ctx.globalAlpha = clamp(show, 0, 1);
+    ctx.font = "600 13px system-ui, sans-serif";
+    const w = ctx.measureText(act.text).width + 20, h = 25;
+    const right = head.x + head.r * 1.5 + w < W - 8;
+    const x = right ? head.x + head.r * 1.5 : head.x - head.r * 1.5 - w;
+    const y = clamp(head.y + dy * 0.3 - head.r * 1.4 - h / 2, 6, H - h - 6);
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 12);
+    ctx.moveTo(right ? x + 8 : x + w - 8, y + h - 2);
+    ctx.lineTo(right ? x - 3 : x + w + 3, y + h + 6);
+    ctx.lineTo(right ? x + 18 : x + w - 18, y + h - 2);
+    ctx.fillStyle = "#fffdf6";
+    ctx.shadowColor = "rgb(0 0 0 / 0.3)";
+    ctx.shadowBlur = 7;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = { sad: "#8a4b16", oops: "#b3261e", wow: "#8a4b16" }[act.mood] || "#1f6b40";
+    ctx.textBaseline = "middle";
+    ctx.fillText(act.text, x + 10, y + h / 2 + 0.5);
+    ctx.restore();
+  }
+  // No snowman on the page: a small one comes up out of the snow, reacts and goes down again.
+  function guest(ink) {
+    const up = clamp(Math.min(act.t * 3.2, (3 - act.t) * 3.2), 0, 1);
+    const x = GUEST_X(), low = H + (1 - up * (2 - up)) * 125;
+    const a = { x, y: low - 20, r: 24 }, b = { x, y: a.y - 42 * SINK - 2, r: 19 }, c = { x, y: b.y - 34 * SINK - 2, r: 16 };
+    perform([a, b, c], ink);
+  }
+  function drawBits() {
+    for (const p of bits) {
+      if (p.wait > 0) continue;
+      ctx.globalAlpha = clamp(p.life * 1.6, 0, 1);
+      if (p.color) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.turn);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.r, -p.r * 0.6, p.r * 2, p.r * 1.2);
+        ctx.restore();
+      } else dot(p.x, p.y, p.r, isDark() ? "#f4fafd" : "#c3dcee");
+    }
+    ctx.globalAlpha = 1;
+  }
+  function drawDebris() {
+    for (const d of debris) {
+      const l = all().find((g) => g.el === d.el);
+      if (!l) continue;
+      const x = l.x + d.at;
+      ctx.save();
+      ctx.globalAlpha = clamp((45 - d.age) / 4, 0, 1);
+      ctx.translate(x, l.y - depthAt(l, x) + 1);
+      ctx.rotate(d.turn);
+      if (d.kind === "hat") hat(d.r);
+      else if (d.kind === "carrot") {
+        ctx.beginPath();
+        ctx.moveTo(0, -d.r * 0.18); ctx.lineTo(d.r * 1.05, -d.r * 0.02); ctx.lineTo(0, d.r * 0.18);
+        ctx.fillStyle = "#ee8432";
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = isDark() ? "#a5744d" : "#7a5236";
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(0, 6); ctx.lineTo(0, -d.r * 1.2);
+        ctx.moveTo(0, -d.r * 0.7); ctx.lineTo(d.r * 0.4, -d.r * 1.1);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
   function draw() {
     const ink = isDark() ? INK.dark : INK.light;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, W, H);
     for (const f of flakes) {
       ctx.globalAlpha = f.alpha;
       if (f.star) crystal(f, ink); else dot(f.x, f.y, f.r, ink.flake);
     }
     ctx.globalAlpha = 1;
-    if (dialogOpen) return; // nothing over an open form
+    if (dialogOpen) { // nothing over an open form, except a short reaction
+      if (act?.guest) { guest(ink); drawBits(); }
+      return;
+    }
+    if (act?.guest) guest(ink); // behind the snow he comes out of
     for (const l of all()) pile(l, ink);
+    drawDebris();
     for (const b of balls) {
       if (b.on) continue;
       const s = stackOf(b);
-      if (s.length > 1) dress(s, ink); else s.forEach((o) => drawBall(o, ink));
+      if (crush?.stack[0] === b) { // squashed flat
+        const f = flatness();
+        ctx.save();
+        ctx.translate(crush.x, crush.base);
+        ctx.scale(1 + (1 - f) * 0.7, f);
+        ctx.translate(-crush.x, -crush.base);
+        dress(s, ink, "wow");
+        ctx.restore();
+        continue;
+      }
+      if (s.length > 1) perform(s, ink); else s.forEach((o) => drawBall(o, ink));
     }
-    if (drag?.ball) { // where it will land
+    drawBits();
+    if (drag?.ball) { // where it will land; red = this will crush him
       const t = dropTarget(drag.ball);
-      if (t && stackOf(t).length < 3) {
+      const smash = t && crushes(drag.ball, t);
+      if (t && (smash || stackOf(t).length < 3)) {
         ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = isDark() ? "#f2d58a" : "#2f7fb5";
+        ctx.strokeStyle = smash ? "#e5483d" : isDark() ? "#f2d58a" : "#2f7fb5";
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(t.x, t.y - (t.r + drag.ball.r) * SINK, drag.ball.r + 2, 0, 6.2832);
@@ -443,10 +700,9 @@ export function startSnow(canvas, { isDark }) {
   function resize() {
     W = window.innerWidth;
     H = window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     Object.assign(floor, { w: W, y: H, depth: fit(floor.depth, W) });
     flakes = calm ? [] : Array.from({ length: clamp(Math.round((W * H) / 17000), 22, 90) }, () => newFlake(true));
     for (const b of balls) { b.x = clamp(b.x, b.r, W - b.r); if (b.ledge === floor) b.ledge = null; }
@@ -454,15 +710,34 @@ export function startSnow(canvas, { isDark }) {
   }
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    if (now - last < (busy || drag ? 10 : 30)) return; // 30 fps is plenty for drifting snow
+    if (now - last < (busy || drag || act || crush || bits.length ? 10 : 30)) return; // 30 fps is plenty for drifting snow
     const dt = Math.min(0.04, (now - last) / 1000);
     last = now;
     if (now > scanAt) {
       scanAt = now + 400;
       scan();
       for (const l of all()) for (let i = 1; i < l.depth.length - 1; i++) l.depth[i] += ((l.depth[i - 1] + l.depth[i + 1]) / 2 - l.depth[i]) * 0.2;
+      for (const l of all()) for (let i = 0; i < l.depth.length; i++) if (l.depth[i] > MAX_DEPTH) l.depth[i] -= (l.depth[i] - MAX_DEPTH) * 0.003; // heaps melt slowly
+      for (const d of debris) d.age += 0.4;
+      debris = debris.filter((d) => d.age < 45);
     }
     follow();
+    if (eye.tx !== null) {
+      const k = eye.x === null ? 1 : 1 - Math.exp(-14 * dt);
+      eye.x = (eye.x ?? 0) + (eye.tx - (eye.x ?? 0)) * k;
+      eye.y = (eye.y ?? 0) + (eye.ty - (eye.y ?? 0)) * k;
+    }
+    if (act) { act.t += dt; if (act.t > 3) act = null; }
+    for (const p of bits) {
+      if (p.wait > 0) { p.wait -= dt; continue; }
+      p.life -= dt;
+      p.vy += (p.color ? 420 : 700) * dt;
+      if (p.color) { p.vx *= Math.exp(-1.6 * dt); p.vy = Math.min(p.vy, 130); p.turn += dt * 7; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+    bits = bits.filter((p) => p.life > 0 && p.y < H + 10);
+    if (crush) stepCrush(dt);
     for (let i = 0; i < flakes.length; i++) {
       const f = flakes[i], was = f.y;
       f.y += f.v * dt;
@@ -483,7 +758,7 @@ export function startSnow(canvas, { isDark }) {
     ["pointerdown", onDown, opts], ["mousedown", onMouseDown, opts], ["pointermove", onMove, opts],
     ["pointerup", onUp, opts], ["pointercancel", onUp, opts], ["click", onClick, opts], ["dblclick", onDouble, opts],
     ["touchstart", onTouchStart, hard], ["touchmove", onTouchMove, hard], ["touchend", onTouchEnd, hard], ["touchcancel", onTouchEnd, hard],
-    ["resize", resize, undefined],
+    ["keydown", onInput, opts], [ACTION_EVENT, react, undefined], ["resize", resize, undefined],
   ];
   events.forEach(([n, fn, o]) => window.addEventListener(n, fn, o));
   resize();

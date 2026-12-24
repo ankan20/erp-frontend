@@ -482,7 +482,7 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
 
   return (
     <div
-      data-keep-colors // the menu keeps its own colours in every theme
+      data-keep-colors="menu" // the menu keeps its own colours in every theme
       className={`h-full flex flex-col border-r bg-[#dcdcdc] transition-all duration-300 ${
         collapsed ? "w-[50px]" : "w-[240px]"
       }`}

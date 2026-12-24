@@ -1,0 +1,191 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { useSeason } from "./SeasonControls";
+
+/**
+ * Snowman on the login page.
+ *  - looks at the mouse, or at the field being filled in
+ *  - password typed as dots: leans over and points at the field, trying to read it
+ *  - password shown: covers his eyes with his hands, and now and then peeks with one eye
+ *  - wrong login: sad
+ * Only told how many characters there are, never the password itself.
+ */
+const REST = { lx: 46, ly: 100, rx: 154, ry: 100, lean: 0, lidL: 0, lidR: 0, ex: 0, ey: 0, mouth: 1, think: 0 };
+const SHOULDER = { lx: 71, ly: 122, rx: 129, ry: 122 };
+const HEAD = { x: 100, y: 78 };
+
+export default function LoginSnowman({ formRef, field, passwordLength, showPassword, failed }) {
+  const { inSeason, snow } = useSeason();
+  const on = inSeason && snow;
+  const svg = useRef(null);
+  const live = useRef({ typedAt: -1e9 });
+
+  useEffect(() => {
+    Object.assign(live.current, { field, showPassword, failed, hasPassword: passwordLength > 0 });
+  }, [field, showPassword, failed, passwordLength]);
+  useEffect(() => {
+    if (passwordLength) live.current.typedAt = performance.now();
+  }, [passwordLength]);
+  useEffect(() => {
+    live.current.shownAt = performance.now();
+  }, [showPassword]);
+
+  useEffect(() => {
+    if (!on) return;
+    const root = svg.current;
+    const part = Object.fromEntries([...root.querySelectorAll("[data-p]")].map((n) => [n.dataset.p, n]));
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const mouse = { x: null, y: null };
+    const onMove = (e) => { mouse.x = e.clientX; mouse.y = e.clientY; };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    let now = { ...REST };
+    let raf = 0;
+    let last = performance.now();
+
+    const toward = (x, y) => {
+      const r = root.getBoundingClientRect();
+      const dx = x - (r.left + ((HEAD.x + 50) / 260) * r.width), dy = y - (r.top + (HEAD.y / 240) * r.height);
+      const d = Math.hypot(dx, dy) || 1;
+      return { x: dx / d, y: dy / d, near: Math.min(1, d / 90) };
+    };
+    const fieldDir = (name) => {
+      const r = formRef.current?.querySelector(`[name="${name}"]`)?.getBoundingClientRect();
+      return r ? toward(Math.min(r.right - 30, r.left + r.width * 0.7), r.top + r.height / 2) : { x: -1, y: 0, near: 1 };
+    };
+
+    const frame = (t) => {
+      raf = requestAnimationFrame(frame);
+      const dt = Math.min(0.05, (t - last) / 1000);
+      last = t;
+      const s = live.current;
+      const want = { ...REST };
+      const covering = s.showPassword && s.hasPassword;
+      const spying = !covering && !s.showPassword && s.hasPassword && t - s.typedAt < 2600;
+
+      const dir = covering || spying || s.field === "password" ? fieldDir("password")
+        : s.field === "loginId" ? fieldDir("loginId")
+        : mouse.x === null ? { x: 0, y: 0, near: 0 } : toward(mouse.x, mouse.y);
+      want.ex = dir.x * dir.near;
+      want.ey = dir.y * dir.near;
+
+      if (covering) {
+        // hands over the eyes; after a while one hand slips and one eye has a look
+        const cycle = ((t - (s.shownAt || 0)) % 4200) / 4200;
+        const peek = cycle > 0.55 && cycle < 0.86;
+        Object.assign(want, { lx: 88, ly: 76, rx: 112, ry: 76, lidL: 1, lidR: 1, mouth: 0.25 });
+        if (peek) Object.assign(want, { rx: 121, ry: 97, lidR: 0.18, lean: dir.x * 5, mouth: 0.7 });
+      } else if (spying) {
+        // one hand shades the eyes, the other points: "what is that?"
+        const jab = calm ? 0 : Math.sin(t / 130) * 5;
+        const px = dir.x * (62 + jab), py = dir.y * (62 + jab);
+        const left = dir.x <= 0;
+        Object.assign(want, { lean: dir.x * 9, lidL: 0.28, lidR: 0.28, mouth: 0.1, think: 1 });
+        if (left) Object.assign(want, { lx: SHOULDER.lx + px, ly: SHOULDER.ly + py, rx: 121, ry: 60 });
+        else Object.assign(want, { rx: SHOULDER.rx + px, ry: SHOULDER.ry + py, lx: 79, ly: 60 });
+      } else if (s.failed) {
+        Object.assign(want, { lx: 58, ly: 146, rx: 142, ry: 146, mouth: -1, lidL: 0.3, lidR: 0.3, lean: calm ? 0 : Math.sin(t / 160) * 2.5 });
+      } else if (!calm) {
+        want.ry += Math.sin(t / 900) * 3;
+        want.ly += Math.sin(t / 900 + 1) * 3;
+        if (t % 9000 < 1500) { want.rx = 156 + Math.sin(t / 90) * 7; want.ry = 78; } // hello
+      }
+      if (!covering && t % 4300 < 130) want.lidL = want.lidR = 1; // blink
+
+      const ease = calm ? 1 : 1 - Math.exp(-13 * dt);
+      const lids = calm ? 1 : 1 - Math.exp(-26 * dt);
+      now = Object.fromEntries(Object.keys(now).map((k) => [k, now[k] + (want[k] - now[k]) * (k.startsWith("lid") ? lids : ease)]));
+
+      part.body.setAttribute("transform", `rotate(${now.lean.toFixed(2)} 100 190)`);
+      part.face.setAttribute("transform", `translate(${(now.ex * 3.4).toFixed(2)} ${(now.ey * 2.4).toFixed(2)})`);
+      for (const [side, cx] of [["L", 90], ["R", 110]]) {
+        const open = 1 - now[`lid${side}`];
+        part[`eye${side}`].setAttribute("ry", (6.6 * Math.max(0.06, open)).toFixed(2));
+        part[`pupil${side}`].setAttribute("cx", (cx + now.ex * 3).toFixed(2));
+        part[`pupil${side}`].setAttribute("cy", (73 + now.ey * 2.6 * open).toFixed(2));
+        part[`pupil${side}`].setAttribute("ry", (3.5 * Math.max(0, open)).toFixed(2));
+      }
+      part.mouth.setAttribute("d", `M90 ${(90 - now.mouth).toFixed(1)}Q100 ${(90 + now.mouth * 7).toFixed(1)} 110 ${(90 - now.mouth).toFixed(1)}`);
+      for (const side of ["l", "r"]) {
+        const hx = now[`${side}x`], hy = now[`${side}y`], sx = SHOULDER[`${side}x`], sy = SHOULDER[`${side}y`];
+        // elbow bends outward when the hand comes in to the face
+        const bend = Math.max(0, 46 - Math.hypot(hx - sx, hy - sy) * 0.6) * (side === "l" ? -1 : 1);
+        part[`${side}Arm`].setAttribute("d", `M${sx} ${sy}Q${((sx + hx) / 2 + bend).toFixed(1)} ${((sy + hy) / 2 + 8).toFixed(1)} ${hx.toFixed(1)} ${hy.toFixed(1)}`);
+        const turn = (Math.atan2(hy - sy, hx - sx) * 180) / Math.PI + 90;
+        part[`${side}Hand`].setAttribute("transform", `translate(${hx.toFixed(1)} ${hy.toFixed(1)}) rotate(${turn.toFixed(1)})`);
+      }
+      // the pointing hand sticks a finger out
+      part.lFinger.setAttribute("opacity", spying && dir.x <= 0 ? 1 : 0);
+      part.rFinger.setAttribute("opacity", spying && dir.x > 0 ? 1 : 0);
+      part.think.setAttribute("opacity", now.think.toFixed(2));
+    };
+    raf = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("pointermove", onMove);
+    };
+  }, [on, formRef]);
+
+  if (!on) return null;
+  const mitten = (side) => (
+    <g key={side} data-p={`${side}Hand`}>
+      <rect data-p={`${side}Finger`} x="-3" y="-20" width="6" height="14" rx="3" fill="#2f8f5b" opacity="0" />
+      <circle r="10.5" fill="#2f8f5b" />
+      <circle cx={side === "l" ? 8 : -8} cy="1" r="4.6" fill="#2f8f5b" />
+      <rect x="-7.5" y="7" width="15" height="5.5" rx="2.5" fill="#fff4e6" />
+    </g>
+  );
+
+  return (
+    <div data-keep-colors="art" aria-hidden className="pointer-events-none absolute -left-6 bottom-9 z-20 w-[190px] sm:-left-10 sm:w-[225px]">
+      <svg ref={svg} viewBox="-50 0 260 240" className="block h-auto w-full overflow-visible">
+        <defs>
+          <radialGradient id="login-snow" cx="0.34" cy="0.28" r="0.8">
+            <stop offset="0" stopColor="#fff" />
+            <stop offset="0.6" stopColor="#eef6fb" />
+            <stop offset="1" stopColor="#b3cede" />
+          </radialGradient>
+        </defs>
+        <ellipse cx="100" cy="232" rx="78" ry="9" fill="#f4fafd" stroke="#bfd6e4" />
+        <g data-p="body">
+          <g fill="url(#login-snow)" stroke="#a9c6d8">
+            <circle cx="100" cy="189" r="43" />
+            <circle cx="100" cy="128" r="33" />
+            <circle cx="100" cy="78" r="27" />
+          </g>
+          <g fill="#2f3d48">
+            <circle cx="100" cy="120" r="2.8" /><circle cx="100" cy="132" r="2.8" /><circle cx="100" cy="144" r="2.8" />
+          </g>
+          <g stroke="#cf3a32" strokeLinecap="round" fill="none">
+            <path d="M78 99Q100 113 122 99" strokeWidth="9" />
+            <path d="M113 105L120 130" strokeWidth="8" />
+          </g>
+          <g data-p="face">
+            <ellipse data-p="eyeL" cx="90" cy="73" rx="6.2" ry="6.6" fill="#fff" stroke="#22303a" strokeWidth="1.5" />
+            <ellipse data-p="eyeR" cx="110" cy="73" rx="6.2" ry="6.6" fill="#fff" stroke="#22303a" strokeWidth="1.5" />
+            <ellipse data-p="pupilL" cx="90" cy="73" rx="3.3" ry="3.5" fill="#22303a" />
+            <ellipse data-p="pupilR" cx="110" cy="73" rx="3.3" ry="3.5" fill="#22303a" />
+            <path data-p="mouth" d="M90 89Q100 97 110 89" fill="none" stroke="#22303a" strokeWidth="2" strokeLinecap="round" />
+            <path d="M100 78L82 84L100 86Z" fill="#ee8432" />
+          </g>
+          <g transform="rotate(-5 100 56)">
+            <rect x="72" y="52" width="56" height="6.5" rx="3" fill="#26323b" />
+            <rect x="82" y="22" width="36" height="32" rx="2" fill="#26323b" />
+            <rect x="82" y="44" width="36" height="8" fill="#cf3a32" />
+          </g>
+          <g fill="none" stroke="#7a5236" strokeWidth="5" strokeLinecap="round">
+            <path data-p="lArm" /><path data-p="rArm" />
+          </g>
+          {["l", "r"].map(mitten)}
+        </g>
+        <g data-p="think" opacity="0">
+          <circle cx="137" cy="50" r="3" fill="#fff" stroke="#a9c6d8" />
+          <circle cx="146" cy="40" r="4.5" fill="#fff" stroke="#a9c6d8" />
+          <rect x="140" y="4" width="66" height="28" rx="14" fill="#fff" stroke="#a9c6d8" />
+          <g fill="#22303a"><circle cx="154" cy="18" r="3" /><circle cx="165" cy="18" r="3" /><circle cx="176" cy="18" r="3" /></g>
+          <text x="185" y="24.5" fontSize="18" fontWeight="700" fill="#cf3a32">?</text>
+        </g>
+      </svg>
+    </div>
+  );
+}

@@ -2,7 +2,7 @@ import API_BASE_URL from "@/config/api.config";
 import { getCookie } from "./cookies";
 import { clearAuthCookies } from "@/lib/cookies";
 import { getLocalStorage } from "./localStorage";
-import { notifyDataChanged } from "./dataSync";
+import { announceAction, notifyDataChanged } from "./dataSync";
 
 const getAuth = () => {
   if (typeof window === "undefined") return {};
@@ -70,6 +70,7 @@ export const apiRequest = async ({
         toast.error("You don't have permission to perform this action");
       });
     }
+    announceAction(method, url, false);
     let msg = result?.message || result?.msg;
     const err = new Error(msg || "API Error");
     err.status = res.status;          // e.g. 409 needsOvertime from the MIS task clock
@@ -79,6 +80,7 @@ export const apiRequest = async ({
 
   // tell other open windows that data changed (create / update / delete)
   notifyDataChanged(method, url);
+  announceAction(method, url, true);
 
   // auto-publish audit meta for single-record GET responses
   // handles both array-of-one  (data: [{...}])  and plain-object  (data: {...})

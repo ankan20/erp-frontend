@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { API_ENDPOINTS } from "@/config/api.config";
 import { getCookie, setCookie } from "@/lib/cookies";
 import { ROLE, ROLE_HOME } from "@/config/role.config";
 import { getLocalStorage, setLocalStorage } from "@/lib/localStorage";
+import LoginSnowman from "@/components/season/LoginSnowman";
 
 const LoginForm = () => {
   const [formData, setFormData] = useState({
@@ -24,6 +25,8 @@ const LoginForm = () => {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const formRef = useRef(null);
+  const [field, setField] = useState(null); // field with the cursor, for the snowman
   const router = useRouter();
 
   const handleChange = (e) => {
@@ -151,7 +154,13 @@ useEffect(()=>{
             
           </div>
 
-          <form onSubmit={handleSubmit} className="max-w-130 ">
+          <form
+            ref={formRef}
+            onSubmit={handleSubmit}
+            onFocus={(e) => setField(e.target.name || null)}
+            onBlur={() => setField(null)}
+            className="max-w-130 "
+          >
             <div className="space-y-3">
               <div className="grid grid-cols-[170px_1fr] items-center gap-4">
                 <Label className="text-[22px] font-normal">Log in ID</Label>
@@ -213,6 +222,13 @@ useEffect(()=>{
 
         {/* RIGHT SIDE */}
         <div className="relative">
+          <LoginSnowman
+            formRef={formRef}
+            field={field}
+            passwordLength={formData.password.length}
+            showPassword={showPassword}
+            failed={!!errorMessage}
+          />
           <div className="relative rounded-[50px] overflow-hidden">
             <Image
               src="/assets/login.png"
