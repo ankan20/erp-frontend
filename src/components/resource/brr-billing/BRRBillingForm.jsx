@@ -440,7 +440,7 @@ export default function BRRBillingForm({ mode = "create", billingType, brrId, bi
 
           {mode === "edit" && !isEditing && billingId && (
             <DeleteRequestButton
-              moduleCode={isGRN ? "BRG" : "BRS"}
+              moduleCode="BRB"
               recordId={Number(billingId)}
               onDeleted={() => router.back()}
             />

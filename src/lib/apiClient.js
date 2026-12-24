@@ -4,6 +4,8 @@ import { clearAuthCookies } from "@/lib/cookies";
 import { getLocalStorage } from "./localStorage";
 import { announceAction, notifyDataChanged } from "./dataSync";
 
+let signingOut = false; // cleared by the full page load that opens the login page
+
 const getAuth = () => {
   if (typeof window === "undefined") return {};
   return {
@@ -54,6 +56,9 @@ export const apiRequest = async ({
     if (res.status === 401 && requireAuth && typeof window !== "undefined") {
       const alreadyOnLogin = window.location.pathname === "/login";
       if (!alreadyOnLogin) {
+        // several requests of one page fail together: one message, one redirect
+        if (signingOut) return;
+        signingOut = true;
         const msg = result?.message || result?.msg || "You have been logged out. Please sign in again.";
         clearAuthCookies();
         import("sonner").then(({ toast }) => {
