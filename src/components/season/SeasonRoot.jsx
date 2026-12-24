@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { useIsInsidePane } from "@/components/split-view/splitStore";
 import { christmasOff, christmasOn } from "@/lib/christmasSheet";
 import SeasonControls, { useHasNavbarControls, useSeason } from "./SeasonControls";
+import { flySanta, santaLanded } from "@/lib/season";
+import SantaFlight from "./SantaFlight";
 import SeasonGreeting from "./SeasonGreeting";
 import { startSnow } from "./snowEngine";
 import "./christmas.css";
@@ -22,7 +24,7 @@ function SnowCanvas() {
 export default function SeasonRoot() {
   const isPrint = (usePathname() || "").startsWith("/print");
   const inPane = useIsInsidePane();
-  const { inSeason, christmas, snow } = useSeason();
+  const { inSeason, christmas, snow, flight } = useSeason();
   const hasNavbar = useHasNavbarControls();
   const themed = christmas && !isPrint;
 
@@ -32,11 +34,17 @@ export default function SeasonRoot() {
     return christmasOff;
   }, [themed]);
 
+  // add ?santa to any address to see the flight on another day
+  useEffect(() => {
+    if (!isPrint && !inPane && new URLSearchParams(window.location.search).has("santa")) flySanta(true);
+  }, [isPrint, inPane]);
+
   if (isPrint || !inSeason) return null;
   return (
     <>
       {/* the main window's snow already covers split-view windows */}
       {snow && !inPane && <SnowCanvas />}
+      {flight > 0 && !inPane && <SantaFlight key={flight} onEnd={santaLanded} />}
       {!hasNavbar && !inPane && (
         <>
           <SeasonGreeting />

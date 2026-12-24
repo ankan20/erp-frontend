@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useAuthGuard } from "@/hooks/useAuthGuard";
 import PageNotAvailable from "./PageNotAvailable";
 import { EdoxSplash } from "./EdoxLoader";
+import { flySanta } from "@/lib/season";
 
 const SPLASH_KEY = "edox:splashShown"; // once per browser tab session (i.e. right after login)
 const SPLASH_MS = 2300;                // long enough for the logo intro to finish
@@ -25,10 +26,17 @@ export default function ProtectedLayoutAuth({ children }) {
   useEffect(() => {
     if (phase !== "show" || loading || !authorized) return;
     try { sessionStorage.setItem(SPLASH_KEY, "1"); } catch {}
-    const t1 = setTimeout(() => setPhase("leave"), SPLASH_MS);
-    const t2 = setTimeout(() => setPhase("done"), SPLASH_MS + LEAVE_MS);
-    return () => { clearTimeout(t1); clearTimeout(t2); };
+    flySanta(); // 25 December
+    const t = setTimeout(() => setPhase("leave"), SPLASH_MS);
+    return () => clearTimeout(t);
   }, [phase, loading, authorized]);
+
+  // its own effect: changing the phase clears the timers of the one above
+  useEffect(() => {
+    if (phase !== "leave") return;
+    const t = setTimeout(() => setPhase("done"), LEAVE_MS);
+    return () => clearTimeout(t);
+  }, [phase]);
 
   if (loading) return <EdoxSplash />;
 

@@ -5,6 +5,9 @@ import { getCookie, setCookie } from "@/lib/cookies";
 // Banner by date ("month-day", month 1-12); no entry = no banner.
 const GREETINGS = { "12-24": "Christmas Eve", "12-25": "Merry Christmas" };
 
+// Santa flies across with the Edox opening animation on this day.
+const SANTA_DAY = "12-25";
+
 // Months the snow and the theme switch show in (0 = January).
 export const SEASON_MONTHS = [11, 0];
 
@@ -15,7 +18,10 @@ const listeners = new Set();
 let state = null;
 let channel = null;
 let clock = 0;
-const SERVER = { inSeason: false, christmas: false, snow: false, greeting: null };
+let flight = 0; // number of the flight in the air, 0 = none
+let flights = 0;
+const dayKey = (d = new Date()) => `${d.getMonth() + 1}-${d.getDate()}`;
+const SERVER = { inSeason: false, christmas: false, snow: false, greeting: null, flight: 0 };
 
 function read() {
   const now = new Date();
@@ -24,7 +30,8 @@ function read() {
     inSeason,
     christmas: inSeason && getCookie(THEME_COOKIE) !== "0", // on unless switched off
     snow: inSeason && getCookie(SNOW_OFF_COOKIE) !== "1",
-    greeting: (inSeason && GREETINGS[`${now.getMonth() + 1}-${now.getDate()}`]) || null,
+    greeting: (inSeason && GREETINGS[dayKey(now)]) || null,
+    flight,
   };
 }
 function refresh() {
@@ -53,6 +60,18 @@ export function subscribeSeason(fn) {
 }
 export const getSeason = () => (state ??= read());
 export const getServerSeason = () => SERVER;
+
+/** Santa takes off, on his day only unless forced. Stays home when the snow is switched off. */
+export function flySanta(force = false) {
+  const { inSeason, snow } = getSeason();
+  if (flight || !inSeason || !snow || (!force && dayKey() !== SANTA_DAY)) return;
+  flight = ++flights;
+  refresh();
+}
+export function santaLanded() {
+  flight = 0;
+  refresh();
+}
 
 function change(cookie, value) {
   setCookie(cookie, value, { days: 60 });

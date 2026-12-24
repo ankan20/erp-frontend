@@ -77,3 +77,39 @@ html[data-christmas="on"] img[src*="icons%2F"], html[data-christmas="on"] img[sr
 }
 @layer base { [data-snow-host] { position: relative; } }
 @media print { .season-table-snow { display: none; } }
+
+/* ── Santa's flight (25 December, with the Edox opening animation) ───────── */
+.santa-flight {
+  position: fixed;
+  z-index: 10001; /* over the opening screen */
+  left: 0;
+  top: 0;
+  width: clamp(420px, 56vw, 860px);
+  pointer-events: none;
+  will-change: transform;
+  animation: santa-fly 6.2s linear both;
+}
+/* comes up from the left, over the logo, out to the right */
+@keyframes santa-fly {
+  0%   { transform: translate(-105%, 58vh) rotate(-12deg); }
+  20%  { transform: translate(calc(18vw - 70%), 33vh) rotate(-11deg); }
+  42%  { transform: translate(calc(50vw - 55%), 11vh) rotate(-4deg); }
+  60%  { transform: translate(calc(72vw - 45%), 7vh) rotate(2deg); }
+  80%  { transform: translate(calc(94vw - 20%), 11vh) rotate(4deg); }
+  100% { transform: translate(105vw, 17vh) rotate(5deg); }
+}
+.santa-leg { animation: santa-gallop 0.42s ease-in-out infinite alternate; }
+@keyframes santa-gallop { from { transform: rotate(38deg); } to { transform: rotate(-38deg); } }
+.santa-deer { animation: santa-bob 0.42s ease-in-out infinite alternate; }
+.santa-sleigh { animation: santa-bob 0.8s ease-in-out infinite alternate; }
+@keyframes santa-bob { from { transform: translateY(-3px); } to { transform: translateY(4px); } }
+.santa-wave { transform-origin: 136px 98px; animation: santa-wave 0.45s ease-in-out infinite alternate; }
+@keyframes santa-wave { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+.santa-nose { animation: santa-glow 0.7s ease-in-out infinite alternate; }
+@keyframes santa-glow { from { opacity: 0.15; } to { opacity: 0.55; } }
+.santa-star { animation: santa-star 1.6s linear infinite; }
+@keyframes santa-star { 0%, 100% { opacity: 0.1; } 45% { opacity: 1; } }
+.santa-ho { opacity: 0; animation: santa-ho 2.4s 1.7s ease-out both; }
+@keyframes santa-ho { 0% { opacity: 0; } 12%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .santa-flight { display: none; } }
+@media print { .santa-flight { display: none; } }
