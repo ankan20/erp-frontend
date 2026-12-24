@@ -24,6 +24,7 @@ export default function ForgotPasswordForm() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [resetToken, setResetToken] = useState("");
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   async function handleSendOtp(e) {
     e.preventDefault();
@@ -33,6 +34,7 @@ export default function ForgotPasswordForm() {
     }
     try {
       setLoading(true);
+      setErrorMessage("");
       await apiRequest({
         url: API_ENDPOINTS.FORGOT_PASSWORD,
         method: "POST",
@@ -42,6 +44,7 @@ export default function ForgotPasswordForm() {
       toast.success("OTP sent to your WhatsApp number");
       setStep(2);
     } catch (err) {
+      setErrorMessage(err.message || "Failed to send OTP");
       toast.error(err.message || "Failed to send OTP");
     } finally {
       setLoading(false);
@@ -64,6 +67,7 @@ export default function ForgotPasswordForm() {
     }
     try {
       setLoading(true);
+      setErrorMessage("");
 
       // step 2a: verify OTP → get reset token
       const verifyRes = await apiRequest({
@@ -86,7 +90,13 @@ export default function ForgotPasswordForm() {
       toast.success("Password reset successfully. Please log in.");
       router.replace("/login");
     } catch (err) {
+      setErrorMessage(err.message || "Failed to reset password");
       toast.error(err.message || "Failed to reset password");
+      // 429 = too many wrong tries, the OTP is cancelled: back to asking for a new one
+      if (err.status === 429) {
+        setOtp("");
+        setStep(1);
+      }
     } finally {
       setLoading(false);
     }
@@ -105,6 +115,10 @@ export default function ForgotPasswordForm() {
               : "Enter the OTP received on WhatsApp and set your new password."}
           </p>
         </div>
+
+        {errorMessage && (
+          <p role="alert" className="text-red-500 text-sm">{errorMessage}</p>
+        )}
 
         {step === 1 ? (
           <form onSubmit={handleSendOtp} className="space-y-4">
@@ -202,7 +216,7 @@ export default function ForgotPasswordForm() {
               Didn&apos;t receive OTP?{" "}
               <button
                 type="button"
-                onClick={() => setStep(1)}
+                onClick={() => { setErrorMessage(""); setStep(1); }}
                 className="text-[#6d98c9] hover:underline cursor-pointer"
               >
                 Go back
