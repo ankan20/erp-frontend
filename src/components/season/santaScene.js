@@ -1,3 +1,5 @@
+import { fxQuality, markSlow } from "@/lib/fxQuality";
+
 /**
  * Christmas night, painted on two canvases: Santa's sleigh and eight reindeer cross in front
  * of a full moon, above snowy hills.
@@ -352,6 +354,8 @@ export function startSanta(back, front, { gifts = false, onDone }) {
   const seconds = gifts ? 9.2 : 7.5, tail = gifts ? 2.1 : 0.7; // time to let the last presents land
   const bg = back.getContext("2d"), fg = front.getContext("2d");
   let W, H, dpr, S, moon, sky, hills, clouds, team, rim, raf = 0, t0 = 0, last = 0, done = false;
+  const lite = fxQuality() === "lite"; // weak device: the same flight at screen sharpness 1, 30 frames, less dust and snow
+  let frames = 0;
   let dust = [];
   let flakes = [];
   let presents = []; // { x, y, vx, vy, turn, spin, size, img, land, rest }
@@ -364,7 +368,7 @@ export function startSanta(back, front, { gifts = false, onDone }) {
 
   function resize() {
     W = window.innerWidth; H = window.innerHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    dpr = lite ? 1 : Math.min(window.devicePixelRatio || 1, 1.75);
     for (const c of [back, front]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
     S = clamp((W * 0.6) / 780, 0.4, 1.6);
     moon = { x: W * 0.5, y: H * 0.36, r: Math.min(W * 0.36, H * 0.29) };
@@ -382,7 +386,7 @@ export function startSanta(back, front, { gifts = false, onDone }) {
     team = sheet(W * dpr, H * dpr);
     rim = sheet(W * dpr, H * dpr);
     const rnd = seeded(3);
-    flakes = Array.from({ length: clamp(Math.round(W / 14), 30, 110) }, () => ({ x: rnd() * W, y: rnd() * H, r: 0.7 + rnd() ** 3 * 3.2, v: 24 + rnd() * 46, s: rnd() * TAU }));
+    flakes = Array.from({ length: lite ? clamp(Math.round(W / 34), 12, 40) : clamp(Math.round(W / 14), 30, 110) }, () => ({ x: rnd() * W, y: rnd() * H, r: 0.7 + rnd() ** 3 * 3.2, v: 24 + rnd() * 46, s: rnd() * TAU }));
   }
 
   const pathY = (x) => { const k = (x - moon.x) / (W * 0.5); return moon.y + moon.r * 0.22 - k * H * 0.085 + k * k * H * 0.05 + Math.sin(k * 5) * H * 0.012; };
@@ -471,10 +475,12 @@ export function startSanta(back, front, { gifts = false, onDone }) {
   function frame(now) {
     if (done) return;
     raf = requestAnimationFrame(frame);
+    if (lite && last && now - last < 30) return;
     t0 ||= now;
+    frames += 1;
     const t = (now - t0) / 1000, dt = Math.min(0.05, (now - (last || now)) / 1000);
     last = now;
-    if (t > seconds) { done = true; cancelAnimationFrame(raf); onDone(); return; }
+    if (t > seconds) { if (!lite && !document.hidden && frames / t < 32) markSlow(); done = true; cancelAnimationFrame(raf); onDone(); return; }
 
     // back
     bg.setTransform(1, 0, 0, 1, 0, 0);
@@ -502,6 +508,7 @@ export function startSanta(back, front, { gifts = false, onDone }) {
       drawPresents(dt);
     }
     // edge light: the shape minus itself moved down
+    if (!lite) {
     const r = rim.getContext("2d");
     r.globalCompositeOperation = "source-over";
     r.clearRect(0, 0, rim.width, rim.height);
@@ -511,6 +518,7 @@ export function startSanta(back, front, { gifts = false, onDone }) {
     r.globalCompositeOperation = "source-in";
     r.fillStyle = "#ffe6b0";
     r.fillRect(0, 0, rim.width, rim.height);
+    }
     // night over the colours; darkest in front of the moon
     g.globalCompositeOperation = "source-atop";
     g.fillStyle = fade(g.createRadialGradient(moon.x, moon.y, moon.r * 0.3, moon.x, moon.y, moon.r * 1.9), [[0, "rgba(16,16,34,0.5)"], [0.5, "rgba(14,20,42,0.38)"], [1, "rgba(12,24,52,0.2)"]]);
@@ -526,7 +534,7 @@ export function startSanta(back, front, { gifts = false, onDone }) {
         dust.push({ x, y, vx: -30 - Math.random() * 60, vy: 6 + Math.random() * 34, life: 1, d: 0.45 + Math.random() * 0.6, r: (1 + Math.random() ** 2 * 5) * S, p: Math.random() * TAU });
       }
     };
-    if (dt) { spill(car, -90, 18, 4); if (Math.random() < 0.7) spill(pairs[(Math.random() * 4) | 0], 0, 48, 1); }
+    if (dt) { spill(car, -90, 18, lite ? 2 : 4); if (Math.random() < 0.7) spill(pairs[(Math.random() * 4) | 0], 0, 48, 1); }
     fg.globalCompositeOperation = "lighter";
     for (const p of dust) {
       p.life -= dt * p.d; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 0.8;
@@ -539,7 +547,7 @@ export function startSanta(back, front, { gifts = false, onDone }) {
     fg.setTransform(1, 0, 0, 1, 0, 0);
     fg.drawImage(team, 0, 0);
     fg.globalAlpha = 0.85;
-    fg.drawImage(rim, 0, 0);
+    if (!lite) fg.drawImage(rim, 0, 0);
     fg.setTransform(dpr, 0, 0, dpr, 0, 0);
     // Rudolph's nose and the lantern
     fg.globalCompositeOperation = "lighter";

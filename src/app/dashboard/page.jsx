@@ -4,10 +4,18 @@ import { Suspense, useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { getLocalStorage } from "@/lib/localStorage";
 import MyProfileView from "@/components/profile/MyProfileView";
+import { EdoxSplash } from "@/components/common/EdoxLoader";
+import { useIntro } from "@/hooks/useIntro";
 import { flySanta } from "@/lib/season";
 
 const noSubscribe = () => () => {};
 const hasToken = () => !!getLocalStorage("token");
+
+/** Event days and birthdays: this page opens with the loading screen of the day. */
+function EventIntro() {
+  const { phase, skip } = useIntro(true, { eventsOnly: true });
+  return phase === "done" ? null : <EdoxSplash leaving={phase === "leave"} onSkip={skip} />;
+}
 
 /**
  * Navbar "Dashboard" icon — the logged-in user's own dashboard, full page with no sidebar:
@@ -22,8 +30,11 @@ export default function DashboardPage() {
 
   if (!authed) return <div className="min-h-screen bg-[#eef1f5]" />;
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#eef1f5]" />}>
-      <MyProfileView home />
-    </Suspense>
+    <>
+      <Suspense fallback={<div className="min-h-screen bg-[#eef1f5]" />}>
+        <MyProfileView home />
+      </Suspense>
+      <EventIntro />
+    </>
   );
 }

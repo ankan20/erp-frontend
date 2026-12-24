@@ -3,6 +3,10 @@
 import FormWithDocuments from "@/components/common/erp-form/FormWithDocuments";
 import { useState, useRef, useEffect } from "react";
 import { X } from "lucide-react";
+import { Controller } from "react-hook-form";
+import DateField from "@/components/common/DateField";
+import SearchableSelect from "@/components/common/SearchableSelect";
+import { GENDERS, OLDEST_DOB, dobError, todayISO } from "@/lib/personal";
 import AuthImage from "@/components/common/AuthImage";
 import { userFileUrl } from "@/lib/userFiles";
 import { Input } from "@/components/ui/input";
@@ -33,6 +37,8 @@ export default function UserForm({ mode = "create", data }) {
     password:
       mode === "create" ? z.string().min(1, "Required") : z.string().optional(),
     status: z.string().min(1, "Required"),
+    dateOfBirth: z.string().optional().refine((v) => !dobError(v), "Invalid"),
+    gender: z.string().optional(),
   });
   const [isEditing, setIsEditing] = useState(mode === "create");
   const [signatureName, setSignatureName] = useState("");
@@ -77,12 +83,15 @@ export default function UserForm({ mode = "create", data }) {
       whatsapp: "",
       password: "",
       status: "",
+      dateOfBirth: "",
+      gender: "",
     },
   });
 
   const {
     register,
     handleSubmit,
+    control,
     setValue,
     reset,
     formState: { errors, isSubmitting },
@@ -102,6 +111,8 @@ export default function UserForm({ mode = "create", data }) {
           whatsapp: data.whatsapp || "",
           password: "", // never prefill password
           status: String(data.status ? "true" : "false"), // boolean → string
+          dateOfBirth: data.dateOfBirth || "",
+          gender: data.gender || "",
         });
 
         // signature preview (use URL)
@@ -263,6 +274,8 @@ export default function UserForm({ mode = "create", data }) {
         whatsapp: data.whatsapp || "",
         password: "", // never prefill password
         status: String(data.status ? "true" : "false"), // boolean → string
+        dateOfBirth: data.dateOfBirth || "",
+        gender: data.gender || "",
       });
 
       // signature preview (use URL)
@@ -531,6 +544,41 @@ export default function UserForm({ mode = "create", data }) {
         {/* <p className={errorText}>{errors.status?.message}</p> */}
       </div>
 
+      {/* DATE OF BIRTH + GENDER (kept on the employee record when there is one) */}
+      <div className="md:flex md:items-center">
+        <div className={labelClass}>Date of Birth</div>
+        <DateField
+          {...register("dateOfBirth")}
+          min={OLDEST_DOB}
+          max={todayISO()}
+          showToday={false}
+          data-no-year-autofill
+          aria-label="Date of birth"
+          disabled={!isEditing || isSubmitting}
+          className={`${getInputClass(errors.dateOfBirth, !isEditing || isSubmitting)} flex-1 min-w-0`}
+        />
+      </div>
+      <div className="md:flex md:items-center">
+        <div className={labelClass}>Gender</div>
+        <Controller
+          name="gender"
+          control={control}
+          render={({ field }) => (
+            <SearchableSelect
+              options={GENDERS}
+              value={field.value}
+              onChange={(v) => field.onChange(v || "")}
+              placeholder="Select gender"
+              clearLabel="Not given"
+              aria-label="Gender"
+              disabled={!isEditing || isSubmitting}
+              className="flex-1 min-w-0"
+              buttonClassName={getInputClass(errors.gender, !isEditing || isSubmitting)}
+            />
+          )}
+        />
+      </div>
+
       </div>
 
       {/* EMPLOYEE RECORD (link with HR > Employee Management) */}
@@ -570,6 +618,9 @@ export default function UserForm({ mode = "create", data }) {
                     const id = e.target.value;
                     setEmpId(id);
                     const emp = empOptions.find((o) => String(o.id) === id);
+                    // both are kept on the employee record: show what HR already has
+                    setValue("dateOfBirth", emp?.date_of_birth || "", { shouldValidate: true });
+                    setValue("gender", emp?.gender || "");
                     if (emp && mode === "create") {
                       setValue("employeeCode", emp.emp_code, { shouldValidate: true });
                       if (!getValues("username")) setValue("username", emp.full_name, { shouldValidate: true });

@@ -52,6 +52,15 @@ function darken({ L, C, H, a }, role) {
   return [L * 0.86, C * 0.92, H];
 }
 
+// Event days (lib/eventDay): only the app's blues move to the colour of the day. Lightness stays, so
+// text is as readable as before, and red / green / yellow keep their meaning.
+const tint = ({ h, c, p, pc }) => ({ L, C, H }) => {
+  if (C < 0.012 || H < 205 || H > 285) return null;
+  return L > 0.86 ? [L, Math.min(C * pc, 0.075), p] : [L, Math.min(C * c, 0.19), h];
+};
+
+let painter = darken;
+
 // ─── reading colours
 let probe = null;
 let pen = null;
@@ -79,7 +88,7 @@ function resolve(token) {
 function convert(token, role) {
   const c = resolve(token);
   if (!c) return token;
-  const d = darken(c, role);
+  const d = painter(c, role);
   if (!d) return token;
   const alpha = c.a < 0.995 ? ` / ${c.a.toFixed(3)}` : "";
   return `oklch(${d[0].toFixed(3)} ${d[1].toFixed(3)} ${d[2].toFixed(1)}${alpha})`;
@@ -254,7 +263,23 @@ function build() {
 const applyInline = () => inlineSheet.replaceSync(inlineCss && `${SCOPE}{${inlineCss}}`);
 
 export function christmasOn() {
+  paintWith(darken);
+  watchInline();
+  document.documentElement.setAttribute("data-christmas", "on");
+}
+
+/** Colour of the day. Stylesheets only: elements are not watched, so it costs nothing after this call. */
+export function eventTintOn(colors) {
+  paintWith(tint(colors));
+}
+
+function paintWith(paint) {
   const root = document.documentElement;
+  if (painter !== paint) {
+    painter = paint;
+    inlineSeen.clear();
+    inlineCss = "";
+  }
   if (!sheet) {
     sheet = new CSSStyleSheet({ media: "screen" });
     inlineSheet = new CSSStyleSheet({ media: "screen" });
@@ -268,11 +293,9 @@ export function christmasOn() {
     root.appendChild(holder);
   }
   build();
-  document.querySelectorAll("[style],[fill],[stroke]").forEach(readInline);
   applyInline();
   const others = document.adoptedStyleSheets.filter((s) => s !== sheet && s !== inlineSheet);
   document.adoptedStyleSheets = [...others, sheet, inlineSheet];
-  root.setAttribute("data-christmas", "on");
 
   // pages load more styles as you move around
   headWatcher?.disconnect();
@@ -284,7 +307,11 @@ export function christmasOn() {
     for (const m of list) for (const n of m.addedNodes) if (n.localName === "link") n.addEventListener("load", build, { once: true });
   });
   headWatcher.observe(document.head, { childList: true, subtree: true });
+}
 
+function watchInline() {
+  document.querySelectorAll("[style],[fill],[stroke]").forEach(readInline);
+  applyInline();
   watcher?.disconnect();
   watcher = new MutationObserver((list) => {
     const before = inlineCss.length;
@@ -302,9 +329,14 @@ export function christmasOn() {
 }
 
 export function christmasOff() {
+  document.documentElement.removeAttribute("data-christmas");
+  paintOff();
+}
+export const eventTintOff = paintOff;
+
+function paintOff() {
   clearTimeout(timer);
   headWatcher?.disconnect();
   watcher?.disconnect();
-  document.documentElement.removeAttribute("data-christmas");
   if (sheet) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet && s !== inlineSheet);
 }
