@@ -7,11 +7,14 @@ import { useSeason } from "./SeasonControls";
  * Snowman on the login page.
  *  - looks at the mouse, or at the field being filled in
  *  - password typed as dots: leans over and points at the field, trying to read it
- *  - password shown: covers his eyes with his hands, and now and then peeks with one eye
+ *  - password shown: covers his eyes, but typing tempts him: a small gap, then a proper
+ *    look with one eye, and he hides quickly when you stop typing or the mouse comes near.
+ *    Timing and eye are different each time.
  *  - wrong login: sad
  * Only told how many characters there are, never the password itself.
  */
 const REST = { lx: 46, ly: 100, rx: 154, ry: 100, lean: 0, lidL: 0, lidR: 0, ex: 0, ey: 0, mouth: 1, think: 0 };
+const between = (a, b) => a + Math.random() * (b - a);
 const SHOULDER = { lx: 71, ly: 122, rx: 129, ry: 122 };
 const HEAD = { x: 100, y: 78 };
 
@@ -27,10 +30,6 @@ export default function LoginSnowman({ formRef, field, passwordLength, showPassw
   useEffect(() => {
     if (passwordLength) live.current.typedAt = performance.now();
   }, [passwordLength]);
-  useEffect(() => {
-    live.current.shownAt = performance.now();
-  }, [showPassword]);
-
   useEffect(() => {
     if (!on) return;
     const root = svg.current;
@@ -54,6 +53,30 @@ export default function LoginSnowman({ formRef, field, passwordLength, showPassw
       return r ? toward(Math.min(r.right - 30, r.left + r.width * 0.7), r.top + r.height / 2) : { x: -1, y: 0, near: 1 };
     };
 
+    // Sneaking a look while his hands are over his eyes.
+    // hide → tempted → gap → look → (caught) → hide
+    let sneak = { stage: "hide", until: 0, side: "r", seen: 0 };
+    const go = (stage, t, ms, more) => { sneak = { ...sneak, stage, until: t + ms, ...more }; };
+    const stepSneak = (t, s) => {
+      const typing = t - s.typedAt < 1000;
+      const r = root.getBoundingClientRect();
+      const watched = mouse.x !== null && mouse.x > r.left && mouse.x < r.right && mouse.y > r.top && mouse.y < r.bottom;
+      const peeking = sneak.stage === "gap" || sneak.stage === "look";
+      if (peeking && (!typing || watched)) return go("caught", t, between(700, 1300));
+      if (sneak.stage === "hide") {
+        // needs a new key press after he last looked
+        if (t > sneak.until && typing && !watched && s.typedAt > sneak.seen) {
+          go("tempted", t, between(150, 750), { side: Math.random() < 0.7 ? "r" : "l" });
+        }
+      } else if (t > sneak.until) {
+        if (sneak.stage === "tempted") go("gap", t, between(250, 700));
+        else if (sneak.stage === "gap") {
+          if (Math.random() < 0.25) go("hide", t, between(200, 600), { seen: t }); // loses his nerve
+          else go("look", t, between(700, 2000));
+        } else go("hide", t, between(350, 1700), { seen: t });
+      }
+    };
+
     const frame = (t) => {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(0.05, (t - last) / 1000);
@@ -70,11 +93,26 @@ export default function LoginSnowman({ formRef, field, passwordLength, showPassw
       want.ey = dir.y * dir.near;
 
       if (covering) {
-        // hands over the eyes; after a while one hand slips and one eye has a look
-        const cycle = ((t - (s.shownAt || 0)) % 4200) / 4200;
-        const peek = cycle > 0.55 && cycle < 0.86;
+        stepSneak(t, s);
+        const { stage, side } = sneak;
+        const out = side === "r" ? 1 : -1; // which way the slipping hand goes
         Object.assign(want, { lx: 88, ly: 76, rx: 112, ry: 76, lidL: 1, lidR: 1, mouth: 0.25 });
-        if (peek) Object.assign(want, { rx: 121, ry: 97, lidR: 0.18, lean: dir.x * 5, mouth: 0.7 });
+        const slip = (dx, dy, lid) => {
+          want[`${side}x`] += dx * out;
+          want[`${side}y`] += dy;
+          want[side === "r" ? "lidR" : "lidL"] = lid;
+        };
+        if (stage === "tempted") want.lean = dir.x * 2.5;
+        if (stage === "gap") {
+          slip(4, 9, 0.62);
+          Object.assign(want, { lean: dir.x * 4, mouth: 0 });
+        }
+        if (stage === "look") {
+          slip(9, 21, 0.08);
+          // the eye runs along the letters
+          Object.assign(want, { lean: dir.x * 8, mouth: 0.9, ex: want.ex + (calm ? 0 : Math.sin(t / 150) * 0.3) });
+        }
+        if (stage === "caught") Object.assign(want, { lean: -dir.x * 6, mouth: -0.35, ex: -want.ex });
       } else if (spying) {
         // one hand shades the eyes, the other points: "what is that?"
         const jab = calm ? 0 : Math.sin(t / 130) * 5;
@@ -92,7 +130,8 @@ export default function LoginSnowman({ formRef, field, passwordLength, showPassw
       }
       if (!covering && t % 4300 < 130) want.lidL = want.lidR = 1; // blink
 
-      const ease = calm ? 1 : 1 - Math.exp(-13 * dt);
+      const pace = !covering ? 13 : sneak.stage === "caught" ? 30 : sneak.stage === "gap" ? 7 : 11; // creeps out, snaps back
+      const ease = calm ? 1 : 1 - Math.exp(-pace * dt);
       const lids = calm ? 1 : 1 - Math.exp(-26 * dt);
       now = Object.fromEntries(Object.keys(now).map((k) => [k, now[k] + (want[k] - now[k]) * (k.startsWith("lid") ? lids : ease)]));
 
@@ -137,7 +176,7 @@ export default function LoginSnowman({ formRef, field, passwordLength, showPassw
   );
 
   return (
-    <div data-keep-colors="art" aria-hidden className="pointer-events-none absolute -left-6 bottom-9 z-20 w-[190px] sm:-left-10 sm:w-[225px]">
+    <div data-keep-colors="art" aria-hidden className="pointer-events-none fixed bottom-1 right-0 z-20 w-[130px] sm:w-[170px] lg:absolute lg:-left-10 lg:bottom-9 lg:right-auto lg:w-[225px]">
       <svg ref={svg} viewBox="-50 0 260 240" className="block h-auto w-full overflow-visible">
         <defs>
           <radialGradient id="login-snow" cx="0.34" cy="0.28" r="0.8">
