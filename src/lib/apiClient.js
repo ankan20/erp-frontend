@@ -77,6 +77,8 @@ export const apiRequest = async ({
     }
     announceAction(method, url, false);
     let msg = result?.message || result?.msg;
+    // refused by the server's request limit, before the ERP saw it (deploy/nginx/erp-limits.sh)
+    if (!msg && res.status === 429) msg = "Too many requests. Please wait a few seconds and try again.";
     const err = new Error(msg || "API Error");
     err.status = res.status;          // e.g. 409 needsOvertime from the MIS task clock
     err.data = result?.data;
