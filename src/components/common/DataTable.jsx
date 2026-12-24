@@ -7,7 +7,6 @@ import { ArrowUp, ArrowDown, ArrowUpDown, ChevronDown, Search } from "lucide-rea
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { isTypingTarget, topDialog } from "@/lib/shortcuts";
 import Pagination, { PAGE_SIZE_OPTIONS } from "@/components/common/Pagination";
-import TableSnow from "@/components/common/TableSnow";
 import { CREATED_ON_KEY, CREATED_TS_KEY, parseCreatedAt, formatCreatedOn, rowCreatedAt } from "@/lib/createdOn";
 
 function readSession(key) {
@@ -551,9 +550,6 @@ export default function DataTable({
   // ─── RENDER
   return (
     <TooltipProvider>
-    <div className="relative min-w-0">
-    {/* winter snow on the table's top edge (seasonal, no layout space) */}
-    <TableSnow />
     <div
       ref={containerRef}
       data-key-table
@@ -826,7 +822,6 @@ export default function DataTable({
 
       {/* Filter dropdown — rendered outside table flow via fixed position */}
       {renderFilterDropdown()}
-    </div>
     </div>
     {(paginate || serverMode) && (
       <Pagination

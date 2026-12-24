@@ -1,0 +1,41 @@
+/* Christmas theme extras. The colours themselves come from lib/christmasSheet.js. */
+
+/* theme is on but its colours are not ready yet: dark blank page, never a white flash */
+html[data-christmas="loading"] { background: #0d1a16; }
+html[data-christmas="loading"] body { visibility: hidden; }
+
+html[data-christmas="on"] { color-scheme: dark; background: #0d1a16; }
+
+/* logos and icons are drawn for a light page */
+html[data-christmas="on"] img:is([src*="brand%2Fedox"], [src*="brand/edox"]) { filter: invert(1) hue-rotate(180deg); }
+
+/* string of lights under the navbar */
+html[data-christmas="on"] [data-season-navbar] { position: relative; }
+html[data-christmas="on"] [data-season-navbar]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -9px 0;
+  height: 14px;
+  pointer-events: none;
+  background-repeat: repeat-x;
+  background-size: 160px 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='14'%3E%3Cpath d='M0 2Q20 8 40 2T80 2T120 2T160 2' fill='none' stroke='%233f6b55'/%3E%3Cg%3E%3Cellipse cx='20' cy='8.5' rx='2.6' ry='3.6' fill='%23ef5148'/%3E%3Cellipse cx='60' cy='5' rx='2.6' ry='3.6' fill='%23f3c64f'/%3E%3Cellipse cx='100' cy='8.5' rx='2.6' ry='3.6' fill='%2355c27c'/%3E%3Cellipse cx='140' cy='5' rx='2.6' ry='3.6' fill='%2362b4ea'/%3E%3C/g%3E%3C/svg%3E");
+  filter: drop-shadow(0 0 4px rgb(255 214 120 / 0.55));
+  animation: season-glow 3.2s ease-in-out infinite;
+}
+@keyframes season-glow { 50% { filter: drop-shadow(0 0 1px rgb(255 214 120 / 0.2)) brightness(0.72); } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-christmas="on"] [data-season-navbar]::after { animation: none; }
+}
+@media print { html[data-christmas="on"] { color-scheme: light; background: none; } }
+
+/* cursor over snow that can be picked up */
+html[data-snow-cursor="grab"], html[data-snow-cursor="grab"] * { cursor: grab !important; }
+html[data-snow-cursor="grabbing"], html[data-snow-cursor="grabbing"] * { cursor: grabbing !important; user-select: none !important; }
+
+/* the side menu keeps its own colours; only the empty rail behind it goes dark */
+html[data-christmas="on"] [data-keep-colors] { background: #14251f; color: #171717; border-color: #2c4439; }
+html[data-christmas="on"] [data-keep-colors] > :first-child { color: #e9e2d0; border-color: #2c4439; }
+
+/* icon pictures with a white square behind them */
+html[data-christmas="on"] img[src*="icons%2F"], html[data-christmas="on"] img[src*="/icons/"] { border-radius: 7px; }

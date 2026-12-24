@@ -3,6 +3,8 @@ import { Toaster } from "@/components/ui/sonner";
 import CommRoot from "@/components/communication/CommRoot";
 import DateYearAutofill from "@/components/common/DateYearAutofill";
 import GuestMask from "@/components/common/GuestMask";
+import SeasonRoot from "@/components/season/SeasonRoot";
+import SeasonBoot from "@/components/season/SeasonBoot";
 import "./globals.css";
 import "./erp-theme.css";
 
@@ -15,13 +17,16 @@ export default function RootLayout({ children }) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning // the season script below may mark <html> before React starts
       className={`${APP_FONT.variable} ${APP_FONT_MONO.variable} ${HEADING_FONT.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+      <SeasonBoot />
       <CommRoot>{children}</CommRoot>
       <Toaster richColors position="top-center" />
       <DateYearAutofill />
       <GuestMask />
+      <SeasonRoot />
       </body>
     </html>
   );

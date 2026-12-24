@@ -27,6 +27,7 @@ import ProjectSelectPopup from "@/components/common/ProjectSelectPopup";
 import { sidebarConfig } from "@/config/sidebar.config";
 import { getFirstAllowedPage } from "@/helper/getFirstAllowedPage";
 import { isPathAllowed } from "@/lib/projectSelect";
+import SeasonControls from "@/components/season/SeasonControls";
 
 function NavTooltip({ label, children }) {
   return (
@@ -213,7 +214,7 @@ export default function AppNavbar() {
   };
 
   return (
-    <div className="w-full border border-[#c4d1df] bg-[#efefef]">
+    <div data-season-navbar className="w-full border border-[#c4d1df] bg-[#efefef]">
       {/* TOP SECTION */}
       <div className="flex flex-col lg:flex-row justify-between px-4 lg:px-6 pt-2 gap-4 mb-3.5">
         {/* LEFT */}
@@ -361,6 +362,8 @@ export default function AppNavbar() {
                 </button>
               </NavTooltip>
               <RebackRequestsNavButton Tip={NavTooltip} />
+              {/* December / January: Christmas dark theme + snow */}
+              <SeasonControls Tip={NavTooltip} inNavbar />
             </div>
           </div>
         </div>
