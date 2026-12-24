@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useIsInsidePane } from "@/components/split-view/splitStore";
 import { christmasOff, christmasOn } from "@/lib/christmasSheet";
 import SeasonControls, { useHasNavbarControls, useSeason } from "./SeasonControls";
+import SeasonGreeting from "./SeasonGreeting";
 import { startSnow } from "./snowEngine";
 import "./christmas.css";
 
@@ -37,9 +38,12 @@ export default function SeasonRoot() {
       {/* the main window's snow already covers split-view windows */}
       {snow && !inPane && <SnowCanvas />}
       {!hasNavbar && !inPane && (
-        <div className="fixed bottom-5 left-4 z-[9991] flex gap-2 print:hidden">
-          <SeasonControls />
-        </div>
+        <>
+          <SeasonGreeting />
+          <div className="fixed bottom-5 left-4 z-[9991] flex gap-2 print:hidden">
+            <SeasonControls />
+          </div>
+        </>
       )}
     </>
   );

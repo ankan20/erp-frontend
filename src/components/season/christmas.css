@@ -39,3 +39,29 @@ html[data-christmas="on"] [data-keep-colors] > :first-child { color: #e9e2d0; bo
 
 /* icon pictures with a white square behind them */
 html[data-christmas="on"] img[src*="icons%2F"], html[data-christmas="on"] img[src*="/icons/"] { border-radius: 7px; }
+
+/* greeting flags hanging from the lights */
+.season-greeting > span { position: relative; display: block; width: 19px; height: 27px; }
+.season-greeting > span[data-gap] { width: 13px; }
+.season-greeting > span::before { /* the string */
+  content: "";
+  position: absolute;
+  inset: 0 -1px auto;
+  height: 1.5px;
+  background: #6f8f7e;
+}
+.season-greeting b {
+  position: absolute;
+  inset: 1px 1px 0;
+  display: block;
+  padding-top: 2px;
+  background: var(--flag);
+  clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%);
+  color: #fffaf0;
+  font: 700 13px/16px var(--font-playfair), Georgia, serif;
+  text-align: center;
+  transform-origin: 50% 0;
+  animation: season-sway 3.4s ease-in-out var(--delay) infinite alternate;
+}
+@keyframes season-sway { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+@media (prefers-reduced-motion: reduce) { .season-greeting b { animation: none; } }

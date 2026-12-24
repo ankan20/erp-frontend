@@ -3,7 +3,7 @@
  * tables and along the bottom of the screen.
  *
  *  - press on settled snow and drag: a snowball forms under the cursor and grows as it rolls
- *  - drag a ball anywhere and drop it on another one: it stays there; three make a snowman
+ *  - drag a ball anywhere and drop it on another one: it stays there; two make a snowman, three a big one with a scarf
  *  - moving a ball carries whatever stands on it; double-click breaks it up
  *
  * The canvas never catches the mouse. The window listeners take a press only when it is on
@@ -360,7 +360,9 @@ export function startSnow(canvas, { isDark }) {
     ctx.moveTo(x0 + side * len * 0.68, y0 - len * 0.37); ctx.lineTo(x1 + side, y1 + len * 0.36);
     ctx.moveTo(x0 + side * len * 0.68, y0 - len * 0.37); ctx.lineTo(x0 + side * len * 0.72, y1 - len * 0.22);
   }
-  function dress([base, mid, head], ink) {
+  // two balls: the lower one is the body; three: arms on the middle one, and a scarf
+  function dress(stack, ink) {
+    const head = stack[stack.length - 1], mid = stack[stack.length - 2];
     const m = mid.r, r = head.r;
     ctx.strokeStyle = isDark() ? "#a5744d" : "#7a5236";
     ctx.lineWidth = Math.max(1.5, m * 0.1);
@@ -369,16 +371,17 @@ export function startSnow(canvas, { isDark }) {
     twig(mid.x - m * 0.85, mid.y - m * 0.1, -1, m * 1.25);
     twig(mid.x + m * 0.85, mid.y - m * 0.1, 1, m * 1.25);
     ctx.stroke();
-    drawBall(base, ink, true); drawBall(mid, ink, true); drawBall(head, ink, true);
+    stack.forEach((b) => drawBall(b, ink, true));
     for (const k of [-0.15, 0.25, 0.62]) dot(mid.x, mid.y + m * k, m * 0.09, "#2f3d48");
-    // scarf
-    ctx.strokeStyle = "#cf3a32";
-    ctx.lineWidth = r * 0.42;
-    ctx.beginPath();
-    ctx.arc(head.x, head.y + r * 0.08, r * 0.92, 0.42, 2.72);
-    ctx.moveTo(head.x + r * 0.6, head.y + r * 0.85);
-    ctx.lineTo(head.x + r * 0.95, head.y + r * 1.8);
-    ctx.stroke();
+    if (stack.length === 3) { // scarf
+      ctx.strokeStyle = "#cf3a32";
+      ctx.lineWidth = r * 0.42;
+      ctx.beginPath();
+      ctx.arc(head.x, head.y + r * 0.08, r * 0.92, 0.42, 2.72);
+      ctx.moveTo(head.x + r * 0.6, head.y + r * 0.85);
+      ctx.lineTo(head.x + r * 0.95, head.y + r * 1.8);
+      ctx.stroke();
+    }
     // face
     dot(head.x - r * 0.33, head.y - r * 0.25, r * 0.12, "#222e38");
     dot(head.x + r * 0.33, head.y - r * 0.25, r * 0.12, "#222e38");
@@ -413,7 +416,7 @@ export function startSnow(canvas, { isDark }) {
     for (const b of balls) {
       if (b.on) continue;
       const s = stackOf(b);
-      if (s.length === 3) dress(s, ink); else s.forEach((o) => drawBall(o, ink));
+      if (s.length > 1) dress(s, ink); else s.forEach((o) => drawBall(o, ink));
     }
     if (drag?.ball) { // where it will land
       const t = dropTarget(drag.ball);

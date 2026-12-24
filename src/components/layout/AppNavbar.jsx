@@ -28,6 +28,7 @@ import { sidebarConfig } from "@/config/sidebar.config";
 import { getFirstAllowedPage } from "@/helper/getFirstAllowedPage";
 import { isPathAllowed } from "@/lib/projectSelect";
 import SeasonControls from "@/components/season/SeasonControls";
+import SeasonGreeting from "@/components/season/SeasonGreeting";
 
 function NavTooltip({ label, children }) {
   return (
@@ -214,7 +215,7 @@ export default function AppNavbar() {
   };
 
   return (
-    <div data-season-navbar className="w-full border border-[#c4d1df] bg-[#efefef]">
+    <div data-season-navbar className="relative w-full border border-[#c4d1df] bg-[#efefef]">
       {/* TOP SECTION */}
       <div className="flex flex-col lg:flex-row justify-between px-4 lg:px-6 pt-2 gap-4 mb-3.5">
         {/* LEFT */}
@@ -544,6 +545,9 @@ export default function AppNavbar() {
         onSuccess={onProjectPicked}
         onClose={() => setPickerOpen(false)}
       />
+
+      {/* 24 and 25 December: greeting hanging under the bar */}
+      <SeasonGreeting inNavbar />
 
       {/* BOTTOM */}
     </div>

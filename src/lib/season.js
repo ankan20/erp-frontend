@@ -2,6 +2,9 @@
 // Kept in cookies, not localStorage, because logging out clears localStorage.
 import { getCookie, setCookie } from "@/lib/cookies";
 
+// Banner by date ("month-day", month 1-12); no entry = no banner.
+const GREETINGS = { "12-24": "Christmas Eve", "12-25": "Merry Christmas" };
+
 // Months the snow and the theme switch show in (0 = January).
 export const SEASON_MONTHS = [11, 0];
 
@@ -11,14 +14,17 @@ const SNOW_OFF_COOKIE = "edox_snow_off";
 const listeners = new Set();
 let state = null;
 let channel = null;
-const SERVER = { inSeason: false, christmas: false, snow: false };
+let clock = 0;
+const SERVER = { inSeason: false, christmas: false, snow: false, greeting: null };
 
 function read() {
-  const inSeason = SEASON_MONTHS.includes(new Date().getMonth());
+  const now = new Date();
+  const inSeason = SEASON_MONTHS.includes(now.getMonth());
   return {
     inSeason,
-    christmas: inSeason && getCookie(THEME_COOKIE) === "1",
+    christmas: inSeason && getCookie(THEME_COOKIE) !== "0", // on unless switched off
     snow: inSeason && getCookie(SNOW_OFF_COOKIE) !== "1",
+    greeting: (inSeason && GREETINGS[`${now.getMonth() + 1}-${now.getDate()}`]) || null,
   };
 }
 function refresh() {
@@ -26,14 +32,24 @@ function refresh() {
   listeners.forEach((fn) => fn());
 }
 
+// A page left open overnight moves on to the next day by itself.
+function checkDate() {
+  const next = read();
+  if (next.greeting !== state?.greeting || next.inSeason !== state?.inSeason) refresh();
+}
+
 export function subscribeSeason(fn) {
+  if (!listeners.size) clock = setInterval(checkDate, 30000);
   if (!channel && typeof BroadcastChannel !== "undefined") {
     // other tabs and split-view windows follow along
     channel = new BroadcastChannel("edox-season");
     channel.onmessage = refresh;
   }
   listeners.add(fn);
-  return () => listeners.delete(fn);
+  return () => {
+    listeners.delete(fn);
+    if (!listeners.size) clearInterval(clock);
+  };
 }
 export const getSeason = () => (state ??= read());
 export const getServerSeason = () => SERVER;
@@ -50,7 +66,7 @@ export const toggleSnow = () => change(SNOW_OFF_COOKIE, getSeason().snow ? "1" :
 export const SEASON_BOOT = `(function(){try{
 if(location.pathname.indexOf("/print")===0)return;
 if([${SEASON_MONTHS}].indexOf(new Date().getMonth())<0)return;
-if(!/(?:^|; )${THEME_COOKIE}=1/.test(document.cookie))return;
+if(/(?:^|; )${THEME_COOKIE}=0/.test(document.cookie))return;
 var h=document.documentElement;h.setAttribute("data-christmas","loading");
 setTimeout(function(){if(h.getAttribute("data-christmas")==="loading")h.removeAttribute("data-christmas")},3000);
 }catch(e){}})()`;
