@@ -29,6 +29,8 @@ import { getFirstAllowedPage } from "@/helper/getFirstAllowedPage";
 import { isPathAllowed } from "@/lib/projectSelect";
 import SeasonControls from "@/components/season/SeasonControls";
 import SeasonGreeting from "@/components/season/SeasonGreeting";
+import { EventNavControls, EventNavFlags } from "@/components/season/EventNav";
+import { setPerson } from "@/lib/eventDay";
 
 function NavTooltip({ label, children }) {
   return (
@@ -74,6 +76,7 @@ export default function AppNavbar() {
       try {
         const res = await apiRequest({ url: API_ENDPOINTS.ME });
         const me = res?.data?.[0];
+        setPerson(me); // birthday and gender, for the event days
         if (alive) setProfilePic(userFileUrl(me?.id, "profile", me?.profilePicture));
       } catch {
         // avatar falls back to the default icon
@@ -365,6 +368,8 @@ export default function AppNavbar() {
               <RebackRequestsNavButton Tip={NavTooltip} />
               {/* December / January: Christmas dark theme + snow */}
               <SeasonControls Tip={NavTooltip} inNavbar />
+              {/* event days: the day's theme on / off (config/events.config.js) */}
+              <EventNavControls Tip={NavTooltip} />
             </div>
           </div>
         </div>
@@ -548,6 +553,7 @@ export default function AppNavbar() {
 
       {/* 24 and 25 December: greeting hanging under the bar */}
       <SeasonGreeting inNavbar />
+      <EventNavFlags />
 
       {/* BOTTOM */}
     </div>

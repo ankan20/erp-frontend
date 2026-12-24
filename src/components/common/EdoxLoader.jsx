@@ -11,6 +11,14 @@
 // in the OS everything shows still.
 
 import { useId } from "react";
+import dynamic from "next/dynamic";
+import Harmless from "@/components/season/Harmless";
+import { useEvent } from "@/components/season/useEvent";
+import { fillYear } from "@/lib/eventDay";
+
+// event days: the crane scene behind the logo, only fetched on such a day
+const MarkCharm = dynamic(() => import("@/components/season/MarkCharm"), { ssr: false });
+const EventScene = dynamic(() => import("@/components/season/EventScene"), { ssr: false });
 
 const HEX =
   "M39,6 H81 Q88,6 91.64,11.98 L112.36,46.02 Q116,52 112.36,57.98 L91.64,92.02 Q88,98 81,98 H39 " +
@@ -18,7 +26,8 @@ const HEX =
 
 export function EdoxMark({ size = 40, mode = "loop", className = "", title = "Loading" }) {
   const id = useId().replace(/:/g, "");
-  return (
+  const { event } = useEvent();
+  const mark = (
     <svg
       viewBox="0 0 120 104"
       width={size}
@@ -61,6 +70,8 @@ export function EdoxMark({ size = 40, mode = "loop", className = "", title = "Lo
       </g>
     </svg>
   );
+  if (!event || mode !== "loop") return mark;
+  return <span className="relative inline-block leading-none">{mark}<Harmless><MarkCharm event={event} /></Harmless></span>;
 }
 
 /** Logo that builds itself, with the tagline. */
@@ -87,19 +98,49 @@ export function EdoxIntro() {
   );
 }
 
-export function EdoxSplash({ message = "Loading your workspace…", leaving = false }) {
+/** The wish of the day; its letters arrive one by one (components/season/scenes/scenes.css). */
+function Wish({ text, fx }) {
+  const words = text.split(" ");
+  return (
+    <p className="edox-wish" data-fx={fx} aria-label={text}>
+      {words.map((word, w) => {
+        const before = words.slice(0, w).join("").length;
+        return (
+          <span key={w} aria-hidden className="inline-block whitespace-nowrap">
+            {[...word].map((ch, i) => <b key={i} style={{ "--i": before + i, "--n": ((before + i) * 5) % 9 }}>{ch}</b>)}
+            {w < words.length - 1 && "\u00a0"}
+          </span>
+        );
+      })}
+    </p>
+  );
+}
+
+/** `onSkip` (event days): a click goes straight to the page. */
+export function EdoxSplash({ message = "Loading your workspace…", leaving = false, onSkip }) {
+  const { event } = useEvent();
   return (
     <div
       role="status"
       aria-live="polite"
+      onClick={onSkip}
+      data-keep-colors={event ? "art" : undefined}
+      data-scene={event?.scene}
       className={`edox-splash fixed inset-0 z-[10000] flex flex-col items-center justify-center bg-[#f4f7f8] ${leaving ? "edox-leave" : ""}`}
     >
       <EdoxIntro />
 
-      <div className="mt-10 h-[3px] w-48 overflow-hidden rounded-full bg-[#d6e6e8]">
+      {event && (
+        <>
+          <Wish text={fillYear(event.wish)} fx={event.scene} />
+          <p className="edox-wish-line">{event.line}</p>
+        </>
+      )}
+      <div className={`${event ? "mt-6" : "mt-10"} h-[3px] w-48 overflow-hidden rounded-full bg-[#d6e6e8]`}>
         <div className="edox-bar h-full w-1/3 rounded-full bg-gradient-to-r from-[#19c3cc] to-[#065f68]" />
       </div>
       <p className="edox-msg mt-3 text-xs text-gray-500">{message}</p>
+      {event && <Harmless><EventScene event={event} /></Harmless>}
     </div>
   );
 }

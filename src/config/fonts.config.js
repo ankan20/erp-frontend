@@ -10,7 +10,7 @@
  * DOCX_FONT must be installed on the end-user's machine (Calibri, Arial, etc.)
  */
 
-import { Geist, Geist_Mono, Playfair_Display } from "next/font/google";
+import { Geist, Geist_Mono, Playfair_Display, Rozha_One } from "next/font/google";
 
 export const APP_FONT = Geist({
   variable: "--font-geist-sans",
@@ -31,6 +31,15 @@ export const HEADING_FONT = Playfair_Display({
   display: "swap",
   // Playfair Display is a variable font (wght 400–900) — no weight array needed.
   // Turbopack 16 rejects arrays of weights in next/font/google.
+});
+
+// Poster letters for the event days (config/events.config.js). Not preloaded: only fetched when shown.
+export const EVENT_FONT = Rozha_One({
+  variable: "--font-event",
+  weight: "400",
+  subsets: ["latin"],
+  display: "swap",
+  preload: false,
 });
 
 export const PRINT_FONT = Geist({

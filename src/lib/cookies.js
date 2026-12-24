@@ -44,6 +44,8 @@ export const clearAuthCookies = () => {
     localStorage.removeItem("permissions");
     localStorage.removeItem("userName");
     localStorage.removeItem("projectInfo");
+    localStorage.removeItem("edox:me"); // birthday and gender (lib/eventDay)
+    window.dispatchEvent(new Event("edox:signed-out"));
     // next login shows the Edox intro splash again (ProtectedLayoutAuth)
     replayIntro();
   }

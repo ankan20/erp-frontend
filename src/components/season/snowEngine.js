@@ -1,4 +1,5 @@
 import { ACTION_EVENT } from "@/lib/dataSync";
+import { fxQuality } from "@/lib/fxQuality";
 
 /**
  * Snow for the whole window. Flakes fall over every page and settle on the top edge of
@@ -53,6 +54,7 @@ export function startSnow(canvas, { isDark }) {
   const screen = canvas.getContext("2d");
   let ctx = screen; // where the drawing functions draw
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const lite = fxQuality() === "lite"; // weak device: plain sharpness and a third of the flakes, all the play stays
   let dpr = 1, W = 0, H = 0, raf = 0, last = 0, scanAt = 0, busy = true;
   let flakes = [];
   let balls = [];        // { x, y, r, vx, vy, on, off, spin, ledge }
@@ -800,12 +802,12 @@ export function startSnow(canvas, { isDark }) {
   function resize() {
     W = window.innerWidth;
     H = window.innerHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, lite ? 1.25 : 2);
     for (const l of ledges) l.tall = 0; // redo the table canvases too
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     Object.assign(floor, { w: W, y: H, depth: fit(floor.depth, W) });
-    flakes = calm ? [] : Array.from({ length: clamp(Math.round((W * H) / 17000), 22, 90) }, () => newFlake(true));
+    flakes = calm ? [] : Array.from({ length: lite ? clamp(Math.round((W * H) / 40000), 10, 26) : clamp(Math.round((W * H) / 17000), 22, 90) }, () => newFlake(true));
     for (const b of balls) { b.x = clamp(b.x, b.r, W - b.r); if (b.ledge === floor) b.ledge = null; }
     busy = true;
   }

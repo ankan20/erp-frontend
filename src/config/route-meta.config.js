@@ -72,6 +72,10 @@ export const routeMetaConfig = [
     breadcrumbs: ["Settings", "Role & Designation"],
   },
   {
+    basePath: "/settings/event-themes",
+    breadcrumbs: ["Settings", "Event Themes"],
+  },
+  {
     basePath: "/settings/approval-path",
     breadcrumbs: ["Settings", "Approval Path Line"],
   },

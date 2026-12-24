@@ -19,6 +19,7 @@ export const PAGE_CODES = [
   { code: "UP", path: "/settings/user-id-password", create: true },
   { code: "PC", path: "/settings/project-code", create: true },
   { code: "RD", path: "/settings/role-designation" },
+  { code: "EV", path: "/settings/event-themes" },
 
   // Master
   { code: "VC", path: "/master/ledger-code", create: true },

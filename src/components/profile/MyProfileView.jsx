@@ -28,6 +28,9 @@ import { followupApi } from "@/lib/misFollowups";
 import { TASKS_CHANGED, fmtDate } from "@/lib/misTasks";
 import DashboardNotices from "@/components/hr/notices/DashboardNotices";
 import NoticePopup from "@/components/hr/notices/NoticePopup";
+import { EventWish } from "@/components/season/EventNav";
+import PersonalCard from "@/components/profile/PersonalCard";
+import { setPerson } from "@/lib/eventDay";
 import DashboardOverview from "@/components/profile/DashboardOverview";
 import { GuideHelpButton, GuideTour } from "@/components/mis/guide/Guide";
 
@@ -65,7 +68,6 @@ function Info({ icon: Icon, label, value }) {
   );
 }
 
-const NAVY = "#1f3864";
 
 function Card({ title, right, children, bodyClass = "p-4" }) {
   return (
@@ -82,7 +84,8 @@ function Card({ title, right, children, bodyClass = "p-4" }) {
 function Overview({ me }) {
   const e = me.employee;
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+      <Card title="Personal"><PersonalCard key={`${me.dateOfBirth}|${me.gender}`} me={me} /></Card>
       <Card title="Work">
         {e ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-x-4">
@@ -263,7 +266,10 @@ export default function MyProfileView({ home = false }) {
 
   const loadMe = useCallback(() => {
     apiRequest({ url: API_ENDPOINTS.HR.EMPLOYEE.ME })
-      .then((r) => setMe(r?.data || null))
+      .then((r) => {
+        setMe(r?.data || null);
+        if (r?.data) setPerson({ id: r.data.userId, dateOfBirth: r.data.dateOfBirth, gender: r.data.gender });
+      })
       .catch((e) => setError(e?.message || "Could not load your profile"));
   }, []);
   useEffect(() => {
@@ -395,11 +401,11 @@ function HomeShell({ name, children }) {
     <div className="min-h-screen bg-[#e4e9f0]">
       <TaskClockGuard />
       <NoticePopup />
-      <header style={{ background: `linear-gradient(#2f5597, ${NAVY})` }} className="text-white border-b-2 border-[#bf9000] shadow">
+      <header data-event-navbar className="bg-[linear-gradient(#2f5597,#1f3864)] text-white border-b-2 border-[#bf9000] shadow">
         <div className="max-w-[1400px] mx-auto flex items-center justify-between gap-3 px-4 py-2.5">
           <div>
             <h1 className="text-base font-semibold">Welcome{name ? `, ${name}` : ""}</h1>
-            <p className="text-[11px] text-blue-200">{today}</p>
+            <p className="text-[11px] text-blue-200">{today}<EventWish /></p>
           </div>
           <div className="flex items-center gap-2">
             {project?.projectCode && (

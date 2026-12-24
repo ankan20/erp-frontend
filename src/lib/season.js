@@ -2,6 +2,7 @@
 // Kept in cookies, not localStorage, because logging out clears localStorage.
 import { getCookie, setCookie } from "@/lib/cookies";
 import { SANTA_KEY } from "@/lib/intro";
+import { dayKey, getEvent, subscribeEvent, today } from "@/lib/eventDay"; // today, or the day being previewed (?day=12-25)
 
 // Banner by date ("month-day", month 1-12); no entry = no banner.
 const GREETINGS = { "12-24": "Christmas Eve", "12-25": "Merry Christmas" };
@@ -22,14 +23,16 @@ const listeners = new Set();
 let state = null;
 let channel = null;
 let clock = 0;
+let stopEvents = null;
 let flight = null; // { id, wish, gifts } while he is in the air
 let flights = 0;
-const dayKey = (d = new Date()) => `${d.getMonth() + 1}-${d.getDate()}`;
 const SERVER = { inSeason: false, christmas: false, snow: false, greeting: null, flight: null };
 
 function read() {
-  const now = new Date();
-  const inSeason = SEASON_MONTHS.includes(now.getMonth());
+  const now = today();
+  // an event day or birthday in these months wears its own theme; switched off, Christmas is back.
+  // 24 and 25 December are always Christmas (eventDay has no event on them).
+  const inSeason = SEASON_MONTHS.includes(now.getMonth()) && !getEvent().event;
   return {
     inSeason,
     christmas: inSeason && getCookie(THEME_COOKIE) !== "0", // on unless switched off
@@ -50,7 +53,10 @@ function checkDate() {
 }
 
 export function subscribeSeason(fn) {
-  if (!listeners.size) clock = setInterval(checkDate, 30000);
+  if (!listeners.size) {
+    clock = setInterval(checkDate, 30000);
+    stopEvents = subscribeEvent(checkDate);
+  }
   if (!channel && typeof BroadcastChannel !== "undefined") {
     // other tabs and split-view windows follow along
     channel = new BroadcastChannel("edox-season");
@@ -59,7 +65,9 @@ export function subscribeSeason(fn) {
   listeners.add(fn);
   return () => {
     listeners.delete(fn);
-    if (!listeners.size) clearInterval(clock);
+    if (listeners.size) return;
+    clearInterval(clock);
+    stopEvents?.();
   };
 }
 export const getSeason = () => (state ??= read());
@@ -100,8 +108,8 @@ export const toggleSnow = () => change(SNOW_OFF_COOKIE, getSeason().snow ? "1" :
 // Runs before the first paint so a page never flashes white with the theme on.
 export const SEASON_BOOT = `(function(){try{
 if(location.pathname.indexOf("/print")===0)return;
-if([${SEASON_MONTHS}].indexOf(new Date().getMonth())<0)return;
+if([${SEASON_MONTHS}].indexOf((window.__edoxDay||new Date()).getMonth())<0)return;
 if(/(?:^|; )${THEME_COOKIE}=0/.test(document.cookie))return;
-var h=document.documentElement;h.setAttribute("data-christmas","loading");
+var h=document.documentElement;if(h.getAttribute("data-event"))return;h.setAttribute("data-christmas","loading");
 setTimeout(function(){if(h.getAttribute("data-christmas")==="loading")h.removeAttribute("data-christmas")},3000);
 }catch(e){}})()`;

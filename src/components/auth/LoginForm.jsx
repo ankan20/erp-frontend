@@ -14,6 +14,7 @@ import { API_ENDPOINTS } from "@/config/api.config";
 import { getCookie, setCookie } from "@/lib/cookies";
 import { ROLE, ROLE_HOME } from "@/config/role.config";
 import { getLocalStorage, setLocalStorage } from "@/lib/localStorage";
+import { setPerson } from "@/lib/eventDay";
 import LoginSnowman from "@/components/season/LoginSnowman";
 
 const LoginForm = () => {
@@ -76,6 +77,7 @@ const LoginForm = () => {
     sessionStorage.removeItem("noticesLater"); // a new login shows unread circulars again
     setCookie("userId", user.id);
     setLocalStorage("userName", user.username);
+    setPerson(user); // birthday and gender, for the event days
     setCookie("role", user.role);
     if(user.role ===ROLE.SUPER_ADMIN){
       let resp = await apiRequest({

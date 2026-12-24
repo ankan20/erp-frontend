@@ -42,6 +42,13 @@ export const sidebarConfig = [
         activePaths: ["/settings/role-designation"],
         permissionKey: "roles_and_user_assignment",
       },
+      {
+        // try out birthdays and event days (super admin only, like all of Settings)
+        title: "Event Themes",
+        path: "/settings/event-themes",
+        activePaths: ["/settings/event-themes"],
+        permissionKey: "event_themes",
+      },
       // {
       //   title: "Approval Path Line & User",
       //   path: "/settings/approval-path",
