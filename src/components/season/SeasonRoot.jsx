@@ -34,9 +34,10 @@ export default function SeasonRoot() {
     return christmasOff;
   }, [themed]);
 
-  // add ?santa to any address to see the flight on another day
+  // ?santa, ?santa=24 or ?santa=25 on any address previews it
   useEffect(() => {
-    if (!isPrint && !inPane && new URLSearchParams(window.location.search).has("santa")) flySanta(true);
+    const preview = new URLSearchParams(window.location.search).get("santa");
+    if (!isPrint && !inPane && preview !== null) flySanta(preview);
   }, [isPrint, inPane]);
 
   if (isPrint || !inSeason) return null;
@@ -44,7 +45,7 @@ export default function SeasonRoot() {
     <>
       {/* the main window's snow already covers split-view windows */}
       {snow && !inPane && <SnowCanvas />}
-      {flight > 0 && !inPane && <SantaFlight key={flight} onEnd={santaLanded} />}
+      {flight && !inPane && <SantaFlight key={flight.id} wish={flight.wish} gifts={flight.gifts} onEnd={santaLanded} />}
       {!hasNavbar && !inPane && (
         <>
           <SeasonGreeting />

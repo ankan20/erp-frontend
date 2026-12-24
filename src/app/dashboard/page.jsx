@@ -4,6 +4,7 @@ import { Suspense, useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { getLocalStorage } from "@/lib/localStorage";
 import MyProfileView from "@/components/profile/MyProfileView";
+import { flySanta } from "@/lib/season";
 
 const noSubscribe = () => () => {};
 const hasToken = () => !!getLocalStorage("token");
@@ -17,6 +18,7 @@ export default function DashboardPage() {
   const authed = useSyncExternalStore(noSubscribe, hasToken, () => null);
 
   useEffect(() => { if (authed === false) router.replace("/login"); }, [authed, router]);
+  useEffect(() => { if (authed) flySanta(); }, [authed]); // 24 and 25 December, once per login
 
   if (!authed) return <div className="min-h-screen bg-[#eef1f5]" />;
   return (

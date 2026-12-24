@@ -26,7 +26,6 @@ export default function ProtectedLayoutAuth({ children }) {
   useEffect(() => {
     if (phase !== "show" || loading || !authorized) return;
     try { sessionStorage.setItem(SPLASH_KEY, "1"); } catch {}
-    flySanta(); // 25 December
     const t = setTimeout(() => setPhase("leave"), SPLASH_MS);
     return () => clearTimeout(t);
   }, [phase, loading, authorized]);
@@ -37,6 +36,9 @@ export default function ProtectedLayoutAuth({ children }) {
     const t = setTimeout(() => setPhase("done"), LEAVE_MS);
     return () => clearTimeout(t);
   }, [phase]);
+
+  // Santa on 24 and 25 December, once per login
+  useEffect(() => { if (authorized) flySanta(); }, [authorized]);
 
   if (loading) return <EdoxSplash />;
 

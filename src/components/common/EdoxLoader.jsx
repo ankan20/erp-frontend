@@ -63,13 +63,10 @@ export function EdoxMark({ size = 40, mode = "loop", className = "", title = "Lo
   );
 }
 
-export function EdoxSplash({ message = "Loading your workspace…", leaving = false }) {
+/** Logo that builds itself, with the tagline. */
+export function EdoxIntro() {
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={`edox-splash fixed inset-0 z-[10000] flex flex-col items-center justify-center bg-[#f4f7f8] ${leaving ? "edox-leave" : ""}`}
-    >
+    <>
       <div className="flex items-end gap-1.5 select-none">
         <EdoxMark size={112} mode="intro" title="Edox" />
         <span className="flex text-[86px] leading-[0.82] font-black tracking-tight text-[#111] pb-1" aria-hidden>
@@ -86,6 +83,18 @@ export function EdoxSplash({ message = "Loading your workspace…", leaving = fa
         <span className="edox-word edox-sep" style={{ "--d": "1.65s" }}>|</span>
         <span className="edox-word" style={{ "--d": "1.75s", "--h": "3.7s" }}>RECONCILE</span>
       </div>
+    </>
+  );
+}
+
+export function EdoxSplash({ message = "Loading your workspace…", leaving = false }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`edox-splash fixed inset-0 z-[10000] flex flex-col items-center justify-center bg-[#f4f7f8] ${leaving ? "edox-leave" : ""}`}
+    >
+      <EdoxIntro />
 
       <div className="mt-10 h-[3px] w-48 overflow-hidden rounded-full bg-[#d6e6e8]">
         <div className="edox-bar h-full w-1/3 rounded-full bg-gradient-to-r from-[#19c3cc] to-[#065f68]" />

@@ -5,8 +5,11 @@ import { getCookie, setCookie } from "@/lib/cookies";
 // Banner by date ("month-day", month 1-12); no entry = no banner.
 const GREETINGS = { "12-24": "Christmas Eve", "12-25": "Merry Christmas" };
 
-// Santa flies across with the Edox opening animation on this day.
-const SANTA_DAY = "12-25";
+// Santa's night plays once after login on these days.
+const SANTA_NIGHTS = {
+  "12-24": { wish: "Christmas Eve", gifts: false },
+  "12-25": { wish: "Merry Christmas", gifts: true }, // he drops presents on the way
+};
 
 // Months the snow and the theme switch show in (0 = January).
 export const SEASON_MONTHS = [11, 0];
@@ -18,10 +21,11 @@ const listeners = new Set();
 let state = null;
 let channel = null;
 let clock = 0;
-let flight = 0; // number of the flight in the air, 0 = none
+const SANTA_KEY = "edox:santaShown"; // the day it was shown; cleared on logout
+let flight = null; // { id, wish, gifts } while he is in the air
 let flights = 0;
 const dayKey = (d = new Date()) => `${d.getMonth() + 1}-${d.getDate()}`;
-const SERVER = { inSeason: false, christmas: false, snow: false, greeting: null, flight: 0 };
+const SERVER = { inSeason: false, christmas: false, snow: false, greeting: null, flight: null };
 
 function read() {
   const now = new Date();
@@ -61,15 +65,27 @@ export function subscribeSeason(fn) {
 export const getSeason = () => (state ??= read());
 export const getServerSeason = () => SERVER;
 
-/** Santa takes off, on his day only unless forced. Stays home when the snow is switched off. */
-export function flySanta(force = false) {
+/**
+ * Santa takes off: once per login on his days. `preview` shows it at once, whatever the day:
+ * ?santa = today's version, ?santa=24 or ?santa=25 = that day's.
+ */
+export function flySanta(preview = null) {
   const { inSeason, snow } = getSeason();
-  if (flight || !inSeason || !snow || (!force && dayKey() !== SANTA_DAY)) return;
-  flight = ++flights;
+  if (flight || !inSeason) return;
+  let night = SANTA_NIGHTS[dayKey()];
+  if (preview !== null) night = SANTA_NIGHTS[`12-${preview}`] || night || SANTA_NIGHTS["12-25"];
+  else {
+    if (!snow || !night || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    try {
+      if (sessionStorage.getItem(SANTA_KEY) === dayKey()) return;
+      sessionStorage.setItem(SANTA_KEY, dayKey());
+    } catch { return; }
+  }
+  flight = { id: ++flights, ...night };
   refresh();
 }
 export function santaLanded() {
-  flight = 0;
+  flight = null;
   refresh();
 }
 
