@@ -13,7 +13,7 @@ import { useSeason } from "./SeasonControls";
  *  - wrong login: sad
  * Only told how many characters there are, never the password itself.
  */
-const REST = { lx: 46, ly: 100, rx: 154, ry: 100, lean: 0, lidL: 0, lidR: 0, ex: 0, ey: 0, mouth: 1, think: 0 };
+const REST = { lx: 46, ly: 100, rx: 154, ry: 100, lean: 0, lidL: 0, lidR: 0, ex: 0, ey: 0, turn: 1, mouth: 1, think: 0 };
 const between = (a, b) => a + Math.random() * (b - a);
 const SHOULDER = { lx: 71, ly: 122, rx: 129, ry: 122 };
 const HEAD = { x: 100, y: 78 };
@@ -96,7 +96,7 @@ export default function LoginSnowman({ formRef, field, passwordLength, showPassw
         stepSneak(t, s);
         const { stage, side } = sneak;
         const out = side === "r" ? 1 : -1; // which way the slipping hand goes
-        Object.assign(want, { lx: 88, ly: 76, rx: 112, ry: 76, lidL: 1, lidR: 1, mouth: 0.25 });
+        Object.assign(want, { lx: 88, ly: 76, rx: 112, ry: 76, lidL: 1, lidR: 1, mouth: 0.25, turn: 0.15 }); // head still, so the hands stay on the eyes
         const slip = (dx, dy, lid) => {
           want[`${side}x`] += dx * out;
           want[`${side}y`] += dy;
@@ -110,7 +110,7 @@ export default function LoginSnowman({ formRef, field, passwordLength, showPassw
         if (stage === "look") {
           slip(9, 21, 0.08);
           // the eye runs along the letters
-          Object.assign(want, { lean: dir.x * 8, mouth: 0.9, ex: want.ex + (calm ? 0 : Math.sin(t / 150) * 0.3) });
+          Object.assign(want, { lean: dir.x * 8, mouth: 0.9, turn: 0.35, ex: want.ex + (calm ? 0 : Math.sin(t / 150) * 0.3) });
         }
         if (stage === "caught") Object.assign(want, { lean: -dir.x * 6, mouth: -0.35, ex: -want.ex });
       } else if (spying) {
@@ -136,7 +136,13 @@ export default function LoginSnowman({ formRef, field, passwordLength, showPassw
       now = Object.fromEntries(Object.keys(now).map((k) => [k, now[k] + (want[k] - now[k]) * (k.startsWith("lid") ? lids : ease)]));
 
       part.body.setAttribute("transform", `rotate(${now.lean.toFixed(2)} 100 190)`);
-      part.face.setAttribute("transform", `translate(${(now.ex * 3.4).toFixed(2)} ${(now.ey * 2.4).toFixed(2)})`);
+      // the whole head turns towards what he looks at: it tips from the neck, the face slides round
+      const hx = now.ex * now.turn, hy = now.ey * now.turn;
+      part.head.setAttribute("transform", `translate(${(hx * 4).toFixed(2)} ${(hy * 2).toFixed(2)}) rotate(${(hx * 9).toFixed(2)} 100 104)`);
+      part.face.setAttribute("transform", `translate(${(100 + hx * 9).toFixed(2)} ${(hy * 6).toFixed(2)}) scale(${(1 - Math.abs(hx) * 0.16).toFixed(3)} 1) translate(-100 0)`);
+      // carrot: long from the side, round and short from the front
+      const nx = hx * 22, ny = hy * 13 + 1.5, nl = Math.hypot(nx, ny) || 1, wx = (-ny / nl) * 4, wy = (nx / nl) * 4;
+      part.nose.setAttribute("d", `M${(100 + wx).toFixed(1)} ${(81 + wy).toFixed(1)}L${(100 + nx).toFixed(1)} ${(81 + ny).toFixed(1)}L${(100 - wx).toFixed(1)} ${(81 - wy).toFixed(1)}Z`);
       for (const [side, cx] of [["L", 90], ["R", 110]]) {
         const open = 1 - now[`lid${side}`];
         part[`eye${side}`].setAttribute("ry", (6.6 * Math.max(0.06, open)).toFixed(2));
@@ -190,27 +196,30 @@ export default function LoginSnowman({ formRef, field, passwordLength, showPassw
           <g fill="url(#login-snow)" stroke="#a9c6d8">
             <circle cx="100" cy="189" r="43" />
             <circle cx="100" cy="128" r="33" />
-            <circle cx="100" cy="78" r="27" />
           </g>
           <g fill="#2f3d48">
             <circle cx="100" cy="120" r="2.8" /><circle cx="100" cy="132" r="2.8" /><circle cx="100" cy="144" r="2.8" />
           </g>
-          <g stroke="#cf3a32" strokeLinecap="round" fill="none">
-            <path d="M78 99Q100 113 122 99" strokeWidth="9" />
-            <path d="M113 105L120 130" strokeWidth="8" />
-          </g>
+          <g data-p="head">
+          <circle cx="100" cy="78" r="27" fill="url(#login-snow)" stroke="#a9c6d8" />
           <g data-p="face">
             <ellipse data-p="eyeL" cx="90" cy="73" rx="6.2" ry="6.6" fill="#fff" stroke="#22303a" strokeWidth="1.5" />
             <ellipse data-p="eyeR" cx="110" cy="73" rx="6.2" ry="6.6" fill="#fff" stroke="#22303a" strokeWidth="1.5" />
             <ellipse data-p="pupilL" cx="90" cy="73" rx="3.3" ry="3.5" fill="#22303a" />
             <ellipse data-p="pupilR" cx="110" cy="73" rx="3.3" ry="3.5" fill="#22303a" />
             <path data-p="mouth" d="M90 89Q100 97 110 89" fill="none" stroke="#22303a" strokeWidth="2" strokeLinecap="round" />
-            <path d="M100 78L82 84L100 86Z" fill="#ee8432" />
+            <path data-p="nose" d="M100 77L82 82L100 85Z" fill="#ee8432" />
+            <circle cx="100" cy="81" r="4" fill="#ee8432" />
           </g>
           <g transform="rotate(-5 100 56)">
             <rect x="72" y="52" width="56" height="6.5" rx="3" fill="#26323b" />
             <rect x="82" y="22" width="36" height="32" rx="2" fill="#26323b" />
             <rect x="82" y="44" width="36" height="8" fill="#cf3a32" />
+          </g>
+          </g>
+          <g stroke="#cf3a32" strokeLinecap="round" fill="none">
+            <path d="M78 99Q100 113 122 99" strokeWidth="9" />
+            <path d="M113 105L120 130" strokeWidth="8" />
           </g>
           <g fill="none" stroke="#7a5236" strokeWidth="5" strokeLinecap="round">
             <path data-p="lArm" /><path data-p="rArm" />

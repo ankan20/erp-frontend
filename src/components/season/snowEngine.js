@@ -562,8 +562,20 @@ export function startSnow(canvas, { isDark }) {
     twig(mid.x - m * 0.85, mid.y - m * 0.1, -1, m * 1.25, lift + (mood === "party" ? wave : 0));
     twig(mid.x + m * 0.85, mid.y - m * 0.1, 1, m * 1.25, lift + (mood === "party" || mood === "happy" ? wave + (mood === "happy" ? 0.5 : 0) : 0));
     ctx.stroke();
-    stack.forEach((b) => drawBall(b, ink, true));
+    // looks at the cursor (−1 … 1 each way): the whole head turns, not only the eyes
+    let lx = 0, ly = 0;
+    if (eye.x !== null) {
+      const dx = eye.x - head.x, dy = eye.y - head.y, d = Math.hypot(dx, dy) || 1, near = Math.min(1, d / 90);
+      lx = (dx / d) * near;
+      ly = (dy / d) * near;
+    }
+    stack.forEach((b) => { if (b !== head) drawBall(b, ink, true); });
     for (const k of [-0.15, 0.25, 0.62]) dot(mid.x, mid.y + m * k, m * 0.09, "#2f3d48");
+    ctx.save(); // the head tips and leans from the neck
+    ctx.translate(head.x + lx * r * 0.14, head.y + r + ly * r * 0.06);
+    ctx.rotate(lx * 0.17);
+    ctx.translate(-head.x, -head.y - r);
+    drawBall(head, ink, true);
     if (stack.length === 3) { // scarf
       ctx.strokeStyle = "#cf3a32";
       ctx.lineWidth = r * 0.42;
@@ -574,18 +586,12 @@ export function startSnow(canvas, { isDark }) {
       ctx.stroke();
     }
     // face
-    // looks at the cursor: the pupils move, and the whole face turns a little
-    let lx = 0, ly = 0;
-    if (eye.x !== null) {
-      const dx = eye.x - head.x, dy = eye.y - head.y, d = Math.hypot(dx, dy) || 1, near = Math.min(1, d / 70);
-      lx = (dx / d) * near;
-      ly = (dy / d) * near;
-    }
     const COAL = "#222e38";
-    const fx = head.x + lx * r * 0.16, fy = head.y + ly * r * 0.1;
+    const fx = head.x + lx * r * 0.36, fy = head.y + ly * r * 0.24;
+    const slim = 1 - Math.abs(lx) * 0.2; // a turned face looks narrower
     const shut = (performance.now() + stack[0].r * 997) % 4300 < 130;
     for (const side of [-1, 1]) {
-      const ex = fx + side * r * 0.34, ey = fy - r * 0.24;
+      const ex = fx + side * r * 0.34 * slim, ey = fy - r * 0.24;
       ctx.strokeStyle = COAL;
       ctx.lineWidth = Math.max(1, r * 0.07);
       if (shut || mood === "party") { // closed: a blink, or happy ^ ^
@@ -610,21 +616,24 @@ export function startSnow(canvas, { isDark }) {
     if (mood === "wow" || mood === "oops") dot(fx, fy + r * 0.52, r * 0.14, COAL);
     else {
       const sad = mood === "sad";
-      for (const a of [0.75, 1.2, 1.65, 2.1]) dot(fx + Math.cos(a) * r * 0.5, fy + (sad ? r * 0.98 - Math.sin(a) * r * 0.48 : Math.sin(a) * r * 0.5), r * 0.06, COAL);
+      for (const a of [0.75, 1.2, 1.65, 2.1]) dot(fx + Math.cos(a) * r * 0.5 * slim, fy + (sad ? r * 0.98 - Math.sin(a) * r * 0.48 : Math.sin(a) * r * 0.5), r * 0.06, COAL);
     }
-    const nose = lx < -0.15 ? -1 : 1; // points where he looks
+    // the carrot points where he looks: long from the side, round and short from the front
+    const nx = lx * r * 0.85, ny = ly * r * 0.5 + r * 0.05, nl = Math.hypot(nx, ny) || 1, thick = r * 0.15, cy = fy + r * 0.07;
     ctx.beginPath();
-    ctx.moveTo(fx, fy - r * 0.08);
-    ctx.lineTo(fx + nose * r * 0.85, fy + r * (0.1 + ly * 0.12));
-    ctx.lineTo(fx, fy + r * 0.2);
+    ctx.arc(fx, cy, thick, 0, 6.2832);
+    ctx.moveTo(fx - (ny / nl) * thick, cy + (nx / nl) * thick);
+    ctx.lineTo(fx + nx, cy + ny);
+    ctx.lineTo(fx + (ny / nl) * thick, cy - (nx / nl) * thick);
     ctx.fillStyle = "#ee8432";
     ctx.fill();
     // hat
     ctx.save();
-    ctx.translate(head.x, head.y - r * 0.72);
+    ctx.translate(head.x + lx * r * 0.08, head.y - r * (0.72 - ly * 0.07));
     ctx.rotate(-0.07);
     hat(r);
     ctx.restore();
+    ctx.restore(); // head
   }
 
   // hop, shake … while something is being celebrated or mourned
