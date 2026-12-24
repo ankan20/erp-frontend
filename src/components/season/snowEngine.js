@@ -11,6 +11,10 @@ import { ACTION_EVENT } from "@/lib/dataSync";
  *    (ACTION_EVENT); with no snowman around, one pops up from the snow for a moment
  *  - moving a ball carries whatever stands on it; double-click breaks it up
  *
+ * Snow on a table is drawn on a small canvas placed inside the page's scrolling area, so the
+ * browser moves it together with the table. Snowmen stand on the big window canvas (they may
+ * overlap the header) and step over to the table's canvas while the page is scrolling.
+ *
  * The canvas never catches the mouse. The window listeners take a press only when it is on
  * a ball or on snow, and never when a button, link or field is under settled snow.
  */
@@ -46,12 +50,14 @@ function reactionTo({ method, url, ok }) {
 const DIALOG = "[role=dialog],[role=alertdialog]";
 
 export function startSnow(canvas, { isDark }) {
-  const ctx = canvas.getContext("2d");
+  const screen = canvas.getContext("2d");
+  let ctx = screen; // where the drawing functions draw
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let dpr = 1, W = 0, H = 0, raf = 0, last = 0, scanAt = 0, busy = true;
   let flakes = [];
   let balls = [];        // { x, y, r, vx, vy, on, off, spin, ledge }
-  let ledges = [];       // { el, x, w, y, depth }
+  let ledges = [];       // { el, x, w, y, depth, caps, shown, sheet, host }
+  let scrolledAt = -1e9;
   let drag = null;       // { ball, dx, dy, trail } or { ledge, x, y } until the ball forms
   let dialogOpen = false;
   let hovering = false;
@@ -86,32 +92,101 @@ export function startSnow(canvas, { isDark }) {
     }
     return r.top > 20 && r.top < H - 60;
   }
+  // The scrolling area the table moves in. Boxes that only clip, right at the table's top, are skipped.
+  function hostOf(el, r) {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (!/auto|scroll/.test(getComputedStyle(p).overflowY)) continue;
+      if (p.scrollHeight > p.clientHeight + 1 || r.top - p.getBoundingClientRect().top + p.scrollTop >= 60) return p;
+    }
+    return document.body;
+  }
+  function attach(l, r) {
+    const host = hostOf(l.el, r);
+    if (l.host !== host || !l.sheet?.isConnected) {
+      detach(l);
+      l.host = host;
+      l.sheet = document.createElement("canvas");
+      l.sheet.className = "season-table-snow";
+      l.sheet.setAttribute("aria-hidden", "true");
+      l.pen = l.sheet.getContext("2d");
+      if (getComputedStyle(host).position === "static") host.setAttribute("data-snow-host", "");
+      host.prepend(l.sheet); // first, so "last child" spacing rules of the page do not change
+    }
+  }
+  function detach(l) {
+    l.sheet?.remove();
+    if (l.host && !l.host.querySelector(":scope > .season-table-snow")) l.host.removeAttribute("data-snow-host");
+    l.sheet = l.host = null;
+  }
+  // Snow stays low where a field or button sits right above the table.
+  function capsFor(l, r) {
+    const caps = new Float32Array(l.depth.length).fill(MAX_DEPTH);
+    const near = l.el.parentElement?.parentElement || l.el.parentElement;
+    for (const c of near?.querySelectorAll(CONTROL) || []) {
+      const b = c.getBoundingClientRect();
+      const gap = r.top - b.bottom;
+      if (!b.width || gap < -4 || gap > MAX_DEPTH + 5 || b.right < r.left || b.left > r.right) continue;
+      const room = clamp(gap - 4, 1.5, MAX_DEPTH);
+      const from = Math.max(0, Math.floor((b.left - r.left - 10) / COL)), to = Math.min(caps.length - 1, Math.ceil((b.right - r.left + 10) / COL));
+      for (let i = from; i <= to; i++) caps[i] = Math.min(caps[i], room);
+    }
+    return caps;
+  }
   function scan() {
     dialogOpen = [...document.querySelectorAll(DIALOG)].some((d) => d.offsetWidth > 0 && d.getAttribute("data-state") !== "closed");
-    const found = [];
-    if (!dialogOpen) {
+    let found = [];
+    if (dialogOpen) found = ledges.filter((l) => l.el.isConnected); // behind the form: leave as they are
+    else {
+      const seen = new Set();
       for (const t of document.querySelectorAll("table")) {
-        if (found.length >= 5) break;
         const el = frameOf(t);
+        if (seen.has(el) || [...seen].some((o) => o.contains(el))) continue;
         const r = el.getBoundingClientRect();
-        if (r.width < 260 || r.height < 60 || found.some((f) => f.el === el || f.el.contains(el)) || !visibleTop(el, r)) continue;
-        const depth = fit(depths.get(el), r.width);
-        depths.set(el, depth);
-        found.push({ el, x: r.left, w: r.width, y: r.top, depth });
+        if (r.width < 260 || r.height < 60) continue;
+        seen.add(el);
+        found.push({ el, r, shown: visibleTop(el, r) });
       }
+      found = found.sort((a, b) => b.shown - a.shown).slice(0, 6).map(({ el, r, shown }) => {
+        const l = ledges.find((o) => o.el === el) || { el, x: r.left, y: r.top };
+        l.depth = fit(depths.get(el), r.width);
+        depths.set(el, l.depth);
+        l.w = r.width;
+        l.shown = shown;
+        l.caps = capsFor(l, r);
+        for (let i = 0; i < l.depth.length; i++) if (l.caps[i] < MAX_DEPTH) l.depth[i] = Math.min(l.depth[i], l.caps[i]);
+        attach(l, r);
+        return l;
+      });
     }
-    for (const b of balls) if (b.ledge && b.ledge !== floor) b.ledge = found.find((f) => f.el === b.ledge.el) || null;
+    for (const l of ledges) if (!found.includes(l)) detach(l);
+    for (const b of balls) if (b.ledge && b.ledge !== floor && !found.includes(b.ledge)) b.ledge = null;
     ledges = found;
   }
   function follow() {
     for (const l of ledges) {
       const r = l.el.getBoundingClientRect();
       const dx = r.left - l.x, dy = r.top - l.y;
-      if (dx || dy) for (const b of balls) if (b.ledge === l && b !== drag?.ball) { b.x += dx; b.y += dy; }
-      l.x = r.left; l.y = r.top;
+      if (dx || dy) {
+        for (const b of balls) if (b.ledge === l && b !== drag?.ball) { b.x += dx; b.y += dy; place(b); }
+        l.x = r.left; l.y = r.top;
+        l.shown = visibleTop(l.el, r);
+      }
+      if (!l.sheet) continue;
+      // where the table is inside its scrolling area; does not change by scrolling
+      const tall = balls.some((b) => b.ledge === l) ? 270 : MAX_HEAP + 14;
+      const h = l.host.getBoundingClientRect();
+      const left = r.left - h.left - l.host.clientLeft + l.host.scrollLeft;
+      const top = r.top - h.top - l.host.clientTop + l.host.scrollTop - tall;
+      if (Math.abs(left - (l.left ?? 1e9)) > 0.4 || Math.abs(top - (l.top ?? 1e9)) > 0.4 || l.sheetW !== l.w || l.tall !== tall || !l.sheet.style.top) {
+        Object.assign(l, { left, top, sheetW: l.w, tall });
+        Object.assign(l.sheet.style, { left: `${left}px`, top: `${top}px`, width: `${l.w}px`, height: `${tall}px` });
+        l.sheet.width = Math.round(l.w * dpr);
+        l.sheet.height = Math.round(tall * dpr);
+      }
     }
   }
   const all = () => [...ledges, floor];
+  const open = () => [...ledges.filter((l) => l.shown), floor]; // not scrolled under the header
   const over = (l, x) => x >= l.x && x <= l.x + l.w;
   const col = (l, x) => clamp(Math.floor((x - l.x) / COL), 0, l.depth.length - 1);
   const depthAt = (l, x) => l.depth[col(l, x)] || 0;
@@ -119,7 +194,7 @@ export function startSnow(canvas, { isDark }) {
     const c = col(l, x);
     for (let k = -2; k <= 2; k++) {
       const i = c + k;
-      if (i >= 0 && i < l.depth.length) l.depth[i] = Math.max(0, Math.min(Math.max(MAX_DEPTH, l.depth[i]), l.depth[i] + amount * (1 - Math.abs(k) / 3)));
+      if (i >= 0 && i < l.depth.length) l.depth[i] = Math.max(0, Math.min(Math.max(l.caps?.[i] ?? MAX_DEPTH, l.depth[i]), l.depth[i] + amount * (1 - Math.abs(k) / 3)));
     }
   }
 
@@ -218,6 +293,7 @@ export function startSnow(canvas, { isDark }) {
     }
     busy = true;
   }
+  const onScroll = () => { scrolledAt = performance.now(); };
   const onInput = () => { lastInput = performance.now(); };
 
   // ─── physics
@@ -239,7 +315,7 @@ export function startSnow(canvas, { isDark }) {
           && Math.hypot(b.x - o.x, b.y - o.y) < b.r + o.r && b.y < o.y - o.r * 0.35);
         if (hit && crushes(b, hit)) { startCrush(b, hit); moving = true; continue; }
         if (hit && stackOn(b, hit)) { moving = true; continue; }
-        for (const l of all()) {
+        for (const l of open()) {
           const rest = l.y - depthAt(l, b.x) * 0.4;
           if (!over(l, b.x) || b.y + b.r < rest || (l !== floor && was > l.y + 6)) continue;
           b.y = rest - b.r;
@@ -269,7 +345,7 @@ export function startSnow(canvas, { isDark }) {
   // Rolling along settled snow picks it up.
   function gather(b, fromX) {
     if (b.r >= MAX_R) return;
-    for (const l of all()) {
+    for (const l of open()) {
       if (!over(l, b.x) || Math.abs(b.y + b.r - l.y) > b.r + 10) continue;
       const a = col(l, Math.min(fromX, b.x)), z = col(l, Math.max(fromX, b.x));
       if (a === z) return;
@@ -282,13 +358,14 @@ export function startSnow(canvas, { isDark }) {
   }
 
   // ─── mouse / touch
+  const tucked = (b) => { const l = rootOf(b).ledge; return l && l !== floor && !l.shown; }; // scrolled out of sight
   const ballAt = (x, y, slack = 7) => {
-    for (let i = balls.length - 1; i >= 0; i--) if (Math.hypot(x - balls[i].x, y - balls[i].y) < balls[i].r + slack) return balls[i];
+    for (let i = balls.length - 1; i >= 0; i--) if (!tucked(balls[i]) && Math.hypot(x - balls[i].x, y - balls[i].y) < balls[i].r + slack) return balls[i];
     return null;
   };
   const snowAt = (x, y, target) => {
     if (dialogOpen || balls.length >= MAX_BALLS) return null;
-    const l = all().find((g) => over(g, x) && depthAt(g, x) > 1.5 && y > g.y - depthAt(g, x) - 7 && y < g.y + (g === floor ? 0 : 3));
+    const l = open().find((g) => over(g, x) && depthAt(g, x) > 1.5 && y > g.y - depthAt(g, x) - 7 && y < g.y + (g === floor ? 0 : 3));
     if (!l) return null;
     // never take a press meant for something clickable
     if (target?.closest?.(CONTROL) || (target instanceof Element && !hovering && getComputedStyle(target).cursor === "pointer")) return null;
@@ -332,7 +409,7 @@ export function startSnow(canvas, { isDark }) {
     b.x = clamp(x + drag.dx, b.r, W - b.r);
     b.y = clamp(y + drag.dy, b.r, H - b.r);
     // rolls on top of the table edge; pull clearly below it to take the ball through
-    const under = ledges.find((l) => over(l, b.x) && b.y > l.y - b.r && y < l.y + 16);
+    const under = ledges.find((l) => l.shown && over(l, b.x) && b.y > l.y - b.r && y < l.y + 16);
     if (under) b.y = under.y - depthAt(under, b.x) * 0.4 - b.r;
     b.spin += (b.x - fromX) / b.r;
     gather(b, fromX);
@@ -614,10 +691,9 @@ export function startSnow(canvas, { isDark }) {
     }
     ctx.globalAlpha = 1;
   }
-  function drawDebris() {
+  function drawDebris(l) {
     for (const d of debris) {
-      const l = all().find((g) => g.el === d.el);
-      if (!l) continue;
+      if (d.el !== l.el) continue;
       const x = l.x + d.at;
       ctx.save();
       ctx.globalAlpha = clamp((45 - d.age) / 4, 0, 1);
@@ -641,8 +717,37 @@ export function startSnow(canvas, { isDark }) {
       ctx.restore();
     }
   }
-  function draw() {
+  function drawStack(b, ink) {
+    const s = stackOf(b);
+    if (crush?.stack[0] === b) { // squashed flat
+      const f = flatness();
+      ctx.save();
+      ctx.translate(crush.x, crush.base);
+      ctx.scale(1 + (1 - f) * 0.7, f);
+      ctx.translate(-crush.x, -crush.base);
+      dress(s, ink, "wow");
+      ctx.restore();
+    } else if (s.length > 1) perform(s, ink);
+    else s.forEach((o) => drawBall(o, ink));
+  }
+  function draw(scrolling) {
     const ink = isDark() ? INK.dark : INK.light;
+    const roots = balls.filter((b) => !b.on);
+    const bound = new Set(); // drawn on a table's own canvas this time
+    for (const l of ledges) {
+      if (!l.sheet) continue;
+      ctx = l.pen;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.clearRect(0, 0, l.sheet.width, l.sheet.height);
+      // window coordinates, moved so the table's top edge is the bottom of this canvas
+      ctx.setTransform(dpr, 0, 0, dpr, -l.x * dpr, (l.tall - l.y) * dpr);
+      pile(l, ink);
+      drawDebris(l);
+      if (!scrolling && !dialogOpen && l.shown) continue;
+      for (const b of roots) if (b.ledge === l && b !== drag?.ball) { bound.add(b); drawStack(b, ink); }
+    }
+    ctx = screen;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, W, H);
@@ -656,23 +761,9 @@ export function startSnow(canvas, { isDark }) {
       return;
     }
     if (act?.guest) guest(ink); // behind the snow he comes out of
-    for (const l of all()) pile(l, ink);
-    drawDebris();
-    for (const b of balls) {
-      if (b.on) continue;
-      const s = stackOf(b);
-      if (crush?.stack[0] === b) { // squashed flat
-        const f = flatness();
-        ctx.save();
-        ctx.translate(crush.x, crush.base);
-        ctx.scale(1 + (1 - f) * 0.7, f);
-        ctx.translate(-crush.x, -crush.base);
-        dress(s, ink, "wow");
-        ctx.restore();
-        continue;
-      }
-      if (s.length > 1) perform(s, ink); else s.forEach((o) => drawBall(o, ink));
-    }
+    pile(floor, ink);
+    drawDebris(floor);
+    for (const b of roots) if (!bound.has(b)) drawStack(b, ink);
     drawBits();
     if (drag?.ball) { // where it will land; red = this will crush him
       const t = dropTarget(drag.ball);
@@ -701,6 +792,7 @@ export function startSnow(canvas, { isDark }) {
     W = window.innerWidth;
     H = window.innerHeight;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
+    for (const l of ledges) l.tall = 0; // redo the table canvases too
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     Object.assign(floor, { w: W, y: H, depth: fit(floor.depth, W) });
@@ -710,7 +802,8 @@ export function startSnow(canvas, { isDark }) {
   }
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    if (now - last < (busy || drag || act || crush || bits.length ? 10 : 30)) return; // 30 fps is plenty for drifting snow
+    const scrolling = now - scrolledAt < 160;
+    if (now - last < (scrolling ? 0 : busy || drag || act || crush || bits.length ? 10 : 30)) return; // 30 fps is plenty for drifting snow
     const dt = Math.min(0.04, (now - last) / 1000);
     last = now;
     if (now > scanAt) {
@@ -744,12 +837,12 @@ export function startSnow(canvas, { isDark }) {
       f.sway += dt * 1.3;
       f.turn += dt * 0.5;
       f.x += Math.sin(f.sway) * 10 * dt;
-      const l = dialogOpen ? null : all().find((g) => over(g, f.x) && was <= g.y - depthAt(g, f.x) && f.y > g.y - depthAt(g, f.x));
+      const l = dialogOpen ? null : open().find((g) => over(g, f.x) && was <= g.y - depthAt(g, f.x) && f.y > g.y - depthAt(g, f.x));
       if (l) settle(l, f.x, f.r * 1.4);
       if (l || f.y > H + 8) flakes[i] = newFlake(false);
     }
     if (!dialogOpen) busy = step(dt);
-    draw();
+    draw(scrolling);
   }
 
   const opts = { capture: true };
@@ -758,7 +851,7 @@ export function startSnow(canvas, { isDark }) {
     ["pointerdown", onDown, opts], ["mousedown", onMouseDown, opts], ["pointermove", onMove, opts],
     ["pointerup", onUp, opts], ["pointercancel", onUp, opts], ["click", onClick, opts], ["dblclick", onDouble, opts],
     ["touchstart", onTouchStart, hard], ["touchmove", onTouchMove, hard], ["touchend", onTouchEnd, hard], ["touchcancel", onTouchEnd, hard],
-    ["keydown", onInput, opts], [ACTION_EVENT, react, undefined], ["resize", resize, undefined],
+    ["keydown", onInput, opts], ["scroll", onScroll, { capture: true, passive: true }], [ACTION_EVENT, react, undefined], ["resize", resize, undefined],
   ];
   events.forEach(([n, fn, o]) => window.addEventListener(n, fn, o));
   resize();
@@ -766,6 +859,7 @@ export function startSnow(canvas, { isDark }) {
   return () => {
     cancelAnimationFrame(raf);
     events.forEach(([n, fn, o]) => window.removeEventListener(n, fn, o));
+    ledges.forEach(detach);
     setCursor(null);
   };
 }

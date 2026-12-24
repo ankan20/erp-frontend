@@ -65,3 +65,15 @@ html[data-christmas="on"] img[src*="icons%2F"], html[data-christmas="on"] img[sr
 }
 @keyframes season-sway { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
 @media (prefers-reduced-motion: reduce) { .season-greeting b { animation: none; } }
+
+/* snow lying on a table: lives in the page's scrolling area, so it scrolls with the table */
+.season-table-snow {
+  position: absolute !important;
+  z-index: 5;
+  margin: 0 !important;
+  border: 0 !important;
+  max-width: none !important;
+  pointer-events: none;
+}
+@layer base { [data-snow-host] { position: relative; } }
+@media print { .season-table-snow { display: none; } }
