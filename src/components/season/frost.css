@@ -1,5 +1,6 @@
-/* Snowy buttons, icons and backgrounds: on only while <html data-frost> is set (see frost.js). */
-html[data-frost] {
+/* Dressed buttons, icons and backgrounds: on only while <html data-frost> is set (see frost.js).
+   data-frost="on" = snow, drawn right here; data-frost="event" = the same places with the drawings of dress.js. */
+html[data-frost="on"] {
   --frost-cap-a: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='12' viewBox='0 0 80 12'%3E%3Cpath d='M0 7C0 3 4 1.5 12 1.5C22 .3 30 2.4 40 1.4S58 .4 68 1.5C76 1.5 80 3 80 7C80 9.6 77 9.4 75 8C73 6.6 70 6.5 68 6.5C64 6.5 63 10.5 60 10.5S56 6.4 52 6S45 8.5 42 8.5S37 5.6 33 5.8S27 11.3 24 11.3S20 6.5 12 6.5C9 6.5 7 8 5 8.8C2 9.8 0 9.5 0 7Z' fill='%23f7fbff'/%3E%3Cpath d='M80 7C80 9.6 77 9.4 75 8C73 6.6 70 6.5 68 6.5C64 6.5 63 10.5 60 10.5S56 6.4 52 6S45 8.5 42 8.5S37 5.6 33 5.8S27 11.3 24 11.3S20 6.5 12 6.5C9 6.5 7 8 5 8.8C2 9.8 0 9.5 0 7' fill='none' stroke='%23a9c6de' stroke-width='1.1'/%3E%3C/svg%3E");
   --frost-cap-b: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='12' viewBox='0 0 80 12'%3E%3Cpath d='M0 7C0 3 4 1.5 12 1.5C20 2.6 27 .4 37 .8S56 2.4 68 1.5C76 1.5 80 3 80 7C80 9.6 77 9.4 75 8C73 6.6 70 6.5 68 6.5C62 6.5 60 8.4 56 8.4S50 5.8 46 6S40 11.2 37 11.2S32 6.2 28 6S21 9 18 9S15 6.5 12 6.5C9 6.5 7 8 5 8.8C2 9.8 0 9.5 0 7Z' fill='%23f7fbff'/%3E%3Cpath d='M80 7C80 9.6 77 9.4 75 8C73 6.6 70 6.5 68 6.5C62 6.5 60 8.4 56 8.4S50 5.8 46 6S40 11.2 37 11.2S32 6.2 28 6S21 9 18 9S15 6.5 12 6.5C9 6.5 7 8 5 8.8C2 9.8 0 9.5 0 7' fill='none' stroke='%23a9c6de' stroke-width='1.1'/%3E%3C/svg%3E");
   --frost-flakes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420' viewBox='0 0 420 420'%3E%3Cg fill='none' stroke='%23d8efff' stroke-opacity='.11' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M60 70L85.6 74.5M72.8 72.3L78.3 66.7M72.8 72.3L76.1 79.3M79.2 73.4L82.9 69.7M79.2 73.4L81.4 78.1M60 70L68.9 94.4M64.4 82.2L72.0 84.2M64.4 82.2L60.0 88.6M66.7 88.3L71.7 89.7M66.7 88.3L63.7 92.6M60 70L43.3 89.9M51.6 80.0L53.7 87.5M51.6 80.0L43.9 79.3M47.5 84.9L48.8 90.0M47.5 84.9L42.3 84.5M60 70L34.4 65.5M47.2 67.7L41.7 73.3M47.2 67.7L43.9 60.7M40.8 66.6L37.1 70.3M40.8 66.6L38.6 61.9M60 70L51.1 45.6M55.6 57.8L48.0 55.8M55.6 57.8L60.0 51.4M53.3 51.7L48.3 50.3M53.3 51.7L56.3 47.4M60 70L76.7 50.1M68.4 60.0L66.3 52.5M68.4 60.0L76.1 60.7M72.5 55.1L71.2 50.0M72.5 55.1L77.7 55.5' opacity='0.9'/%3E%3Cpath d='M230 40L243.0 40.0M236.5 40.0L238.7 36.8M236.5 40.0L238.7 43.2M239.8 40.0L241.2 37.9M239.8 40.0L241.2 42.1M230 40L236.5 51.3M233.2 45.6L237.1 46.0M233.2 45.6L231.6 49.2M234.9 48.4L237.5 48.7M234.9 48.4L233.8 50.8M230 40L223.5 51.3M226.8 45.6L228.4 49.2M226.8 45.6L222.9 46.0M225.1 48.4L226.2 50.8M225.1 48.4L222.5 48.7M230 40L217.0 40.0M223.5 40.0L221.3 43.2M223.5 40.0L221.3 36.8M220.2 40.0L218.8 42.1M220.2 40.0L218.8 37.9M230 40L223.5 28.7M226.8 34.4L222.9 34.0M226.8 34.4L228.4 30.8M225.1 31.6L222.5 31.3M225.1 31.6L226.2 29.2M230 40L236.5 28.7M233.2 34.4L231.6 30.8M233.2 34.4L237.1 34.0M234.9 31.6L233.8 29.2M234.9 31.6L237.5 31.3' opacity='0.7'/%3E%3Cpath d='M330 150L361.5 162.7M345.8 156.4L354.3 150.8M345.8 156.4L348.1 166.3M353.6 159.6L359.3 155.8M353.6 159.6L355.2 166.2M330 150L334.7 183.7M332.4 166.8L341.5 171.5M332.4 166.8L324.9 173.8M333.5 175.3L339.6 178.3M333.5 175.3L328.6 179.9M330 150L303.2 170.9M316.6 160.5L317.1 170.7M316.6 160.5L306.8 157.5M309.9 165.7L310.3 172.5M309.9 165.7L303.4 163.7M330 150L298.5 137.3M314.2 143.6L305.7 149.2M314.2 143.6L311.9 133.7M306.4 140.4L300.7 144.2M306.4 140.4L304.8 133.8M330 150L325.3 116.3M327.6 133.2L318.5 128.5M327.6 133.2L335.1 126.2M326.5 124.7L320.4 121.7M326.5 124.7L331.4 120.1M330 150L356.8 129.1M343.4 139.5L342.9 129.3M343.4 139.5L353.2 142.5M350.1 134.3L349.7 127.5M350.1 134.3L356.6 136.3' opacity='1'/%3E%3Cpath d='M150 190L166.9 191.5M158.5 190.7L161.7 186.8M158.5 190.7L161.0 195.2M162.7 191.1L164.9 188.5M162.7 191.1L164.4 194.1M150 190L157.2 205.4M153.6 197.7L158.6 198.6M153.6 197.7L151.0 202.1M155.4 201.6L158.7 202.1M155.4 201.6L153.7 204.5M150 190L140.2 203.9M145.1 197.0L146.9 201.8M145.1 197.0L140.0 197.0M142.7 200.4L143.8 203.6M142.7 200.4L139.3 200.4M150 190L133.1 188.5M141.5 189.3L138.3 193.2M141.5 189.3L139.0 184.8M137.3 188.9L135.1 191.5M137.3 188.9L135.6 185.9M150 190L142.8 174.6M146.4 182.3L141.4 181.4M146.4 182.3L149.0 177.9M144.6 178.4L141.3 177.9M144.6 178.4L146.3 175.5M150 190L159.8 176.1M154.9 183.0L153.1 178.2M154.9 183.0L160.0 183.0M157.3 179.6L156.2 176.4M157.3 179.6L160.7 179.6' opacity='0.8'/%3E%3Cpath d='M40 280L53.3 284.3M46.7 282.2L50.0 279.6M46.7 282.2L47.9 286.2M50.0 283.2L52.2 281.6M50.0 283.2L50.8 285.9M40 280L42.9 293.7M41.5 286.8L45.3 288.5M41.5 286.8L38.6 289.9M42.2 290.3L44.8 291.4M42.2 290.3L40.3 292.3M40 280L29.6 289.4M34.8 284.7L35.3 288.9M34.8 284.7L30.7 283.7M32.2 287.0L32.5 289.8M32.2 287.0L29.5 286.4M40 280L26.7 275.7M33.3 277.8L30.0 280.4M33.3 277.8L32.1 273.8M30.0 276.8L27.8 278.4M30.0 276.8L29.2 274.1M40 280L37.1 266.3M38.5 273.2L34.7 271.5M38.5 273.2L41.4 270.1M37.8 269.7L35.2 268.6M37.8 269.7L39.7 267.7M40 280L50.4 270.6M45.2 275.3L44.7 271.1M45.2 275.3L49.3 276.3M47.8 273.0L47.5 270.2M47.8 273.0L50.5 273.6' opacity='0.7'/%3E%3Cpath d='M260 310L281.8 313.1M270.9 311.5L275.4 306.7M270.9 311.5L273.9 317.4M276.3 312.3L279.3 309.1M276.3 312.3L278.3 316.2M260 310L268.2 330.4M264.1 320.2L270.6 321.7M264.1 320.2L260.5 325.7M266.2 325.3L270.5 326.3M266.2 325.3L263.8 329.0M260 310L246.5 327.3M253.2 318.7L255.2 325.0M253.2 318.7L246.6 318.3M249.8 323.0L251.1 327.2M249.8 323.0L245.4 322.8M260 310L238.2 306.9M249.1 308.5L244.6 313.3M249.1 308.5L246.1 302.6M243.7 307.7L240.7 310.9M243.7 307.7L241.7 303.8M260 310L251.8 289.6M255.9 299.8L249.4 298.3M255.9 299.8L259.5 294.3M253.8 294.7L249.5 293.7M253.8 294.7L256.2 291.0M260 310L273.5 292.7M266.8 301.3L264.8 295.0M266.8 301.3L273.4 301.7M270.2 297.0L268.9 292.8M270.2 297.0L274.6 297.2' opacity='0.9'/%3E%3Cpath d='M390 360L402.0 360.0M396.0 360.0L398.1 357.1M396.0 360.0L398.1 362.9M399.0 360.0L400.4 358.0M399.0 360.0L400.4 362.0M390 360L396.0 370.4M393.0 365.2L396.6 365.5M393.0 365.2L391.5 368.5M394.5 367.8L396.9 368.0M394.5 367.8L393.5 370.0M390 360L384.0 370.4M387.0 365.2L388.5 368.5M387.0 365.2L383.4 365.5M385.5 367.8L386.5 370.0M385.5 367.8L383.1 368.0M390 360L378.0 360.0M384.0 360.0L381.9 362.9M384.0 360.0L381.9 357.1M381.0 360.0L379.6 362.0M381.0 360.0L379.6 358.0M390 360L384.0 349.6M387.0 354.8L383.4 354.5M387.0 354.8L388.5 351.5M385.5 352.2L383.1 352.0M385.5 352.2L386.5 350.0M390 360L396.0 349.6M393.0 354.8L391.5 351.5M393.0 354.8L396.6 354.5M394.5 352.2L393.5 350.0M394.5 352.2L396.9 352.0' opacity='0.6'/%3E%3Cpath d='M110 375L119.8 377.1M114.9 376.0L117.1 374.0M114.9 376.0L116.1 378.8M117.3 376.6L118.8 375.2M117.3 376.6L118.1 378.4M110 375L113.1 384.5M111.5 379.8L114.4 380.6M111.5 379.8L109.7 382.2M112.3 382.1L114.2 382.7M112.3 382.1L111.1 383.7M110 375L103.3 382.4M106.7 378.7L107.3 381.6M106.7 378.7L103.7 378.4M105.0 380.6L105.4 382.5M105.0 380.6L103.0 380.3M110 375L100.2 372.9M105.1 374.0L102.9 376.0M105.1 374.0L103.9 371.2M102.7 373.4L101.2 374.8M102.7 373.4L101.9 371.6M110 375L106.9 365.5M108.5 370.2L105.6 369.4M108.5 370.2L110.3 367.8M107.7 367.9L105.8 367.3M107.7 367.9L108.9 366.3M110 375L116.7 367.6M113.3 371.3L112.7 368.4M113.3 371.3L116.3 371.6M115.0 369.4L114.6 367.5M115.0 369.4L117.0 369.7' opacity='0.6'/%3E%3C/g%3E%3C/svg%3E");
@@ -23,33 +24,40 @@ html[data-frost] [data-frost^="after"]::after {
 }
 html[data-frost] :nth-child(even)[data-frost]::before,
 html[data-frost] :nth-child(even)[data-frost]::after { border-image-source: var(--frost-cap-b); }
+html[data-frost="event"] [data-frost~="small"]::before,
+html[data-frost="event"] [data-frost~="small"]::after { border-image-source: var(--frost-cap-s); border-image-repeat: stretch; }
 html[data-frost] [data-frost~="inside"]::before,
 html[data-frost] [data-frost~="inside"]::after { top: -2px; height: 8px; }
 
 /* line icons: a little snow along the top of every stroke */
-html[data-frost] svg.lucide:not(.animate-spin, [data-keep-colors] *) {
+html[data-frost="on"]:not([data-frost-lite]) svg.lucide:not(.animate-spin, [data-keep-colors] *) {
   filter: drop-shadow(0 -1.2px 0 rgb(244 251 255 / 0.9));
 }
 
-/* faint snowflakes on the page itself, behind its content */
+/* faint drawings on the page itself, behind its content */
 html[data-frost] [data-frost-page] { background-image: var(--frost-flakes); background-size: 420px; }
-
-/* ice in the corners of the window, under dialogs */
-.season-ice {
-  position: fixed;
-  inset: var(--frost-top, 0) 0 0 var(--frost-left, 0);
-  z-index: 40;
-  overflow: hidden;
-  pointer-events: none;
+/* larger ones in the corners: top right where the page starts, the others where it ends */
+html[data-frost] [data-frost-page~="corners"] {
+  background-image: var(--frost-tr), var(--frost-bl), var(--frost-br), var(--frost-flakes);
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  background-position: right top, left bottom, right bottom, 0 0;
+  background-size: 105px, 150px, 150px, 420px;
 }
-.season-ice i { position: absolute; width: 150px; height: 150px; opacity: 0.75; background: var(--frost-ice) 0 0 / 100% no-repeat; }
-.season-ice i:nth-child(1) { top: 0; right: 0; width: 105px; height: 105px; opacity: 0.6; transform: scaleX(-1); }
-.season-ice i:nth-child(2) { bottom: 0; left: 0; transform: scaleY(-1); }
-.season-ice i:nth-child(3) { bottom: 0; right: 0; transform: scale(-1); }
+html[data-frost] [data-frost-page~="scroll"] { background-attachment: local; } /* moves with the page */
+
+/* and one in the empty foot of the side menu */
+html[data-frost] [data-keep-colors="menu"] { background-image: var(--frost-bl); background-repeat: no-repeat; background-position: left bottom; background-size: 150px; }
+
+html[data-frost-lite] [data-frost]::before, html[data-frost-lite] [data-frost]::after { filter: none !important; }
+/* pointing at a button shakes its cap a little */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  html[data-frost]:not([data-frost-lite]) [data-frost^="before"]:hover::before,
+  html[data-frost]:not([data-frost-lite]) [data-frost^="after"]:hover::after { animation: frost-shake .45s ease-out; }
+}
+@keyframes frost-shake { 25% { transform: translateY(-1.5px) rotate(-.6deg); } 60% { transform: translateY(.8px) rotate(.5deg); } }
 
 @media print {
-  .season-ice { display: none; }
   html[data-frost] [data-frost]::before, html[data-frost] [data-frost]::after { display: none; }
   html[data-frost] [data-frost-page] { background-image: none; }
-  html[data-frost] svg.lucide { filter: none; }
+  html[data-frost="on"]:not([data-frost-lite]) svg.lucide:not(.animate-spin, [data-keep-colors] *) { filter: none; }
 }

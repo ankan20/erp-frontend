@@ -27,15 +27,21 @@ html[data-christmas="on"] [data-season-navbar]::after {
 @media (prefers-reduced-motion: reduce) {
   html[data-christmas="on"] [data-season-navbar]::after { animation: none; }
 }
+@media (max-width: 1023px) { html[data-christmas="on"] [data-page-header] { padding-top: 12px; } } /* the title stays clear of the lights */
 @media print { html[data-christmas="on"] { color-scheme: light; background: none; } }
 
 /* cursor over snow that can be picked up */
 html[data-snow-cursor="grab"], html[data-snow-cursor="grab"] * { cursor: grab !important; }
 html[data-snow-cursor="grabbing"], html[data-snow-cursor="grabbing"] * { cursor: grabbing !important; user-select: none !important; }
 
-/* the side menu keeps its own colours; only the empty rail behind it goes dark */
-html[data-christmas="on"] [data-keep-colors="menu"] { background: #14251f; color: #171717; border-color: #2c4439; }
-html[data-christmas="on"] [data-keep-colors="menu"] > :first-child { color: #e9e2d0; border-color: #2c4439; }
+/* the side menu: fir green, berry red for the open module, gold for the page you are on */
+html[data-christmas="on"] {
+  --menu-rail: #14251f; --menu-ink: #ece5d3; --menu-line: #0d1a16;
+  --menu-0: #24473a; --menu-0-hover: #2d5847; --menu-0-on: #9c2f2b; --menu-0-on-ink: #fff6e6;
+  --menu-1: #1d5a45; --menu-2: #1f3b32; --menu-3: #1a312a;
+  --menu-on: #e2b13c; --menu-on-ink: #1b1b1b; --menu-on-soft: #e2b13c;
+  --menu-pop: rgb(24 46 38 / .96); --menu-pop-head: #1d5a45; --menu-pop-ink: #ece5d3; --menu-pop-hover: #2d5847;
+}
 
 /* icon pictures with a white square behind them */
 html[data-christmas="on"] img[src*="icons%2F"], html[data-christmas="on"] img[src*="/icons/"] { border-radius: 7px; }

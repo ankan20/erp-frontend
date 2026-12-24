@@ -1,5 +1,7 @@
 import { PL_COLUMNS } from "@/config/profitLoss.config";
 import { formatAmount } from "@/helper/numberFormatter";
+import { savePdf } from "@/lib/printPreview";
+import { downloadReport } from "@/lib/excel/erpExcel";
 
 /**
  * PDF and Excel exports for the P&L statement.
@@ -150,7 +152,7 @@ async function buildProfitLossDoc({ rows, projectCode, fromDate, toDate }) {
 
 export async function downloadProfitLossPDF(args) {
   const doc = await buildProfitLossDoc(args);
-  doc.save(`Profit_Loss_${args.projectCode || "all"}_${fileStamp()}.pdf`);
+  savePdf(doc, `Profit_Loss_${args.projectCode || "all"}_${fileStamp()}.pdf`);
 }
 
 /**
@@ -188,64 +190,20 @@ export async function printProfitLossPDF(args) {
 // ─── Excel ────────────────────────────────────────────────────────────────────
 
 export async function downloadProfitLossExcel({ rows, projectCode, fromDate, toDate }) {
-  const XLSX = await import("xlsx");
-
-  const titleRow  = ["Profit & Loss Statement"];
-  const filterRow = [subtitle({ projectCode, fromDate, toDate })];
-
-  const headTop = ["Ref", "Code", "Particulars"];
-  const headSub = ["", "", ""];
-  PL_COLUMNS.forEach((c) => {
-    headTop.push(c.label, "");
-    headSub.push("Amount", "%");
+  const shown = (v) => (v === null || v === undefined || !isFinite(v) ? "" : Number(v));
+  return downloadReport({
+    file: `Profit_Loss_${projectCode || "all"}_${fileStamp()}`,
+    title: "PROFIT & LOSS STATEMENT", sheet: "Profit & Loss", lines: [subtitle({ projectCode, fromDate, toDate })],
+    freezeCols: 3, landscape: true,
+    columns: [
+      { head: "Ref", key: "ref", type: "code", width: 9 },
+      { head: "Code", key: "code", type: "code", width: 9 },
+      { head: "Particulars", key: "title", width: 44, indent: true },
+      ...PL_COLUMNS.flatMap((c) => [
+        { head: `${c.label}\nAmount`, get: (r) => shown(r.values?.[c.key]), type: "money", width: 17 },
+        { head: `${c.label}\n%`, get: (r) => shown(r.percents?.[c.key]), type: "percent", width: 11 },
+      ]),
+    ],
+    rows: rows.map((r) => ({ ...r, indent: Math.min(6, r.depth || 0), kind: r.family === "result" ? "total" : r.isGroup ? "group" : undefined })),
   });
-
-  // Numbers stay numeric so the sheet stays usable for further work;
-  // the display format is applied by the column format below.
-  const body = rows.map((r) => [
-    r.ref,
-    r.code || "",
-    r.title,
-    ...PL_COLUMNS.flatMap((c) => {
-      const v = r.values?.[c.key];
-      const p = r.percents?.[c.key];
-      return [
-        v === null || v === undefined ? "" : Number(v),
-        p === null || p === undefined || !isFinite(p) ? "" : Number(p.toFixed(2)),
-      ];
-    }),
-  ]);
-
-  const aoa = [titleRow, filterRow, [], headTop, headSub, ...body];
-  const ws  = XLSX.utils.aoa_to_sheet(aoa);
-
-  // Merge the title, the filter line, and each column label over its pair
-  ws["!merges"] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 2 + PL_COLUMNS.length * 2 } },
-    { s: { r: 1, c: 0 }, e: { r: 1, c: 2 + PL_COLUMNS.length * 2 } },
-    ...PL_COLUMNS.map((_c, i) => ({
-      s: { r: 3, c: 3 + i * 2 },
-      e: { r: 3, c: 3 + i * 2 + 1 },
-    })),
-    ...["Ref", "Code", "Particulars"].map((_h, c) => ({ s: { r: 3, c }, e: { r: 4, c } })),
-  ];
-
-  ws["!cols"] = [
-    { wch: 10 }, { wch: 8 }, { wch: 42 },
-    ...PL_COLUMNS.flatMap(() => [{ wch: 15 }, { wch: 8 }]),
-  ];
-  ws["!freeze"] = { xSplit: 3, ySplit: 5 };
-
-  // Indian 2-decimal display, numbers preserved underneath
-  const HEADER_ROWS = 5;
-  body.forEach((_r, ri) => {
-    PL_COLUMNS.forEach((_c, ci) => {
-      const addr = XLSX.utils.encode_cell({ r: HEADER_ROWS + ri, c: 3 + ci * 2 });
-      if (ws[addr] && typeof ws[addr].v === "number") ws[addr].z = "#,##0.00";
-    });
-  });
-
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Profit & Loss");
-  XLSX.writeFile(wb, `Profit_Loss_${projectCode || "all"}_${fileStamp()}.xlsx`);
 }

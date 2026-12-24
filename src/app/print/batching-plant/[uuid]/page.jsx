@@ -8,6 +8,7 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar from "@/components/print/PrintTopBar";
+import { date, downloadDocument, qty } from "@/lib/excel/erpExcel";
 import PrintErrorPage from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, fmt } from "@/components/print/printStyles";
 
@@ -44,38 +45,36 @@ function SigRow({ label, name, dateStr }) {
 
 /* ─── Excel download ─────────────────────────────────────────── */
 function downloadExcel(data) {
-  const XLSX = require("xlsx");
-  const rows = [
-    ["BATCHING PLANT DOCKET"],
-    [],
-    ["Despatch No",      data.despatchNo,       "", "Status",          data.workflowStatus],
-    ["Project Code",     data.projectCode,       "", "Order No",        data.orderNo],
-    ["Project Name",     data.projectName,       "", "Supplier Name",   data.vendorName],
-    ["Production Date",  fmt.date(data.productionDate), "", "", ""],
-    [],
-    ["MATERIALS DETAILS"],
-    ["Type of Concrete", data.materialType,      "", "Production Unit", data.productionUnitName],
-    ["Grade",            data.grade,             "", "Operator Name",   data.operatorName],
-    ["Unit of Concrete", data.unitOfConcrete,    "", "Prod Completed",  data.productionCompleted],
-    ["Volume (CUM)",     data.volumeOfConcrete,  "", "Batch Slip No",   data.batchSlipNo],
-    ["Weight (Kg)",      data.weightOfConcrete,  "", "", ""],
-    [],
-    ["TRANSIT DETAILS"],
-    ["Vehicle Number",   data.vehicleNumber,     "", "Requisition By",  data.requisitionBy],
-    ["Driver Name",      data.driverName,        "", "Req Date",        fmt.date(data.requisitionDate)],
-    ["Loading Time",     data.loadingFinishTime, "", "Req Time",        data.requisitionTime],
-    ["Pouring Time",     data.pouringStartTime,  "", "", ""],
-    ["Completion Time",  data.completionTime,    "", "", ""],
-    [],
-    ["Created By",       data.createdBy,  "", "Created At",      fmt.dateTime(data.createdAt)],
-    ["Submitted By",     data.submittedBy || "-", "", "Submitted At", fmt.dateTime(data.submittedAt)],
-    ["Approved By",      data.approvedBy  || "-", "", "Approved At",  fmt.dateTime(data.finalApprovedAt)],
-  ];
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws["!cols"] = [{ wch: 20 }, { wch: 22 }, { wch: 4 }, { wch: 20 }, { wch: 28 }];
-  XLSX.utils.book_append_sheet(wb, ws, "Batching Plant");
-  XLSX.writeFile(wb, `BP_${data.despatchNo || "Docket"}.xlsx`);
+  return downloadDocument({
+    file: `BP_${data.despatchNo || "Docket"}`, sheet: "Batching Plant",
+    title: "BATCHING PLANT DOCKET", number: data.despatchNo, status: data.workflowStatus,
+    info: [
+      ["Project Code", data.projectCode, "Despatch No", data.despatchNo],
+      ["Project Name", data.projectName, "Order No", data.orderNo],
+      ["Production Date", date(data.productionDate), "Supplier Name", data.vendorName],
+    ],
+    blocks: [
+      { title: "Materials details", info: [
+        ["Type of Concrete", data.materialType, "Grade", data.grade],
+        ["Volume (CUM)", qty(data.volumeOfConcrete), "Weight (Kg)", qty(data.weightOfConcrete)],
+        ["Unit of Concrete", data.unitOfConcrete, "", ""],
+      ] },
+      { title: "Production details", info: [
+        ["Production Unit", data.productionUnitName, "Operator Name", data.operatorName],
+        ["Production Completed", data.productionCompleted, "Batch Slip No", data.batchSlipNo],
+      ] },
+      { title: "Transit details", info: [
+        ["Vehicle Number", data.vehicleNumber, "Driver Name", data.driverName],
+        ["Loading Time", data.loadingFinishTime, "Pouring Time", data.pouringStartTime],
+        ["Completion Time", data.completionTime, "", ""],
+      ] },
+      { title: "Requisition details", info: [
+        ["Requisition By", data.requisitionBy, "Date", date(data.requisitionDate)],
+        ["Time", data.requisitionTime, "", ""],
+      ] },
+    ],
+    people: [["Created By", data.createdBy, data.createdAt], ["Submitted By", data.submittedBy, data.submittedAt], ["Approved By", data.approvedBy, data.finalApprovedAt]],
+  });
 }
 
 /* ─── DOCX download ──────────────────────────────────────────── */

@@ -8,6 +8,8 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar       from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
+import { approvals, slNo } from "@/lib/excel/parts";
 import PrintErrorPage    from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, FmtNum, fmt } from "@/components/print/printStyles";
 import { amountToWordsIN } from "@/lib/amountToWords";
@@ -242,6 +244,39 @@ async function downloadDocx(data, uuid, qrCanvasRef) {
 }
 
 /* ── Main page ──────────────────────────────────────────────────────────────── */
+// ─── Excel ───────────────────────────────────────────────────────────────────
+function downloadExcel(data) {
+  const lines = (data.lines || []).slice().sort((a, b) => a.slNo - b.slNo);
+  const total = Number(data.totalAmount || lines.reduce((s, l) => s + Number(l.debitAmount || 0), 0));
+  const kinds = { sale_bill: "Sale Bill", purchase_bill: "Purchase Bill", receipt_billing: "Receipt Billing" };
+  return downloadDocument({
+    file: `Journal_Voucher_${data.voucherNo || "print"}`, sheet: "Journal Voucher",
+    title: "JOURNAL VOUCHER", number: data.voucherNo, status: data.workflowStatus,
+    info: [
+      ["Voucher No", data.voucherNo, "Voucher Date", date(data.entryDate)],
+      ["Project", data.projectCode, "Mode", MODE_LABELS[data.entryMode] || data.entryMode],
+      data.refBillDocNo && ["Bill Reference", `${kinds[data.refBillType] || data.refBillType} - ${data.refBillDocNo}`, "", ""],
+    ],
+    blocks: [
+      {
+        columns: [
+          slNo,
+          { head: "Type", key: "accountType", width: 16 },
+          { head: "Dr / Cr", key: "drCr", type: "code", width: 9 },
+          { head: "Particulars", get: (l) => l.accountName || l.accountCode, width: 46 },
+          { head: "Debit (INR)", get: (l) => (l.drCr === "Dr" ? l.debitAmount : ""), type: "money", width: 22, total: true },
+          { head: "Credit (INR)", get: (l) => (l.drCr === "Dr" ? "" : l.creditAmount), type: "money", width: 22, total: true },
+        ],
+        rows: lines, empty: "No lines",
+      },
+      data.remarks && { title: "Narration", text: data.remarks },
+    ],
+    words: total > 0 ? amountToWordsIN(total) : "",
+    people: approvals(data),
+    data: { name: "Lines", lead: [["Voucher No", data.voucherNo], ["Voucher Date", date(data.entryDate)], ["Project", data.projectCode]] },
+  });
+}
+
 export default function JournalEntryPrintPage() {
   const { uuid }  = useParams();
   const [data,    setData]    = useState(null);
@@ -287,7 +322,7 @@ export default function JournalEntryPrintPage() {
     <>
       <PrintTopBar
         title={`Journal Voucher — ${data.voucherNo || ""}`}
-        onDownloadPDF={printAsPDF}
+        onDownloadPDF={printAsPDF} onDownloadExcel={() => downloadExcel(data)}
         onDownloadDocx={() => downloadDocx(data, uuid, qrCanvasRef)}
       />
 

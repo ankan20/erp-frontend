@@ -3,6 +3,7 @@
 
 import { API_ENDPOINTS } from "@/config/api.config";
 import { qty } from "@/lib/planning";
+import { downloadReport, toDate } from "@/lib/excel/erpExcel";
 
 export {
   useProjectCode, STATUS_STYLE, Pill, Btn, qty, num, inputBase, inputCls, thCls, tdCls,
@@ -36,13 +37,14 @@ export const money = (v) =>
  * Download rows as an .xlsx file.
  * cols: [{ header, value: (row) => cell }] — what the sheet shows, in order.
  */
-export function downloadXlsx(fileName, sheetName, cols, rows) {
-  import("xlsx").then((XLSX) => {
-    const aoa = [cols.map((c) => c.header), ...rows.map((r) => cols.map((c) => c.value(r) ?? ""))];
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), sheetName.slice(0, 31));
-    XLSX.writeFile(wb, `${fileName}.xlsx`);
+export function downloadXlsx(fileName, sheetName, cols, rows, lines = []) {
+  const columns = cols.map((c) => {
+    const values = rows.map((r) => c.value(r)).filter((v) => v !== null && v !== undefined && v !== "");
+    const longest = Math.max(c.header.length, ...values.slice(0, 300).map((v) => String(v).length));
+    const type = values.length && values.every((v) => typeof v === "number") ? (/value|cost|amount|rate|price|₹/i.test(c.header) ? "money" : "plain") : values.length && values.every((v) => toDate(v)) ? "date" : "text";
+    return { head: c.header, get: (r) => c.value(r) ?? "", type, width: type === "money" ? 16 : type === "date" ? 13 : Math.min(38, Math.max(10, longest + 3)) };
   });
+  return downloadReport({ file: fileName, title: sheetName.toUpperCase(), sheet: sheetName, lines, columns, rows });
 }
 
 export const CUSTODY_STATUS_STYLE = {

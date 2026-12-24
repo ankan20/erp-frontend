@@ -26,6 +26,7 @@ import HideZeroToggle from "@/components/finance/report/accounting/HideZeroToggl
 import ReportSearchBar from "@/components/finance/report/accounting/ReportSearchBar";
 
 import { pruneZeroGroups } from "@/components/finance/report/accounting/pruneZeroRows";
+import { pdfReport } from "@/lib/printPreview";
 
 export default function AccountingProfitLossPage() {
   const access = getPageAccess({ pageCode: "accounting_profit_loss", pageType: "LIST" });
@@ -201,7 +202,10 @@ export default function AccountingProfitLossPage() {
     });
   }, [data, period, projectCode, viewMode, budgetExport]);
 
-  const actions = usePageActions({ router });
+  const actions = usePageActions({
+    router,
+    onDownload: data ? pdfReport({ title: "Profit & Loss", pdf: onPDF, excel: onExcel }) : undefined,
+  });
 
   const totalIncome = data?.totalIncome || 0;
   const totalExpense = data?.totalExpense || 0;

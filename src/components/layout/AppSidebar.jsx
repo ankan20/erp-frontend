@@ -64,14 +64,15 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
     });
   };
 
+  // Colours: each has its normal value here; a theme (Christmas, event days) sets the --menu-* variables
   const getBgColor = (level, isParentActive, isChildActive) => {
     if (collapsed) return "";
-    if (isChildActive) return "bg-yellow-400";
-    if (level === 0 && isParentActive) return "bg-[#5f8f3a]";
-    if (level === 0) return "bg-[#9fbc83]";
-    if (level === 1) return "bg-[#4f86b9]";
-    if (level === 2) return "bg-[#a9bdd1]";
-    return "bg-[#c9d9e8]"; // level 3+ — lighter shade so nested items differ visually
+    if (isChildActive) return "bg-[var(--menu-on,var(--color-yellow-400))] text-[var(--menu-on-ink,inherit)]";
+    if (level === 0 && isParentActive) return "bg-[var(--menu-0-on,#5f8f3a)] text-[var(--menu-0-on-ink,inherit)]";
+    if (level === 0) return "bg-[var(--menu-0,#9fbc83)]";
+    if (level === 1) return "bg-[var(--menu-1,#4f86b9)]";
+    if (level === 2) return "bg-[var(--menu-2,#a9bdd1)]";
+    return "bg-[var(--menu-3,#c9d9e8)]"; // level 3+ — lighter shade so nested items differ visually
   };
 
   // Role-based sidebar filtering
@@ -138,9 +139,9 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
                 router.push(item.path);
               }
             }}
-            className={`flex items-center justify-between cursor-pointer px-3 py-2 border-b-2
+            className={`flex items-center justify-between cursor-pointer px-3 py-2 border-b-2 border-[var(--menu-line,var(--border))]
               ${getBgColor(level, isParentActive, isChildActive)}
-              ${isLastLevel ? "hover:bg-yellow-400" : "hover:brightness-95"} transition-colors duration-150`}
+              ${isLastLevel ? "hover:bg-[var(--menu-on,var(--color-yellow-400))] hover:text-[var(--menu-on-ink,inherit)]" : "hover:brightness-95"} transition-colors duration-150`}
             style={{ paddingLeft: `${12 + level * 20}px` }}
           >
             {!collapsed && (
@@ -326,12 +327,12 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
           select-none
           shadow-xl
           border border-white/40
-          bg-sky-100/70
+          bg-[var(--menu-pop,color-mix(in_oklab,var(--color-sky-100)_70%,transparent))]
           backdrop-blur-md
         "
       >
         {/* Module title header — glass tinted */}
-        <div className="shrink-0 px-3 py-2 text-xs font-semibold text-sky-800 uppercase tracking-wide bg-sky-200/60 border-b border-white/30">
+        <div className="shrink-0 px-3 py-2 text-xs font-semibold text-[var(--menu-pop-ink,var(--color-sky-800))] uppercase tracking-wide bg-[var(--menu-pop-head,color-mix(in_oklab,var(--color-sky-200)_60%,transparent))] border-b border-white/30">
           {item.title}
         </div>
 
@@ -350,11 +351,11 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
               className={`
                 flex items-center justify-between
                 px-3 py-2
-                text-sm text-sky-900
+                text-sm
                 cursor-pointer
                 border-b border-white/20 last:border-b-0
                 transition-colors duration-100
-                ${childActive ? "bg-yellow-400/80 font-medium text-yellow-900" : "hover:bg-sky-300/50"}
+                ${childActive ? "bg-[var(--menu-on-soft,color-mix(in_oklab,var(--color-yellow-400)_80%,transparent))] font-medium text-[var(--menu-on-ink,var(--color-yellow-900))]" : "text-[var(--menu-pop-ink,var(--color-sky-900))] hover:bg-[var(--menu-pop-hover,color-mix(in_oklab,var(--color-sky-300)_50%,transparent))]"}
               `}
             >
               <span className="truncate">{child.title}</span>
@@ -386,11 +387,11 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
           select-none
           shadow-xl
           border border-white/40
-          bg-sky-100/70
+          bg-[var(--menu-pop,color-mix(in_oklab,var(--color-sky-100)_70%,transparent))]
           backdrop-blur-md
         "
       >
-        <div className="shrink-0 px-3 py-2 text-xs font-semibold text-sky-800 uppercase tracking-wide bg-sky-200/60 border-b border-white/30">
+        <div className="shrink-0 px-3 py-2 text-xs font-semibold text-[var(--menu-pop-ink,var(--color-sky-800))] uppercase tracking-wide bg-[var(--menu-pop-head,color-mix(in_oklab,var(--color-sky-200)_60%,transparent))] border-b border-white/30">
           {title}
         </div>
 
@@ -409,11 +410,11 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
               className={`
                 flex items-center justify-between
                 px-3 py-2
-                text-sm text-sky-900
+                text-sm
                 cursor-pointer
                 border-b border-white/20 last:border-b-0
                 transition-colors duration-100
-                ${leafActive ? "bg-yellow-400/80 font-medium text-yellow-900" : "hover:bg-sky-300/50"}
+                ${leafActive ? "bg-[var(--menu-on-soft,color-mix(in_oklab,var(--color-yellow-400)_80%,transparent))] font-medium text-[var(--menu-on-ink,var(--color-yellow-900))]" : "text-[var(--menu-pop-ink,var(--color-sky-900))] hover:bg-[var(--menu-pop-hover,color-mix(in_oklab,var(--color-sky-300)_50%,transparent))]"}
               `}
             >
               <span className="truncate">{leaf.title}</span>
@@ -444,11 +445,11 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
           select-none
           shadow-xl
           border border-white/40
-          bg-sky-100/70
+          bg-[var(--menu-pop,color-mix(in_oklab,var(--color-sky-100)_70%,transparent))]
           backdrop-blur-md
         "
       >
-        <div className="shrink-0 px-3 py-2 text-xs font-semibold text-sky-800 uppercase tracking-wide bg-sky-200/60 border-b border-white/30">
+        <div className="shrink-0 px-3 py-2 text-xs font-semibold text-[var(--menu-pop-ink,var(--color-sky-800))] uppercase tracking-wide bg-[var(--menu-pop-head,color-mix(in_oklab,var(--color-sky-200)_60%,transparent))] border-b border-white/30">
           {title}
         </div>
 
@@ -462,11 +463,11 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
               onClick={item.path ? () => handleNavigate(item.path) : undefined}
               className={`
                 px-3 py-2
-                text-sm text-sky-900
+                text-sm
                 cursor-pointer
                 border-b border-white/20 last:border-b-0
                 transition-colors duration-100
-                ${itemActive ? "bg-yellow-400/80 font-medium text-yellow-900" : "hover:bg-sky-300/50"}
+                ${itemActive ? "bg-[var(--menu-on-soft,color-mix(in_oklab,var(--color-yellow-400)_80%,transparent))] font-medium text-[var(--menu-on-ink,var(--color-yellow-900))]" : "text-[var(--menu-pop-ink,var(--color-sky-900))] hover:bg-[var(--menu-pop-hover,color-mix(in_oklab,var(--color-sky-300)_50%,transparent))]"}
               `}
             >
               {item.title}
@@ -482,13 +483,13 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
 
   return (
     <div
-      data-keep-colors="menu" // the menu keeps its own colours in every theme
-      className={`h-full flex flex-col border-r bg-[#dcdcdc] transition-all duration-300 ${
+      data-keep-colors="menu" // themes do not repaint the menu by themselves; they set its --menu-* colours
+      className={`h-full flex flex-col border-r border-[var(--menu-line,var(--border))] bg-[var(--menu-rail,#dcdcdc)] text-[var(--menu-ink,inherit)] transition-all duration-300 ${
         collapsed ? "w-[50px]" : "w-[240px]"
       }`}
     >
       {/* TOGGLE BUTTON — unchanged */}
-      <div className="flex items-center justify-start px-2 py-2 border-b shrink-0">
+      <div className="flex items-center justify-start px-2 py-2 border-b border-[var(--menu-line,var(--border))] shrink-0">
         <button
           onClick={() => setCollapsed(!collapsed)}
           className="cursor-pointer"
@@ -520,15 +521,15 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
                 className={`
                   flex items-center justify-center
                   w-full h-[42px]
-                  border-b-2
+                  border-b-2 border-[var(--menu-line,var(--border))]
                   cursor-pointer
                   transition-colors duration-150
                   ${
                     isModuleActive
-                      ? "bg-[#5f8f3a] text-white"
-                      : "bg-[#9fbc83] hover:bg-[#8aad6c]"
+                      ? "bg-[var(--menu-0-on,#5f8f3a)] text-[var(--menu-0-on-ink,white)]"
+                      : "bg-[var(--menu-0,#9fbc83)] hover:bg-[var(--menu-0-hover,#8aad6c)]"
                   }
-                  ${flyout?.index === index ? "bg-[#5f8f3a] text-white" : ""}
+                  ${flyout?.index === index ? "bg-[var(--menu-0-on,#5f8f3a)] text-[var(--menu-0-on-ink,white)]" : ""}
                 `}
               >
                 {item.icon && <item.icon size={18} />}

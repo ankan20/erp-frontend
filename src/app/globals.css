@@ -499,6 +499,12 @@ html[data-event] .edox-splash { background: var(--ev-sky); padding-top: 14vh; }
 html[data-event] .edox-splash > div:first-child > span { color: var(--ev-ink); }
 html[data-event] .edox-splash .edox-word { color: var(--ev-ink); animation: edox-fade .4s var(--d) ease-out forwards; }
 html[data-event] .edox-splash .edox-msg { color: var(--ev-ink); }
+/* big screens: the logo, the wish and the drawings grow together (--c is also used by the scenes) */
+html[data-event] .edox-splash { --c: 1; }
+@media (min-width: 1600px) and (min-height: 1000px) { html[data-event] .edox-splash { --c: 1.2; } }
+@media (min-width: 2200px) and (min-height: 1250px) { html[data-event] .edox-splash { --c: 1.45; } }
+html[data-event] .edox-splash > :not(.ev-scene) { zoom: var(--c); }
+@media (max-height: 540px) { html[data-event] .edox-splash { padding-top: 0; } } /* a phone held sideways */
 /* how it leaves: lifted away by default; through the screen, under water, or turned like a page */
 html[data-event] .edox-splash.edox-leave { animation: edox-hoist .6s cubic-bezier(.6, 0, .8, .4) forwards; }
 html[data-event] .edox-splash:is([data-scene="space"], [data-scene="sky"], [data-scene="stadium"]).edox-leave { animation-name: edox-through; }
@@ -508,6 +514,7 @@ html[data-event] .edox-splash[data-scene="board"].edox-leave { animation-name: e
 @keyframes edox-sink { 18% { transform: translate3d(0, -1.6%, 0); } to { transform: translate3d(0, 102%, 0); } }
 @keyframes edox-page { to { transform: translate3d(-104%, 0, 0) rotate(-4deg); } }
 @keyframes edox-hoist { 18% { transform: translate3d(0, 1.6%, 0); } to { transform: translate3d(0, -102%, 0); } }
+@media (max-width: 359px) { .edox-splash > div:nth-child(2) { gap: 7px; letter-spacing: .2em; } } /* the tagline fits the smallest phones */
 .edox-wish {
   max-width: 92vw; margin-top: 22px; text-align: center; text-wrap: balance;
   font: 400 clamp(30px, 6.4vw, 54px)/1.08 var(--font-event), Georgia, serif;
@@ -515,3 +522,8 @@ html[data-event] .edox-splash[data-scene="board"].edox-leave { animation-name: e
 }
 .edox-wish-line { max-width: 34ch; margin-top: 8px; padding: 0 12px; text-align: center; text-wrap: balance; font-size: 15px; line-height: 1.4; color: var(--ev-ink); animation: edox-fade .5s 1.3s ease-out both; }
 @media (prefers-reduced-motion: reduce) { html[data-event] .edox-splash.edox-leave { animation: edox-out .2s forwards; } .edox-wish, .edox-wish-line, html[data-event] .edox-splash .edox-word { animation: none; opacity: 1; } }
+
+/* A pop-up opened inside a page covers everything: while one is open the top bar steps down, and so do
+   the snow and the event-day decorations. (Pop-ups for phones only, "lg:hidden", do not count.) */
+[data-app-top]:has(~ div .erp-page .fixed.inset-0:not([class*="lg:"])) { z-index: 0; }
+body:has(.erp-page .fixed.inset-0:not([class*="lg:"]), [data-slot$="-overlay"], [aria-modal="true"]) [data-decor] { z-index: 0; }

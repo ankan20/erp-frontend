@@ -8,6 +8,7 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
 import PrintErrorPage from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, fmt } from "@/components/print/printStyles";
 
@@ -37,33 +38,38 @@ function SigRow({ label, name, dateStr }) {
 function printAsPDF() { window.print(); }
 
 function downloadExcel(data) {
-  const XLSX = require("xlsx");
-  const items = (data.items || []).filter(Boolean);
-  const totalAmount = items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
-  const rows = [
-    ["GOODS ISSUE NOTE (GIN)"],
-    [],
-    ["Site Code",     data.project?.projectCode || "-", "", "GIN No",         data.ginNo],
-    ["Project Name",  data.project?.projectName || "-", "", "GIN Date",       fmt.date(data.ginDate)],
-    ["Customer Name", data.project?.clientName  || "-", "", "Issue Time",     data.issueTime || "-"],
-    ["Party Name",    data.vendor?.ledgerName   || "-", "", "Order No",       data.order?.orderNo || "-"],
-    ["Issue Slip No", data.issueSlipNo          || "-", "", "Issue Category", data.issueCategory || "-"],
-    ["Cost Head",     data.costHead             || "-", "", "Item Category",  data.itemCategory  || "-"],
-    ["Cost Factor",   data.costFactor           || "-", "", "Received By",    data.handedOverTo  || "-"],
-    [],
-    ["Sl No", "Item Code", "Item Name", "Unit", "Qty", "Rate", "Amount", "Used Location"],
-    ...items.map((item, i) => [i + 1, item.ginl || item.itemCode || "-", item.itemName, item.unit, item.issueQty, item.rate ?? "", item.amount ?? "", item.itemUsedLocation || ""]),
-    ["", "", "", "", "", "Total:", totalAmount.toFixed(2), ""],
-    [],
-    ["Recommendation By", data.recommendationBy || "-"],
-    ["Issued By",         `${data.submittedBy || "-"}  [${fmt.dateTime(data.submittedAt)}]`],
-    ["Document Verified By", `${data.approvedBy || "-"}  [${fmt.dateTime(data.finalApprovedAt)}]`],
-  ];
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws["!cols"] = [{ wch: 8 }, { wch: 14 }, { wch: 32 }, { wch: 8 }, { wch: 10 }, { wch: 12 }, { wch: 14 }, { wch: 20 }];
-  XLSX.utils.book_append_sheet(wb, ws, "GIN");
-  XLSX.writeFile(wb, `GIN_${data.ginNo}.xlsx`);
+  return downloadDocument({
+    file: `GIN_${data.ginNo}`, sheet: "GIN",
+    title: "GOODS ISSUE NOTE", number: `GIN No ${data.ginNo}`, status: data.workflowStatus,
+    info: [
+      ["Site Code", data.project?.projectCode, "GIN No", data.ginNo],
+      ["Project Name", data.project?.projectName, "GIN Date", date(data.ginDate)],
+      ["Customer Name", data.project?.clientName, "Issue Time", data.issueTime],
+      ["Party Name", data.vendor?.ledgerName, "Order No", data.order?.orderNo],
+      ["Issue Slip No", data.issueSlipNo, "Issue Category", data.issueCategory],
+      ["Cost Head", data.costHead, "Item Category", data.itemCategory],
+      ["Cost Factor", data.costFactor, "Received By", data.handedOverTo],
+    ],
+    blocks: [{
+      columns: [
+        { head: "Sl No", get: (_, i) => i + 1, type: "int", width: 7 },
+        { head: "Item Code", get: (it) => it.ginl || it.itemCode, type: "code", width: 14 },
+        { head: "Item Name", key: "itemName", width: 40 },
+        { head: "Unit", key: "unit", type: "code", width: 9 },
+        { head: "Qty", key: "issueQty", type: "qty", width: 12 },
+        { head: "Rate", key: "rate", type: "money", width: 13 },
+        { head: "Amount", key: "amount", type: "money", width: 16, total: data.totalAmount ?? true },
+        { head: "Used Location", key: "itemUsedLocation", width: 20 },
+      ],
+      rows: (data.items || []).filter(Boolean), empty: "No items",
+    }],
+    people: [
+      ["Recommendation By", data.recommendationBy, ""],
+      ["Issued By", data.submittedBy, data.submittedAt],
+      ["Document Verified By", data.approvedBy, data.finalApprovedAt],
+    ],
+    data: { name: "Items", lead: [["GIN No", data.ginNo], ["GIN Date", date(data.ginDate)], ["Order No", data.order?.orderNo], ["Party", data.vendor?.ledgerName], ["Project", data.project?.projectCode]] },
+  });
 }
 
 async function downloadDocx(data, qrCanvasRef) {

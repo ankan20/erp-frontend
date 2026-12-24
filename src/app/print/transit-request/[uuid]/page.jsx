@@ -7,6 +7,8 @@ import { QRCodeSVG } from "qrcode.react";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar from "@/components/print/PrintTopBar";
+import { date, downloadDocument, money } from "@/lib/excel/erpExcel";
+import { approvals, slNo, words } from "@/lib/excel/parts";
 import PrintErrorPage from "@/components/print/PrintErrorPage";
 import { fmt, FmtNum } from "@/components/print/printStyles";
 
@@ -65,6 +67,42 @@ function SignatureBlock({ data }) {
   );
 }
 
+// ─── Excel ───────────────────────────────────────────────────────────────────
+function downloadExcel(data) {
+  return downloadDocument({
+    file: `Transit_Request_${data.trNo}`, sheet: "Transit Request",
+    title: "TRANSIT REQUEST", number: data.trNo, status: words(data.workflowStatus),
+    info: [
+      ["TR No", data.trNo, "Request Date", date(data.requestDate)],
+      ["Project", data.projectCode, "Required By", date(data.requiredDeliveryDate)],
+      ["Transfer Type", words(data.transferType), "Priority", data.priority],
+      ["Order Type", words(data.orderType), "Order No", data.orderNo],
+      ["Source", data.sourceLocation, "Destination", data.destinationLocation],
+      ["Mode", data.modeOfTransport, "Carrier", data.preferredCarrierName],
+      ["Estimated Freight", money(data.estimatedFreight), "Fulfillment", words(data.fulfillmentStatus)],
+    ],
+    blocks: [
+      {
+        columns: [
+          slNo,
+          { head: "Item Code", key: "itemCode", type: "code", width: 13 },
+          { head: "Item Name", key: "itemName", width: 40 },
+          { head: "Unit", key: "itemUnit", type: "code", width: 9 },
+          { head: "Order Qty", key: "orderQty", type: "qty", width: 13 },
+          { head: "Dispatched", key: "dispatchedQty", type: "qty", width: 13, total: true },
+          { head: "Requested", key: "requestedQty", type: "qty", width: 13, total: true },
+          { head: "Remarks", key: "remarks", width: 26 },
+        ],
+        rows: data.items || [], empty: "No items",
+      },
+      data.purpose && { title: "Purpose", text: data.purpose },
+      data.remarks && { title: "Remarks", text: data.remarks },
+    ],
+    people: approvals(data, ["Requested By", "Submitted By", "Approved By"]),
+    data: { name: "Items", lead: [["TR No", data.trNo], ["Request Date", date(data.requestDate)], ["Order No", data.orderNo], ["Project", data.projectCode]] },
+  });
+}
+
 export default function TRPrintPage() {
   const { uuid } = useParams();
   const [data,    setData]    = useState(null);
@@ -97,7 +135,7 @@ export default function TRPrintPage() {
 
   return (
     <>
-      <PrintTopBar title={`Transit Request — ${data.trNo}`} onDownloadPDF={() => window.print()} />
+      <PrintTopBar title={`Transit Request — ${data.trNo}`} onDownloadPDF={() => window.print()} onDownloadExcel={() => downloadExcel(data)} />
 
       <div className="bg-gray-100 py-6 px-3 print:p-0 print:bg-white">
         <div

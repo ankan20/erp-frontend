@@ -19,6 +19,7 @@ import { API_ENDPOINTS }   from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
 import { formatAmount }    from "@/helper/numberFormatter";
 import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
+import { pdfReport, savePdf } from "@/lib/printPreview";
 
 const DEFAULT_LIMIT = 10;
 
@@ -61,7 +62,7 @@ async function downloadListPDF(list, projectCode) {
     margin: { left: 10, right: 10 },
   });
 
-  doc.save(`BulkDocket_List_${new Date().toISOString().slice(0, 10)}.pdf`);
+  savePdf(doc, `BulkDocket_List_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
 
 // ─── Main page ────────────────────────────────────────────────────────────────
@@ -128,7 +129,7 @@ export default function Page() {
 
   const actions = getPageActions({
     router,
-    onDownload: list.length > 0 ? handleDownload : undefined,
+    onDownload: list.length > 0 ? pdfReport({ title: "Bulk Docket List", pdf: handleDownload }) : undefined,
   });
 
   const columns = [

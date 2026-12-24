@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { ACTION_EVENT } from "@/lib/dataSync";
 import { fxQuality } from "@/lib/fxQuality";
 import { isControl, startPlay } from "./buddyPlay";
+import { keepClear } from "./buddySpot";
 import "./buddy.css";
 
 const Burst = dynamic(() => import("./fx/Burst"), { ssr: false }); // strong devices
@@ -70,6 +71,7 @@ export default function Buddy({ event, sprites, greet }) {
       play(mood, who.say[kind], kind === "approve" ? "sprites" : kind === "delete" ? "smoke" : null);
     };
     const game = startPlay({ box: el, body: body.current, who, react: play });
+    const stopClear = keepClear(el, game.playing);
     const nextBlink = () => {
       blink = setTimeout(() => {
         if (!document.hidden) { el.setAttribute("data-blink", ""); setTimeout(() => el.removeAttribute("data-blink"), 130); }
@@ -83,6 +85,7 @@ export default function Buddy({ event, sprites, greet }) {
     window.addEventListener(ACTION_EVENT, onAction);
     return () => {
       game.stop();
+      stopClear();
       [away, blink, hello].forEach(clearTimeout);
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("focusin", onFocus);
@@ -92,7 +95,7 @@ export default function Buddy({ event, sprites, greet }) {
 
   if (!who) return null;
   return (
-    <div ref={box} aria-hidden data-keep-colors="art" className={`bd ${rich ? "bd-rich" : ""} ${act ? `bd-up bd-${act.mood}` : ""} print:hidden`}>
+    <div ref={box} aria-hidden data-decor data-keep-colors="art" className={`bd ${rich ? "bd-rich" : ""} ${act ? `bd-up bd-${act.mood}` : ""} print:hidden`}>
       {act && <p key={act.id} className="bd-say" style={{ borderColor: event.colors[0] }}>{act.text}</p>}
       {act?.burst && rich && <Burst key={`f${act.id}`} play={act.burst} colors={event.colors} className="bd-fx" />}
       {act?.burst && (

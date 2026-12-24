@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { CopyPlus } from "lucide-react";
 import { getCopyTarget, getCopyFromBase } from "@/lib/copyRecord";
 import CopyFromButton from "@/components/common/CopyFromButton";
+import PrintPreviewButton from "@/components/print/PrintPreviewButton";
 import { useSyncExternalStore } from "react";
 import {
   subscribeRebackRequest,
@@ -80,6 +81,7 @@ export const usePageActions = ({
   onTimeLine,
   isPendingApproval = false,
 }) => {
+  const preview = onDownload?.preview || onPrint?.preview;
   const { stack } = useNavigationHistory();
   const pathname = usePathname();
   // Detail pages of modules that support it get a "Copy" button:
@@ -174,6 +176,13 @@ export const usePageActions = ({
       </button>,
       onDownload ? "Download (Ctrl+Shift+S)" : "Download not available"
     ),
+
+    // the same document in a pop-up on this page (lib/printPreview)
+    <PrintPreviewButton
+      key="preview"
+      preview={preview}
+      className={`${getButtonClass(!!preview)} ${iconWrapperClass}`}
+    />,
 
     tip(
       <button

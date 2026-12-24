@@ -17,6 +17,7 @@ import AccountingTable from "@/components/finance/report/accounting/AccountingTa
 import useAccountingFetch from "@/components/finance/report/accounting/useAccountingFetch";
 import ReconciliationModal from "@/components/finance/report/accounting/ReconciliationModal";
 import { exportPDF, exportExcel } from "@/components/finance/report/accounting/exportAccounting";
+import { pdfReport } from "@/lib/printPreview";
 
 const COLUMNS = [
   { key: "accountCode", label: "Type" },
@@ -111,7 +112,10 @@ export default function TrialBalancePage() {
     });
   }, [data, period, projectCode]);
 
-  const actions = usePageActions({ router });
+  const actions = usePageActions({
+    router,
+    onDownload: data?.rows ? pdfReport({ title: "Trial Balance", pdf: onPDF, excel: onExcel }) : undefined,
+  });
 
   if (!access.allowed) return <PageNotAvailable />;
 

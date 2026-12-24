@@ -19,7 +19,7 @@ const isDark = () => document.documentElement.getAttribute("data-christmas") ===
 function SnowCanvas() {
   const ref = useRef(null);
   useEffect(() => startSnow(ref.current, { isDark }), []);
-  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed inset-0 z-[9990] h-full w-full print:hidden" />;
+  return <canvas ref={ref} data-decor aria-hidden className="pointer-events-none fixed inset-0 z-[9990] h-full w-full print:hidden" />;
 }
 
 /** Snow and the Christmas theme for the whole app. Printed documents (/print) never get either. */
@@ -37,7 +37,7 @@ export default function SeasonRoot() {
     return christmasOff;
   }, [themed]);
 
-  useEffect(() => (frosty ? startFrost() : undefined), [frosty]);
+  useEffect(() => (frosty ? startFrost("on") : undefined), [frosty]);
 
   // ?santa, ?santa=24 or ?santa=25 on any address previews it
   useEffect(() => {
@@ -50,7 +50,6 @@ export default function SeasonRoot() {
     <>
       {/* the main window's snow already covers split-view windows */}
       {snow && !inPane && <SnowCanvas />}
-      {frosty && !inPane && <div aria-hidden className="season-ice"><i /><i /><i /></div>}
       {flight && !inPane && <SantaFlight key={flight.id} wish={flight.wish} gifts={flight.gifts} onEnd={santaLanded} />}
       {!hasNavbar && !inPane && (
         <>

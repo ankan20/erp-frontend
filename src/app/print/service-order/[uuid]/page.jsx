@@ -9,6 +9,7 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
 import PrintErrorPage from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, fmt, FmtNum, ITEM_NAME, ITEM_SUB } from "@/components/print/printStyles";
 
@@ -235,36 +236,51 @@ function SignatureSection({ data }) {
 function printAsPDF() { window.print(); }
 
 function downloadExcel(data) {
-  const XLSX = require("xlsx");
   const v = data.vendor || {};
   const p = data.project || {};
   const fin = data.financials || {};
-  const items = data.items || [];
   const isIGST = (data.gstType || "") === "IGST";
-  const rows = [
-    [categoryLabel(data)],
-    [],
-    ["Order No", data.orderNo || "-", "", "Order Date", fmt.date(data.orderDate)],
-    ["Vendor", v.ledgerName || "-", "", "Validity", fmt.date(data.validityDate)],
-    ["Project", p.projectName || "-", "", "Quotation No", data.quotationNo || "-"],
-    ["Billing Address", data.billingAddress || "-"],
-    ["Shipping Address", data.shippingAddress || "-"],
-    [],
-    ["Sl No","Item Details","HSN/SAC","Unit","Order Qty","Unit Rate (INR)","Basic Amount","GST %","GST Amount","Total Amount"],
-    ...items.map((item, i) => [i+1, item.itemName||item.itemDescription||"-", item.hsnSac||"-", item.unit||"-", item.qty, item.rate, item.basicAmount, item.gstPercent, item.gstAmount, item.lineTotal]),
-    [],
-    ["","","","","","","Total Basic Amount","","",fin.basicAmount],
-    isIGST ? ["","","","","","","IGST @","","",fin.gstAmount] : ["","","","","","","CGST @","","",(fin.gstAmount||0)/2],
-    !isIGST ? ["","","","","","","SGST @","","",(fin.gstAmount||0)/2] : [],
-    ["","","","","","","Total Order Amount","","",fin.totalAmount],
-    [],
-    ["Amount in Words", toWordsRupees(fin.totalAmount)],
-  ];
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws["!cols"] = [{wch:5},{wch:35},{wch:12},{wch:8},{wch:10},{wch:14},{wch:14},{wch:8},{wch:12},{wch:14}];
-  XLSX.utils.book_append_sheet(wb, ws, "Order");
-  XLSX.writeFile(wb, `${categoryLabel(data)}_${data.orderNo}.xlsx`);
+  return downloadDocument({
+    file: `${categoryLabel(data)}_${data.orderNo}`, sheet: "Order",
+    title: categoryLabel(data), number: data.orderNo, status: data.workflowStatus,
+    info: [
+      ["Order No", data.orderNo, "Order Date", date(data.orderDate)],
+      ["Vendor", [v.ledgerName || data.partyName, v.ledgerCode && `(VC: ${v.ledgerCode})`].filter(Boolean).join(" "), "Site / Project", [p.projectCode, p.projectName].filter(Boolean).join(" - ")],
+      ["Vendor Address", v.registeredAddress, "Shipping Address", data.shippingAddress],
+      ["Vendor GSTIN", v.gstin, "Billing Address", data.billingAddress],
+      ["Vendor PAN", v.pan, "Our GSTIN", p.gstn],
+      ["Vendor Contact", [v.primaryContact, v.primaryPhone].filter(Boolean).join(", "), "Site Contact", [data.contactPerson, data.contactNumber].filter(Boolean).join(", ")],
+      ["Quotation No", data.quotationNo, "Quotation Date", date(data.quotationDate)],
+      ["Validity", date(data.validityDate), "Enquiry No", data.enquiryNo],
+    ],
+    blocks: [
+      {
+        columns: [
+          { head: "Sl No", get: (_, i) => i + 1, type: "int", width: 6 },
+          { head: "Item Code", key: "itemCode", type: "code", width: 12 },
+          { head: "Item Details", get: (it) => it.itemName || it.itemDescription, width: 38 },
+          { head: "Note", key: "customNote", width: 22 },
+          { head: "HSN / SAC", key: "hsnSac", type: "code", width: 11 },
+          { head: "Unit", key: "unit", type: "code", width: 8 },
+          { head: "Order Qty", key: "qty", type: "qty", width: 12 },
+          { head: "Unit Rate (INR)", key: "rate", type: "money", width: 16 },
+          { head: "Basic Amount", key: "basicAmount", type: "money", width: 16, total: fin.basicAmount ?? true },
+          { head: "GST %", key: "gstPercent", type: "percent", width: 9 },
+          { head: "GST Amount", key: "gstAmount", type: "money", width: 14, total: fin.gstAmount ?? true },
+          { head: "Total Amount", key: "lineTotal", type: "money", width: 17, total: fin.totalAmount ?? true },
+        ],
+        rows: (data.items || []).filter(Boolean), empty: "No items",
+      },
+      { sums: [
+        ["Total Basic Amount", fin.basicAmount],
+        ...(isIGST ? [["IGST", fin.gstAmount]] : [["CGST", (fin.gstAmount || 0) / 2], ["SGST", (fin.gstAmount || 0) / 2]]),
+        ["Total Order Amount", fin.totalAmount, "money", true],
+      ] },
+    ],
+    words: toWordsRupees(fin.totalAmount),
+    people: [["Created By", data.createdBy, data.createdAt], ["Approved By", data.approvedBy, data.finalApprovedAt]],
+    data: { name: "Items", lead: [["Order No", data.orderNo], ["Order Date", date(data.orderDate)], ["Vendor", v.ledgerName || data.partyName], ["Project", p.projectCode]] },
+  });
 }
 
 async function downloadDocx(data, qrCanvasRef) {

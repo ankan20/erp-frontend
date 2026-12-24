@@ -13,6 +13,7 @@ import { getPageAccess }    from "@/helper/getPageAccess";
 import { API_ENDPOINTS }    from "@/config/api.config";
 import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
 import BudgetMasterForm     from "@/components/project-management/contacts/budget/BudgetMasterForm";
+import { printPage } from "@/lib/printPreview";
 
 const BUDGET = API_ENDPOINTS.PROJECT.BUDGET_MASTER;
 
@@ -38,7 +39,7 @@ export default function Page() {
     router,
     onTimeLine: () => setOpenTimeline(true),
     onApprove:  access.canApprove ? () => setOpenApproval(true) : undefined,
-    onDownload: uuid ? () => window.open(`/print/budget/${uuid}`, "_blank") : undefined,
+    onDownload: uuid ? printPage(`/print/budget/${uuid}`) : undefined,
     isPendingApproval: isPendingForMe,
   });
 

@@ -14,6 +14,7 @@ import { API_ENDPOINTS }    from "@/config/api.config";
 import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
 import { useDeletePending } from "@/hooks/useDeletePending";
 import PurchaseBillForm     from "@/components/finance/account/purchases/PurchaseBillForm";
+import { printPage } from "@/lib/printPreview";
 
 export default function Page() {
   const router      = useRouter();
@@ -38,7 +39,7 @@ export default function Page() {
     router,
     onTimeLine: () => setOpenTimeline(true),
     onApprove:  access.canApprove ? () => setOpenApproval(true) : undefined,
-    onDownload: uuid ? () => window.open(`/print/purchase-bill/${uuid}`, "_blank") : undefined,
+    onDownload: uuid ? printPage(`/print/purchase-bill/${uuid}`) : undefined,
     isPendingApproval: isPendingForMe,
   });
 

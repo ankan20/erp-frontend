@@ -21,6 +21,7 @@ import { todayIST } from "@/lib/planning";
 import {
   AM, AM_PATHS, Btn, Pill, STATUS_STYLE, TRACKING_LABEL, inputCls, num, qty, tdCls, thCls, useProjectCode,
 } from "@/lib/assetMgmt";
+import { writeStyledFile } from "@/lib/excel/styledWorkbook";
 
 const API = AM.OPENING;
 const blank = () => ({
@@ -201,7 +202,7 @@ export default function OpeningForm({ id, mode, canEdit, onChanged }) {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Opening");
     XLSX.utils.book_append_sheet(wb, ref, "Reference");
-    XLSX.writeFile(wb, "asset-opening-registration.xlsx");
+    await writeStyledFile(XLSX, wb, "asset-opening-registration.xlsx");
   };
 
   const importExcel = async (file) => {

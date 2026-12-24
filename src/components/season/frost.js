@@ -1,12 +1,17 @@
+import { fxQuality } from "@/lib/fxQuality";
+
 /**
- * Snowy look for buttons, icons and page backgrounds. The drawing is all in frost.css;
- * this only finds what should wear it, because the app's buttons share no class:
+ * Dressed-up buttons, icons and page backgrounds: snow at Christmas, the day's own drawings on event
+ * days (dress.js). The drawing is all in frost.css; this only finds what should wear it, because the
+ * app's buttons share no class:
  *
- *  - [data-frost]       a button or icon box with a visible shape gets a cap of snow
- *                       ("before" / "after" = the free pseudo-element)
- *  - [data-frost-page]  a large page surface gets faint snowflakes behind its content
+ *  - [data-frost]       a button or icon box with a visible shape gets a cap along its top edge
+ *                       ("before" / "after" = the free pseudo-element; "inside" = it clips; "small" = an icon button)
+ *  - [data-frost-page]  a large page surface gets faint drawings behind its content. They are painted
+ *                       on what scrolls ("scroll" = the scrolling box itself), so they move with the
+ *                       page; "corners" also puts the larger art into the corners of the page
  *
- * Everything is switched by <html data-frost>, so removing that turns it all off at once.
+ * Everything is switched by <html data-frost="on | event">, so removing that turns it all off at once.
  * The side menu ([data-keep-colors]) is never touched.
  */
 const BUTTONS = "button,a[href],[role=button]";
@@ -35,75 +40,107 @@ function capFor(el, isButton) {
   if (el.dataset.frost) return el.dataset.frost;
   const side = ["before", "after"].find((s) => /^(none|normal)$/.test(getComputedStyle(el, `::${s}`).content));
   if (!side) return null;
-  return /visible/.test(cs.overflowY) ? side : `${side} inside`;
+  return `${side}${/visible/.test(cs.overflowY) ? "" : " inside"}${r.width < 56 ? " small" : ""}`;
 }
 
-function scan() {
-  const wanted = new Map();
-  for (const el of document.querySelectorAll(BUTTONS)) {
-    if (!el.closest(SKIP)) wanted.set(el, capFor(el, true));
-  }
-  for (const icon of document.querySelectorAll("svg,img")) {
-    const box = icon.parentElement;
-    if (!box || wanted.has(box) || box.closest(SKIP) || box.closest(BUTTONS) || !holdsOnlyIcon(box)) continue;
-    wanted.set(box, capFor(box, false));
-  }
-
-  // page surfaces: the big coloured areas beside the menu
+// The big coloured areas beside the menu → Map(element, "scroll corners" | …)
+function pageSurfaces() {
   const area = document.querySelector(MENU)?.parentElement?.nextElementSibling || document.body;
-  const pages = [];
+  const surfaces = [];
+  const scrollers = [];
   const look = (el, depth) => {
     const r = el.getBoundingClientRect();
     if (r.width < window.innerWidth * 0.55 || r.height < window.innerHeight * 0.45) return;
     if (el.matches("[role=dialog],table,canvas,svg,img,video,iframe")) return;
     const cs = getComputedStyle(el);
     if (cs.position === "fixed") return; // the shade behind a popup, not a page
-    if (seen(cs.backgroundColor) && (cs.backgroundImage === "none" || el.hasAttribute("data-frost-page"))) pages.push(el);
+    if (cs.backgroundImage === "none" || el.hasAttribute("data-frost-page")) {
+      if (seen(cs.backgroundColor)) surfaces.push(el);
+      // only boxes that really scroll now, and not the frame of a long table: its rows would cover the drawings
+      if (/auto|scroll/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1 && el !== document.body && !el.querySelector(":scope > table")) scrollers.push(el);
+    }
     if (depth < 7) for (const kid of el.children) look(kid, depth + 1);
   };
   look(area, 0);
   // no surface of its own: the colour comes from something around it
-  for (let el = area; !pages.length && el; el = el.parentElement) {
-    if (seen(getComputedStyle(el).backgroundColor)) pages.push(el);
+  for (let el = area; !surfaces.length && el; el = el.parentElement) {
+    if (seen(getComputedStyle(el).backgroundColor)) surfaces.push(el);
   }
+  // a frame that stands still around a scrolling box: the box carries the drawings, or they would hang in the window
+  const pages = new Set();
+  for (const el of surfaces) {
+    const inner = scrollers.filter((s) => el === s || el.contains(s));
+    if (scrollers.includes(el) && inner.length === 1) pages.add(el);
+    else if (inner.length) pages.add(inner[inner.length - 1]);
+    else pages.add(el);
+  }
+  const list = [...pages];
+  return new Map(list.map((el, i) => [el, [scrollers.includes(el) && "scroll", i === list.length - 1 && "corners"].filter(Boolean).join(" ")]));
+}
+
+function scan(lite, look) {
+  const wanted = new Map();
+  const skip = `${SKIP}${lite ? ",td" : ""}${look === "event" ? ",[data-text-field]" : ""}`; // long lists stay plain on weak devices
+  for (const el of document.querySelectorAll(BUTTONS)) {
+    if (!el.closest(skip)) wanted.set(el, capFor(el, true));
+  }
+  for (const icon of document.querySelectorAll("svg,img")) {
+    const box = icon.parentElement;
+    if (!box || wanted.has(box) || box.closest(skip) || box.closest(BUTTONS) || !holdsOnlyIcon(box)) continue;
+    wanted.set(box, capFor(box, false));
+  }
+
+  const pages = pageSurfaces();
 
   // write only after all the reading
   for (const el of document.querySelectorAll("[data-frost]:not(html)")) if (!wanted.get(el)) el.removeAttribute("data-frost");
   for (const [el, cap] of wanted) if (cap && el.dataset.frost !== cap) el.dataset.frost = cap;
-  for (const el of document.querySelectorAll("[data-frost-page]")) if (!pages.includes(el)) el.removeAttribute("data-frost-page");
-  for (const el of pages) if (!el.hasAttribute("data-frost-page")) el.setAttribute("data-frost-page", "");
-
-  // the ice in the corners stays clear of the navbar and the side menu
-  const root = document.documentElement.style;
-  const menu = document.querySelector(MENU)?.getBoundingClientRect();
-  const bar = document.querySelector("[data-season-navbar]")?.getBoundingClientRect();
-  root.setProperty("--frost-left", `${Math.round(menu?.right || 0)}px`);
-  root.setProperty("--frost-top", `${Math.round(bar?.bottom || 0)}px`);
+  for (const el of document.querySelectorAll("[data-frost-page]:not([data-frost-keep])")) if (!pages.has(el)) el.removeAttribute("data-frost-page");
+  for (const [el, kind] of pages) if (el.getAttribute("data-frost-page") !== kind) el.setAttribute("data-frost-page", kind);
 }
 
-export function startFrost() {
+// The corner picture is drawn for the top left; the page also needs it mirrored.
+function mirrored(url, [sx, sy], opacity) {
+  const move = `translate(${sx < 0 ? 200 : 0} ${sy < 0 ? 200 : 0}) scale(${sx} ${sy})`;
+  return url.replace(/(viewBox=(?:'|%27)0(?: |%20)0(?: |%20)200(?: |%20)200(?:'|%27)(?:>|%3E))/, `$1%3Cg opacity='${opacity}' transform='${move}'%3E`).replace(/(<|%3C)\/svg(>|%3E)|%3C%2Fsvg%3E/, "%3C/g%3E%3C/svg%3E");
+}
+
+let stopLast = null; // only one look at a time
+/** look: "on" = snow, "event" = the drawings of the day, given in `vars`. Returns how to stop it. */
+export function startFrost(look = "on", vars = {}) {
+  stopLast?.();
   const root = document.documentElement;
-  root.setAttribute("data-frost", "on");
+  const lite = fxQuality() === "lite";
+  root.setAttribute("data-frost", look);
+  root.toggleAttribute("data-frost-lite", lite);
+  for (const k in vars) root.style.setProperty(k, vars[k]);
+  const corner = getComputedStyle(root).getPropertyValue("--frost-ice").trim();
+  const corners = { "--frost-tr": mirrored(corner, [-1, 1], 0.6), "--frost-bl": mirrored(corner, [1, -1], 0.75), "--frost-br": mirrored(corner, [-1, -1], 0.75) };
+  for (const k in corners) root.style.setProperty(k, corners[k]);
+
   let timer = 0;
   let stopped = false;
-  const later = () => { if (!timer) timer = setTimeout(() => { timer = 0; if (!stopped) scan(); }, 180); };
+  const run = () => { timer = 0; if (!stopped) scan(lite, look); };
+  // weak devices look around when they have nothing else to do
+  const later = () => { if (!timer) timer = setTimeout(() => { if (lite && window.requestIdleCallback) requestIdleCallback(run, { timeout: 800 }); else run(); }, lite ? 300 : 180); };
   const watcher = new MutationObserver(later);
   watcher.observe(document.body, { childList: true, subtree: true });
   // a click can change which button is filled in, or fold the menu
   const events = ["click", "keyup", "resize", "transitionend"];
   events.forEach((e) => window.addEventListener(e, later, { capture: true, passive: true }));
-  scan();
-  return () => {
+  scan(lite, look);
+  const stop = () => {
+    if (stopped) return;
     stopped = true;
+    if (stopLast === stop) stopLast = null;
     clearTimeout(timer);
     watcher.disconnect();
     events.forEach((e) => window.removeEventListener(e, later, { capture: true }));
     root.removeAttribute("data-frost");
-    root.style.removeProperty("--frost-left");
-    root.style.removeProperty("--frost-top");
-    document.querySelectorAll("[data-frost],[data-frost-page]").forEach((el) => {
-      el.removeAttribute("data-frost");
-      el.removeAttribute("data-frost-page");
-    });
+    root.removeAttribute("data-frost-lite");
+    for (const k in { ...vars, ...corners }) root.style.removeProperty(k);
+    document.querySelectorAll("[data-frost]").forEach((el) => el.removeAttribute("data-frost"));
+    document.querySelectorAll("[data-frost-page]:not([data-frost-keep])").forEach((el) => el.removeAttribute("data-frost-page"));
   };
+  return (stopLast = stop);
 }

@@ -13,6 +13,7 @@ import { API_ENDPOINTS } from "@/config/api.config";
 import OrderForm from "@/components/resource/order/OrderForm";
 import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
 import { useDeletePending } from "@/hooks/useDeletePending";
+import { printPage } from "@/lib/printPreview";
 
 export default function Page() {
   const router = useRouter();
@@ -36,7 +37,7 @@ export default function Page() {
     router,
     onTimeLine: () => setOpenTimeline(true),
     onApprove: access.canApprove ? () => setOpenApproval(true) : undefined,
-    onDownload: uuid ? () => window.open(`/print/order/${uuid}`, "_blank") : undefined,
+    onDownload: uuid ? printPage(`/print/order/${uuid}`) : undefined,
     isPendingApproval: isPendingForMe,
   });
 

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { useColumnResize } from "@/hooks/useColumnResize";
 import { Eye, Trash2, CheckCircle, FileDown, ChevronDown, ChevronRight } from "lucide-react";
+import { downloadClosingExcel } from "./stockExcel";
 
 // ── Detail Modal ────────────────────────────────────────────────
 function ClosingStockDetailModal({ closingStockId, onClose }) {
@@ -39,26 +40,9 @@ function ClosingStockDetailModal({ closingStockId, onClose }) {
 
   const downloadExcel = () => {
     if (!data?.groups) return;
-    import("xlsx").then((XLSX) => {
-      const rows = [
-        ["CC Code", "CC Name", "Item Code", "Item Name", "Unit", "Location",
-         "Closing Qty", "WAC Rate (₹)", "Closing Value (₹)"],
-      ];
-      for (const g of data.groups) {
-        for (const item of g.items) {
-          rows.push([
-            g.ccCode, g.ccName, item.itemCode, item.itemName, item.unit,
-            item.locationId || "-", item.closingQty, item.wacRate, item.closingValue,
-          ]);
-        }
-        rows.push(["", "", "", "", "", "", "", "Sub-Total:", g.totalValue]);
-      }
-      rows.push(["", "", "", "", "", "", "", "Grand Total:", data.totalValue]);
-
-      const ws = XLSX.utils.aoa_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Closing Stock");
-      XLSX.writeFile(wb, `Closing_Stock_${data.fyCode || ""}_${data.closingDate || ""}.xlsx`);
+    downloadClosingExcel({
+      groups: data.groups, title: "CLOSING STOCK", file: `Closing_Stock_${data.fyCode || ""}_${data.closingDate || ""}`,
+      lines: [[data.projectCode && `Project: ${data.projectCode}`, data.fyCode && `Financial year: ${data.fyCode}`, data.closingDate && `Closing date: ${data.closingDate}`].filter(Boolean).join("   |   ")],
     });
   };
 

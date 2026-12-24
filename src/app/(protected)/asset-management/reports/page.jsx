@@ -108,7 +108,7 @@ export default function Page() {
     const name = `asset-${tab}-${where}-${tab === "holdings" ? asOf || today() : today()}`;
     downloadXlsx(name, TABS.find((t) => t.key === tab).label, view.columns.filter((c) => c.xl).map((c) => ({
       header: c.header, value: c.xl,
-    })), view.rows);
+    })), view.rows, [scope === "org" ? "Whole company" : `Project: ${projectCode}`]);
   };
 
   return (

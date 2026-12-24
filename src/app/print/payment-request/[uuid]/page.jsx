@@ -27,6 +27,7 @@ async function fetchPrint(uuid) {
   return json;
 }
 import PrintTopBar from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
 import PrintErrorPage from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, fmt } from "@/components/print/printStyles";
 import { DOCX_FONT } from "@/config/fonts.config";
@@ -59,34 +60,34 @@ function fmtAmt(n) {
 
 /* ─── Excel download ───────────────────────────────────────── */
 function downloadExcel(d) {
-  const XLSX = require("xlsx");
   const s = d.sourceSummary || d.brrSummary || {};
-  const rows = [
-    ["PAYMENT REQUEST"],
-    [],
-    ["PR No",            d.prNo,               "", "PR Date",          fmt.date(d.prDate)],
-    ["Project Code",     d.projectCode,        "", d.sourceType === "JOURNAL" ? "Journal No" : "BRR No", (d.sourceType === "JOURNAL" ? d.journalVoucherNo : d.brrNo) || "-"],
-    ["Party Name",       d.partyName || "-",   "", "Party GSTIN",      d.partyGstn || "-"],
-    ["Party Bill No",    d.partyBillNo || "-", "", "Party Bill Date",  fmt.date(d.partyDate)],
-    ["Payment Mode",     d.paymentMode || "-", "", "Required By",      fmt.date(d.requiredByDate)],
-    [],
-    ["Bill Amount",          d.billAmount],
-    ["Previously Requested", d.previouslyRequested],
-    ["Requested Amount",     d.requestedAmount],
-    ["Deduction Amount",     d.deductionAmount, "", "Deduction Remarks", d.deductionRemarks || "-"],
-    ["Net Payable",          d.netPayable],
-    ["Balance (now)",        s.balanceAmount ?? "-"],
-    [],
-    ["Remarks",          d.remarks || "-"],
-    ["Workflow Status",  d.workflowStatus],
-    ["Created By",       d.createdBy || "-",  "", "Created At",  d.createdAt || "-"],
-    ["Approved By",      d.approvedBy || "-", "", "Approved At", d.finalApprovedAt || "-"],
-  ];
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws["!cols"] = [{ wch: 22 }, { wch: 30 }, { wch: 4 }, { wch: 20 }, { wch: 30 }];
-  XLSX.utils.book_append_sheet(wb, ws, "Payment Request");
-  XLSX.writeFile(wb, `PaymentRequest_${d.prNo || "print"}.xlsx`);
+  const journal = d.sourceType === "JOURNAL";
+  return downloadDocument({
+    file: `PaymentRequest_${d.prNo || "print"}`, sheet: "Payment Request",
+    title: "PAYMENT REQUEST", number: `PR No ${d.prNo || ""}`, status: d.workflowStatus,
+    info: [
+      ["Party Name", d.partyName, "PR No", d.prNo],
+      ["Party Address", d.partyAddress, "PR Date", date(d.prDate)],
+      ["Party GSTIN", d.partyGstn, "Project Code", d.projectCode],
+      ["Party Bill No", d.partyBillNo, journal ? "Journal No" : "BRR No", journal ? d.journalVoucherNo : d.brrNo],
+      ["Party Bill Date", date(d.partyDate), journal ? "Journal Date" : "BRR Date", date(journal ? d.journalDate : d.brrSummary?.brrDate)],
+      ["Payment Mode", d.paymentMode, "Required By", date(d.requiredByDate)],
+      !journal && ["Order No", d.brrSummary?.orderNo, "", ""],
+    ],
+    blocks: [
+      { sums: [
+        ["Bill Amount", d.billAmount],
+        ["Previously Requested", d.previouslyRequested],
+        ["Requested Amount", d.requestedAmount],
+        ["Deduction Amount", d.deductionAmount],
+        ["Net Payable (INR)", d.netPayable, "money", true],
+        ["Balance (now)", s.balanceAmount],
+      ] },
+      d.deductionRemarks && { title: "Deduction remarks", text: d.deductionRemarks },
+      d.remarks && { title: "Remarks", text: d.remarks },
+    ],
+    people: [["Requested By", d.createdBy, d.createdAt], ["Approved By", d.approvedBy, d.finalApprovedAt]],
+  });
 }
 
 /* ─── Main page ────────────────────────────────────────────── */

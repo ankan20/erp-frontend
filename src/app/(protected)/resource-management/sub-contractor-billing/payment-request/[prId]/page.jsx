@@ -13,6 +13,7 @@ import { API_ENDPOINTS } from "@/config/api.config";
 import PaymentRequestForm from "@/components/resource/payment-request/PaymentRequestForm";
 import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
 import { useDeletePending } from "@/hooks/useDeletePending";
+import { printPage } from "@/lib/printPreview";
 
 const EP = API_ENDPOINTS.RESOURCE.PAYMENT_REQUEST;
 
@@ -43,7 +44,7 @@ export default function Page() {
     onTimeLine: () => setOpenTimeline(true),
     onApprove: canApprove ? () => setOpenApproval(true) : undefined,
     isPendingApproval: isPendingForMe,
-    onDownload: uuid ? () => window.open(`/print/payment-request/${uuid}`, "_blank") : undefined,
+    onDownload: uuid ? printPage(`/print/payment-request/${uuid}`) : undefined,
   });
 
   return (

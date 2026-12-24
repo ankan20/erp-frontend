@@ -1,5 +1,6 @@
 // Journal Entry bulk upload — template generation + file parsing (xlsx / xls / csv).
 // Parsing happens in the browser; the backend validates and imports.
+import { writeStyledFile } from "@/lib/excel/styledWorkbook";
 
 export const COLUMNS = [
   { key: "voucherRef",  header: "Voucher Ref",  width: 13 },
@@ -131,7 +132,7 @@ export async function downloadJournalTemplate({ format = "xlsx", ccList = [], le
   wsL["!cols"] = [{ wch: 14 }, { wch: 45 }, { wch: 10 }];
   XLSX.utils.book_append_sheet(wb, wsL, "Ledgers");
 
-  XLSX.writeFile(wb, `${fname}.xlsx`);
+  await writeStyledFile(XLSX, wb, `${fname}.xlsx`);
 }
 
 // ── ERROR REPORT (failed rows → Excel, to fix offline and re-upload) ─────────
@@ -149,7 +150,7 @@ export async function downloadErrorReport(vouchers) {
   ws["!cols"] = [...COLUMNS.map((c) => ({ wch: c.width })), { wch: 70 }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Journal Entries");
-  XLSX.writeFile(wb, `Journal_Upload_Corrections.xlsx`);
+  await writeStyledFile(XLSX, wb, `Journal_Upload_Corrections.xlsx`);
 }
 
 // ── PARSE ─────────────────────────────────────────────────────────────────────

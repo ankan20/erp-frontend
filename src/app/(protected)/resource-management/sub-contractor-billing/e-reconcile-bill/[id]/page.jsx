@@ -13,6 +13,7 @@ import { API_ENDPOINTS } from "@/config/api.config";
 import BRRBillingForm from "@/components/resource/brr-billing/BRRBillingForm";
 import BRRSelector from "@/components/resource/brr-billing/BRRSelector";
 import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
+import { printPage } from "@/lib/printPreview";
 
 export default function Page() {
   const router  = useRouter();
@@ -52,7 +53,7 @@ export default function Page() {
           onTimeLine: () => setOpenTimeline(true),
           onApprove: access.canApprove ? () => setOpenApproval(true) : undefined,
           isPendingApproval: isPendingForMe,
-          onDownload: uuid ? () => window.open(`/print/brb/${uuid}`, "_blank") : undefined,
+          onDownload: uuid ? printPage(`/print/brb/${uuid}`) : undefined,
         }),
   });
 

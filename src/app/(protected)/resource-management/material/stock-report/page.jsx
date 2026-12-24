@@ -19,6 +19,7 @@ import CreateClosingStockModal from "@/components/resource/stock/CreateClosingSt
 import PageNotAvailable from "@/components/common/PageNotAvailable";
 import { getPageAccess } from "@/helper/getPageAccess";
 import { FileDown, Info, Search, X } from "lucide-react";
+import { downloadReceiptIssueExcel } from "@/components/resource/stock/stockExcel";
 
 const PAGE_LIMIT = 10;
 const ALL_GROUPS = 1000;   // CC groups per project are few — load them all
@@ -28,33 +29,6 @@ const TABS = [
   { key: "closing", label: "Closing Stock" },
   { key: "receipt", label: "Material Receipt vs Issue" },
 ];
-
-function downloadReceiptIssueExcel(groups) {
-  import("xlsx").then((XLSX) => {
-    const rows = [
-      ["CC Code", "CC Name", "Item Code", "Item Name", "Unit", "Rate (₹)",
-       "Received Qty", "Received Amt (₹)", "Issued Qty", "Issued Amt (₹)",
-       "Stock Qty", "Stock Amount (₹)"],
-    ];
-    for (const g of groups) {
-      for (const item of (g.items || [])) {
-        rows.push([
-          g.ccCode, g.ccName, item.itemCode, item.itemName, item.unit,
-          item.rate, item.receivedQty, item.receivedAmount,
-          item.issuedQty, item.issuedAmount, item.stockQty, item.stockAmount,
-        ]);
-      }
-      rows.push(["", "", "", "", "", "", "", "", "", "", "Sub-Total:", g.totalStockAmount]);
-    }
-    const grandTotal = groups.reduce((s, g) => s + Number(g.totalStockAmount || 0), 0);
-    rows.push(["", "", "", "", "", "", "", "", "", "", "Grand Total:", grandTotal]);
-
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Material Receipt vs Issue");
-    XLSX.writeFile(wb, "Material_Receipt_vs_Issue.xlsx");
-  });
-}
 
 export default function StockReportPage() {
   const router = useRouter();
@@ -244,7 +218,7 @@ export default function StockReportPage() {
                 </span>
               )}
               <button
-                onClick={() => downloadReceiptIssueExcel(filteredData)}
+                onClick={() => downloadReceiptIssueExcel(filteredData, [`Project: ${projectCode}`])}
                 className="flex items-center gap-1 px-2 py-0.5 border border-[#4d8ea3] rounded-sm bg-white hover:bg-[#eef6fa] text-[#4d8ea3] transition text-xs cursor-pointer"
               >
                 <FileDown size={13} /> Excel

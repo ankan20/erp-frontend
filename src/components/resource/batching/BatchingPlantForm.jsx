@@ -74,7 +74,7 @@ function SectionTitle({ children }) {
   );
 }
 
-export default function BatchingPlantForm({ mode = "create", docketId, onAfterSubmit }) {
+export default function BatchingPlantForm({ mode = "create", docketId, onAfterSubmit, onUuid }) {
   // Copy: /new?copy=<id> pre-fills this create form from that record.
   const copyFromId = useCopySource();
   const isCopy = mode === "create" && !!copyFromId;
@@ -121,7 +121,7 @@ export default function BatchingPlantForm({ mode = "create", docketId, onAfterSu
         const res = await apiRequest({ url: `${BP.DETAILS}/${loadId}`, method: "GET" });
         const d = res.data;
         setDespatchNo(isCopy ? "" : d.despatchNo || "");
-        if (!isCopy) setDocketUuid(d.uuid || "");
+        if (!isCopy) { setDocketUuid(d.uuid || ""); onUuid?.(d.uuid || ""); }
         setPwOrderId(d.pwOrderId ? String(d.pwOrderId) : "");
         setVendorId(d.vendorId || null);
         setVendorName(d.vendorName || "");

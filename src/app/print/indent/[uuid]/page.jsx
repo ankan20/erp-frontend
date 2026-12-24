@@ -8,6 +8,7 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
 import PrintErrorPage from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, fmt, ITEM_NAME, ITEM_SUB } from "@/components/print/printStyles";
 
@@ -45,40 +46,35 @@ function printAsPDF() {
 }
 
 function downloadExcel(data) {
-  const XLSX = require("xlsx");
-  const wb = XLSX.utils.book_new();
-
-  const items = (data.items || []).filter(Boolean);
-
-  const rows = [
-    ["INDENT"],
-    [],
-    ["Site Code",    data.project?.projectCode || "-",  "", "Indent No",        `${data.indentNo}${data.siteRegSerialNo ? ` | RSL : ${data.siteRegSerialNo}` : ""}`],
-    ["Project Name", data.project?.projectName || "-",  "", "Indent Date",      fmt.date(data.indentDate)],
-    ["Customer Name",data.project?.clientName  || "-",  "", "Required Date",    fmt.date(data.requiredWithin)],
-    ["Sale Order No",data.saleOrderNo          || "-",  "", "Indent Category",  data.category?.categoryName || "-"],
-    [],
-    ["Sl No", "Item Code", "Item Name", "Unit", "Qty", "Location", "Note"],
-    ...items.map((item, i) => [
-      i + 1,
-      item.itemCode,
-      item.itemName,
-      item.unit,
-      item.totalQty,
-      item.location || "",
-      item.note || "",
-    ]),
-    [],
-    ["Indent Placed By", data.indentPlacedBy || "-"],
-    ["Created By",  `${data.createdBy  || "-"}  [${fmt.dateTime(data.createdAt)}]`],
-    ["Verified By", `${data.submittedBy|| "-"}  [${fmt.dateTime(data.submittedAt)}]`],
-    ["Approved By", `${data.approvedBy || "-"}  [${fmt.dateTime(data.finalApprovedAt)}]`],
-  ];
-
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws["!cols"] = [{ wch: 20 }, { wch: 32 }, { wch: 4 }, { wch: 20 }, { wch: 35 }];
-  XLSX.utils.book_append_sheet(wb, ws, "Indent");
-  XLSX.writeFile(wb, `Indent_${data.indentNo}.xlsx`);
+  return downloadDocument({
+    file: `Indent_${data.indentNo}`, sheet: "Indent",
+    title: "INDENT", number: data.indentNo, status: data.indentStatus,
+    info: [
+      ["Site Code", data.project?.projectCode, "Indent No", `${data.indentNo}${data.siteRegSerialNo ? ` | RSL : ${data.siteRegSerialNo}` : ""}`],
+      ["Project Name", data.project?.projectName, "Indent Date", date(data.indentDate)],
+      ["Customer Name", data.project?.clientName, "Required Date", date(data.requiredWithin)],
+      ["Sale Order No", data.saleOrderNo, "Indent Category", data.category?.categoryName],
+    ],
+    blocks: [{
+      columns: [
+        { head: "Sl No", get: (_, i) => i + 1, type: "int", width: 7 },
+        { head: "Item Code", key: "itemCode", type: "code", width: 13 },
+        { head: "Item Name", key: "itemName", width: 42 },
+        { head: "Unit", key: "unit", type: "code", width: 9 },
+        { head: "Qty", key: "totalQty", type: "qty", width: 13 },
+        { head: "Location", key: "location", width: 18 },
+        { head: "Note", key: "note", width: 24 },
+      ],
+      rows: (data.items || []).filter(Boolean), empty: "No items",
+    }],
+    people: [
+      ["Indent Placed By", data.indentPlacedBy, ""],
+      ["Created By", data.createdBy, data.createdAt],
+      ["Verified By", data.submittedBy, data.submittedAt],
+      ["Approved By", data.approvedBy, data.finalApprovedAt],
+    ],
+    data: { name: "Items", lead: [["Indent No", data.indentNo], ["Indent Date", date(data.indentDate)], ["Project", data.project?.projectCode]] },
+  });
 }
 
 async function downloadDocx(data, qrCanvasRef) {

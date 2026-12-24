@@ -48,3 +48,6 @@ next-env.d.ts
 *.ipr
 *.iws
 *.xml
+
+# Security audit: private, never commit
+/ERP_SECURITY_AUDIT.md

@@ -46,5 +46,10 @@ export function useIntro(ready, { eventsOnly = false } = {}) {
   }, [phase]);
 
   const skip = useCallback(() => { if (getEvent().event) setPhase((p) => (p === "show" ? "leave" : p)); }, []);
+  useEffect(() => {
+    if (phase !== "show") return;
+    window.addEventListener("keydown", skip);
+    return () => window.removeEventListener("keydown", skip);
+  }, [phase, skip]);
   return { phase, skip };
 }

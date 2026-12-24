@@ -8,6 +8,8 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar       from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
+import { amount, approvals } from "@/lib/excel/parts";
 import PrintErrorPage    from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, FmtNum, fmt } from "@/components/print/printStyles";
 import { amountToWordsIN } from "@/lib/amountToWords";
@@ -295,6 +297,38 @@ async function downloadDocx(data, uuid, qrCanvasRef) {
 }
 
 /* ── Main page ──────────────────────────────────────────────────────────────── */
+// ─── Excel ───────────────────────────────────────────────────────────────────
+function downloadExcel(data) {
+  const lines = (data.lines || []).slice().sort((a, b) => a.slNo - b.slNo);
+  const account = (side) => lines.find((l) => l.drCr === side)?.accountName;
+  return downloadDocument({
+    file: `Contra_Entry_${data.voucherNo || "print"}`, sheet: "Contra Entry",
+    title: "CONTRA ENTRY", number: data.voucherNo, status: data.workflowStatus,
+    info: [
+      ["Voucher No", data.voucherNo, "Entry Date", date(data.entryDate)],
+      ["Transfer Type", getTransferType(lines), "", ""],
+      ["Debit From", account("Dr"), "Credit To", account("Cr")],
+    ],
+    blocks: [
+      {
+        columns: [
+          { head: "Dr / Cr", key: "drCr", type: "code", width: 9 },
+          { head: "Particulars", key: "accountName", width: 40 },
+          { head: "Account Type", key: "accountType", width: 16 },
+          amount("Opening (INR)", "openingBalance"),
+          { head: "Debit (INR)", get: (l) => (l.drCr === "Dr" ? l.debitAmount : ""), type: "money", width: 17, total: true },
+          { head: "Credit (INR)", get: (l) => (l.drCr === "Dr" ? "" : l.creditAmount), type: "money", width: 17, total: true },
+          amount("Closing (INR)", "closingBalance"),
+        ],
+        rows: lines, empty: "No lines",
+      },
+      data.remarks && { title: "Remarks", text: data.remarks },
+    ],
+    words: Number(data.totalAmount) > 0 ? amountToWordsIN(data.totalAmount) : "",
+    people: approvals(data),
+  });
+}
+
 export default function ContraEntryPrintPage() {
   const { uuid }  = useParams();
   const [data,    setData]    = useState(null);
@@ -337,7 +371,7 @@ export default function ContraEntryPrintPage() {
     <>
       <PrintTopBar
         title={`Contra Entry — ${data.voucherNo || ""}`}
-        onDownloadPDF={printAsPDF}
+        onDownloadPDF={printAsPDF} onDownloadExcel={() => downloadExcel(data)}
         onDownloadDocx={() => downloadDocx(data, uuid, qrCanvasRef)}
       />
 

@@ -5,6 +5,7 @@ import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Loader2, MinusCir
 import { toast } from "sonner";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
+import { writeStyledFile } from "@/lib/excel/styledWorkbook";
 
 // Template columns: header text in the file → field sent to the backend
 const COLUMNS = [
@@ -37,7 +38,7 @@ async function downloadTemplate() {
     ["Status", "Linked status: Interested or Not interested. Blank = Interested."],
     ["Duplicates", "A name or mobile already in the gang list is skipped, not added twice."],
   ]), "Instructions");
-  XLSX.writeFile(wb, "Gang_List_Upload_Template.xlsx");
+  await writeStyledFile(XLSX, wb, "Gang_List_Upload_Template.xlsx");
 }
 
 async function parseFile(file) {

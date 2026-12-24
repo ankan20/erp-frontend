@@ -8,6 +8,7 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar       from "@/components/print/PrintTopBar";
+import { date, downloadDocument, money, percent } from "@/lib/excel/erpExcel";
 import PrintErrorPage    from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, FmtNum, fmt } from "@/components/print/printStyles";
 import { amountToWordsIN } from "@/lib/amountToWords";
@@ -69,159 +70,56 @@ function normalise(item, poPercent, eoPercent) {
   return { ...item, orderQty: qty, rate, ccCodes, initialAmount: amount, drcwAmount, poAmount, eoAmount, tec, profit, profitPct };
 }
 
-async function downloadExcel(data, items, totals, poPercent, eoPercent) {
-  const XLSX = await import("xlsx");
-
-  // Collect unique sibling DE CC codes in encounter order (across all items)
-  const allDeCcCols = [];
-  const seenCodes = new Set();
-  items.forEach((it) => {
-    (it.ccCodes || []).forEach((c) => {
-      if (!seenCodes.has(c.ccCode)) {
-        seenCodes.add(c.ccCode);
-        allDeCcCols.push({ ccCode: c.ccCode, ccName: c.ccName });
-      }
-    });
-  });
-
-  // Fixed col count: Sl, Item Name, Unit, Qty, Rate, Amount → 6
-  // Then: DRCW, [DE cols...], PO, EO, TEC, Profit, Profit% → variable
-  const fixedCount = 6;
-  const drcwColIdx = fixedCount;               // col G (0-indexed = 6)
-  const deStartIdx = drcwColIdx + 1;           // col H+
-  const deEndIdx   = deStartIdx + allDeCcCols.length - 1;
-  const poIdx      = deEndIdx + 1;
-  const eoIdx      = poIdx + 1;
-  const totalCols  = eoIdx + 3 + 1;            // +TEC, Profit, Profit%
-
-  // Helper: col index → Excel letter (A, B, ... Z, AA...)
-  const colLetter = (i) => {
-    let s = "";
-    let n = i + 1;
-    while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
-    return s;
+function downloadExcel(data, items, totals, poPercent, eoPercent) {
+  // one column for every direct-expense cost centre used on this budget
+  const centres = [...new Map(items.flatMap((it) => (it.ccCodes || []).map((c) => [c.ccCode, c.ccName || c.ccCode]))).entries()];
+  const inCentre = (it, code) => (it.ccCodes || []).filter((c) => c.ccCode === code).reduce((s, c) => s + Number(c.ccTotal || 0), 0);
+  const overhead = (title, rows) => {
+    const total = rows.reduce((s, c) => s + Number(c.estimatedCost || 0), 0);
+    return { title, rows, empty: "No data", columns: [
+      { head: "CC Code", key: "ccCode", type: "code", width: 14 },
+      { head: "CC Name", key: "ccName", width: 38 },
+      { head: "Estimated Cost (INR)", key: "estimatedCost", type: "money", width: 20, total: true },
+      { head: "Order Value excl. GST (INR)", get: () => totals.orderValue, type: "money", width: 22 },
+      { head: "%", get: (c) => (totals.orderValue > 0 ? (Number(c.estimatedCost || 0) / totals.orderValue) * 100 : 0), type: "percent", width: 10, total: totals.orderValue > 0 ? (total / totals.orderValue) * 100 : 0 },
+    ] };
   };
-  const poLetter = colLetter(poIdx);
-  const eoLetter = colLetter(eoIdx);
-
-  // ── Header info rows ──────────────────────────────────────────────────────
-  const aoa = [];
-  aoa.push(["DISHAANHI TECH IT SOLUTIONS PVT. LTD."]);
-  aoa.push([]);
-  aoa.push(["Budget No", data.budgetNo || "—", "", "Budget Date", fmt.date(data.budgetDate)]);
-  aoa.push(["Sale Order", data.saleOrderNo || "—", "", "Sale Order Title", data.saleOrderTitle || "—"]);
-  aoa.push(["Project", data.projectCode || "—", "", "Status", (data.workflowStatus || "").replace(/_/g, " ")]);
-  aoa.push(["Order Value (excl. GST)", totals.orderValue, "", "Remarks", data.remarks || "—"]);
-  aoa.push([]);
-
-  // ── Overhead % row (matches reference: just values in PO and EO columns) ──
-  const pctRow = new Array(totalCols).fill(null);
-  pctRow[poIdx] = poPercent / 100;
-  pctRow[eoIdx] = eoPercent / 100;
-  aoa.push(pctRow);
-
-  // ── Column header row ─────────────────────────────────────────────────────
-  const headers = [
-    "Sl No", "Details Description", "Unit", "BOQ", "Rate", "Amount",
-    "Composite Work Charges (DRCW)",
-    ...allDeCcCols.map((c) => c.ccName || c.ccCode),
-    "Project Overhead",
-    "Employee Overhead",
-    "Total Execution Cost",
-    "Profit",
-    "Profit %",
-  ];
-  aoa.push(headers);
-
-  // ── Data rows ─────────────────────────────────────────────────────────────
-  const dataStartRow = aoa.length + 1; // 1-indexed for XLSX formulas
-  items.forEach((it, i) => {
-    const r = dataStartRow + i; // 1-indexed row for formulas
-    const deVals = allDeCcCols.map((col) => {
-      const match = (it.ccCodes || []).find((c) => c.ccCode === col.ccCode);
-      return match ? Number(match.ccValue || 0) : 0;
-    });
-    const drcwPerUnit = deVals.reduce((s, v) => s + v, 0);
-    const poPerUnit   = Number(it.rate) * poPercent / 100;
-    const eoPerUnit   = Number(it.rate) * eoPercent / 100;
-    const tecPerUnit  = drcwPerUnit + poPerUnit + eoPerUnit;
-    const profitPerUnit = Number(it.rate) - tecPerUnit;
-    const profitPct   = Number(it.rate) > 0 ? profitPerUnit / Number(it.rate) * 100 : 0;
-    aoa.push([
-      it.slNo || i + 1,
-      it.itemName || "",
-      it.unitItem || it.unit || "",
-      Number(it.orderQty),
-      Number(it.rate),
-      Number(it.initialAmount),
-      drcwPerUnit,
-      ...deVals,
-      poPerUnit,
-      eoPerUnit,
-      tecPerUnit,
-      profitPerUnit,
-      Number(profitPct.toFixed(2)),
-    ]);
+  return downloadDocument({
+    file: `Budget_${data.budgetNo || "master"}`, sheet: "Budget", landscape: true,
+    title: "BUDGET MASTER", number: data.budgetNo, status: (data.workflowStatus || "").replace(/_/g, " "),
+    info: [
+      ["Budget No", data.budgetNo, "Budget Date", date(data.budgetDate)],
+      ["Sale Order", data.saleOrderNo, "Order Title", data.saleOrderTitle],
+      ["Project", data.projectCode, "Order Value (excl. GST)", money(totals.orderValue)],
+      ["Project Overhead", percent(poPercent), "Employee Overhead", percent(eoPercent)],
+      data.remarks && ["Remarks", data.remarks, "", ""],
+    ],
+    blocks: [{
+      rows: items, empty: "No items on this budget",
+      columns: [
+        { head: "Sl No", get: (it, i) => it.slNo || i + 1, type: "int", width: 6 },
+        { head: "Code", key: "itemCode", type: "code", width: 11 },
+        { head: "Item Name and Description", get: (it) => [it.itemName, it.itemDescription].filter(Boolean).join("\n"), width: 40 },
+        { head: "Unit", get: (it) => it.unitItem || it.unit, type: "code", width: 8 },
+        { head: "Qty", key: "orderQty", type: "qty", width: 12 },
+        { head: "Rate", key: "rate", type: "money", width: 13 },
+        { head: "Amount", key: "initialAmount", type: "money", width: 16, total: totals.amount },
+        ...centres.map(([code, name]) => ({ head: name, get: (it) => inCentre(it, code) || "", type: "money", width: 15, total: true })),
+        { head: "Direct Expenses", key: "drcwAmount", type: "money", width: 15, total: totals.drcw },
+        { head: "Project Overhead", key: "poAmount", type: "money", width: 14, total: totals.po },
+        { head: "Employee Overhead", key: "eoAmount", type: "money", width: 14, total: totals.eo },
+        { head: "Total Execution Cost", key: "tec", type: "money", width: 16, total: totals.tec, formula: (at) => `${at("drcwAmount")}+${at("poAmount")}+${at("eoAmount")}` },
+        { head: "Profit", key: "profit", type: "money", width: 15, total: totals.profit, formula: (at) => `${at("initialAmount")}-${at("tec")}` },
+        { head: "Profit %", key: "profitPct", type: "percent", width: 10, total: totals.profitPct },
+      ],
+    }],
+    words: totals.amount > 0 ? amountToWordsIN(totals.amount) : "",
+    people: [["Created By", data.createdBy, data.createdAt], ["Submitted By", data.submittedBy, data.submittedAt], ["Approved By", data.approvedBy, data.finalApprovedAt]],
+    sheets: [{ name: "Overhead", blocks: [
+      overhead(`Project overhead (${poPercent.toFixed(2)}%)`, data.projectOverhead || []),
+      overhead(`Employee overhead (${eoPercent.toFixed(2)}%)`, data.employeeOverhead || []),
+    ] }],
   });
-
-  // ── Total row ─────────────────────────────────────────────────────────────
-  const totalRow = new Array(totalCols).fill(null);
-  totalRow[0] = "TOTAL";
-  totalRow[5] = totals.amount;
-  totalRow[drcwColIdx] = totals.drcw;
-  allDeCcCols.forEach((col, ci) => {
-    totalRow[deStartIdx + ci] = items.reduce((s, it) => {
-      const match = (it.ccCodes || []).find((c) => c.ccCode === col.ccCode);
-      return s + (match ? Number(match.ccValue || 0) : 0);
-    }, 0);
-  });
-  totalRow[poIdx]      = totals.po;
-  totalRow[eoIdx]      = totals.eo;
-  totalRow[eoIdx + 1]  = totals.tec;
-  totalRow[eoIdx + 2]  = totals.profit;
-  totalRow[eoIdx + 3]  = Number(totals.profitPct.toFixed(2));
-  aoa.push(totalRow);
-
-  // ── Overhead CC sheet ─────────────────────────────────────────────────────
-  const poRows = (data.projectOverhead || []).map((c) => {
-    const est = Number(c.estimatedCost || 0);
-    return [c.ccCode, c.ccName, est, totals.orderValue,
-      totals.orderValue > 0 ? Number((est / totals.orderValue * 100).toFixed(2)) : 0];
-  });
-  const eoRows = (data.employeeOverhead || []).map((c) => {
-    const est = Number(c.estimatedCost || 0);
-    return [c.ccCode, c.ccName, est, totals.orderValue,
-      totals.orderValue > 0 ? Number((est / totals.orderValue * 100).toFixed(2)) : 0];
-  });
-  const ohHeader = ["CC Code", "CC Name", "Estimated Cost (₹)", "Order Value excl. GST (₹)", "%"];
-  const aoaOH = [
-    ["Overhead CC Code Breakdown"],
-    [],
-    [`Project Overhead — ${poPercent.toFixed(2)}%`],
-    ohHeader, ...poRows,
-    [],
-    [`Employee Overhead — ${eoPercent.toFixed(2)}%`],
-    ohHeader, ...eoRows,
-  ];
-
-  // ── Build workbook ────────────────────────────────────────────────────────
-  const ws  = XLSX.utils.aoa_to_sheet(aoa);
-  const wsO = XLSX.utils.aoa_to_sheet(aoaOH);
-
-  // Column widths for main sheet
-  const wCols = [
-    { wch: 6 }, { wch: 40 }, { wch: 7 }, { wch: 10 }, { wch: 12 }, { wch: 14 },
-    { wch: 16 }, // DRCW
-    ...allDeCcCols.map(() => ({ wch: 18 })),
-    { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 9 },
-  ];
-  ws["!cols"] = wCols;
-  wsO["!cols"] = [{ wch: 14 }, { wch: 30 }, { wch: 18 }, { wch: 20 }, { wch: 8 }];
-
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws,  "Budget Items");
-  XLSX.utils.book_append_sheet(wb, wsO, "Overhead CCs");
-  XLSX.writeFile(wb, `Budget_${data.budgetNo || "master"}.xlsx`);
 }
 
 export default function BudgetPrintPage() {

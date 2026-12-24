@@ -282,6 +282,15 @@ export const SHORTCUTS = [
     example: "Open a GRN, press Ctrl+Shift+S → the file downloads.",
   },
   {
+    id: "preview",
+    group: "record",
+    keys: ["Alt+V"],
+    target: ["preview"],
+    label: "Preview the document",
+    description: "Presses the eye button: shows the document in a pop-up on this page, with the same download and print options. Press it again to close.",
+    example: "Open an Indent, press Alt+V → its print page opens in a pop-up.",
+  },
+  {
     id: "copy",
     group: "record",
     keys: ["Alt+C"],
@@ -369,6 +378,15 @@ export const SHORTCUTS = [
     label: "Close / cancel",
     description: "Closes the pop-up without doing anything.",
     example: "Opened the delete pop-up by mistake? Press Esc.",
+  },
+  {
+    id: "previewZoom",
+    group: "dialog",
+    keys: ["Ctrl+＋", "Ctrl+−", "Ctrl+0"],
+    display: true,
+    label: "Zoom the document preview",
+    description: "In the document preview (eye button): bigger, smaller, back to 100%. Ctrl with the mouse wheel does the same.",
+    example: "Alt+V on an Order, then Ctrl and + → the document gets bigger.",
   },
 
   // ── Moving between fields (components/shortcuts/FormKeyboard.jsx) ─────────

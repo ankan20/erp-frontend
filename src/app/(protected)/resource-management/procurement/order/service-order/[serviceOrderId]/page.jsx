@@ -13,6 +13,7 @@ import { API_ENDPOINTS } from "@/config/api.config";
 import ServiceOrderForm from "@/components/resource/service-order/ServiceOrderForm";
 import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
 import { useDeletePending } from "@/hooks/useDeletePending";
+import { printPage } from "@/lib/printPreview";
 
 const PW = API_ENDPOINTS.RESOURCE.PROCUREMENT.ORDER.PROJECT_WORK;
 
@@ -39,7 +40,7 @@ export default function Page() {
     router,
     onTimeLine: () => setOpenTimeline(true),
     onApprove: access.canApprove ? () => setOpenApproval(true) : undefined,
-    onDownload: uuid ? () => window.open(`/print/service-order/${uuid}`, "_blank") : undefined,
+    onDownload: uuid ? printPage(`/print/service-order/${uuid}`) : undefined,
     isPendingApproval: isPendingForMe,
   });
 

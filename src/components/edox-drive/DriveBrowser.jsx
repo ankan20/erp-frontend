@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { accepts, browse, extOf, fetchAsFile } from "@/lib/edoxDrive";
+import OnTop from "@/components/common/OnTop";
 
 const TABS = [
   { key: "mine", label: "My Drive", icon: HardDrive },
@@ -101,7 +102,8 @@ export default function DriveBrowser({ mode = "file", accept, title, actionLabel
   const canSaveHere = mode === "folder" && here?.can_edit;
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-black/50" onMouseDown={onClose}>
+    <OnTop>
+    <div className="pointer-events-auto fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-black/50" onMouseDown={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title}
            className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl h-[80vh] max-h-[640px] flex flex-col overflow-hidden"
            onMouseDown={(e) => e.stopPropagation()}>
@@ -198,5 +200,6 @@ export default function DriveBrowser({ mode = "file", accept, title, actionLabel
         </div>
       </div>
     </div>
+    </OnTop>
   );
 }

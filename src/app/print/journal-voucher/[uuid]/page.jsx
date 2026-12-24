@@ -8,6 +8,8 @@ import { DOCX_FONT }     from "@/config/fonts.config";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar       from "@/components/print/PrintTopBar";
+import { date, downloadDocument, money } from "@/lib/excel/erpExcel";
+import { amount, approvals, ccCode, slNo } from "@/lib/excel/parts";
 import PrintErrorPage    from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, FmtNum, fmt } from "@/components/print/printStyles";
 import { amountToWordsIN } from "@/lib/amountToWords";
@@ -142,6 +144,28 @@ async function downloadDocx(data, uuid, qrCanvasRef) {
   URL.revokeObjectURL(url);
 }
 
+// ─── Excel ───────────────────────────────────────────────────────────────────
+function downloadExcel(data) {
+  const rows = (data.lines || []).slice().sort((a, b) => a.slNo - b.slNo);
+  const total = rows.reduce((s, r) => s + Number(r.amount || 0), 0);
+  return downloadDocument({
+    file: `Expenses_Voucher_${data.voucherNo || "print"}`, sheet: "Expenses Voucher",
+    title: "EXPENSES VOUCHER", number: data.voucherNo, status: data.workflowStatus,
+    info: [
+      ["Voucher No", data.voucherNo, "Voucher Date", date(data.voucherDate)],
+      ["Project", data.projectCode, "Fund Source", data.fundSource === "Bank/UPI" ? "Bank / UPI" : data.fundSource],
+      ["Total Amount", money(data.totalAmount || total), "", ""],
+    ],
+    blocks: [{
+      columns: [slNo, ccCode, { head: "CC Name", key: "ccName", width: 36 }, { head: "Short Description", key: "shortDescription", width: 42 }, amount("Amount (INR)", "amount", { total: true })],
+      rows, empty: "No lines",
+    }],
+    words: total > 0 ? amountToWordsIN(total) : "",
+    people: approvals(data),
+    data: { name: "Lines", lead: [["No", data.voucherNo], ["Date", date(data.voucherDate)], ["Project", data.projectCode]] },
+  });
+}
+
 export default function JournalVoucherPrintPage() {
   const { uuid }  = useParams();
   const [data,    setData]    = useState(null);
@@ -178,7 +202,7 @@ export default function JournalVoucherPrintPage() {
     <>
       <PrintTopBar
         title={`Expenses Voucher — ${data.voucherNo || ""}`}
-        onDownloadPDF={printAsPDF}
+        onDownloadPDF={printAsPDF} onDownloadExcel={() => downloadExcel(data)}
         onDownloadDocx={() => downloadDocx(data, uuid, qrCanvasRef)}
       />
 

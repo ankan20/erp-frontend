@@ -21,7 +21,7 @@ export default function PreviewBar() {
   return (
     <div data-keep-colors="art" className="fixed bottom-2 left-1/2 z-[10003] flex max-w-[96vw] -translate-x-1/2 items-center gap-1.5 rounded border border-black/30 bg-white px-2 py-1.5 text-[12px] text-black shadow-lg print:hidden">
       <label className="flex min-w-0 items-center gap-1.5">
-        <span className="hidden sm:inline">Trying out</span>
+        <span className="hidden whitespace-nowrap sm:inline">Trying out</span>
         <select value={value} onChange={(e) => pick(e.target.value)} className="h-7 min-w-0 rounded border border-black/30 bg-white px-1">
           {!days.some((x) => x.d === value) && !preview.b && <option value={value}>{label(value)}: ordinary day</option>}
           <optgroup label="Birthday">

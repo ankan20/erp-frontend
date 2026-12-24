@@ -20,6 +20,7 @@ import AccountingTable    from "@/components/finance/report/accounting/Accountin
 import GroupBreakdownModal from "@/components/finance/report/accounting/GroupBreakdownModal";
 import { FilterLabel } from "@/components/finance/report/accounting/shared";
 import { exportPDF, exportExcel } from "@/components/finance/report/accounting/exportAccounting";
+import { pdfReport } from "@/lib/printPreview";
 
 function fmtBalDrCr(val) {
   if (val == null || val === 0) return "—";
@@ -41,7 +42,6 @@ const COLUMNS = [
 export default function GroupLedgerPage() {
   const access = getPageAccess({ pageCode: "accounting_group_ledger", pageType: "LIST" });
   const router  = useRouter();
-  const actions = usePageActions({ router });
 
   const defaultProject = getLocalStorage("projectInfo")?.projectCode || "";
   const [projectCode, setProjectCode] = useState(defaultProject);
@@ -243,6 +243,11 @@ export default function GroupLedgerPage() {
     };
   }, [groups, searchText]);
 
+
+  const actions = usePageActions({
+    router,
+    onDownload: data?.rows ? pdfReport({ title: "Group Ledger", pdf: onPDF, excel: onExcel }) : undefined,
+  });
 
   if (!access.allowed) return <PageNotAvailable />;
   return (

@@ -23,6 +23,7 @@ import {
   ShowCancelledToggle, cancelRowProps,
 } from "@/components/finance/report/accounting/shared";
 import { exportPDF, exportExcel } from "@/components/finance/report/accounting/exportAccounting";
+import { pdfReport } from "@/lib/printPreview";
 
 function fmtBalDrCr(val) {
   if (val == null || val === 0) return "—";
@@ -46,7 +47,6 @@ const PROJECT_COL = { key: "projectCode", label: "Project", className: "w-[90px]
 export default function GeneralLedgerPage() {
   const access = getPageAccess({ pageCode: "accounting_ledger", pageType: "LIST" });
   const router  = useRouter();
-  const actions = usePageActions({ router });
 
   const defaultProject = getLocalStorage("projectInfo")?.projectCode || "";
   const [projectCode, setProjectCode] = useState(defaultProject);
@@ -199,6 +199,11 @@ export default function GeneralLedgerPage() {
       .filter(Boolean);
   }, [entries, showProject, searchText]);
 
+
+  const actions = usePageActions({
+    router,
+    onDownload: data?.entries ? pdfReport({ title: "General Ledger", pdf: onPDF, excel: onExcel }) : undefined,
+  });
 
   if (!access.allowed) return <PageNotAvailable />;
   return (

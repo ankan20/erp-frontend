@@ -8,6 +8,8 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { publicRequest }  from "@/lib/publicRequest";
 import { API_ENDPOINTS }  from "@/config/api.config";
 import PrintTopBar        from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
+import { noteDocument } from "@/lib/excel/parts";
 import PrintErrorPage     from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, FmtNum, fmt } from "@/components/print/printStyles";
 import { amountToWordsIN } from "@/lib/amountToWords";
@@ -228,6 +230,12 @@ async function downloadDocx(data, uuid, qrCanvasRef) {
 }
 
 /* ── Main Page ─────────────────────────────────────────────────────────────── */
+// ─── Excel ───────────────────────────────────────────────────────────────────
+function downloadExcel(data) {
+  const note = noteDocument(data, { title: "DEBIT NOTE", no: data.debitNoteNo, date: data.entryDate, short: "DN", against: ["Credit Note No", data.creditNoteNo, "Credit Note Date", date(data.creditNoteDate)] });
+  return downloadDocument({ ...note, file: `Debit_Note_${data.debitNoteNo || "print"}`, sheet: "Debit Note", words: note.total > 0 ? amountToWordsIN(note.total) : "" });
+}
+
 export default function DebitNotePrintPage() {
   const { uuid }  = useParams();
   const [data,    setData]    = useState(null);
@@ -269,7 +277,7 @@ export default function DebitNotePrintPage() {
     <>
       <PrintTopBar
         title={`Debit Note — ${data.debitNoteNo || ""}`}
-        onDownloadPDF={printAsPDF}
+        onDownloadPDF={printAsPDF} onDownloadExcel={() => downloadExcel(data)}
         onDownloadDocx={() => downloadDocx(data, uuid, qrCanvasRef)}
       />
 

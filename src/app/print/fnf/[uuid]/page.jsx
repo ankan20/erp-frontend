@@ -5,6 +5,8 @@ import { useParams } from "next/navigation";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
+import { slNo } from "@/lib/excel/parts";
 import PrintErrorPage from "@/components/print/PrintErrorPage";
 
 const d = (v) => {
@@ -22,6 +24,45 @@ function Row({ label, value }) {
       <span className="flex-1 font-medium">{value || "-"}</span>
     </div>
   );
+}
+
+// ─── Excel ───────────────────────────────────────────────────────────────────
+function downloadExcel(data) {
+  const e = data.employee || {};
+  const lines = [...(data.lines || [])].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "Earning" ? -1 : 1));
+  const sum = (kind) => lines.filter((l) => l.kind === kind).reduce((s, l) => s + Number(l.amount || 0), 0);
+  const net = sum("Earning") - sum("Deduction");
+  const final = data.status === "Approved" || data.status === "Paid";
+  return downloadDocument({
+    file: `Full_and_Final_${data.exit_no}`, sheet: "Settlement",
+    title: "FULL & FINAL SETTLEMENT", number: data.exit_no, status: final ? data.status : `${data.status}, not final`,
+    info: [
+      ["Settlement No", data.exit_no, "Exit Type", data.exit_type],
+      ["Employee", [e.full_name, e.emp_code && `(${e.emp_code})`].filter(Boolean).join(" "), "Date of Joining", date(e.date_of_joining)],
+      ["Designation", e.designation, "Resigned On", date(data.resignation_date)],
+      ["Department", e.department, "Last Working Day", date(data.last_working_day)],
+      ["PF UAN", e.pf_uan, "Bank", [e.bank_name, e.bank_account_masked, e.ifsc_code].filter(Boolean).join(", ")],
+    ],
+    blocks: [
+      {
+        columns: [
+          slNo,
+          { head: "Particulars", key: "head", width: 36 },
+          { head: "Basis", key: "basis", width: 36 },
+          { head: "Earnings (INR)", get: (l) => (l.kind === "Earning" ? l.amount : ""), type: "money", width: 22, total: true },
+          { head: "Deductions (INR)", get: (l) => (l.kind === "Deduction" ? l.amount : ""), type: "money", width: 22, total: true },
+        ],
+        rows: lines, empty: "No lines",
+      },
+      { sums: [[net < 0 ? "Net recoverable from employee" : "Net payable to employee", Math.abs(net), "money", true]] },
+      data.clearance?.length && {
+        title: "Clearance", side: true,
+        columns: [slNo, { head: "Department", key: "dept" }, { head: "Item", key: "item" }, { head: "Status", get: (c) => (c.status === "NA" ? "N/A" : c.status), type: "code" }, { head: "Cleared By", get: (c) => c.by }],
+        rows: data.clearance,
+      },
+    ],
+    people: [["Prepared By", data.submitted_by || data.created_by, ""], ["Approved By", data.approved_by, ""], data.payment_ref && ["Paid, reference", data.payment_ref, data.paid_at]].filter(Boolean),
+  });
 }
 
 export default function Page() {
@@ -51,7 +92,7 @@ export default function Page() {
 
   return (
     <>
-      <PrintTopBar title={`Full & Final Settlement — ${data.exit_no}`} onDownloadPDF={() => window.print()} />
+      <PrintTopBar title={`Full & Final Settlement — ${data.exit_no}`} onDownloadPDF={() => window.print()} onDownloadExcel={() => downloadExcel(data)} />
       <div className="bg-gray-100 py-6 px-3 print:p-0 print:bg-white">
         <div className="bg-white max-w-[794px] mx-auto shadow-md print:shadow-none print:max-w-none px-10 py-8 print:px-0 print:py-0 text-black">
           <div className="text-center border-b-2 border-black pb-2 mb-3">

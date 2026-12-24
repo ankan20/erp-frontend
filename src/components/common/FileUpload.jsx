@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { FromDriveButton, SaveToDriveButton } from "@/components/edox-drive/DriveButtons";
+import OnTop from "@/components/common/OnTop";
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -514,8 +515,12 @@ export function FilePreviewModal({ url, name, mimeType, onClose }) {
   }, [onClose]);
 
   return (
+    <OnTop>
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label={name || "File preview"}
+      className="pointer-events-auto fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
@@ -597,5 +602,6 @@ export function FilePreviewModal({ url, name, mimeType, onClose }) {
         </div>
       </div>
     </div>
+    </OnTop>
   );
 }

@@ -50,7 +50,7 @@ export const KIND_HELP = {
     overview: "This page shows one saved record: its details, status and approval history.",
     steps: [
       { title: "Check the status", body: "The status at the top shows where the record is: Draft, waiting for approval, approved or rejected." },
-      { title: "Act on it", body: "F2 to edit (when editing is allowed), Alt+H for history, Ctrl+P to print. If it is waiting for your approval: Alt+A approve, Alt+B send back, Alt+X reject." },
+      { title: "Act on it", body: "F2 to edit (when editing is allowed), Alt+H for history, Alt+V to see the document here, Ctrl+P to print. If it is waiting for your approval: Alt+A approve, Alt+B send back, Alt+X reject." },
     ],
   },
 };

@@ -8,6 +8,8 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar       from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
+import { amount, approvals, ccCode, invoiceSums, slNo } from "@/lib/excel/parts";
 import PrintErrorPage    from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, FmtNum, fmt } from "@/components/print/printStyles";
 import { amountToWordsIN } from "@/lib/amountToWords";
@@ -215,6 +217,34 @@ async function downloadDocx(data, qrCanvasRef) {
 }
 
 /* ─── Main Page ─────────────────────────────────────────────────────── */
+// ─── Excel ───────────────────────────────────────────────────────────────────
+function downloadExcel(data) {
+  const total = Number(data.totalInvoiceAmount || 0);
+  const title = data.mode || "Purchase Invoice";
+  return downloadDocument({
+    file: `${title}_${data.purchaseBillNo}`, sheet: "Purchase Bill",
+    title: title.toUpperCase(), number: data.purchaseBillNo, status: data.workflowStatus,
+    info: [
+      ["Bill No", data.purchaseBillNo, "Processing Date", date(data.processingDate)],
+      ["Party Name", data.vendorName, "Order No", data.orderNo],
+      ["Vendor Bill No", data.vendorBillNo, "Vendor Bill Date", date(data.vendorBillDate)],
+      ["BVS Number", data.brrNo, "BVS Date", date(data.brrDate)],
+      ["Project Code", data.projectCode, "", ""],
+    ],
+    blocks: [
+      {
+        columns: [slNo, ccCode, { head: "Name", key: "ccName", width: 38 }, { head: "Description", key: "description", width: 38 }, { head: "HSN / SAC", key: "hsnSac", type: "code", width: 13 }, amount("Amount (INR)", "basicAmount", { total: data.basicAmount ?? true })],
+        rows: (data.items || []).filter(Boolean), empty: "No lines",
+      },
+      { sums: invoiceSums(data) },
+      data.remarks && { title: "Remarks", text: data.remarks },
+    ],
+    words: total > 0 ? amountToWordsIN(total) : "",
+    people: approvals(data),
+    data: { name: "Lines", lead: [["Bill No", data.purchaseBillNo], ["Date", date(data.processingDate)], ["Party", data.vendorName], ["Vendor Bill No", data.vendorBillNo], ["Project", data.projectCode]] },
+  });
+}
+
 export default function PurchaseBillPrintPage() {
   const { uuid }    = useParams();
   const [data,      setData]    = useState(null);
@@ -255,7 +285,7 @@ export default function PurchaseBillPrintPage() {
     <>
       <PrintTopBar
         title={`${data.mode || "Purchase Invoice"} — ${data.purchaseBillNo}`}
-        onDownloadPDF={printAsPDF}
+        onDownloadPDF={printAsPDF} onDownloadExcel={() => downloadExcel(data)}
         onDownloadDocx={() => downloadDocx(data, qrCanvasRef)}
       />
 

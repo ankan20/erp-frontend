@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fxQuality } from "@/lib/fxQuality";
+import { scrolledBy } from "./scrolledBy";
 
 const LIFE_MS = 13000;
 const SIZES = { burst: [110, 130], fly: [34, 30] }; // px: smallest, and how much more
@@ -15,18 +16,28 @@ function howMany() {
 
 /**
  * The day's little pieces cross the screen once, then this removes itself. Only transform and
- * opacity move, so the browser runs it apart from the page's own work, and it never takes a click.
+ * opacity move (over the loading screen, then under every dialog and menu), so the browser runs it apart from the page's own work, and it never takes a click.
  */
-export default function Flock({ event, sprites, flap }) {
+export default function Flock({ event, sprites, flap, intro }) {
   const [count, setCount] = useState(howMany);
   const [rich] = useState(() => fxQuality() === "rich");
+  const sky = useRef(null);
   useEffect(() => {
     const t = setTimeout(() => setCount(0), LIFE_MS);
     // hidden tab: hold still
     const hold = () => document.documentElement.toggleAttribute("data-ev-hold", document.hidden);
     document.addEventListener("visibilitychange", hold);
+    // the page is scrolled: they go along
+    const tops = new WeakMap();
+    let y = 0;
+    const onScroll = (e) => {
+      y -= scrolledBy(e, tops) * 0.8;
+      if (sky.current) sky.current.style.transform = `translate3d(0, ${y}px, 0)`;
+    };
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
     return () => {
       clearTimeout(t);
+      window.removeEventListener("scroll", onScroll, { capture: true });
       document.removeEventListener("visibilitychange", hold);
       document.documentElement.removeAttribute("data-ev-hold");
     };
@@ -34,7 +45,8 @@ export default function Flock({ event, sprites, flap }) {
   if (!count) return null;
   const motions = [event.motion].flat();
   return (
-    <div aria-hidden data-keep-colors="art" className="ev-flock pointer-events-none fixed inset-0 z-[10001] overflow-hidden print:hidden">
+    <div aria-hidden data-decor={intro ? undefined : ""} data-keep-colors="art" className={`ev-flock pointer-events-none fixed inset-0 overflow-hidden print:hidden ${intro ? "z-[10001]" : "z-[45]"}`}>
+      <div ref={sky} className="absolute inset-0">
       {Array.from({ length: count }, (_, i) => {
         const motion = motions[i % motions.length];
         const [least, more] = SIZES[motion] || [20, 22];
@@ -58,6 +70,7 @@ export default function Flock({ event, sprites, flap }) {
         </span>
         );
       })}
+      </div>
     </div>
   );
 }

@@ -23,6 +23,7 @@ import HideZeroToggle from "@/components/finance/report/accounting/HideZeroToggl
 import ReportSearchBar from "@/components/finance/report/accounting/ReportSearchBar";
 
 import { pruneZeroGroups } from "@/components/finance/report/accounting/pruneZeroRows";
+import { pdfReport } from "@/lib/printPreview";
 
 function buildExtraRows(data, side, onReconcile) {
   if (!data) return [];
@@ -225,7 +226,10 @@ export default function AccountingBalanceSheetPage() {
     });
   }, [data, period, projectCode]);
 
-  const actions = usePageActions({ router });
+  const actions = usePageActions({
+    router,
+    onDownload: data ? pdfReport({ title: "Balance Sheet", pdf: onPDF, excel: onExcel }) : undefined,
+  });
 
   const assetExtras = useMemo(
     () => buildExtraRows(data, "asset", onReconcile),

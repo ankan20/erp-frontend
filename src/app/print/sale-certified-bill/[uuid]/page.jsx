@@ -8,6 +8,9 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar from "@/components/print/PrintTopBar";
+import { amountToWordsIN } from "@/lib/amountToWords";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
+import { amount, approvals } from "@/lib/excel/parts";
 import PrintErrorPage from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, FmtNum, fmt, ITEM_NAME, ITEM_SUB } from "@/components/print/printStyles";
 
@@ -261,6 +264,44 @@ async function downloadDocx(data, qrCanvasRef) {
 }
 
 /* ─── Main Page ─────────────────────────────────────────────────────── */
+// ─── Excel ───────────────────────────────────────────────────────────────────
+function downloadExcel(data) {
+  const rows = [...(data.items || []).filter(Boolean).map((it) => ({ ...it, rowType: "Non-BOQ" })), ...(data.boqItems || []).filter(Boolean).map((it) => ({ ...it, rowType: "BOQ" }))];
+  const billed = Number(data.billedAmount || data.thisBillClaim || 0);
+  const gst = Number(data.gstAmount || 0);
+  return downloadDocument({
+    file: `Sale_Certified_Bill_${data.billingNo}`, sheet: "Sale Certified Bill",
+    title: "SALE CERTIFIED BILL", number: data.billingNo, status: data.workflowStatus,
+    info: [
+      ["Bill No", data.billingNo, "Bill Date", date(data.billingDate)],
+      ["ERP Doc No", data.erpDocNumber, "Project Code", data.projectCode],
+      ["Order Title", data.orderTitle, "Job Location", data.jobLocation],
+      ["Claim Bill No", data.claimBillingNo, "Title", data.title],
+    ],
+    blocks: [
+      {
+        columns: [
+          { head: "Sl No", get: (_, i) => i + 1, type: "int", width: 7 },
+          { head: "Type", key: "rowType", type: "code", width: 10 },
+          { head: "Item Code", key: "itemCode", type: "code", width: 12 },
+          { head: "Item Name", key: "itemName", width: 34 },
+          { head: "Description", key: "itemDescription", width: 40 },
+          { head: "Unit", key: "unit", type: "code", width: 9 },
+          { head: "Certified Qty", get: (it) => it.certifiedQty ?? it.claimQty, type: "qty", width: 13 },
+          { head: "Rate", key: "rate", type: "money", width: 14 },
+          { head: "GST %", key: "gstPercent", type: "percent", width: 9 },
+          amount("Amount", "amount", { total: billed }),
+        ],
+        rows, empty: "No items",
+      },
+      { sums: [["Billed Amount", billed], ["GST Amount", gst], ["Total Amount (INR)", billed + gst, "money", true]] },
+    ],
+    words: billed + gst > 0 ? amountToWordsIN(billed + gst) : "",
+    people: approvals(data),
+    data: { name: "Items", lead: [["Bill No", data.billingNo], ["Bill Date", date(data.billingDate)], ["ERP Doc No", data.erpDocNumber], ["Project", data.projectCode]] },
+  });
+}
+
 export default function SaleCertifiedBillPrintPage() {
   const { uuid }    = useParams();
   const [data,      setData]    = useState(null);
@@ -306,7 +347,7 @@ export default function SaleCertifiedBillPrintPage() {
     <>
       <PrintTopBar
         title={`Sale Certified Bill — ${data.billingNo}`}
-        onDownloadPDF={printAsPDF}
+        onDownloadPDF={printAsPDF} onDownloadExcel={() => downloadExcel(data)}
         onDownloadDocx={() => downloadDocx(data, qrCanvasRef)}
       />
 

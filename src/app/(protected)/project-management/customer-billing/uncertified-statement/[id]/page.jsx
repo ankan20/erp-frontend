@@ -14,6 +14,7 @@ import { API_ENDPOINTS }    from "@/config/api.config";
 import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
 import UncertainAllocationForm from "@/components/project-management/customer-billing/uncertain-allocation/UncertainAllocationForm";
 import HoldCertificationPanel from "@/components/project-management/customer-billing/uncertain-allocation/HoldCertificationPanel";
+import { printPage } from "@/lib/printPreview";
 
 export default function Page() {
   const router = useRouter();
@@ -36,7 +37,7 @@ export default function Page() {
     router,
     onTimeLine:  () => setOpenTimeline(true),
     onApprove:   access.canApprove ? () => setOpenApproval(true) : undefined,
-    onDownload:  uuid ? () => window.open(`/print/uncertified-statement/${uuid}`, "_blank") : undefined,
+    onDownload:  uuid ? printPage(`/print/uncertified-statement/${uuid}`) : undefined,
     isPendingApproval: isPendingForMe,
   });
 

@@ -17,6 +17,7 @@ import { useState } from "react";
 import HistoryTimelineSheet from "@/components/common/HistoryTimelineSheet";
 import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
 import { useDeletePending } from "@/hooks/useDeletePending";
+import { printPage } from "@/lib/printPreview";
 
 export default function Page() {
   const router = useRouter();
@@ -45,7 +46,7 @@ export default function Page() {
     router,
     onTimeLine: () => setOpenTimeline(true),
     onApprove: access.canApprove ? () => setOpenApproval(true) : undefined,
-    onDownload: uuid ? () => window.open(`/print/indent/${uuid}`, "_blank") : undefined,
+    onDownload: uuid ? printPage(`/print/indent/${uuid}`) : undefined,
     isPendingApproval: isPendingForMe,
   });
 

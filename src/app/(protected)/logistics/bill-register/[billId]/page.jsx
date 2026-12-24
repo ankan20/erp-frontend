@@ -17,6 +17,7 @@ import { useDeletePending }    from "@/hooks/useDeletePending";
 import LBForm               from "@/components/logistics/bill-register/LBForm";
 import LogisticsDocHeader   from "@/components/logistics/common/LogisticsDocHeader";
 import LinkedChainPanel     from "@/components/logistics/common/LinkedChainPanel";
+import { printPage } from "@/lib/printPreview";
 
 const LB = API_ENDPOINTS.RESOURCE.MATERIAL_MANAGEMENT.LOGISTICS.BILL_REGISTER;
 
@@ -44,7 +45,7 @@ export default function Page() {
     onTimeLine:        () => setOpenTimeline(true),
     onApprove:         canOpenApproval ? () => setOpenApproval(true) : undefined,
     isPendingApproval: isPendingForMe,
-    onPrint:           uuid ? () => window.open(`/print/logistics-bill/${uuid}`, "_blank") : undefined,
+    onPrint:           uuid ? printPage(`/print/logistics-bill/${uuid}`) : undefined,
   });
 
   return (

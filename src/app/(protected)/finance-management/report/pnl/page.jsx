@@ -32,6 +32,7 @@ import {
   downloadProfitLossExcel,
   printProfitLossPDF,
 } from "@/components/finance/report/profit-loss/profitLossExport";
+import { pdfReport } from "@/lib/printPreview";
 
 function FilterLabel({ children }) {
   return (
@@ -200,7 +201,7 @@ export default function ProfitLossPage() {
   const actions = usePageActions({
     router,
     onPrint:    fetched ? handlePrint : undefined,
-    onDownload: fetched ? handlePDF   : undefined,
+    onDownload: fetched ? pdfReport({ title: "Profit & Loss", pdf: handlePDF, excel: handleExcel }) : undefined,
   });
 
   if (!access.allowed) return <PageNotAvailable />;

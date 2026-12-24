@@ -8,6 +8,8 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { publicRequest }  from "@/lib/publicRequest";
 import { API_ENDPOINTS }  from "@/config/api.config";
 import PrintTopBar        from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
+import { amount, approvals, ccCode, slNo } from "@/lib/excel/parts";
 import PrintErrorPage     from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, FmtNum, fmt } from "@/components/print/printStyles";
 import { amountToWordsIN } from "@/lib/amountToWords";
@@ -232,6 +234,35 @@ async function downloadDocx(data, uuid, qrCanvasRef) {
 }
 
 /* ── Main Page ─────────────────────────────────────────────────────────────── */
+// ─── Excel ───────────────────────────────────────────────────────────────────
+function downloadExcel(data) {
+  const total = Number(data.totalInvoiceAmount || 0);
+  const discount = Number(data.discount || 0);
+  const gst = (data.gstLines || []).filter((l) => l.isSelected).map((l) => ({ ...l, ccName: `${l.ccName} (${l.percent}%)` }));
+  return downloadDocument({
+    file: `Sale_Receipt_Billing_${data.srbNo || "print"}`, sheet: "Sale Receipt",
+    title: "SALE RECEIPT BILLING", number: data.srbNo, status: data.workflowStatus,
+    info: [
+      ["SRB No", data.srbNo, "Entry Date", date(data.entryDate)],
+      ["Invoice No", data.invoiceNo, "Invoice Date", date(data.invoiceDate)],
+      ["ERP Doc No", data.erpDocNumber, "Sale Order Date", date(data.saleOrderDate)],
+      ["Certified Bill No", data.certifiedBillNo, "Certified Bill Date", date(data.certifiedBillDate)],
+      ["Project Code", data.projectCode, "", ""],
+      ["Bill To", data.billToAddress, "Ship To", data.shipToAddress],
+    ],
+    blocks: [
+      {
+        columns: [{ ...slNo, get: (_, i) => i + 1 }, ccCode, { head: "CC Name", key: "ccName", width: 36 }, { head: "Description", key: "description", width: 28 }, amount("Booked (INR)", "bookedAmount", { total: true }), amount("Received (INR)", "receivedAmount", { total: true }), amount("Balance (INR)", "balanceAmount", { total: true }), amount("Current (INR)", "currentAmount", { total: true })],
+        rows: [...(data.items || []), ...gst], empty: "No lines",
+      },
+      { sums: [...(discount > 0 ? [["Discount", -discount]] : []), ...(Number(data.roundOff) ? [["Round Off", Number(data.roundOff)]] : []), ["Total Invoice Amount (INR)", total, "money", true]] },
+    ],
+    words: total > 0 ? amountToWordsIN(total) : "",
+    people: approvals(data),
+    data: { name: "Lines", lead: [["SRB No", data.srbNo], ["Entry Date", date(data.entryDate)], ["Invoice No", data.invoiceNo], ["Project", data.projectCode]] },
+  });
+}
+
 export default function SaleReceiptBillingPrintPage() {
   const { uuid }    = useParams();
   const [data,      setData]    = useState(null);
@@ -274,7 +305,7 @@ export default function SaleReceiptBillingPrintPage() {
     <>
       <PrintTopBar
         title={`Sale Receipt Billing — ${data.srbNo || ""}`}
-        onDownloadPDF={printAsPDF}
+        onDownloadPDF={printAsPDF} onDownloadExcel={() => downloadExcel(data)}
         onDownloadDocx={() => downloadDocx(data, uuid, qrCanvasRef)}
       />
 

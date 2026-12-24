@@ -17,6 +17,7 @@ import { API_ENDPOINTS } from "@/config/api.config";
 import {
   MOB_STATUSES, MOB_STATUS_COLOR, REQ_STATES, REQ_STATE_COLOR, bySite, byStatus, deriveReqs, deriveRows, reqLines, skillFulfilment, summarize,
 } from "@/lib/gangMobilization";
+import { downloadReport } from "@/lib/excel/erpExcel";
 
 const EP = API_ENDPOINTS.HR.GANG_TRACKER;
 const ghostBtn = "border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 rounded-lg px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50";
@@ -345,18 +346,19 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
   };
 
   // ── export ──
-  const exportCSV = () => {
-    const head = ["Gang", "Gang leader", "Skill", "Labour contractor", "Site", "Origin", "Promised", "Mobilised", "Pending", "Fill %",
-      "Planned reporting", "Actual reporting", "Due", "Status", "Remarks"];
-    const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const lines = view.map((r) => [r.gangId, r.gangLeader, r.skill, r.contractor, r.site, r.originState, r.planned, r.actual, r.shortBy,
-      r.fillPct, r.plannedReportDate, r.actualReportDate, r.dueText, r.status, r.remarks].map(esc).join(","));
-    const blob = new Blob([[head.map(esc).join(","), ...lines].join("\n")], { type: "text/csv" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `gang-mobilization-${today}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+  const exportExcel = () => {
+    const text = (head, key, width) => ({ head, key, width });
+    const count = (head, key) => ({ head, key, type: "plain", width: 11 });
+    return downloadReport({
+      file: `Gang_Mobilization_${today}`, title: "GANG MOBILIZATION", sheet: "Mobilization", landscape: true,
+      columns: [
+        { head: "Gang", key: "gangId", type: "code", width: 12 }, text("Gang Leader", "gangLeader", 24), text("Skill", "skill", 16), text("Labour Contractor", "contractor", 24),
+        text("Site", "site", 16), text("Origin", "originState", 16), count("Promised", "planned"), count("Mobilised", "actual"), count("Pending", "shortBy"),
+        { head: "Fill %", key: "fillPct", type: "percent", width: 10 }, { head: "Planned Reporting", key: "plannedReportDate", type: "date", width: 14 }, { head: "Actual Reporting", key: "actualReportDate", type: "date", width: 14 },
+        text("Due", "dueText", 16), text("Status", "status", 16), text("Remarks", "remarks", 28),
+      ],
+      rows: view,
+    });
   };
 
   // ── table columns ──
@@ -497,7 +499,7 @@ export default function MobilizationPanel({ reloadKey = 0, onOpenGangs, onChange
               )}
             </div>
             {onOpenGangs && <button onClick={onOpenGangs} className={ghostBtn} title="Active Gang Members"><HardHat className="w-3.5 h-3.5" /><span className="hidden xl:inline">Active Gang Members</span></button>}
-            <button onClick={exportCSV} disabled={!view.length} className={ghostBtn} title="Export CSV"><Download className="w-3.5 h-3.5" /><span className="hidden xl:inline">Export</span></button>
+            <button onClick={exportExcel} disabled={!view.length} className={ghostBtn} title="Export Excel"><Download className="w-3.5 h-3.5" /><span className="hidden xl:inline">Export</span></button>
             <button onClick={() => window.print()} className={ghostBtn} title="Print"><Printer className="w-3.5 h-3.5" /></button>
             <button onClick={() => openAssign()} className={ghostBtn}><Truck className="w-3.5 h-3.5" /> Mobilize Gang</button>
             <button onClick={openNewReq} className="bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5">

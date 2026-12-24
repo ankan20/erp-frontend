@@ -14,6 +14,7 @@ import { API_ENDPOINTS }    from "@/config/api.config";
 import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
 import { useDeletePending } from "@/hooks/useDeletePending";
 import DocketVoucherForm    from "@/components/finance/account/petty-cash/DocketVoucherForm";
+import { printPage } from "@/lib/printPreview";
 
 export default function Page() {
   const router = useRouter();
@@ -39,7 +40,7 @@ export default function Page() {
     router,
     onTimeLine:  () => setOpenTimeline(true),
     onApprove:   access.canApprove ? () => setOpenApproval(true) : undefined,
-    onDownload:  uuid ? () => window.open(`/print/petty-cash-docket/${uuid}`, "_blank") : undefined,
+    onDownload:  uuid ? printPage(`/print/petty-cash-docket/${uuid}`) : undefined,
     isPendingApproval: isPendingForMe,
   });
 

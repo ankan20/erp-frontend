@@ -18,6 +18,7 @@ import ConversationsPanel, { NewConversationDrawer, StepForm, emptyStep, stepPay
 import MobilizationPanel from "@/components/gang-tracker/MobilizationPanel";
 import GangFormModal, { EMPTY_GANG, gangToForm } from "@/components/gang-tracker/GangFormModal";
 import GangBulkUpload from "@/components/gang-tracker/GangBulkUpload";
+import { downloadReport } from "@/lib/excel/erpExcel";
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 function todayStr() {
@@ -457,16 +458,19 @@ export default function GangTrackerPage() {
     fetchMembers();
   }
 
-  // ── export CSV ─────────────────────────────────────────────────────────────
-  function exportCSV() {
-    const cols = ["Gang leader","Skill","Mobile","WhatsApp","Location","Contact status","No. of people","Linked status","Communication status","Current","Follow-up"];
-    const rows = members.map((m) =>
-      [m.name,m.skill,m.mobile,m.whatsapp,m.location,m.gangActive ? "Active" : "Inactive",m.capacity,m.status,m.commStatus,currentOf(m),m.followup]
-        .map((v) => `"${String(v ?? "").replace(/"/g,'""')}"`).join(",")
-    );
-    const url = URL.createObjectURL(new Blob([[cols.join(","),...rows].join("\n")], {type:"text/csv"}));
-    Object.assign(document.createElement("a"), {href:url, download:"gang_contacts.csv"}).click();
-    URL.revokeObjectURL(url);
+  // ── export ─────────────────────────────────────────────────────────────────
+  function exportExcel() {
+    const text = (head, key, width) => ({ head, key, width });
+    return downloadReport({
+      file: "Gang_Contacts", title: "GANG CONTACTS", sheet: "Gang Contacts", landscape: true,
+      columns: [
+        { head: "Sl", get: (_, i) => i + 1, type: "int", width: 7 }, text("Gang Leader", "name", 26), text("Skill", "skill", 18),
+        { head: "Mobile", key: "mobile", type: "code", width: 14 }, { head: "WhatsApp", key: "whatsapp", type: "code", width: 14 }, text("Location", "location", 28),
+        { head: "Contact Status", get: (m) => (m.gangActive ? "Active" : "Inactive"), type: "code", width: 12 }, { head: "No. of People", key: "capacity", type: "plain", width: 11 },
+        text("Linked Status", "status", 16), text("Communication Status", "commStatus", 18), { head: "Current", get: currentOf, width: 22 }, { head: "Follow-up", key: "followup", type: "date", width: 14 },
+      ],
+      rows: members,
+    });
   }
 
   const detailMember = members.find((m) => m.id === detailId) || (extraMember?.id === detailId ? extraMember : undefined);
@@ -633,9 +637,9 @@ export default function GangTrackerPage() {
             {skills.map((s) => <option key={s}>{s}</option>)}
           </select>
           <div className="ml-auto flex gap-2">
-            <button onClick={exportCSV}
+            <button onClick={exportExcel}
               className="border border-gray-300 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors inline-flex items-center gap-1.5">
-              <Download className="w-3.5 h-3.5"/> Export CSV
+              <Download className="w-3.5 h-3.5"/> Export Excel
             </button>
             <button onClick={() => setBulkOpen(true)}
               className="border border-gray-300 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors inline-flex items-center gap-1.5">

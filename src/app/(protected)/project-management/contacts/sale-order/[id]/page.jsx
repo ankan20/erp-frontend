@@ -15,6 +15,7 @@ import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
 import { useDeletePending } from "@/hooks/useDeletePending";
 import OGSaleOrderForm from "@/components/project-management/contacts/sale-order/OGSaleOrderForm";
 import SaleOrderAmendments from "@/components/project-management/contacts/sale-order/SaleOrderAmendments";
+import { printPage } from "@/lib/printPreview";
 
 export default function Page() {
   const router    = useRouter();
@@ -40,7 +41,7 @@ export default function Page() {
     router,
     onTimeLine:  () => setOpenTimeline(true),
     onApprove:   access.canApprove ? () => setOpenApproval(true) : undefined,
-    onDownload:  uuid ? () => window.open(`/print/og-sale-order/${uuid}`, "_blank") : undefined,
+    onDownload:  uuid ? printPage(`/print/og-sale-order/${uuid}`) : undefined,
     isPendingApproval: isPendingForMe,
   });
 

@@ -8,6 +8,7 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
 import PrintErrorPage from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, fmt, FmtNum } from "@/components/print/printStyles";
 
@@ -41,40 +42,46 @@ function fmtNum(n) {
 function printAsPDF() { window.print(); }
 
 function downloadExcel(data) {
-  const XLSX = require("xlsx");
-  const items = (data.items || []).filter(Boolean);
   const s = data.summary || {};
-  const rows = [
-    ["GOODS RECEIPT NOTE (GRN)"],
-    [],
-    ["Site Code",       data.project?.projectCode || "-", "", "GRN No",          data.grnNo],
-    ["Project Name",    data.project?.projectName || "-", "", "GRN Date",         fmt.date(data.grnDate)],
-    ["Customer Name",   data.project?.clientName  || "-", "", "Shipping Address", data.shippingAddress || "-"],
-    ["Party Name",      data.vendor?.ledgerName   || "-", "", "PO No",            data.order?.orderNo || "-"],
-    ["Party Bill No",   data.partyBillNo          || "-", "", "Challan No",       data.challanNo || "-"],
-    ["Party Bill Date", fmt.date(data.partyBillDate),    "", "Challan Date",      fmt.date(data.challanDate) || "-"],
-    ["", "",                                             "", "Unloading Date",    fmt.date(data.unloadingDatetime) || "-"],
-    ["Delivery Vehicle",data.deliverVehicleNo     || "-", "", "", ""],
-    ["Delivery Concern",data.deliveredConcern     || "-", "", "", ""],
-    [],
-    ["Sl No","Item Code","Item Name","Unit","Order Qty","Pre Received","Balance","Received Qty","Rate","Basic Amt","GST %","GST Amt","Total"],
-    ...items.map((item, i) => [
-      i+1, item.itemCode, item.itemName, item.unit,
-      item.orderQty, item.preReceivedQty, item.balanceQty, item.currentReceivedQty,
-      item.rate, item.basicAmount, item.gstPercent, item.gstAmount, item.lineTotal,
-    ]),
-    [],
-    ["", "", "", "", "", "", "", "Total", "", s.totalBasicAmount, "", s.totalGstAmount, s.totalAmount],
-    [],
-    ["Physically Verified By", `${data.physicallyVerifiedBy || "-"}`],
-    ["GRN Create By",          `${data.submittedBy || "-"}  [${fmt.dateTime(data.submittedAt)}]`],
-    ["Document Verified By",   `${data.approvedBy || "-"}  [${fmt.dateTime(data.finalApprovedAt)}]`],
-  ];
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws["!cols"] = [{ wch: 5 }, { wch: 10 }, { wch: 30 }, { wch: 6 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 10 }, { wch: 9 }, { wch: 10 }, { wch: 6 }, { wch: 10 }, { wch: 12 }];
-  XLSX.utils.book_append_sheet(wb, ws, "GRN");
-  XLSX.writeFile(wb, `GRN_${data.grnNo}.xlsx`);
+  return downloadDocument({
+    file: `GRN_${data.grnNo}`, sheet: "GRN",
+    title: "GOODS RECEIPT NOTE", number: `GRN No ${data.grnNo}`, status: data.workflowStatus,
+    info: [
+      ["Site Code", data.project?.projectCode, "GRN No", data.grnNo],
+      ["Project Name", data.project?.projectName, "GRN Date", date(data.grnDate)],
+      ["Customer Name", data.project?.clientName, "PO No", data.order?.orderNo],
+      ["Party Name", data.vendor?.ledgerName, "Challan No", data.challanNo],
+      ["Party Bill No", data.partyBillNo, "Challan Date", date(data.challanDate)],
+      ["Party Bill Date", date(data.partyBillDate), "Unloading Date", date(data.unloadingDatetime)],
+      ["Delivery Vehicle", data.deliverVehicleNo, "Delivery Concern", data.deliveredConcern],
+      ["Shipping Address", data.shippingAddress, "", ""],
+    ],
+    blocks: [{
+      columns: [
+        { head: "Sl No", get: (_, i) => i + 1, type: "int", width: 6 },
+        { head: "Item Code", key: "itemCode", type: "code", width: 11 },
+        { head: "Item Name", key: "itemName", width: 36 },
+        { head: "Unit", key: "unit", type: "code", width: 8 },
+        { head: "Order Qty", key: "orderQty", type: "qty", width: 11 },
+        { head: "Pre Received", key: "preReceivedQty", type: "qty", width: 11 },
+        { head: "Received Qty", key: "currentReceivedQty", type: "qty", width: 11 },
+        { head: "Balance", key: "balanceQty", type: "qty", width: 11 },
+        { head: "Rate", key: "rate", type: "money", width: 13 },
+        { head: "Basic Amt", key: "basicAmount", type: "money", width: 15, total: s.totalBasicAmount ?? true },
+        { head: "GST %", key: "gstPercent", type: "percent", width: 9 },
+        { head: "GST Amt", key: "gstAmount", type: "money", width: 13, total: s.totalGstAmount ?? true },
+        { head: "Total Amt", key: "lineTotal", type: "money", width: 16, total: s.totalAmount ?? true },
+        { head: "Store Location", key: "storeLocation", width: 16 },
+      ],
+      rows: (data.items || []).filter(Boolean), empty: "No items",
+    }],
+    people: [
+      ["Physically Verified By", data.physicallyVerifiedBy, ""],
+      ["GRN Created By", data.submittedBy, data.submittedAt],
+      ["Document Verified By", data.approvedBy, data.finalApprovedAt],
+    ],
+    data: { name: "Items", lead: [["GRN No", data.grnNo], ["GRN Date", date(data.grnDate)], ["PO No", data.order?.orderNo], ["Party", data.vendor?.ledgerName], ["Project", data.project?.projectCode]] },
+  });
 }
 
 async function downloadDocx(data, qrCanvasRef) {

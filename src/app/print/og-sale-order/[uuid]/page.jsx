@@ -8,6 +8,9 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar from "@/components/print/PrintTopBar";
+import { amountToWordsIN } from "@/lib/amountToWords";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
+import { amount, approvals, ccCode } from "@/lib/excel/parts";
 import PrintErrorPage from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, FmtNum, fmt, ITEM_NAME, ITEM_SUB } from "@/components/print/printStyles";
 
@@ -350,6 +353,43 @@ async function downloadDocx(data, qrCanvasRef) {
 }
 
 /* ─── Main Page ─────────────────────────────────────────────── */
+// ─── Excel ───────────────────────────────────────────────────────────────────
+function downloadExcel(data) {
+  const rows = [...(data.items || []).filter(Boolean).map((it) => ({ ...it, rowType: "Non-BOQ", amount: "" })), ...(data.boqItems || []).filter(Boolean).map((it) => ({ ...it, rowType: "BOQ" }))];
+  return downloadDocument({
+    file: `Sale_Order_${data.erpDocNumber}`, sheet: "Sale Order",
+    title: "SALE ORDER", number: data.erpDocNumber, status: data.workflowStatus,
+    info: [
+      ["ERP Doc No", data.erpDocNumber, "Order Date", date(data.ogSaleOrderDate)],
+      ["Ref. Order No", data.orderNo, "Order Validity", date(data.orderValidity)],
+      ["Order Title", data.orderTitle, "Project Code", data.projectCode],
+    ],
+    blocks: [
+      {
+        columns: [
+          { head: "Sl No", get: (_, i) => i + 1, type: "int", width: 7 },
+          { head: "Type", key: "rowType", type: "code", width: 10 },
+          ccCode,
+          { head: "Item Code", key: "itemCode", type: "code", width: 12 },
+          { head: "Item Name", key: "itemName", width: 34 },
+          { head: "Description", key: "itemDescription", width: 38 },
+          { head: "Amendment", key: "amendmentNo", type: "code", width: 13 },
+          { head: "Unit", key: "unit", type: "code", width: 9 },
+          { head: "Order Qty", key: "orderQty", type: "qty", width: 13 },
+          { head: "Rate", key: "rate", type: "money", width: 14 },
+          { head: "GST %", key: "gstPercent", type: "percent", width: 9 },
+          amount("Amount", "amount", { total: Number(data.basicAmount || 0) }),
+        ],
+        rows, empty: "No items",
+      },
+      { sums: [["Basic Amount", data.basicAmount], ["GST Amount", data.gstAmount], ["Total Amount (INR)", data.totalAmount, "money", true]] },
+    ],
+    words: Number(data.totalAmount) > 0 ? amountToWordsIN(data.totalAmount) : "",
+    people: approvals(data),
+    data: { name: "Items", lead: [["ERP Doc No", data.erpDocNumber], ["Order Date", date(data.ogSaleOrderDate)], ["Project", data.projectCode]] },
+  });
+}
+
 export default function OGSaleOrderPrintPage() {
   const { uuid } = useParams();
   const [data,    setData]    = useState(null);
@@ -394,7 +434,7 @@ export default function OGSaleOrderPrintPage() {
     <>
       <PrintTopBar
         title={`Sale Order — ${data.erpDocNumber}`}
-        onDownloadPDF={printAsPDF}
+        onDownloadPDF={printAsPDF} onDownloadExcel={() => downloadExcel(data)}
         onDownloadDocx={() => downloadDocx(data, qrCanvasRef)}
       />
 

@@ -15,6 +15,7 @@ import { getPageAccess }  from "@/helper/getPageAccess";
 import { apiRequest }     from "@/lib/apiClient";
 import { API_ENDPOINTS }  from "@/config/api.config";
 import { useColumnResize } from "@/hooks/useColumnResize";
+import { pdfReport, savePdf } from "@/lib/printPreview";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -274,7 +275,7 @@ async function downloadLedgerPDF({ ledgerType, ledgerData, filters, vendorMap })
     });
   }
 
-  doc.save(`${title.replace(/\s+/g, "_")}_${new Date().toISOString().slice(0, 10)}.pdf`);
+  savePdf(doc, `${title.replace(/\s+/g, "_")}_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
 
 // ── main page ─────────────────────────────────────────────────────────────────
@@ -365,7 +366,7 @@ export default function LedgerViewPage() {
   const actions = usePageActions({
     router,
     onDownload: fetched && ledgerData
-      ? () => downloadLedgerPDF({ ledgerType, ledgerData, filters: { fromDate, toDate, projectCode } })
+      ? pdfReport({ title: "Ledger", pdf: () => downloadLedgerPDF({ ledgerType, ledgerData, filters: { fromDate, toDate, projectCode } }) })
       : undefined,
   });
 

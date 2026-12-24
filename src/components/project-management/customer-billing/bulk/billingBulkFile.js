@@ -4,6 +4,7 @@
 // the backend validates and imports.
 
 import { allColumns } from "./billingBulkConfig";
+import { writeStyledFile } from "@/lib/excel/styledWorkbook";
 
 const EXAMPLE_PREFIX = "EXAMPLE";
 
@@ -180,7 +181,7 @@ export async function downloadBulkTemplate(cfg, { reference = {}, projectCode = 
     wsR["!cols"] = [{ wch: 16 }, { wch: 18 }, { wch: 40 }, { wch: 12 }, { wch: 18 }];
     XLSX.utils.book_append_sheet(wb, wsR, "Reference");
   }
-  XLSX.writeFile(wb, `${cfg.fileBase}_Upload_Template${projectCode ? "_" + projectCode : ""}.xlsx`);
+  await writeStyledFile(XLSX, wb, `${cfg.fileBase}_Upload_Template${projectCode ? "_" + projectCode : ""}.xlsx`);
 }
 
 /** documents (+ rows without a ref) that need correction → one sheet with an Errors column */
@@ -202,7 +203,7 @@ export async function downloadBulkErrors(cfg, docs, orphans = []) {
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws["!cols"] = [...cols.map((c) => ({ wch: c.width })), { wch: 70 }];
   XLSX.utils.book_append_sheet(wb, ws, "Upload");
-  XLSX.writeFile(wb, `${cfg.fileBase}_Upload_Corrections.xlsx`);
+  await writeStyledFile(XLSX, wb, `${cfg.fileBase}_Upload_Corrections.xlsx`);
 }
 
 // ── ITEM-ROW UPLOAD INSIDE THE CREATE FORM ───────────────────────────────────
@@ -230,5 +231,5 @@ export async function downloadItemRowsTemplate(columns, lines, fileBase) {
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws["!cols"] = columns.map((c) => ({ wch: c.width }));
   XLSX.utils.book_append_sheet(wb, ws, "Items");
-  XLSX.writeFile(wb, `${fileBase}_Items.xlsx`);
+  await writeStyledFile(XLSX, wb, `${fileBase}_Items.xlsx`);
 }

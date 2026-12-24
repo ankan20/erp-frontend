@@ -16,6 +16,7 @@ import { formatAmount } from "@/helper/numberFormatter";
 import AccountingFilterBar from "@/components/finance/report/accounting/AccountingFilterBar";
 import useAccountingFetch from "@/components/finance/report/accounting/useAccountingFetch";
 import { exportPDF, exportExcel } from "@/components/finance/report/accounting/exportAccounting";
+import { pdfReport } from "@/lib/printPreview";
 
 function fmtBalDrCr(val) {
   if (val == null || val === 0) return "—";
@@ -111,7 +112,10 @@ export default function ProjectSummaryPage() {
     });
   }, [data, period, projectCode]);
 
-  const actions = usePageActions({ router });
+  const actions = usePageActions({
+    router,
+    onDownload: data ? pdfReport({ title: "Project Summary", pdf: onPDF, excel: onExcel }) : undefined,
+  });
 
   const hasDebtorCreditorSplit = data && ("creditorDebit" in data || "debtorDebit" in data);
   const rows = data ? buildSummaryRows(data) : [];

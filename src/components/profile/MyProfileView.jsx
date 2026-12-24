@@ -28,7 +28,7 @@ import { followupApi } from "@/lib/misFollowups";
 import { TASKS_CHANGED, fmtDate } from "@/lib/misTasks";
 import DashboardNotices from "@/components/hr/notices/DashboardNotices";
 import NoticePopup from "@/components/hr/notices/NoticePopup";
-import { EventWish } from "@/components/season/EventNav";
+import { EventNavControls, EventWish } from "@/components/season/EventNav";
 import PersonalCard from "@/components/profile/PersonalCard";
 import { setPerson } from "@/lib/eventDay";
 import DashboardOverview from "@/components/profile/DashboardOverview";
@@ -406,6 +406,7 @@ function HomeShell({ name, children }) {
           <div>
             <h1 className="text-base font-semibold">Welcome{name ? `, ${name}` : ""}</h1>
             <p className="text-[11px] text-blue-200">{today}<EventWish /></p>
+            <div className="mt-1.5 flex gap-1.5 empty:hidden"><EventNavControls Tip={({ label, children }) => <span title={label}>{children}</span>} /></div>
           </div>
           <div className="flex items-center gap-2">
             {project?.projectCode && (

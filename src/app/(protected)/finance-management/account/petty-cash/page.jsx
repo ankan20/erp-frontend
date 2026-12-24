@@ -20,6 +20,7 @@ import { API_ENDPOINTS }  from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
 import { formatAmount }   from "@/helper/numberFormatter";
 import { useColumnResize } from "@/hooks/useColumnResize";
+import { pdfReport, savePdf } from "@/lib/printPreview";
 
 const PC_LEDGER = API_ENDPOINTS.FINANCE.PETTY_CASH.LEDGER;
 const PAGE_SIZE = 20;
@@ -88,7 +89,7 @@ async function downloadLedgerPDF({ account, entries, summary, projectCode, fromD
     margin: { left: 10, right: 10 },
   });
 
-  doc.save(`PettyCash_Ledger_${projectCode}_${new Date().toISOString().slice(0, 10)}.pdf`);
+  savePdf(doc, `PettyCash_Ledger_${projectCode}_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
 
 async function downloadPendingPDF({ account, entries, projectCode }) {
@@ -138,7 +139,7 @@ async function downloadPendingPDF({ account, entries, projectCode }) {
     margin: { left: 10, right: 10 },
   });
 
-  doc.save(`PettyCash_UnderProcess_${projectCode}_${new Date().toISOString().slice(0, 10)}.pdf`);
+  savePdf(doc, `PettyCash_UnderProcess_${projectCode}_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
 
 // ─── Type badge ───────────────────────────────────────────────────────────────
@@ -433,7 +434,7 @@ export default function PettyCashPage() {
 
   const actions = getPageActions({
     router,
-    onDownload: fetched && ledger?.entries?.length ? handleDownload : undefined,
+    onDownload: fetched && ledger?.entries?.length ? pdfReport({ title: "Petty Cash Ledger", pdf: handleDownload }) : undefined,
   });
 
   if (!access.allowed) return <PageNotAvailable />;

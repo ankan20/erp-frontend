@@ -1,5 +1,6 @@
 // Expenses Docket (petty cash) bulk upload — template generation + file parsing (xlsx / xls / csv).
 // Same approach as the Journal bulk upload: parse in the browser, backend validates and imports.
+import { writeStyledFile } from "@/lib/excel/styledWorkbook";
 
 export const COLUMNS = [
   { key: "docketRef",     header: "Docket Ref",     width: 12 },
@@ -154,7 +155,7 @@ export async function downloadDocketTemplate({ format = "xlsx", budgets = [], ac
   wsC["!cols"] = [{ wch: 14 }, { wch: 45 }, { wch: 28 }];
   XLSX.utils.book_append_sheet(wb, wsC, "CC Codes");
 
-  XLSX.writeFile(wb, `${fname}.xlsx`);
+  await writeStyledFile(XLSX, wb, `${fname}.xlsx`);
 }
 
 // ── ERROR REPORT (failed dockets → Excel, to fix offline and re-upload) ───────
@@ -172,7 +173,7 @@ export async function downloadErrorReport(dockets) {
   ws["!cols"] = [...COLUMNS.map((c) => ({ wch: c.width })), { wch: 70 }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Expense Dockets");
-  XLSX.writeFile(wb, `Expense_Docket_Upload_Corrections.xlsx`);
+  await writeStyledFile(XLSX, wb, `Expense_Docket_Upload_Corrections.xlsx`);
 }
 
 // ── PARSE ─────────────────────────────────────────────────────────────────────

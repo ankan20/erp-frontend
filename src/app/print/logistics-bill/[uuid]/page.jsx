@@ -7,6 +7,8 @@ import { QRCodeSVG } from "qrcode.react";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
+import { approvals, slNo, words } from "@/lib/excel/parts";
 import PrintErrorPage from "@/components/print/PrintErrorPage";
 import { fmt } from "@/components/print/printStyles";
 
@@ -79,6 +81,48 @@ function SignatureBlock({ data }) {
   );
 }
 
+// ─── Excel ───────────────────────────────────────────────────────────────────
+function downloadExcel(data) {
+  const v = data.vendor || {};
+  const taxes = data.gstType === "IGST" ? [[`IGST @ ${data.igstPercent || 0}%`, data.igstAmount]] : [[`CGST @ ${data.cgstPercent || 0}%`, data.cgstAmount], [`SGST @ ${data.sgstPercent || 0}%`, data.sgstAmount]];
+  return downloadDocument({
+    file: `Logistics_Bill_${data.lbNo}`, sheet: "Logistics Bill",
+    title: "LOGISTICS BILL", number: data.lbNo, status: words(data.workflowStatus),
+    info: [
+      ["Transporter", [v.ledgerName, v.ledgerCode && `(${v.ledgerCode})`].filter(Boolean).join(" "), "LB No", data.lbNo],
+      ["GSTIN", v.gstin, "Bill Date", date(data.billDate)],
+      ["Address", v.address, "Invoice No", data.vendorInvoiceNo],
+      ["State", v.stateName, "Invoice Date", date(data.vendorInvoiceDate)],
+      ["Freight Basis", words(data.freightBasis), "GST Type", words(data.gstType)],
+      ["Payment", data.paymentStatus, "AP Voucher", data.voucherId ? "Posted to Finance" : ""],
+    ],
+    blocks: [
+      {
+        title: "Delivery challans",
+        columns: [
+          slNo,
+          { head: "DC No", key: "dcNo", type: "code", width: 18 },
+          { head: "Date", key: "challanDate", type: "date", width: 14 },
+          { head: "From", key: "fromName", width: 32 },
+          { head: "To Project", key: "toProjectCode", type: "code", width: 14 },
+          { head: "Items", get: (c) => c.noOfItems ?? 0, type: "int", width: 9 },
+          { head: "Billing Remarks", key: "billingRemarks", width: 32 },
+        ],
+        rows: data.challans || [], empty: "No delivery challans linked",
+      },
+      { title: "Charges", sums: [
+        ["Basic Freight", data.basicFreight], ["Loading Charges", data.loadingCharges], ["Unloading Charges", data.unloadingCharges],
+        ["Detention / Waiting", data.waitingCharges], ["Toll / FASTag", data.tollCharges], [data.otherChargesDescription || "Other Charges", data.otherCharges],
+        ["Taxable", data.taxableAmount, "money", true], ...taxes,
+        ["Grand Total", data.totalAmount, "money", true], [`TDS @ ${data.tdsPercent || 0}%`, -Number(data.tdsAmount || 0)],
+        ["Net Payable (INR)", data.netPayable, "money", true],
+      ] },
+      data.remarks && { title: "Remarks", text: data.remarks },
+    ],
+    people: approvals(data, ["Prepared By", "Verified By", "Approved By"]),
+  });
+}
+
 export default function LBPrintPage() {
   const { uuid } = useParams();
   const [data,    setData]    = useState(null);
@@ -110,7 +154,7 @@ export default function LBPrintPage() {
 
   return (
     <>
-      <PrintTopBar title={`Logistics Bill — ${data.lbNo}`} onDownloadPDF={() => window.print()} />
+      <PrintTopBar title={`Logistics Bill — ${data.lbNo}`} onDownloadPDF={() => window.print()} onDownloadExcel={() => downloadExcel(data)} />
 
       <div className="bg-gray-100 py-6 px-3 print:p-0 print:bg-white">
         <div className="bg-white max-w-[900px] mx-auto shadow-md print:shadow-none print:max-w-none"

@@ -1,6 +1,7 @@
 // GRN bulk upload — Excel template (GRN + Items sheets) and parsing.
 // Same approach as the Sale Order / Journal bulk uploads: parse in the browser,
 // the backend validates, backfills Indent + PO where needed, and imports.
+import { writeStyledFile } from "@/lib/excel/styledWorkbook";
 
 export const GRN_COLUMNS = [
   { key: "grnRef",               header: "GRN Ref",               width: 10 },
@@ -181,7 +182,7 @@ export async function downloadGrnTemplate({ ref = {}, projectCode = "" }) {
     (ref.approvedOrders || []).map((o) => [o.orderNo, o.orderDate || "", o.receivedCategory || "", o.itemCategory || "", o.partyName || ""]),
     [12, 12, 22, 16, 40]);
 
-  XLSX.writeFile(wb, `GRN_Upload_Template${projectCode ? "_" + projectCode : ""}.xlsx`);
+  await writeStyledFile(XLSX, wb, `GRN_Upload_Template${projectCode ? "_" + projectCode : ""}.xlsx`);
 }
 
 // ── ERROR REPORT (GRNs that need correction → Excel, same two sheets) ─────────
@@ -205,7 +206,7 @@ export async function downloadErrorReport(grns, orphanItems = []) {
   const wsI = XLSX.utils.aoa_to_sheet(iA);
   wsI["!cols"] = [...ITEM_COLUMNS.map((c) => ({ wch: c.width })), { wch: 70 }];
   XLSX.utils.book_append_sheet(wb, wsI, "Items");
-  XLSX.writeFile(wb, "GRN_Upload_Corrections.xlsx");
+  await writeStyledFile(XLSX, wb, "GRN_Upload_Corrections.xlsx");
 }
 
 // ── PARSE ─────────────────────────────────────────────────────────────────────

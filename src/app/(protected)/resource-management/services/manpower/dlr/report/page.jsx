@@ -17,6 +17,7 @@ import { getLocalStorage } from "@/lib/localStorage";
 import { useResizableTable } from "@/hooks/useResizableTable";
 import { useColumnResize } from "@/hooks/useColumnResize";
 import { useRouter } from "next/navigation";
+import { downloadReport } from "@/lib/excel/erpExcel";
 
 // ── helpers ──────────────────────────────────────────────────────
 
@@ -278,96 +279,54 @@ function PivotTable({ workerRows, dates, dailyPresent, amountPerDay, grandRow, s
 
 // ── Excel export ───────────────────────────────────────────────
 
+const company = () => {
+  const info = getLocalStorage("companyInfo") || {};
+  return [(info.companyName || info.company_name || "").toUpperCase(), info.address].filter(Boolean).join("   |   ");
+};
+
 function exportFlatExcel(rows, supplierName, projectCode) {
-  const XLSX = require("xlsx");
-  const headers = ["DLR No","Date","Project","Supplier","Name","Category","Start","Finish","Working Hr","Bonus Hr","Total Hr","MES","SUPL"];
-  const data = rows.map((r) => [
-    r.dlrNo, r.dlrDate, r.projectCode, r.supplierName, r.fullName, r.category,
-    r.startTime, r.finishTime,
-    parseFloat(r.workingHour)||0, parseFloat(r.bonusHour)||0,
-    parseFloat(r.totalWorkingHr)||0, parseFloat(r.mes)||0, parseFloat(r.supl)||0,
-  ]);
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet([headers, ...data]);
-  ws["!cols"] = headers.map((_, i) => ({ wch: i < 4 ? 18 : i < 6 ? 20 : 10 }));
-  XLSX.utils.book_append_sheet(wb, ws, "DLR Report");
-  XLSX.writeFile(wb, `DLR_Report_${supplierName || projectCode || "All"}.xlsx`);
+  const hours = (head, key) => ({ head, get: (r) => parseFloat(r[key]) || 0, type: "plain", width: 11 });
+  return downloadReport({
+    file: `DLR_Report_${supplierName || projectCode || "All"}`, title: "DAILY LABOUR REPORT", sheet: "DLR Report", company: company(), landscape: true,
+    lines: [[projectCode && `Project: ${projectCode}`, supplierName && `Supplier: ${supplierName}`].filter(Boolean).join("   |   ")].filter(Boolean),
+    columns: [
+      { head: "DLR No", key: "dlrNo", type: "code", width: 14 }, { head: "Date", key: "dlrDate", type: "date", width: 13 },
+      { head: "Project", key: "projectCode", type: "code", width: 12 }, { head: "Supplier", key: "supplierName", width: 28 },
+      { head: "Name", key: "fullName", width: 26 }, { head: "Category", key: "category", width: 18 },
+      { head: "Start", key: "startTime", type: "code", width: 10 }, { head: "Finish", key: "finishTime", type: "code", width: 10 },
+      hours("Working Hr", "workingHour"), hours("Bonus Hr", "bonusHour"), hours("Total Hr", "totalWorkingHr"), hours("MES", "mes"), hours("SUPL", "supl"),
+    ],
+    rows,
+  });
 }
 
 function exportPivotExcel(workerRows, dates, dailyPresent, amountPerDay, grandRow, supplierName, projectCode, fromDate, toDate) {
-  const XLSX = require("xlsx");
   const hasRate = workerRows.some((r) => r.rate > 0);
-  const companyInfo = getLocalStorage("companyInfo") || {};
-  const companyName = companyInfo.companyName || companyInfo.company_name || "";
-  const companyAddr = companyInfo.address || "";
-  const monthYear   = fmtMonthYear(fromDate);
-  const reportTitle = supplierName ? `${supplierName.toUpperCase()} - SUMMARY - ${monthYear}` : `SUMMARY - ${monthYear}`;
-
-  const dateHeaders = dates.map((d) => {
-    const dt = parseLocalDate(d);
-    return `${DAY_ABBR[dt.getDay()]}\n${dt.getDate()}-${MON_ABBR[dt.getMonth()]}`;
+  const some = (v) => (v > 0 ? v : "");
+  const sums = (row) => ({ totalHr: row.totalHr || "", manDays: row.manDays || "", mes: row.mes || "", supl: row.supl || "", amtMes: some(row.amtMes), amtSupl: some(row.amtSupl), amtTotal: some(row.amtTotal) });
+  return downloadReport({
+    file: `DLR_Attendance_${supplierName || "All"}_${fromDate}_${toDate}`, title: "LABOUR ATTENDANCE SUMMARY", sheet: "DLR Attendance", company: company(),
+    lines: [[supplierName, fmtMonthYear(fromDate), projectCode && `Site: ${projectCode}`, "A = absent"].filter(Boolean).join("   |   ")],
+    landscape: true, freezeCols: 3,
+    columns: [
+      { head: "Sl No", key: "sl", type: "int", width: 6 }, { head: "Name", key: "name", width: 24 }, { head: "Designation", key: "category", width: 16 },
+      ...dates.map((d) => {
+        const day = parseLocalDate(d);
+        return { head: `${DAY_ABBR[day.getDay()]}\n${day.getDate()}-${MON_ABBR[day.getMonth()]}`, get: (r) => (r.kind ? r.days[d] || "" : r.hours[d] || "A"), type: "plain", width: hasRate ? 10 : 7.5 };
+      }),
+      { head: "Total Working Hours", key: "totalHr", type: "plain", width: 11 }, { head: "Man Days", key: "manDays", type: "plain", width: 9 },
+      { head: "MES (Hrs)", key: "mes", type: "plain", width: 9 }, { head: "SUPL (Hrs)", key: "supl", type: "plain", width: 9 },
+      ...(hasRate ? [
+        { head: "Rate / Hr", get: (r) => some(r.rate), type: "money", width: 11 }, { head: "MES Amount", key: "amtMes", type: "money", width: 15 },
+        { head: "SUPL Amount", key: "amtSupl", type: "money", width: 15 }, { head: "Total Amount", key: "amtTotal", type: "money", width: 16 },
+      ] : []),
+    ],
+    rows: [
+      ...workerRows.map((r) => ({ ...r, ...sums(r) })),
+      { kind: "total", name: "PRESENT / TOTAL", days: dailyPresent, ...sums(grandRow) },
+      ...(hasRate ? [{ kind: "total", name: "AMOUNT PER DAY", days: amountPerDay, amtMes: some(grandRow.amtMes), amtSupl: some(grandRow.amtSupl), amtTotal: some(grandRow.amtTotal) }] : []),
+    ],
   });
-
-  const rateHeader = hasRate ? ["Rate / Hr"] : [];
-  const amtHeaders = hasRate ? ["MES Amount","SUPL Amount","Total Amount"] : [];
-
-  const headerRow = ["SL NO","NAME","DESIGNATION",...dateHeaders,"Total Working Hours","Man Day's","MES (Hrs)","SUPL (Hrs)",...rateHeader,...amtHeaders];
-
-  const dataRows = workerRows.map((r) => {
-    const row = [r.sl, r.name, r.category,
-      ...dates.map((d) => (!r.hours[d] || r.hours[d] === 0 ? "A" : r.hours[d])),
-      r.totalHr || "", r.manDays || "", r.mes || "", r.supl || "",
-    ];
-    if (hasRate) row.push(r.rate > 0 ? r.rate : "");
-    if (hasRate) row.push(r.amtMes  > 0 ? r.amtMes  : "");
-    if (hasRate) row.push(r.amtSupl > 0 ? r.amtSupl : "");
-    if (hasRate) row.push(r.amtTotal > 0 ? r.amtTotal : "");
-    return row;
-  });
-
-  const totalRow = ["","TOTAL","",
-    ...dates.map((d) => dailyPresent[d] || ""),
-    grandRow.totalHr || "", grandRow.manDays || "", grandRow.mes || "", grandRow.supl || "",
-  ];
-  if (hasRate) {
-    totalRow.push("");
-    totalRow.push(grandRow.amtMes  > 0 ? grandRow.amtMes  : "");
-    totalRow.push(grandRow.amtSupl > 0 ? grandRow.amtSupl : "");
-    totalRow.push(grandRow.amtTotal > 0 ? grandRow.amtTotal : "");
-  }
-
-  const amtPerDayRow = ["","AMOUNT PER DAY","",
-    ...dates.map((d) => amountPerDay[d] || ""),
-    "", "", "", "",
-  ];
-  if (hasRate) {
-    amtPerDayRow.push("");
-    amtPerDayRow.push(grandRow.amtMes  > 0 ? grandRow.amtMes  : "");
-    amtPerDayRow.push(grandRow.amtSupl > 0 ? grandRow.amtSupl : "");
-    amtPerDayRow.push(grandRow.amtTotal > 0 ? grandRow.amtTotal : "");
-  }
-
-  const rows = [];
-  if (companyName) rows.push([companyName]);
-  if (companyAddr) rows.push([companyAddr]);
-  rows.push([reportTitle, ...Array(headerRow.length - 2).fill(""), `Site : ${projectCode || ""}`]);
-  rows.push([]);
-  rows.push(headerRow);
-  rows.push(...dataRows);
-  rows.push(totalRow);
-  if (hasRate) rows.push(amtPerDayRow);
-
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  const headerRowIdx = rows.findIndex((r) => r[0] === "SL NO");
-  ws["!cols"] = [
-    { wch: 5 }, { wch: 22 }, { wch: 14 },
-    ...dates.map(() => ({ wch: 7 })),
-    { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 10 },
-    ...(hasRate ? [{ wch: 10 }, { wch: 14 }, { wch: 14 }, { wch: 14 }] : []),
-  ];
-  XLSX.utils.book_append_sheet(wb, ws, "DLR Attendance");
-  XLSX.writeFile(wb, `DLR_Attendance_${supplierName || "All"}_${fromDate}_${toDate}.xlsx`);
 }
 
 // ── main page ──────────────────────────────────────────────────

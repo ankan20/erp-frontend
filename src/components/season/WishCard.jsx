@@ -70,7 +70,7 @@ export default function WishCard({ look }) {
           {on && !rich && <div aria-hidden className="wc-burst">{CONFETTI.map((c, i) => <i key={i} style={{ "--cx": `${c.x.toFixed(0)}px`, "--cy": `${c.y.toFixed(0)}px`, "--cr": `${c.r}deg`, background: look.colors[i % look.colors.length] }} />)}</div>}
         </div>
         <div className="wc-words">
-          <h2>{title}{name && <><br />{name}</>}</h2>
+          <h2>{title}{name && <span className="wc-name" style={{ "--len": name.length }}>{name}</span>}</h2>
           <p aria-live="polite">{on && scene ? scene.done : text}</p>
           <div className="wc-actions">
             {scene && !on && <button type="button" className="wc-main" onClick={() => setOn(true)}>{scene.action}</button>}

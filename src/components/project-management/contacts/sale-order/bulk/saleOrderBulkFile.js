@@ -1,6 +1,7 @@
 // Sale Order bulk upload — Excel template (Orders + Items sheets) and parsing.
 // Same approach as the Expenses Docket / Journal bulk uploads: parse in the
 // browser, the backend validates and imports.
+import { writeStyledFile } from "@/lib/excel/styledWorkbook";
 
 export const ORDER_COLUMNS = [
   { key: "soRef",         header: "SO Ref",            width: 10 },
@@ -142,7 +143,7 @@ export async function downloadSaleOrderTemplate({ debtors = [], projectCode = ""
   wsD["!cols"] = [{ wch: 16 }, { wch: 45 }, { wch: 18 }, { wch: 10 }];
   XLSX.utils.book_append_sheet(wb, wsD, "Debtors");
 
-  XLSX.writeFile(wb, `Sale_Order_Upload_Template${projectCode ? "_" + projectCode : ""}.xlsx`);
+  await writeStyledFile(XLSX, wb, `Sale_Order_Upload_Template${projectCode ? "_" + projectCode : ""}.xlsx`);
 }
 
 // ── ERROR REPORT (orders that need correction → Excel, same two sheets) ───────
@@ -166,7 +167,7 @@ export async function downloadErrorReport(orders, orphanItems = []) {
   const wsI = XLSX.utils.aoa_to_sheet(iA);
   wsI["!cols"] = [...ITEM_COLUMNS.map((c) => ({ wch: c.width })), { wch: 70 }];
   XLSX.utils.book_append_sheet(wb, wsI, "Items");
-  XLSX.writeFile(wb, "Sale_Order_Upload_Corrections.xlsx");
+  await writeStyledFile(XLSX, wb, "Sale_Order_Upload_Corrections.xlsx");
 }
 
 // ── PARSE ─────────────────────────────────────────────────────────────────────

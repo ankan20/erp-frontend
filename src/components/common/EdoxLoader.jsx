@@ -70,7 +70,7 @@ export function EdoxMark({ size = 40, mode = "loop", className = "", title = "Lo
       </g>
     </svg>
   );
-  if (!event || mode !== "loop") return mark;
+  if (!event || mode !== "loop" || size < 28) return mark; // small loaders (buttons, rows) stay plain
   return <span className="relative inline-block leading-none">{mark}<Harmless><MarkCharm event={event} /></Harmless></span>;
 }
 
@@ -139,7 +139,7 @@ export function EdoxSplash({ message = "Loading your workspace…", leaving = fa
       <div className={`${event ? "mt-6" : "mt-10"} h-[3px] w-48 overflow-hidden rounded-full bg-[#d6e6e8]`}>
         <div className="edox-bar h-full w-1/3 rounded-full bg-gradient-to-r from-[#19c3cc] to-[#065f68]" />
       </div>
-      <p className="edox-msg mt-3 text-xs text-gray-500">{message}</p>
+      <p className="edox-msg mt-3 text-xs text-gray-500">{message}{event && onSkip ? " Click to skip." : ""}</p>
       {event && <Harmless><EventScene event={event} /></Harmless>}
     </div>
   );

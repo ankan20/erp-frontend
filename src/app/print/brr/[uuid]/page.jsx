@@ -7,6 +7,7 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
 import PrintErrorPage from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, fmt } from "@/components/print/printStyles";
 import { DOCX_FONT } from "@/config/fonts.config";
@@ -39,35 +40,22 @@ function fmtAmt(n) {
 
 /* ─── Excel download ───────────────────────────────────────── */
 function downloadExcel(d) {
-  const XLSX = require("xlsx");
-  const rows = [
-    ["BILL RECEIVE REGISTER (BRR)"],
-    [],
-    ["BRR No",            d.brrNo,          "", "BRR Date",       fmt.date(d.brrDate)],
-    ["Project Code",      d.projectCode,    "", "Order No",       d.orderNo || "-"],
-    ["Order Category",    d.orderCategory || "-", "", "Order Date", fmt.date(d.orderDate)],
-    [],
-    ["Party Name",        d.partyName,      "", "Party GSTIN",    d.partyGstn || "-"],
-    ["Party Bill No",     d.partyBillNo,    "", "Party Bill Date", fmt.date(d.partyDate)],
-    [],
-    ["Received Category", d.receivedCategory || "-"],
-    ["Submitted By",      d.submittedByName  || "-", "", "Submission Date", fmt.date(d.submissionDate)],
-    ["Received Through",  d.receivedThrough  || "-"],
-    ["Received Reference",d.receivedReference|| "-"],
-    [],
-    ["Basic Amount",      d.basicAmount],
-    ["GST Amount",        d.gstAmount],
-    ["Total Amount",      d.totalAmount],
-    [],
-    ["Workflow Status",   d.workflowStatus],
-    ["Created By",        d.createdBy || "-",  "", "Created At",  d.createdAt || "-"],
-    ["Approved By",       d.approvedBy || "-", "", "Approved At", d.finalApprovedAt || "-"],
-  ];
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws["!cols"] = [{ wch: 22 }, { wch: 30 }, { wch: 4 }, { wch: 20 }, { wch: 30 }];
-  XLSX.utils.book_append_sheet(wb, ws, "BRR");
-  XLSX.writeFile(wb, `BRR_${d.brrNo || "print"}.xlsx`);
+  return downloadDocument({
+    file: `BRR_${d.brrNo || "print"}`, sheet: "BRR",
+    title: "BILL RECEIVE REGISTER", number: `BRR No ${d.brrNo || ""}`, status: d.workflowStatus,
+    info: [
+      ["Party Name", d.partyName, "BRR No", d.brrNo],
+      ["Party Address", d.partyAddress, "BRR Date", date(d.brrDate)],
+      ["Party GSTIN", d.partyGstn, "Project Code", d.projectCode],
+      ["Party Bill No", d.partyBillNo, "Order Category", d.orderCategory],
+      ["Party Bill Date", date(d.partyDate), "Order No", d.orderNo],
+      ["Received Category", d.receivedCategory, "Order Date", date(d.orderDate)],
+      ["Submitted By", d.submittedByName, "Submission Date", date(d.submissionDate)],
+      ["Received Through", d.receivedThrough, "Received Reference", d.receivedReference],
+    ],
+    blocks: [{ sums: [["Basic Amount", d.basicAmount], ["GST Amount", d.gstAmount], ["Total Amount (INR)", d.totalAmount, "money", true]] }],
+    people: [["BRR Created By", d.createdBy, d.createdAt], ["Approved By", d.approvedBy, d.finalApprovedAt]],
+  });
 }
 
 /* ─── Main page ────────────────────────────────────────────── */

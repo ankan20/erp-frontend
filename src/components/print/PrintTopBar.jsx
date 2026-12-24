@@ -1,11 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { isGuest } from "@/lib/guestMask";
+import { PRINT_OPTIONS, previewFrame } from "@/lib/printPreview";
 import { FileDown, FileSpreadsheet, FileText, Printer, Loader2 } from "lucide-react";
+
+const noSubscribe = () => () => {};
 
 /**
  * PrintTopBar — shared action bar for all print pages.
+ * Inside the preview pop-up (PrintPreview) the pop-up shows these buttons, so the bar itself is not drawn.
  *
  * Props:
  *   onDownloadPDF   {Function} async — triggered by "Download PDF" button
@@ -18,6 +22,19 @@ export default function PrintTopBar({ onDownloadPDF, onDownloadExcel, onDownload
   // Guests: Excel / DOCX are built from raw data, so the masking can't reach them
   const [guest, setGuest] = useState(false);
   useEffect(() => { setGuest(isGuest()); }, []);
+
+  const inPreview = useSyncExternalStore(noSubscribe, () => !!previewFrame(), () => false);
+  const latest = useRef({});
+  useEffect(() => { latest.current = { onDownloadPDF, onDownloadExcel, onDownloadDocx }; });
+  const has = [onDownloadPDF, !guest && onDownloadExcel, !guest && onDownloadDocx].map(Boolean).join();
+  useEffect(() => {
+    if (!inPreview) return;
+    const [pdf, excel, docx] = has.split(",").map((v) => v === "true");
+    const call = (name) => () => latest.current[name]?.();
+    previewFrame()?.dispatchEvent(new CustomEvent(PRINT_OPTIONS, { detail: {
+      title, pdf: pdf && call("onDownloadPDF"), excel: excel && call("onDownloadExcel"), docx: docx && call("onDownloadDocx"),
+    } }));
+  }, [inPreview, title, has]);
 
   const run = async (key, fn) => {
     if (!fn) return;
@@ -38,6 +55,7 @@ export default function PrintTopBar({ onDownloadPDF, onDownloadExcel, onDownload
     </button>
   );
 
+  if (inPreview) return null;
   return (
     <div className="sticky top-0 z-50 bg-white border-b border-gray-200 shadow-sm print:hidden">
       <div className="max-w-[900px] mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">

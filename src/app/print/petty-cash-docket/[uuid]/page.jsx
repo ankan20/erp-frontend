@@ -8,6 +8,8 @@ import { DOCX_FONT }     from "@/config/fonts.config";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar       from "@/components/print/PrintTopBar";
+import { date, downloadDocument, money } from "@/lib/excel/erpExcel";
+import { amount, approvals, ccCode, slNo } from "@/lib/excel/parts";
 import PrintErrorPage    from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, FmtNum, fmt } from "@/components/print/printStyles";
 import { amountToWordsIN } from "@/lib/amountToWords";
@@ -137,6 +139,30 @@ async function downloadDocx(data, uuid, qrCanvasRef) {
   URL.revokeObjectURL(url);
 }
 
+// ─── Excel ───────────────────────────────────────────────────────────────────
+function downloadExcel(data) {
+  const rows = (data.details || []).slice().sort((a, b) => a.slNo - b.slNo);
+  const total = rows.reduce((s, r) => s + Number(r.amount || 0), 0);
+  return downloadDocument({
+    file: `Expenses_Docket_${data.voucherNo || "print"}`, sheet: "Expenses Docket",
+    title: "EXPENSES DOCKET", number: data.voucherNo, status: data.workflowStatus,
+    info: [
+      ["Docket No", data.voucherNo, "Docket Date", date(data.voucherDate)],
+      ["Project", data.projectCode, "Budget Ref", data.budgetNo],
+      ["Expenses By", data.expensesBy, "Payment Ref. ID", data.paymentRefId],
+      ["Mode of Payment", data.modeOfPayment, "Fund Source", data.accountType === "CASH" ? data.bankName || "Cash" : [data.bankCode, data.bankName].filter(Boolean).join(" - ")],
+      ["Total Amount", money(data.totalAmount || total), "", ""],
+    ],
+    blocks: [{
+      columns: [slNo, ccCode, { head: "CC Name", key: "ccName", width: 36 }, { head: "Short Description", key: "shortDescription", width: 42 }, amount("Amount (INR)", "amount", { total: true })],
+      rows, empty: "No lines",
+    }],
+    words: total > 0 ? amountToWordsIN(total) : "",
+    people: approvals(data),
+    data: { name: "Lines", lead: [["No", data.voucherNo], ["Date", date(data.voucherDate)], ["Project", data.projectCode]] },
+  });
+}
+
 export default function DocketVoucherPrintPage() {
   const { uuid }  = useParams();
   const [data,    setData]    = useState(null);
@@ -171,7 +197,7 @@ export default function DocketVoucherPrintPage() {
     <>
       <PrintTopBar
         title={`Expenses Docket — ${data.voucherNo || ""}`}
-        onDownloadPDF={printAsPDF}
+        onDownloadPDF={printAsPDF} onDownloadExcel={() => downloadExcel(data)}
         onDownloadDocx={() => downloadDocx(data, uuid, qrCanvasRef)}
       />
 

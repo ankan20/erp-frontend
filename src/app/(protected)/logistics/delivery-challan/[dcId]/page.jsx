@@ -19,6 +19,7 @@ import DCForm               from "@/components/resource/logistics/delivery-chall
 import DCTransitPanel       from "@/components/resource/logistics/delivery-challan/DCTransitPanel";
 import LogisticsDocHeader   from "@/components/logistics/common/LogisticsDocHeader";
 import LinkedChainPanel     from "@/components/logistics/common/LinkedChainPanel";
+import { printPage } from "@/lib/printPreview";
 
 const DC = API_ENDPOINTS.RESOURCE.MATERIAL_MANAGEMENT.LOGISTICS.DC;
 
@@ -57,7 +58,7 @@ export default function Page() {
     onTimeLine:        () => setOpenTimeline(true),
     onApprove:         canOpenApproval ? () => setOpenApproval(true) : undefined,
     isPendingApproval: isPendingForMe,
-    onPrint:           uuid ? () => window.open(`/print/delivery-challan/${uuid}`, "_blank") : undefined,
+    onPrint:           uuid ? printPage(`/print/delivery-challan/${uuid}`) : undefined,
   });
 
   return (

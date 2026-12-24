@@ -1,5 +1,6 @@
 // Bank statement import — template, file parsing (xlsx / xls / csv) and error report.
 // Parsing happens in the browser; the backend validates (duplicates, sites) and imports.
+import { writeStyledFile } from "@/lib/excel/styledWorkbook";
 
 export const COLUMNS = [
   { key: "date",    header: "DATE",    width: 12 },
@@ -109,7 +110,7 @@ export async function downloadStatementTemplate({ format = "xlsx", account = nul
   wsS["!cols"] = [{ wch: 22 }];
   XLSX.utils.book_append_sheet(wb, wsS, "Sites");
 
-  XLSX.writeFile(wb, `${fname}.xlsx`);
+  await writeStyledFile(XLSX, wb, `${fname}.xlsx`);
 }
 
 export async function downloadStatementErrors(rows, fileName = "Bank_Statement") {
@@ -120,7 +121,7 @@ export async function downloadStatementErrors(rows, fileName = "Bank_Statement")
   ws["!cols"] = [{ wch: 6 }, ...COLUMNS.map((c) => ({ wch: c.width })), { wch: 10 }, { wch: 70 }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Errors");
-  XLSX.writeFile(wb, `${String(fileName).replace(/\.[^.]+$/, "")}_errors.xlsx`);
+  await writeStyledFile(XLSX, wb, `${String(fileName).replace(/\.[^.]+$/, "")}_errors.xlsx`);
 }
 
 /** Returns { rows, sheetName } or throws Error with a friendly message. */

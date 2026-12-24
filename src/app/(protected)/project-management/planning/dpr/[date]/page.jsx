@@ -13,6 +13,7 @@ import { getPageAccess } from "@/helper/getPageAccess";
 import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
 import { API_ENDPOINTS } from "@/config/api.config";
 import DprDayView from "@/components/project-management/dpr/DprDayView";
+import { printPage } from "@/lib/printPreview";
 
 const DPR = API_ENDPOINTS.PROJECT.DPR;
 
@@ -38,7 +39,7 @@ export default function Page() {
     router,
     onTimeLine: report?.id ? () => setOpenTimeline(true) : undefined,
     onApprove: access.canApprove && report?.id ? () => setOpenApproval(true) : undefined,
-    onDownload: report?.uuid ? () => window.open(`/print/dpr/${report.uuid}`, "_blank") : undefined,
+    onDownload: report?.uuid ? printPage(`/print/dpr/${report.uuid}`) : undefined,
     isPendingApproval: isPendingForMe,
   });
 

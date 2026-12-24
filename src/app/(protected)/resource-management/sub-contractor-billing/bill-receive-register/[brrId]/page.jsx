@@ -14,6 +14,7 @@ import { API_ENDPOINTS } from "@/config/api.config";
 import BRRForm from "@/components/resource/brr/BRRForm";
 import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
 import { useDeletePending } from "@/hooks/useDeletePending";
+import { printPage } from "@/lib/printPreview";
 
 // Categories that route to GRN (BRG) billing; rest go to SRN (BRS)
 const GRN_CATEGORIES = ["Purchases_Order", "Site_Transfer_Order", "Customer_Supply_Order"];
@@ -46,7 +47,7 @@ export default function Page() {
     onTimeLine: () => setOpenTimeline(true),
     onApprove: access.canApprove ? () => setOpenApproval(true) : undefined,
     isPendingApproval: isPendingForMe,
-    onDownload: uuid ? () => window.open(`/print/brr/${uuid}`, "_blank") : undefined,
+    onDownload: uuid ? printPage(`/print/brr/${uuid}`) : undefined,
   });
 
   const isApproved  = brrStatus.toLowerCase() === "approved";

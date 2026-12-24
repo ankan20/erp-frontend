@@ -15,6 +15,7 @@ import {
   Btn, Field, HrDialog, Notice, PageLoader, Pill, ReadValue, Section, SelectInput, Steps, TextArea, TextInput,
   fmtDate, fmtDateTime, fmtMoney, hrCall, today,
 } from "@/components/hr/common/HrKit";
+import { printPage } from "@/lib/printPreview";
 
 const X = API_ENDPOINTS.HR.EXIT;
 const EXIT_TYPES = ["Resignation", "Termination", "Retirement", "End of Contract", "Absconding", "Death"];
@@ -58,8 +59,8 @@ export default function ExitForm({ id }) {
 
   const pageActions = getPageActions({
     router,
-    onPrint: rec?.print_uuid ? () => window.open(`/print/fnf/${rec.print_uuid}`, "_blank") : undefined,
-    onDownload: rec?.print_uuid ? () => window.open(`/print/fnf/${rec.print_uuid}`, "_blank") : undefined,
+    onPrint: rec?.print_uuid ? printPage(`/print/fnf/${rec.print_uuid}`) : undefined,
+    onDownload: rec?.print_uuid ? printPage(`/print/fnf/${rec.print_uuid}`) : undefined,
   });
 
   const fill = (d) => {

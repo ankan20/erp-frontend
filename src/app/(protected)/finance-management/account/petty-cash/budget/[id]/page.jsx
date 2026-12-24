@@ -14,6 +14,7 @@ import { API_ENDPOINTS }    from "@/config/api.config";
 import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
 import { useDeletePending } from "@/hooks/useDeletePending";
 import BudgetForm           from "@/components/finance/account/petty-cash/BudgetForm";
+import { printPage } from "@/lib/printPreview";
 
 export default function Page() {
   const router = useRouter();
@@ -38,7 +39,7 @@ export default function Page() {
     router,
     onTimeLine:  () => setOpenTimeline(true),
     onApprove:   access.canApprove ? () => setOpenApproval(true) : undefined,
-    onDownload:  uuid ? () => window.open(`/print/petty-cash-budget/${uuid}`, "_blank") : undefined,
+    onDownload:  uuid ? printPage(`/print/petty-cash-budget/${uuid}`) : undefined,
     isPendingApproval: isPendingForMe,
   });
 

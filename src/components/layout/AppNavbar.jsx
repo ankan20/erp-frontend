@@ -307,7 +307,7 @@ export default function AppNavbar() {
             </div>
 
             {/* SPACE BETWEEN ICONS AND TCODE */}
-            <div className=" flex items-center gap-2 ml-6 md:ml-20 lg:ml-40 xl:ml-64 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 md:ml-20 md:shrink-0 md:flex-nowrap lg:ml-40 xl:ml-64">
               <span className="text-sm">T. Code</span>
 
               <input

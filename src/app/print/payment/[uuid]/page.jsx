@@ -8,6 +8,8 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { publicRequest }  from "@/lib/publicRequest";
 import { API_ENDPOINTS }  from "@/config/api.config";
 import PrintTopBar        from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
+import { amount, approvals, ccCode, slNo } from "@/lib/excel/parts";
 import PrintErrorPage     from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, FmtNum, fmt } from "@/components/print/printStyles";
 import { amountToWordsIN } from "@/lib/amountToWords";
@@ -237,6 +239,35 @@ async function downloadDocx(data, uuid, qrCanvasRef) {
 }
 
 /* ── Main Page ─────────────────────────────────────────────────────────────── */
+// ─── Excel ───────────────────────────────────────────────────────────────────
+function downloadExcel(data) {
+  const paidNow = (rows) => (rows || []).filter((r) => Number(r.currentAmount || 0) > 0);
+  const items = paidNow(data.items), gst = paidNow(data.gstLines);
+  const sum = (rows) => rows.reduce((s, r) => s + Number(r.currentAmount || 0), 0);
+  const discount = Number(data.discount || 0), roundOff = Number(data.roundOff || 0);
+  const total = sum(items) + sum(gst) - discount + roundOff;
+  const columns = [{ ...slNo, get: (_, i) => i + 1 }, ccCode, { head: "CC Name", key: "ccName", width: 36 }, { head: "Description", key: "description", width: 28 }, amount("Booked", "bookedAmount", { total: true }), amount("Paid", "paidAmount", { total: true }), amount("Balance", "balanceAmount", { total: true }), amount("Current", "currentAmount", { total: true })];
+  return downloadDocument({
+    file: `Bill_Payment_${data.receiptNo || "print"}`, sheet: "Bill Payment",
+    title: "BILL PAYMENT", number: data.receiptNo, status: data.workflowStatus,
+    info: [
+      ["Payment No", data.receiptNo, "Payment Date", date(data.paymentDate)],
+      ["Party Name", data.vendorName, "Payment Mode", data.paymentMode],
+      ["Vendor Bill No", data.vendorBillNo, "Vendor Bill Date", date(data.vendorBillDate)],
+      ["Order No", data.orderNo, "BVS Date", date(data.bvsDate)],
+      ["UTR / Voucher No", data.utrVoucherNo, "Project Code", data.projectCode],
+    ],
+    blocks: [
+      { title: "Basic", columns, rows: items, totalLabel: "BASIC TOTAL", empty: "No basic amount in this payment" },
+      { title: "GST", columns, rows: gst, totalLabel: "GST TOTAL", empty: "No GST in this payment" },
+      { sums: [["Basic", sum(items)], ["GST", sum(gst)], ...(discount ? [["Discount", -discount]] : []), ...(roundOff ? [["Round Off", roundOff]] : []), ["Total Amount (INR)", total, "money", true]] },
+      data.paymentRemarks && { title: "Remarks", text: data.paymentRemarks },
+    ],
+    words: total > 0 ? amountToWordsIN(total) : "",
+    people: approvals(data),
+  });
+}
+
 export default function PaymentPrintPage() {
   const { uuid } = useParams();
 
@@ -287,7 +318,7 @@ export default function PaymentPrintPage() {
     <>
       <PrintTopBar
         title={`${docTitle} — ${paymentNo || ""}`}
-        onDownloadPDF={printAsPDF}
+        onDownloadPDF={printAsPDF} onDownloadExcel={() => downloadExcel(data)}
         onDownloadDocx={() => downloadDocx(data, uuid, qrCanvasRef)}
       />
 

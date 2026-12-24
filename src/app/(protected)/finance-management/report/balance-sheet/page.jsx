@@ -21,6 +21,7 @@ import {
   downloadBalanceSheetPDF,
   downloadBalanceSheetExcel,
 } from "@/components/finance/report/balance-sheet/balanceSheetExport";
+import { pdfReport } from "@/lib/printPreview";
 
 function FilterLabel({ children }) {
   return (
@@ -103,7 +104,7 @@ export default function BalanceSheetPage() {
 
   const actions = usePageActions({
     router,
-    onDownload: fetched ? handlePDF : undefined,
+    onDownload: fetched ? pdfReport({ title: "Balance Sheet", pdf: handlePDF, excel: handleExcel }) : undefined,
   });
 
   if (!access.allowed) return <PageNotAvailable />;

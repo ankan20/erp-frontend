@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import DriveBrowser from "@/components/edox-drive/DriveBrowser";
 import { driveStatus, saveToDrive, startConnect } from "@/lib/edoxDrive";
+import OnTop from "@/components/common/OnTop";
 
 // Shows nothing until we know Edox Drive is set up for this ERP.
 function useDriveStatus() {
@@ -22,7 +23,8 @@ function useDriveStatus() {
 
 export function ConnectPrompt({ onClose }) {
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50" onMouseDown={onClose}>
+    <OnTop>
+    <div className="pointer-events-auto fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50" onMouseDown={onClose}>
       <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center" onMouseDown={(e) => e.stopPropagation()}>
         <div className="mx-auto mb-3 w-12 h-12 rounded-full bg-violet-50 flex items-center justify-center"><Link2 className="w-5 h-5 text-violet-600" /></div>
         <h3 className="font-semibold text-gray-800">Connect Edox Drive first</h3>
@@ -40,6 +42,7 @@ export function ConnectPrompt({ onClose }) {
         </div>
       </div>
     </div>
+    </OnTop>
   );
 }
 

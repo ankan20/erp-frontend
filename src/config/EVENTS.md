@@ -4,57 +4,61 @@ The app does not read this file. The real settings are in `events.config.js`.
 Christmas (24 and 25 December, with snow and the dark theme all December and January) is separate, in `src/lib/season.js`.
 On an event day or a birthday in those two months the event theme is shown instead; every other day stays Christmas.
 
+On every page a theme also dresses the buttons, the page background and page corners (these scroll with the page), and
+the side menu. The drawings are in `src/components/season/dress.js`; an event picks its set with `dress` in `events.config.js`.
+Settings > Event Themes shows a small example page for the day that is playing.
+
 ## Days of the year (30 themes, 31 dates)
 
-| Date | Day | Loading screen | Character | Try it |
-|---|---|---|---|---|
-| 1 Jan | New Year's Day | City at night: windows light up, fireworks | Bear | `?day=1-1` |
-| 12 Jan | National Youth Day | Portrait and a shower of marigold | none, out of respect | `?day=1-12` |
-| 23 Jan | Netaji's Birthday | Portrait and a shower of marigold | none, out of respect | `?day=1-23` |
-| 24 Jan | Day of the Girl | Field: flowers grow, then everything swirls out | Hero | `?day=1-24` |
-| 26 Jan | Republic Day | India Gate and a tricolour fly-past | Tiger | `?day=1-26` |
-| 21 Feb | Mother Language Day | Blackboard: chalk draws, a paper plane loops | Owl | `?day=2-21` |
-| 28 Feb | National Science Day | Blackboard: chalk draws, a paper plane loops | Robot | `?day=2-28` |
-| 4 Mar | National Safety Day | Building site: a crane lifts the day's load, a floor drops in with sparks | Builder | `?day=3-4` |
-| 8 Mar | Women's Day (card for women) | Field: flowers grow, then everything swirls out | Hero | `?day=3-8&gender=Female` |
-| 20 Mar | Day of Happiness | Clouds: straight through them at the camera | Bear | `?day=3-20` |
-| 22 Mar | World Water Day | Lake at dawn: a fish leaps across | Sprout | `?day=3-22` |
-| 14 Apr | Ambedkar Jayanti | Portrait and a shower of marigold | none, out of respect | `?day=4-14` |
-| 22 Apr | Earth Day | Space: jump to light speed | Sprout | `?day=4-22` |
-| 1 May | Labour Day | Building site: a crane lifts the day's load, a floor drops in with sparks | Builder | `?day=5-1` |
-| 21 May | International Tea Day | Field: flowers grow, then everything swirls out | Sprout | `?day=5-21` |
-| 5 Jun | World Environment Day | Field: flowers grow, then everything swirls out | Sprout | `?day=6-5` |
-| 21 Jun | Yoga Day | Lake at dawn: a fish leaps across | Sprout | `?day=6-21` |
-| 1 Jul | Doctors' Day and CA Day | Blackboard: chalk draws, a paper plane loops | Owl | `?day=7-1` |
-| 15 Aug | Independence Day | Red Fort, a tricolour fly-past and nine freedom fighters by name | Tiger | `?day=8-15` |
-| 23 Aug | National Space Day | Space: jump to light speed | Astronaut | `?day=8-23` |
-| 29 Aug | National Sports Day | Floodlit ground: a ball cracks the screen | Tiger | `?day=8-29` |
-| 5 Sep | Teachers' Day | Blackboard: chalk draws, a paper plane loops | Owl | `?day=9-5` |
-| 15 Sep | Engineers' Day | Building site: a crane lifts the day's load, a floor drops in with sparks | Robot | `?day=9-15` |
-| 2 Oct | Gandhi Jayanti | Portrait and a shower of marigold | none, out of respect | `?day=10-2` |
-| 11 Oct | Day of the Girl | Field: flowers grow, then everything swirls out | Hero | `?day=10-11` |
-| 31 Oct | Halloween | Halloween night: witch on a broom, a ghost lunges | Witch | `?day=10-31` |
-| 14 Nov | Children's Day | Clouds: straight through them at the camera | Bear | `?day=11-14` |
-| 19 Nov | Men's Day (card for men) | City at night: windows light up, fireworks | Hero | `?day=11-19&gender=Male` |
-| 26 Nov | Constitution Day | Portrait and a shower of marigold | none, out of respect | `?day=11-26` |
-| 14 Dec | Energy Conservation Day | City at night: windows light up, fireworks | Robot | `?day=12-14` |
-| 31 Dec | New Year's Eve | City at night: windows light up, fireworks | Bear | `?day=12-31` |
+| Date | Day | Loading screen | Buttons and pages | Character | Try it |
+|---|---|---|---|---|---|
+| 1 Jan | New Year's Day | City at night: windows light up, fireworks | Fairy lights | Bear | `?day=1-1` |
+| 12 Jan | National Youth Day | Portrait and a shower of marigold | Marigold garland | none, out of respect | `?day=1-12` |
+| 23 Jan | Netaji's Birthday | Portrait and a shower of marigold | Swag in three colours, wheel and kites | none, out of respect | `?day=1-23` |
+| 24 Jan | Day of the Girl | Field: flowers grow, then everything swirls out | Blossom | Hero | `?day=1-24` |
+| 26 Jan | Republic Day | India Gate and a tricolour fly-past | Swag in three colours, wheel and kites | Tiger | `?day=1-26` |
+| 21 Feb | Mother Language Day | Blackboard: chalk draws, a paper plane loops | Pencils and books | Owl | `?day=2-21` |
+| 28 Feb | National Science Day | Blackboard: chalk draws, a paper plane loops | Bubbles and molecules | Robot | `?day=2-28` |
+| 4 Mar | National Safety Day | Building site: a crane lifts the day's load, a floor drops in with sparks | Striped tape, helmets, gears | Builder | `?day=3-4` |
+| 8 Mar | Women's Day (card for women) | Field: flowers grow, then everything swirls out | Blossom | Hero | `?day=3-8&gender=Female` |
+| 20 Mar | Day of Happiness | Clouds: straight through them at the camera | Clouds and smiles | Bear | `?day=3-20` |
+| 22 Mar | World Water Day | Lake at dawn: a fish leaps across | Water drops and ripples | Sprout | `?day=3-22` |
+| 14 Apr | Ambedkar Jayanti | Portrait and a shower of marigold | Swag in three colours, wheel and kites | none, out of respect | `?day=4-14` |
+| 22 Apr | Earth Day | Space: jump to light speed | Vine and leaves | Sprout | `?day=4-22` |
+| 1 May | Labour Day | Building site: a crane lifts the day's load, a floor drops in with sparks | Bricks, helmets, gears | Builder | `?day=5-1` |
+| 21 May | International Tea Day | Field: flowers grow, then everything swirls out | Vine and leaves | Sprout | `?day=5-21` |
+| 5 Jun | World Environment Day | Field: flowers grow, then everything swirls out | Grass and flowers | Sprout | `?day=6-5` |
+| 21 Jun | Yoga Day | Lake at dawn: a fish leaps across | Blossom and ripples | Sprout | `?day=6-21` |
+| 1 Jul | Doctors' Day and CA Day | Blackboard: chalk draws, a paper plane loops | Heartbeat and plus signs | Owl | `?day=7-1` |
+| 15 Aug | Independence Day | Red Fort, a tricolour fly-past and nine freedom fighters by name | Swag in three colours, wheel and kites | Tiger | `?day=8-15` |
+| 23 Aug | National Space Day | Space: jump to light speed | Stars and planets | Astronaut | `?day=8-23` |
+| 29 Aug | National Sports Day | Floodlit ground: a ball cracks the screen | Turf and balls | Tiger | `?day=8-29` |
+| 5 Sep | Teachers' Day | Blackboard: chalk draws, a paper plane loops | Pencils and books | Owl | `?day=9-5` |
+| 15 Sep | Engineers' Day | Building site: a crane lifts the day's load, a floor drops in with sparks | Ruler edge, set squares, gears | Robot | `?day=9-15` |
+| 2 Oct | Gandhi Jayanti | Portrait and a shower of marigold | Marigold garland | none, out of respect | `?day=10-2` |
+| 11 Oct | Day of the Girl | Field: flowers grow, then everything swirls out | Blossom | Hero | `?day=10-11` |
+| 31 Oct | Halloween | Halloween night: witch on a broom, a ghost lunges | Cobweb, drips, bats | Witch | `?day=10-31` |
+| 14 Nov | Children's Day | Clouds: straight through them at the camera | Icing, balloons, cake | Bear | `?day=11-14` |
+| 19 Nov | Men's Day (card for men) | City at night: windows light up, fireworks | Striped tape, helmets, gears | Hero | `?day=11-19&gender=Male` |
+| 26 Nov | Constitution Day | Portrait and a shower of marigold | Swag in three colours, wheel and kites | none, out of respect | `?day=11-26` |
+| 14 Dec | Energy Conservation Day | City at night: windows light up, fireworks | Fairy lights, bulbs and leaves | Robot | `?day=12-14` |
+| 31 Dec | New Year's Eve | City at night: windows light up, fireworks | Fairy lights | Bear | `?day=12-31` |
 
 ## Birthdays (9 themes)
 
 Each person gets one theme of their group, chosen from who they are and the year.
 
-| Theme | For | Loading screen | Character | Try it |
-|---|---|---|---|---|
-| Rose garden | Female | Field: flowers grow, then everything swirls out | Sprout | `?day=birthday&gender=Female&theme=garden` |
-| Moon and stars | Female | Space: jump to light speed | Astronaut | `?day=birthday&gender=Female&theme=starlight` |
-| Butterflies | Female | Field: flowers grow, then everything swirls out | Bear | `?day=birthday&gender=Female&theme=butterfly` |
-| City at night | Male | City at night: windows light up, fireworks | Robot | `?day=birthday&gender=Male&theme=highrise` |
-| Lift-off | Male | Space: jump to light speed | Astronaut | `?day=birthday&gender=Male&theme=rocket` |
-| Floodlights | Male | Floodlit ground: a ball cracks the screen | Tiger | `?day=birthday&gender=Male&theme=stadium` |
-| Marigold | no gender given, or other | Theatre: curtain, spotlights, confetti cannons | Bear | `?day=birthday&gender=Other&theme=marigold` |
-| Hot-air balloon | no gender given, or other | Clouds: straight through them at the camera | Bear | `?day=birthday&gender=Other&theme=balloon` |
-| Funfair | no gender given, or other | Theatre: curtain, spotlights, confetti cannons | Bear | `?day=birthday&gender=Other&theme=carnival` |
+| Theme | For | Loading screen | Buttons and pages | Character | Try it |
+|---|---|---|---|---|---|
+| Rose garden | Female | Field: flowers grow, then everything swirls out | Blossom | Sprout | `?day=birthday&gender=Female&theme=garden` |
+| Moon and stars | Female | Space: jump to light speed | Stars and planets | Astronaut | `?day=birthday&gender=Female&theme=starlight` |
+| Butterflies | Female | Field: flowers grow, then everything swirls out | Vine and leaves | Bear | `?day=birthday&gender=Female&theme=butterfly` |
+| City at night | Male | City at night: windows light up, fireworks | Fairy lights | Robot | `?day=birthday&gender=Male&theme=highrise` |
+| Lift-off | Male | Space: jump to light speed | Stars and planets | Astronaut | `?day=birthday&gender=Male&theme=rocket` |
+| Floodlights | Male | Floodlit ground: a ball cracks the screen | Turf and balls | Tiger | `?day=birthday&gender=Male&theme=stadium` |
+| Marigold | no gender given, or other | Theatre: curtain, spotlights, confetti cannons | Marigold garland | Bear | `?day=birthday&gender=Other&theme=marigold` |
+| Hot-air balloon | no gender given, or other | Clouds: straight through them at the camera | Clouds and balloons | Bear | `?day=birthday&gender=Other&theme=balloon` |
+| Funfair | no gender given, or other | Theatre: curtain, spotlights, confetti cannons | Icing, balloons, cake | Bear | `?day=birthday&gender=Other&theme=carnival` |
 
 ## How to check them
 

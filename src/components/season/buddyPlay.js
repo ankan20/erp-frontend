@@ -2,7 +2,12 @@
 // Poke it three times and it leaves in its own way, then finds its way back (EXITS).
 // Same manners as the snow (snowEngine.js): only listeners on the window, and a press on a button, link or field
 // under the character always goes to that control. Frames are only drawn while it is held or in the air.
-const CONTROL = "button,a,input,select,textarea,label,[role=button],[role=option],[role=menuitem],[role=tab],[contenteditable=true],[role=dialog]";
+const CONTROL = "button,a,input,select,textarea,label,[role=button],[role=option],[role=menuitem],[role=tab],[contenteditable=true],[role=dialog],[role=alertdialog],.fixed.inset-0";
+/** Does a click here mean something to the page? Buttons and fields, and also rows, tiles and charts. */
+export function isControl(el) {
+  if (!el?.closest) return false;
+  return !!el.closest(CONTROL) || !!el.closest("table,canvas,[draggable=true]") || getComputedStyle(el).cursor === "pointer";
+}
 const GRAVITY = 2700;
 const HOP = "cubic-bezier(.3, 1.4, .5, 1)";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -39,7 +44,7 @@ export function startPlay({ box, body, who, react }) {
   const over = (e) => {
     const r = body.getBoundingClientRect();
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return false;
-    return !e.target.closest?.(CONTROL);
+    return !isControl(e.target);
   };
 
   async function leave() {
@@ -168,4 +173,3 @@ export function startPlay({ box, body, who, react }) {
     },
   };
 }
-export const isControl = (el) => !!el?.closest?.(CONTROL);

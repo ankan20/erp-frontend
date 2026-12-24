@@ -15,6 +15,7 @@ import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
 import { useDeletePending } from "@/hooks/useDeletePending";
 import JournalEntryForm     from "@/components/finance/account/journal/JournalEntryForm";
 import { IndianRupee }      from "lucide-react";
+import { printPage } from "@/lib/printPreview";
 
 export default function Page() {
   const router = useRouter();
@@ -44,7 +45,7 @@ export default function Page() {
     router,
     onTimeLine:        () => setOpenTimeline(true),
     onApprove:         access.canApprove ? () => setOpenApproval(true) : undefined,
-    onDownload:        uuid ? () => window.open(`/print/journal-entry/${uuid}`, "_blank") : undefined,
+    onDownload:        uuid ? printPage(`/print/journal-entry/${uuid}`) : undefined,
     isPendingApproval: isPendingForMe,
   });
 

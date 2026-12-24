@@ -19,34 +19,7 @@ import {
   Search,
   X,
 } from "lucide-react";
-
-// ── Excel download ──────────────────────────────────────────────
-function downloadSummaryExcel(groups) {
-  import("xlsx").then((XLSX) => {
-    const rows = [
-      ["CC Code", "CC Name", "Item Code", "Item Name", "Unit", "Location",
-       "Closing Qty", "WAC Rate (₹)", "Closing Value (₹)"],
-    ];
-    for (const g of groups) {
-      for (const item of g.items) {
-        rows.push([
-          g.ccCode, g.ccName, item.itemCode, item.itemName, item.unit,
-          item.locationId || "-",
-          item.closingQty, item.wacRate, item.closingValue,
-        ]);
-      }
-      rows.push(["", "", "", "", "", "", "", "Sub-Total:", g.totalValue]);
-    }
-    const grandTotal = groups.reduce((s, g) => s + g.totalValue, 0);
-    rows.push(["", "", "", "", "", "", "", "Grand Total:", grandTotal]);
-
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Stock Ledger Summary");
-    XLSX.writeFile(wb, "Stock_Ledger_Summary.xlsx");
-  });
-}
-
+import { downloadClosingExcel, downloadMovementsExcel } from "./stockExcel";
 
 // ── Movements Modal ─────────────────────────────────────────────
 function MovementsModal({ projectCode, itemCode, locationId, onClose }) {
@@ -87,23 +60,7 @@ function MovementsModal({ projectCode, itemCode, locationId, onClose }) {
 
   const downloadMovements = () => {
     if (!data?.movements) return;
-    import("xlsx").then((XLSX) => {
-      const rows = [
-        ["#", "Date", "Type", "Source", "Qty", "Rate (₹)", "Amount (₹)",
-         "Running Qty", "Running Value (₹)", "WAC Rate (₹)", "Location"],
-      ];
-      data.movements.forEach((m, i) => {
-        rows.push([
-          i + 1, m.date, m.type, `${m.sourceType} #${m.sourceId}`,
-          m.qty, m.rate, m.amount, m.runningQty, m.runningValue, m.wacRate,
-          m.locationId || "-",
-        ]);
-      });
-      const ws = XLSX.utils.aoa_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Stock Movements");
-      XLSX.writeFile(wb, `Stock_Movements_${itemCode}.xlsx`);
-    });
+    downloadMovementsExcel(data.movements, itemCode, [[`Project: ${projectCode}`, locationId && `Location: ${locationId}`, (fromDate || toDate) && `${fromDate || "…"} to ${toDate || "…"}`].filter(Boolean).join("   |   ")]);
   };
 
   const movements = data?.movements || [];
@@ -767,7 +724,7 @@ export default function StockLedgerSummary({ projectCode }) {
             {matchCount} item{matchCount === 1 ? "" : "s"} in {searchFiltered.length} group{searchFiltered.length === 1 ? "" : "s"}
           </span>
         )}
-        <button onClick={() => downloadSummaryExcel(sorted)}
+        <button onClick={() => downloadClosingExcel({ groups: sorted, title: "STOCK LEDGER SUMMARY (WAC)", file: "Stock_Ledger_Summary", lines: [[`Project: ${projectCode}`, `As of: ${asOfDate || "today"}`].join("   |   ")] })}
           className="flex items-center gap-1 px-2 py-0.5 border border-[#4d8ea3] rounded-sm bg-white hover:bg-[#eef6fa] text-[#4d8ea3] transition text-xs cursor-pointer">
           <FileDown size={13} /> Excel
         </button>

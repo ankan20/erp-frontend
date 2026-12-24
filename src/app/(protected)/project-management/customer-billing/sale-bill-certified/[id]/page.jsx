@@ -14,6 +14,7 @@ import { API_ENDPOINTS }   from "@/config/api.config";
 import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
 import { useDeletePending }    from "@/hooks/useDeletePending";
 import SaleCertifiedBillForm from "@/components/project-management/customer-billing/sale-certified-bill/SaleCertifiedBillForm";
+import { printPage } from "@/lib/printPreview";
 
 export default function Page() {
   const router = useRouter();
@@ -38,7 +39,7 @@ export default function Page() {
     router,
     onTimeLine:  () => setOpenTimeline(true),
     onApprove:   access.canApprove ? () => setOpenApproval(true) : undefined,
-    onDownload:  uuid ? () => window.open(`/print/sale-certified-bill/${uuid}`, "_blank") : undefined,
+    onDownload:  uuid ? printPage(`/print/sale-certified-bill/${uuid}`) : undefined,
     isPendingApproval: isPendingForMe,
   });
 

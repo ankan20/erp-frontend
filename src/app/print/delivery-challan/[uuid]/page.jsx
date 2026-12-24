@@ -7,6 +7,8 @@ import { QRCodeSVG } from "qrcode.react";
 import { publicRequest }   from "@/lib/publicRequest";
 import { API_ENDPOINTS }   from "@/config/api.config";
 import PrintTopBar         from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
+import { approvals, slNo, words } from "@/lib/excel/parts";
 import PrintErrorPage      from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, fmt, FmtNum } from "@/components/print/printStyles";
 
@@ -87,6 +89,49 @@ function SignatureBlock({ data }) {
   );
 }
 
+// ─── Excel ───────────────────────────────────────────────────────────────────
+function downloadExcel(data) {
+  return downloadDocument({
+    file: `Delivery_Challan_${data.dcNo}`, sheet: "Delivery Challan",
+    title: "DELIVERY CHALLAN", number: data.dcNo, status: words(data.workflowStatus),
+    info: [
+      ["DC No", data.dcNo, "Challan Date", date(data.challanDate)],
+      ["Dispatch Type", words(data.dispatchType), "Order Type", words(data.orderType)],
+      ["Order No", data.orderNo, "Transit Request", data.transitRequestNo],
+      ["Purpose", data.purposeForDelivery, "", ""],
+    ],
+    blocks: [
+      { title: "Consignor and consignee", info: [
+        ["From", [data.fromDisplayName || data.fromProjectName || data.fromVendorName, data.fromDisplayCode && `(${data.fromDisplayCode})`].filter(Boolean).join(" "), "To", [data.consigneeName || data.toProjectName, data.toProjectCode && `(${data.toProjectCode})`].filter(Boolean).join(" ")],
+        ["Address", data.shippingFromAddress, "Address", data.consigneeAddress || data.shippingToAddress],
+        ["GSTIN", data.fromGstn, "GSTIN", data.consigneeGstin || data.toGstn],
+      ] },
+      { title: "Transport", info: [
+        ["Transporter", data.transporterName, "Mode", data.deliveryMode],
+        ["LR / CN No", data.lrNo, "Vehicle No", data.vehicleNumber],
+        ["Driver", data.driverName, "Driver Phone", data.driverContactNumber],
+        ["E-Way Bill", data.ewayBillNumber, "E-Way Date", date(data.ewayBillDate)],
+      ] },
+      {
+        title: "Items dispatched",
+        columns: [
+          slNo,
+          { head: "Item Code", key: "itemCode", type: "code", width: 13 },
+          { head: "Item Name", key: "itemName", width: 44 },
+          { head: "Unit", key: "itemUnit", type: "code", width: 10 },
+          { head: "Issue Qty", key: "issueQty", type: "qty", width: 16, total: true },
+          { head: "Stock Location", key: "stockLocation", width: 28 },
+        ],
+        rows: data.items || [], empty: "No items",
+      },
+      data.remarks && { title: "Remarks", text: data.remarks },
+      { text: "Received the above items in good order and condition. This is not an invoice." },
+    ],
+    people: approvals(data, ["Prepared By", "Verified By", "Approved By"]),
+    data: { name: "Items", lead: [["DC No", data.dcNo], ["Challan Date", date(data.challanDate)], ["From", data.fromDisplayCode], ["To", data.toProjectCode], ["Vehicle", data.vehicleNumber]] },
+  });
+}
+
 export default function DCPrintPage() {
   const { uuid } = useParams();
   const [data,    setData]    = useState(null);
@@ -120,7 +165,7 @@ export default function DCPrintPage() {
     <>
       <PrintTopBar
         title={`Delivery Challan — ${data.dcNo}`}
-        onDownloadPDF={() => window.print()}
+        onDownloadPDF={() => window.print()} onDownloadExcel={() => downloadExcel(data)}
       />
 
       <div className="bg-gray-100 py-6 px-3 print:p-0 print:bg-white">

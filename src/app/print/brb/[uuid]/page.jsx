@@ -7,6 +7,7 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
 import PrintErrorPage from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, fmt, FmtNum } from "@/components/print/printStyles";
 import { DOCX_FONT } from "@/config/fonts.config";
@@ -39,39 +40,42 @@ function fmtAmt(n) {
 
 /* ─── Excel download ───────────────────────────────────────── */
 function downloadExcel(d) {
-  const XLSX = require("xlsx");
-  const items = d.items || [];
-  const rows = [
-    [`E-RECONCILE BILL (BRB) — ${d.billingType}`],
-    [],
-    ["BRB No",         d.brbNo,          "", "BRB Date",       fmt.date(d.brbDate)],
-    ["BRR No",         d.brrNo,          "", "BRR Date",       fmt.date(d.brrDate)],
-    ["Project Code",   d.projectCode,    "", "Order No",       d.orderNo || "-"],
-    ["Order Category", d.orderCategory || "-", "", "Order Date", fmt.date(d.orderDate)],
-    [],
-    ["Party Name",     d.partyName,      "", "Party GSTIN",    d.partyGstn || "-"],
-    ["Party Bill No",  d.partyBillNo,    "", "Party Bill Date", fmt.date(d.partyDate)],
-    [],
-    [d.billingType === "GRN" ? "GRN No" : "SRN No",
-     "Item Code", "Item Name", "Unit", "Billing Qty", "Rate", "Amount", "GST %", "GST Amt"],
-    ...items.map((it) => [
-      it.receiptNo, it.itemCode, it.itemName, it.itemUnit,
-      it.billingQty, it.rate, it.amount, it.gstPercent, it.gstAmount,
-    ]),
-    [],
-    ["Basic Amount", d.basicAmount],
-    ["GST Amount",   d.gstAmount],
-    ["Total Amount", d.totalAmount],
-    [],
-    ["Workflow Status", d.workflowStatus],
-    ["Created By",   d.createdBy  || "-", "", "Created At",  d.createdAt  || "-"],
-    ["Approved By",  d.approvedBy || "-", "", "Approved At", d.finalApprovedAt || "-"],
-  ];
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws["!cols"] = [{ wch: 20 }, { wch: 28 }, { wch: 4 }, { wch: 18 }, { wch: 28 }];
-  XLSX.utils.book_append_sheet(wb, ws, "BRB");
-  XLSX.writeFile(wb, `BRB_${d.brbNo || "print"}.xlsx`);
+  const kind = d.billingType === "GRN" ? "GRN" : "SRN";
+  return downloadDocument({
+    file: `BRB_${d.brbNo || "print"}`, sheet: "BRB",
+    title: "E-RECONCILE BILL", number: `BRB No ${d.brbNo || ""} (by ${kind})`, status: d.workflowStatus,
+    info: [
+      ["Party Name", d.partyName, "BRB No", d.brbNo],
+      ["Party Address", d.partyAddress, "BRB Date", date(d.brbDate)],
+      ["Party GSTIN", d.partyGstn, "BRR No", d.brrNo],
+      ["Party Bill No", d.partyBillNo, "BRR Date", date(d.brrDate)],
+      ["Party Bill Date", date(d.partyDate), "Project Code", d.projectCode],
+      ["Order No", d.orderNo, "Order Date", date(d.orderDate)],
+      ["Order Category", d.orderCategory, "", ""],
+      ["Ship To", d.shippingAddress, "Bill To", d.billingAddress],
+    ],
+    blocks: [
+      {
+        columns: [
+          { head: "Sl No", get: (_, i) => i + 1, type: "int", width: 6 },
+          { head: `${kind} No`, key: "receiptNo", type: "code", width: 13 },
+          { head: `${kind} Date`, key: "receiptDate", type: "date", width: 13 },
+          { head: "Item Code", key: "itemCode", type: "code", width: 12 },
+          { head: "Item Name", key: "itemName", width: 38 },
+          { head: "Unit", key: "itemUnit", type: "code", width: 8 },
+          { head: "Billing Qty", key: "billingQty", type: "qty", width: 12 },
+          { head: "Rate", key: "rate", type: "money", width: 13 },
+          { head: "Amount", key: "amount", type: "money", width: 16, total: d.basicAmount ?? true },
+          { head: "GST %", key: "gstPercent", type: "percent", width: 9 },
+          { head: "GST Amt", key: "gstAmount", type: "money", width: 15, total: d.gstAmount ?? true },
+        ],
+        rows: d.items || [], empty: "No items",
+      },
+      { sums: [["Basic Amount", d.basicAmount], ["GST Amount", d.gstAmount], ["Grand Total (INR)", d.totalAmount, "money", true]] },
+    ],
+    people: [["BRB Created By", d.createdBy, d.createdAt], ["Approved By", d.approvedBy, d.finalApprovedAt]],
+    data: { name: "Items", lead: [["BRB No", d.brbNo], ["BRB Date", date(d.brbDate)], ["Party", d.partyName], ["Party Bill No", d.partyBillNo], ["Order No", d.orderNo], ["Project", d.projectCode]] },
+  });
 }
 
 /* ─── Main page ────────────────────────────────────────────── */

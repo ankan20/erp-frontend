@@ -19,6 +19,7 @@ import useAccountingFetch from "@/components/finance/report/accounting/useAccoun
 import { exportPDF, exportExcel } from "@/components/finance/report/accounting/exportAccounting";
 import ReconciliationModal from "@/components/finance/report/accounting/ReconciliationModal";
 import ReportSearchBar from "@/components/finance/report/accounting/ReportSearchBar";
+import { pdfReport } from "@/lib/printPreview";
 
 const COLUMNS = [
   { key: "vendorCode", label: "Vendor Code" },
@@ -101,7 +102,10 @@ export default function OutstandingPayablesPage() {
     return { rows, footerRow };
   }, [data]);
 
-  const actions = usePageActions({ router });
+  const actions = usePageActions({
+    router,
+    onDownload: data?.rows ? pdfReport({ title: "Outstanding Payables", pdf: onPDF, excel: onExcel }) : undefined,
+  });
 
 
   if (!access.allowed) return <PageNotAvailable />;

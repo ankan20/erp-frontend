@@ -12,6 +12,7 @@ import { getPageActions } from "@/components/common/PageActionButtons";
 import IndentForm from "@/components/resource/indent/IndentForm";
 import { getPageAccess } from "@/helper/getPageAccess";
 import PageNotAvailable from "@/components/common/PageNotAvailable";
+import { printPage } from "@/lib/printPreview";
 
 export default function Page() {
   const router = useRouter();
@@ -22,7 +23,7 @@ export default function Page() {
 
   const actions = getPageActions({
     router,
-    onDownload: uuid ? () => window.open(`/print/indent/${uuid}`, "_blank") : undefined,
+    onDownload: uuid ? printPage(`/print/indent/${uuid}`) : undefined,
   });
 
   return (

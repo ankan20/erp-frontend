@@ -9,33 +9,7 @@ import { API_ENDPOINTS } from "@/config/api.config";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useColumnResize } from "@/hooks/useColumnResize";
-
-function downloadExcel(rows, item) {
-  import("xlsx").then((XLSX) => {
-    const sheetData = [
-      ["#", "Date", "Type", "Reference No", "Rate (₹)", "GRN Qty", "GIN Qty", "Bal Qty", "Amount (₹)", "Bal Amt (₹)", "Store Location", "Used To"],
-      ...rows.map((r, i) => [
-        i + 1,
-        r.date,
-        r.type,
-        r.no,
-        r.rate,
-        r.qtyIn > 0 ? r.qtyIn : "",
-        r.qtyOut > 0 ? r.qtyOut : "",
-        r.balQty,
-        r.type === "GRN" ? r.amount : -r.amount,
-        r.balAmt,
-        r.storeLocation ?? "",
-        r.useLocation ?? "",
-      ]),
-    ];
-    const ws = XLSX.utils.aoa_to_sheet(sheetData);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Stock Ledger");
-    XLSX.writeFile(wb, `Stock_Ledger_${item?.itemCode || "export"}.xlsx`);
-  });
-}
-
+import { downloadItemLedgerExcel } from "./stockExcel";
 
 const ENTRIES_LIMIT = 500;
 
@@ -205,7 +179,7 @@ export default function StockItemDetailModal({ item, projectCode, onClose }) {
                   </div>
 
                   <button
-                    onClick={() => downloadExcel(rows, item)}
+                    onClick={() => downloadItemLedgerExcel(rows, item)}
                     title="Download visible rows as Excel"
                     className="flex items-center gap-1 px-2 py-0.5 border border-[#4d8ea3] rounded-sm bg-white hover:bg-[#eef6fa] text-[#4d8ea3] transition text-xs cursor-pointer"
                   >

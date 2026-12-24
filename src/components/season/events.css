@@ -17,6 +17,9 @@ html[data-event][data-event] :is([data-season-navbar], [data-event-navbar])::aft
 }
 .ev-top { position: fixed; inset: 0 0 auto; }
 
+/* small screens: the page title is right under the garland, so it moves down a little */
+@media (max-width: 1023px) { html[data-event] [data-page-header] { padding-top: 15px; } }
+
 /* ── the pieces ───────────────────────────────────────────────────────────── */
 .ev-p { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); opacity: 0; will-change: transform, opacity; animation: ev-fall 7s linear both; }
 /* a thin dark edge, so white pieces show on white pages too */
@@ -51,8 +54,9 @@ html[data-ev-hold] .ev-p { animation-play-state: paused !important; }
 @keyframes ev-twinkle { 0%, 100% { opacity: 0; transform: scale(.3) rotate(-20deg); } 25%, 70% { opacity: 1; transform: scale(1) rotate(0); } 85% { opacity: 1; transform: translate3d(0, -14px, 0) scale(1.05) rotate(8deg); } }
 
 /* ── loading screen: crane, site, load ────────────────────────────────────── */
-.ev-scene { --jib: 5%; position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.ev-site { position: absolute; inset: auto 0 0; width: 100%; height: 20vh; }
+/* --site: height of the building site, low enough to stay below the words; --u: one unit of its drawing */
+.ev-scene { --jib: 5%; --site: max(9vh, min(20vh, 41vh - 160px * var(--c, 1))); --u: calc(max(100vw, var(--site) * 5.4546) / 1200); position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.ev-site { position: absolute; inset: auto 0 0; width: 100%; height: var(--site); }
 .ev-mast, .ev-jib { position: absolute; background: var(--ev-ground); }
 .ev-mast {
   left: max(16px, calc(50% - 430px)); top: calc(var(--jib) + 20px); bottom: 0; width: 24px;
@@ -66,7 +70,7 @@ html[data-ev-hold] .ev-p { animation-play-state: paused !important; }
 }
 .ev-cab { position: absolute; left: max(-2px, calc(50% - 448px)); top: calc(var(--jib) - 18px); width: 60px; height: 60px; }
 
-.ev-hoist { --size: min(23vh, 210px); position: absolute; left: 50%; top: calc(var(--jib, 0%) + 20px); width: var(--size); margin-left: calc(var(--size) / -2); height: calc(57% - 160px - var(--jib, 0%) - 20px); clip-path: inset(0 -100vw -110vh); }
+.ev-hoist { --size: min(23vh, 210px * var(--c, 1), calc((52vh - 206px * var(--c, 1)) / 1.18)); position: absolute; left: 50%; top: calc(var(--jib, 0%) + 20px); width: var(--size); margin-left: calc(var(--size) / -2); height: calc(57% - 160px * var(--c, 1) - var(--jib, 0%) - 20px); clip-path: inset(0 -100vw -110vh); }
 .ev-lift { height: 100%; animation: ev-lift 1.5s .15s cubic-bezier(.2, .8, .25, 1) both; }
 .ev-swing { height: 100%; display: flex; flex-direction: column; align-items: center; transform-origin: 50% 0; animation: ev-swing 3.4s 1.2s ease-in-out infinite alternate; }
 .ev-cable { flex: 1; width: 2px; min-height: 14px; margin-bottom: calc(var(--size) * .12); background: var(--ev-ink); position: relative; }
@@ -109,7 +113,6 @@ html[data-ev-hold] .ev-p { animation-play-state: paused !important; }
 @media (min-width: 1024px) { .ev-login { right: calc(58% + 10px); } }
 
 @media (max-width: 640px) { .ev-mast { left: -9px; } .ev-cab { left: -27px; } } /* clear of the text */
-@media (max-height: 540px) { .ev-scene > :not(.ev-site) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .ev-lift, .ev-swing, .ev-p, .ev-jib, .ev-rise-1, .ev-rise-2, [class*="ev-a-"] { animation: none; } }
 
 /* the paper flags as cloth: folds, a hem, a little shade at the top */

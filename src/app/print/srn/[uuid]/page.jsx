@@ -8,6 +8,7 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
 import PrintErrorPage from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, fmt } from "@/components/print/printStyles";
 import { CATEGORY_OPTIONS } from "@/config/categoryOptions.config";
@@ -38,31 +39,37 @@ function SigRow({ label, name, dateStr }) {
 function printAsPDF() { window.print(); }
 
 function downloadExcel(data) {
-  const XLSX = require("xlsx");
-  const items = (data.items || []).filter(Boolean);
   const itemCats = (Array.isArray(data.itemCategory) ? data.itemCategory : data.itemCategory ? [data.itemCategory] : []).map(v => CATEGORY_OPTIONS.itemCategory.find(o => o.value === v)?.label || v).join(", ") || "-";
-  const rows = [
-    ["SERVICE RECEIVED NOTE (SRN)"],
-    [],
-    ["Site Code",       data.project?.projectCode || "-", "", "SRN No",          data.srnNo],
-    ["Project Name",    data.project?.projectName || "-", "", "SRN Date",         fmt.date(data.srnDate)],
-    ["Customer Name",   data.project?.clientName  || "-", "", "Party Name",       data.vendor?.ledgerName || "-"],
-    ["Service Address", data.shippingAddress      || "-", "", "PO No",            data.order?.orderNo || "-"],
-    ["", "",                                             "", "Supervised By",     ""], /* r6 — will map from api later */
-    ["", "",                                             "", "Item Category",     itemCats],
-    [],
-    ["Sl No", "Item Name", "Unit", "Order Qty", "Prev Rcvd", "Today Rcvd", "Cumul Rcvd", "Use Location"],
-    ...items.map((item, i) => [i + 1, item.itemName, item.unit, item.orderQty, item.preReceivedQty, item.currentReceivedQty, (item.preReceivedQty || 0) + (item.currentReceivedQty || 0), item.useLocation || ""]),
-    [],
-    ["Physically Received By", `${data.submittedBy || "-"}  [${fmt.dateTime(data.submittedAt)}]`],
-    ["Physically Verified By", `${data.physicallyVerifiedBy || "-"}`],
-    ["Document Verified By",   `${data.approvedBy || "-"}  [${fmt.dateTime(data.finalApprovedAt)}]`],
-  ];
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws["!cols"] = [{ wch: 20 }, { wch: 35 }, { wch: 4 }, { wch: 20 }, { wch: 30 }];
-  XLSX.utils.book_append_sheet(wb, ws, "SRN");
-  XLSX.writeFile(wb, `SRN_${data.srnNo}.xlsx`);
+  return downloadDocument({
+    file: `SRN_${data.srnNo}`, sheet: "SRN",
+    title: "SERVICE RECEIVED NOTE", number: `SRN No ${data.srnNo}`, status: data.workflowStatus,
+    info: [
+      ["Site Code", data.project?.projectCode, "SRN No", data.srnNo],
+      ["Project Name", data.project?.projectName, "SRN Date", date(data.srnDate)],
+      ["Customer Name", data.project?.clientName, "Party Name", data.vendor?.ledgerName],
+      ["Service Address", data.shippingAddress, "PO No", data.order?.orderNo],
+      ["Item Category", itemCats, "", ""],
+    ],
+    blocks: [{
+      columns: [
+        { head: "Sl No", get: (_, i) => i + 1, type: "int", width: 7 },
+        { head: "Item Name", key: "itemName", width: 44 },
+        { head: "Unit", key: "unit", type: "code", width: 9 },
+        { head: "Order Qty", key: "orderQty", type: "qty", width: 13 },
+        { head: "Prev Received", key: "preReceivedQty", type: "qty", width: 13 },
+        { head: "Today Received", key: "currentReceivedQty", type: "qty", width: 13 },
+        { head: "Cumulative Received", get: (it) => (Number(it.preReceivedQty) || 0) + (Number(it.currentReceivedQty) || 0), type: "qty", width: 13, formula: (at) => `${at("preReceivedQty")}+${at("currentReceivedQty")}` },
+        { head: "Use Location", key: "useLocation", width: 22 },
+      ],
+      rows: (data.items || []).filter(Boolean), empty: "No items",
+    }],
+    people: [
+      ["Physically Received By", data.submittedBy, data.submittedAt],
+      ["Physically Verified By", data.physicallyVerifiedBy, ""],
+      ["Document Verified By", data.approvedBy, data.finalApprovedAt],
+    ],
+    data: { name: "Items", lead: [["SRN No", data.srnNo], ["SRN Date", date(data.srnDate)], ["PO No", data.order?.orderNo], ["Party", data.vendor?.ledgerName], ["Project", data.project?.projectCode]] },
+  });
 }
 
 async function downloadDocx(data, qrCanvasRef) {

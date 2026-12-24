@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { previewFrame } from "@/lib/printPreview";
 
 const PAGE_WIDTH = 920; // print pages are A4-wide (~900px + margins)
 
@@ -15,21 +16,28 @@ export default function PrintFitViewport() {
     const root = document.documentElement;
     const fit = () => {
       const w = window.innerWidth;
-      const zoomed = w && w < PAGE_WIDTH;
-      root.style.zoom = zoomed ? String(w / PAGE_WIDTH) : "";
+      const chosen = Number(previewFrame()?.dataset.zoom) || 1; // the zoom buttons of the preview pop-up
+      const zoom = (w && w < PAGE_WIDTH ? w / PAGE_WIDTH : 1) * chosen;
+      root.style.zoom = zoom === 1 ? "" : String(zoom);
+      // zoomed in: the page keeps its A4 layout and scrolls sideways, instead of being squeezed
+      root.style.minWidth = chosen > 1 ? `${PAGE_WIDTH}px` : "";
       // The page background is min-h-screen, which shrinks with the zoom.
-      root.style.backgroundColor = zoomed ? "#f3f4f6" : "";
+      root.style.backgroundColor = zoom < 1 ? "#f3f4f6" : "";
     };
     fit();
     const clear = () => {
       root.style.zoom = "";
+      root.style.minWidth = "";
       root.style.backgroundColor = "";
     };
+    const framed = !!previewFrame(); // in the preview pop-up the size follows the window and the zoom buttons
     window.addEventListener("orientationchange", fit);
+    if (framed) window.addEventListener("resize", fit);
     window.addEventListener("beforeprint", clear);
     window.addEventListener("afterprint", fit);
     return () => {
       window.removeEventListener("orientationchange", fit);
+      window.removeEventListener("resize", fit);
       window.removeEventListener("beforeprint", clear);
       window.removeEventListener("afterprint", fit);
       clear();

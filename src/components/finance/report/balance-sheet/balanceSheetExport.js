@@ -1,5 +1,7 @@
 import { formatAmount } from "@/helper/numberFormatter";
 import { buildELRows, buildAssetsRows } from "./buildBalanceSheetRows";
+import { savePdf } from "@/lib/printPreview";
+import { downloadReport } from "@/lib/excel/erpExcel";
 
 const fileStamp = () => new Date().toISOString().slice(0, 10);
 
@@ -182,91 +184,35 @@ export async function downloadBalanceSheetPDF({ data, projectCode, fromDate, toD
     pageW - M, pageH - 4, { align: "right" },
   );
 
-  doc.save(`Balance_Sheet_${fileStamp()}.pdf`);
+  savePdf(doc, `Balance_Sheet_${fileStamp()}.pdf`);
 }
 
 // ─── Excel ────────────────────────────────────────────────────────────────────
 
 export async function downloadBalanceSheetExcel({ data, projectCode, fromDate, toDate }) {
-  const XLSX = await import("xlsx");
+  const left  = flattenRows(buildELRows(data?.equityAndLiabilities));
+  const right = flattenRows(buildAssetsRows(data?.assets));
+  const elTotal = data?.equityAndLiabilities?.grandTotal ?? 0;
+  const asTotal = data?.assets?.grandTotal ?? 0;
+  const diff = asTotal - elTotal;
 
-  const elRows    = flattenRows(buildELRows(data?.equityAndLiabilities));
-  const assetRows = flattenRows(buildAssetsRows(data?.assets));
-
-  // Single sheet, side-by-side:
-  //   A: E&L Code  | B: E&L Particulars  | C: E&L Amount
-  //   D: (gap)
-  //   E: Assets Code | F: Assets Particulars | G: Assets Amount
-
-  const sheetData = [];
-
-  // Title row
-  sheetData.push(["BALANCE SHEET", "", "", "", "BALANCE SHEET", "", ""]);
-
-  // Period row
-  const period = [
-    projectCode ? `Project: ${projectCode}` : null,
-    fromDate || toDate ? `Period: ${fromDate || "—"} to ${toDate || "—"}` : "All dates",
-    `As at: ${new Date().toLocaleDateString("en-IN")}`,
-  ].filter(Boolean).join("  |  ");
-  sheetData.push([period, "", "", "", period, "", ""]);
-
-  // Blank separator
-  sheetData.push(["", "", "", "", "", "", ""]);
-
-  // Column headers
-  sheetData.push(["Code", "Equity & Liabilities", "Amount (₹)", "", "Code", "Assets", "Amount (₹)"]);
-
-  // Data rows (pad the shorter side with blanks)
-  const maxLen = Math.max(elRows.length, assetRows.length);
-  for (let i = 0; i < maxLen; i++) {
-    const el = elRows[i];
-    const as = assetRows[i];
-
-    const elPad  = el ? "  ".repeat(el.indent) : "";
-    const asPad  = as ? "  ".repeat(as.indent) : "";
-
-    sheetData.push([
-      el ? el.code  : "",
-      el ? elPad + el.label : "",
-      el && el.amount !== null ? el.amount : "",
-      "",
-      as ? as.code  : "",
-      as ? asPad + as.label : "",
-      as && as.amount !== null ? as.amount : "",
-    ]);
-  }
-
-  // Grand total row
-  const elGT = data?.equityAndLiabilities?.grandTotal ?? 0;
-  const asGT = data?.assets?.grandTotal ?? 0;
-  sheetData.push(["", "", "", "", "", "", ""]);
-  sheetData.push([
-    "", "GRAND TOTAL — EQUITY & LIABILITIES", elGT,
-    "",
-    "", "GRAND TOTAL — ASSETS", asGT,
-  ]);
-
-  const diff = asGT - elGT;
-  if (Math.abs(diff) >= 0.01) {
-    sheetData.push([
-      "", `Difference (sheet not balanced): ${formatAmount(Math.abs(diff))}`, "", "", "", "", "",
-    ]);
-  }
-
-  const ws = XLSX.utils.aoa_to_sheet(sheetData);
-
-  ws["!cols"] = [
-    { wch: 8 },   // A
-    { wch: 42 },  // B
-    { wch: 16 },  // C
-    { wch: 2 },   // D gap
-    { wch: 8 },   // E
-    { wch: 42 },  // F
-    { wch: 16 },  // G
+  // the two sides next to each other, as on the screen
+  const rows = Array.from({ length: Math.max(left.length, right.length) }, (_, i) => ({ l: left[i], r: right[i] }));
+  const side = (key, head) => [
+    { head: "Code", get: (x) => x[key]?.code, type: "code", width: 10, look: (x) => lookOf(x[key]) },
+    { head, get: (x) => x[key]?.label, width: 42, indentOf: (x) => x[key]?.indent, look: (x) => lookOf(x[key]) },
+    { head: "Amount (INR)", get: (x) => x[key]?.amount, type: "money", width: 19, look: (x) => lookOf(x[key]) },
   ];
-
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Balance Sheet");
-  XLSX.writeFile(wb, `Balance_Sheet_${fileStamp()}.xlsx`);
+  const lookOf = (row) => (row?.isGroup ? "group" : row?.isTotal ? "total" : undefined);
+  return downloadReport({
+    file: `Balance_Sheet_${fileStamp()}`,
+    title: "BALANCE SHEET", sheet: "Balance Sheet", landscape: true, filter: false,
+    lines: [[projectCode && `Project: ${projectCode}`, fromDate || toDate ? `Period: ${fromDate || "…"} to ${toDate || "…"}` : "All dates", `As at: ${new Date().toLocaleDateString("en-IN")}`].filter(Boolean).join("   |   ")],
+    columns: [...side("l", "Equity and Liabilities"), ...side("r", "Assets")],
+    rows: [
+      ...rows,
+      { kind: "total", l: { label: "GRAND TOTAL", amount: elTotal }, r: { label: "GRAND TOTAL", amount: asTotal } },
+      ...(Math.abs(diff) >= 0.01 ? [{ kind: "total", l: { label: "Difference (sheet not balanced)", amount: Math.abs(diff) } }] : []),
+    ],
+  });
 }

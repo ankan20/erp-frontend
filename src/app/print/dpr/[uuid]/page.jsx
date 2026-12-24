@@ -7,6 +7,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
 import PrintErrorPage from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, fmt } from "@/components/print/printStyles";
 import { DOCX_FONT } from "@/config/fonts.config";
@@ -52,49 +53,36 @@ function Table({ head, rows }) {
 }
 
 function downloadExcel(d) {
-  const XLSX = require("xlsx");
   const c = d.content || {};
   const r = d.siteRecords || {};
-  const rows = [
-    ["DAILY PROGRESS REPORT", d.dprNo],
-    ["Project", `${d.projectCode} — ${d.projectName || ""}`],
-    ["Date", longDay(d.reportDate)],
-    ["Status", d.workflowStatus],
-    ["Weather", d.weather || "-"],
-    ["Manpower", d.manpowerTotal ?? "-"],
-    [],
-    ["SUMMARY"], [d.summary || ""],
-    [],
-    ["WORK DONE", "Area", "Description"],
-    ...(c.work_done || []).map((w, i) => [i + 1, w.area, w.description]),
-    [],
-    ["MANPOWER", "Category", "Count"],
-    ...((c.manpower?.by_category || []).map((m, i) => [i + 1, m.category, m.count])),
-    [],
-    ["MACHINERY", "Name", "Note"],
-    ...(c.machinery || []).map((m, i) => [i + 1, m.name, m.note]),
-    [],
-    ["MATERIALS", "Item", "Quantity", "Note"],
-    ...(c.materials || []).map((m, i) => [i + 1, m.item, m.quantity, m.note]),
-    [],
-    ["ISSUES"], ...(c.issues || []).map((s) => [s]),
-    [],
-    ["SAFETY", "Severity", "Issue"],
-    ...(c.safety || []).map((s, i) => [i + 1, s.severity, s.issue]),
-    [],
-    ["LABOUR (DLR)", "Category", "Count"],
-    ...(r.labour || []).map((l, i) => [i + 1, l.category, l.count]),
-    [],
-    ["PHOTOS", "Time", "Location", "Activity", "Link"],
-    ...(d.photos || []).map((p, i) => [i + 1, timeOf(p.takenAt), p.subLocation || "", p.ai?.activity || "", p.fileUrl]),
-    [],
-    ["Remarks", d.remarks || ""],
-  ];
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws["!cols"] = [{ wch: 18 }, { wch: 28 }, { wch: 60 }, { wch: 40 }, { wch: 60 }];
-  XLSX.utils.book_append_sheet(wb, ws, "DPR");
-  XLSX.writeFile(wb, `DPR_${d.dprNo || d.reportDate}.xlsx`);
+  const no = { head: "#", get: (_, i) => i + 1, type: "int" };
+  // all tables share these five columns; `span` says how many one takes
+  const list = (title, rows, columns, empty = "None") => ({ title, rows: rows || [], columns: [no, ...columns], empty });
+  return downloadDocument({
+    file: `DPR_${d.dprNo || d.reportDate}`, sheet: "DPR", widths: [6, 14, 32, 22, 42],
+    title: "DAILY PROGRESS REPORT", number: d.dprNo, status: d.workflowStatus?.replace(/_/g, " "),
+    info: [
+      ["Project Code", d.projectCode, "Date", date(d.reportDate)],
+      ["Project Name", d.projectDetails?.name || d.projectName, "Weather", d.weather],
+      ["Client", d.projectDetails?.client, "Manpower", d.manpowerTotal],
+    ],
+    blocks: [
+      { title: "Summary", text: d.summary || "-" },
+      list("Work done", c.work_done, [{ head: "Area", key: "area", span: 2 }, { head: "Work done", key: "description", span: 2 }]),
+      list("Manpower", c.manpower?.by_category, [{ head: "Category", key: "category", span: 3 }, { head: "Count", key: "count", type: "int", total: true }]),
+      c.manpower?.note && { text: c.manpower.note },
+      list("Machinery", c.machinery, [{ head: "Machine", key: "name", span: 2 }, { head: "Note", key: "note", span: 2 }]),
+      list("Materials", c.materials, [{ head: "Item", key: "item", span: 2 }, { head: "Quantity", key: "quantity", type: "code" }, { head: "Note", key: "note" }]),
+      list("Issues and hindrances", (c.issues || []).map((text) => ({ text })), [{ head: "Issue", key: "text", span: 4 }]),
+      list("Safety", c.safety, [{ head: "Severity", key: "severity", span: 2 }, { head: "Issue", key: "issue", span: 2 }], "No safety issues seen in photos"),
+      r.labour?.length && list("Labour (DLR)", r.labour, [{ head: "Category", key: "category", span: 3 }, { head: "Count", key: "count", type: "int", total: true }]),
+      r.concrete?.length && list("Concrete", r.concrete, [{ head: "Location", get: (x) => [x.location, x.segment].filter(Boolean).join(", "), span: 2 }, { head: "Grade", key: "grade", type: "code" }, { head: "Volume", key: "volume", type: "qty", total: true }]),
+      r.materials_received?.length && list("Materials received", r.materials_received, [{ head: "Item", key: "item", span: 2 }, { head: "Quantity", get: (x) => `${x.quantity ?? ""} ${x.unit || ""}`.trim(), type: "code" }, { head: "GRN", key: "grn_no", type: "code" }]),
+      d.photos?.length && list("Site photos", d.photos, [{ head: "Time and place", get: (p) => [timeOf(p.takenAt), p.subLocation].filter(Boolean).join(", "), span: 2 }, { head: "Activity", get: (p) => p.ai?.activity }, { head: "Photo", key: "fileUrl", link: "Open photo" }]),
+      d.remarks && { title: "Engineer's remarks", text: d.remarks },
+    ],
+    people: [["Prepared By", d.createdBy, d.createdAt], ["Approved By", d.approvedBy, d.finalApprovedAt]],
+  });
 }
 
 export default function DprPrintPage() {

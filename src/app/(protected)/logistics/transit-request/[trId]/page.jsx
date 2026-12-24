@@ -18,6 +18,7 @@ import { useDeletePending }   from "@/hooks/useDeletePending";
 import TRForm from "@/components/logistics/transit-request/TRForm";
 import LogisticsDocHeader  from "@/components/logistics/common/LogisticsDocHeader";
 import LinkedChainPanel    from "@/components/logistics/common/LinkedChainPanel";
+import { printPage } from "@/lib/printPreview";
 
 const TR = API_ENDPOINTS.RESOURCE.MATERIAL_MANAGEMENT.LOGISTICS.TRANSIT_REQUEST;
 
@@ -61,7 +62,7 @@ export default function Page() {
     onTimeLine:        () => setOpenTimeline(true),
     onApprove:         canOpenApproval ? () => setOpenApproval(true) : undefined,
     isPendingApproval: isPendingForMe,
-    onPrint:           uuid ? () => window.open(`/print/transit-request/${uuid}`, "_blank") : undefined,
+    onPrint:           uuid ? printPage(`/print/transit-request/${uuid}`) : undefined,
   });
 
   return (

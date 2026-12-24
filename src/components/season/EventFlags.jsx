@@ -1,11 +1,15 @@
 "use client";
 
+import { useRef } from "react";
 import { fillYear } from "@/lib/eventDay";
 import { useEvent } from "./useEvent";
+import { useFreeSpot } from "./useFreeSpot";
 
 /** Paper flags with the name of the day, in the same style as the Christmas ones (christmas.css). */
 export default function EventFlags({ inNavbar = false }) {
   const { event } = useEvent();
+  const box = useRef(null);
+  useFreeSpot(box, inNavbar && !!event);
   if (!event) return null;
   const text = fillYear(event.flag);
   const letters = [...text];
@@ -13,6 +17,7 @@ export default function EventFlags({ inNavbar = false }) {
   const dark = (hex) => parseInt(hex.slice(1, 3), 16) * 0.3 + parseInt(hex.slice(3, 5), 16) * 0.59 + parseInt(hex.slice(5, 7), 16) * 0.11 < 150;
   return (
     <div
+      ref={box}
       role="img"
       aria-label={text}
       data-keep-colors="art"

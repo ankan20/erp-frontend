@@ -8,6 +8,8 @@ import { DOCX_FONT }     from "@/config/fonts.config";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar       from "@/components/print/PrintTopBar";
+import { date, downloadDocument, money } from "@/lib/excel/erpExcel";
+import { amount, approvals, ccCode, slNo } from "@/lib/excel/parts";
 import PrintErrorPage    from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, FmtNum, fmt } from "@/components/print/printStyles";
 import { amountToWordsIN } from "@/lib/amountToWords";
@@ -137,6 +139,29 @@ async function downloadDocx(data, uuid, qrCanvasRef) {
   URL.revokeObjectURL(url);
 }
 
+// ─── Excel ───────────────────────────────────────────────────────────────────
+function downloadExcel(data) {
+  const rows = (data.details || []).slice().sort((a, b) => a.slNo - b.slNo);
+  const total = rows.reduce((s, r) => s + Number(r.budgetAmount || 0), 0);
+  return downloadDocument({
+    file: `Petty_Cash_Budget_${data.budgetNo || "print"}`, sheet: "Petty Cash Budget",
+    title: "PETTY CASH BUDGET", number: data.budgetNo, status: data.workflowStatus,
+    info: [
+      ["Budget No", data.budgetNo, "Budget Date", date(data.budgetDate)],
+      ["From Date", date(data.fromDate), "To Date", date(data.toDate)],
+      ["Project", data.projectCode, "Frequency", data.budgetFrequency],
+      ["Total Amount", money(data.totalBudgetAmount || total), "", ""],
+    ],
+    blocks: [{
+      columns: [slNo, ccCode, { head: "CC Name", key: "ccName", width: 36 }, { head: "Short Description", key: "shortDescription", width: 42 }, amount("Budget Amount (INR)", "budgetAmount", { total: true })],
+      rows, empty: "No lines",
+    }],
+    words: total > 0 ? amountToWordsIN(total) : "",
+    people: approvals(data),
+    data: { name: "Lines", lead: [["No", data.budgetNo], ["Date", date(data.budgetDate)], ["Project", data.projectCode]] },
+  });
+}
+
 export default function BudgetPrintPage() {
   const { uuid }  = useParams();
   const [data,    setData]    = useState(null);
@@ -171,7 +196,7 @@ export default function BudgetPrintPage() {
     <>
       <PrintTopBar
         title={`Petty Cash Budget — ${data.budgetNo || ""}`}
-        onDownloadPDF={printAsPDF}
+        onDownloadPDF={printAsPDF} onDownloadExcel={() => downloadExcel(data)}
         onDownloadDocx={() => downloadDocx(data, uuid, qrCanvasRef)}
       />
 

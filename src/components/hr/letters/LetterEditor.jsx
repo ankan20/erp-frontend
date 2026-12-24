@@ -14,6 +14,7 @@ import {
   fmtDate, fmtDateTime, hrCall, today,
 } from "@/components/hr/common/HrKit";
 import { LETTER_TYPES, LetterBody } from "./letterConfig";
+import { printPage } from "@/lib/printPreview";
 
 const L = API_ENDPOINTS.HR.LETTERS;
 
@@ -168,8 +169,8 @@ export default function LetterEditor({ type: typeProp, id }) {
 
   const actions = getPageActions({
     router,
-    onPrint: letter?.print_uuid ? () => window.open(`/print/hr-letter/${letter.print_uuid}`, "_blank") : undefined,
-    onDownload: letter?.print_uuid ? () => window.open(`/print/hr-letter/${letter.print_uuid}`, "_blank") : undefined,
+    onPrint: letter?.print_uuid ? printPage(`/print/hr-letter/${letter.print_uuid}`) : undefined,
+    onDownload: letter?.print_uuid ? printPage(`/print/hr-letter/${letter.print_uuid}`) : undefined,
   });
 
   if (!access.allowed) return <PageNotAvailable />;

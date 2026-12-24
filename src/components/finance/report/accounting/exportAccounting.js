@@ -1,4 +1,6 @@
 import { getLocalStorage } from "@/lib/localStorage";
+import { savePdf } from "@/lib/printPreview";
+import { downloadReport, toDate } from "@/lib/excel/erpExcel";
 
 const fmtINR = (v) =>
   Number(v || 0).toLocaleString("en-IN", {
@@ -219,45 +221,41 @@ export async function exportPDF(opts) {
   });
 
   const fname = opts.filename || "report";
-  doc.save(`${fname}_${new Date().toISOString().slice(0, 10)}.pdf`);
+  savePdf(doc, `${fname}_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
 
 // ─── Excel ───────────────────────────────────────────────────────────────────
+const BALANCE = /^(-?[\d,]+(?:\.\d+)?)\s*(Dr|Cr)\.?$/i;
+const NUMBER_HEAD = { percent: /%/, int: /days|count|^sl\b|no\. of/i };
+
+// What a column holds, from its heading and its values
+function typeOf(head, values) {
+  const real = values.filter((v) => v !== "" && v !== null && v !== undefined);
+  if (!real.length) return "text";
+  if (real.every((v) => typeof v === "number")) return Object.keys(NUMBER_HEAD).find((k) => NUMBER_HEAD[k].test(head)) || "money";
+  if (real.some((v) => BALANCE.test(v)) && real.every((v) => typeof v === "number" || BALANCE.test(v) || v === "-" || v === "—")) return "drcr";
+  if (real.every((v) => typeof v === "string" && toDate(v))) return "date";
+  return "text";
+}
+// "12,500.00 Dr" → 12500, "… Cr" → -12500: a number that still reads Dr / Cr in the sheet
+const signed = (v) => { const m = BALANCE.exec(v); return m ? Number(m[1].replace(/,/g, "")) * (/^c/i.test(m[2]) ? -1 : 1) : v; };
+const TOTAL_ROW = /^\s*(grand total|sub-?total|total|net (profit|loss)|closing balance|opening balance)\b/i;
+
 export function exportExcel(opts) {
-  const XLSX = require("xlsx");
   const co = getCompany();
-
-  const aoa = [];
-
-  if (co.name) aoa.push([co.name.toUpperCase()]);
-  if (co.address) aoa.push([co.address]);
-  const contactParts = [];
-  if (co.contact) contactParts.push(`Ph: ${co.contact}`);
-  if (co.email) contactParts.push(co.email);
-  if (contactParts.length) aoa.push([contactParts.join("   |   ")]);
-
-  aoa.push([]);
-  aoa.push([opts.title]);
-
-  const meta = [];
-  if (opts.period) meta.push(opts.period);
-  if (opts.project && opts.project !== "All") meta.push(`Project: ${opts.project}`);
-  if (meta.length) aoa.push([meta.join("   |   ")]);
-  aoa.push([]);
-
-  const headerRowIdx = aoa.length;
-  aoa.push(opts.headers);
-  aoa.push(...opts.rows);
-
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
-
-  if (opts.colWidths) {
-    ws["!cols"] = opts.colWidths.map((w) => ({ wch: w }));
-  }
-
-  XLSX.utils.book_append_sheet(wb, ws, opts.sheetName || "Report");
-
-  const fname = opts.filename || "report";
-  XLSX.writeFile(wb, `${fname}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  const types = opts.headers.map((head, c) => typeOf(head, opts.rows.map((r) => r[c])));
+  const columns = opts.headers.map((head, c) => ({ head, type: types[c], width: opts.colWidths?.[c] || 16, indent: c === 0, get: ({ row }) => (types[c] === "drcr" ? signed(row[c]) : c === 0 && typeof row[c] === "string" ? row[c].trim() : row[c]) }));
+  const rows = opts.rows.filter((row) => row?.some((v) => v !== "" && v !== null && v !== undefined)).map((row) => {
+    const name = row.find((v) => typeof v === "string" && v.trim()) || "";
+    const numbers = row.filter((v) => typeof v === "number").length;
+    const deep = typeof row[0] === "string" ? /^ */.exec(row[0])[0].length : 0; // spaces in front = how deep it sits
+    return { row, indent: Math.min(6, Math.floor(deep / 2)), kind: TOTAL_ROW.test(name) ? "total" : !numbers && row.filter((v) => v !== "" && v !== null && v !== undefined).length === 1 ? "group" : undefined };
+  });
+  return downloadReport({
+    file: `${opts.filename || "report"}_${new Date().toISOString().slice(0, 10)}`,
+    title: opts.title, sheet: opts.sheetName || "Report",
+    company: [co.name?.toUpperCase(), co.address].filter(Boolean).join("   |   "),
+    lines: [[opts.period, opts.project && opts.project !== "All" && `Project: ${opts.project}`].filter(Boolean).join("   |   ")].filter(Boolean),
+    columns, rows,
+  });
 }

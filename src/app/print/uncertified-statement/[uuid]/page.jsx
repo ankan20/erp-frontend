@@ -8,6 +8,8 @@ import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import { publicRequest } from "@/lib/publicRequest";
 import { API_ENDPOINTS } from "@/config/api.config";
 import PrintTopBar    from "@/components/print/PrintTopBar";
+import { date, downloadDocument } from "@/lib/excel/erpExcel";
+import { amount, approvals } from "@/lib/excel/parts";
 import PrintErrorPage from "@/components/print/PrintErrorPage";
 import { SIZE, WEIGHT, COLOR, FmtNum, fmt } from "@/components/print/printStyles";
 
@@ -228,6 +230,41 @@ async function downloadDocx(data, qrCanvasRef) {
 }
 
 /* ─── Main Page ─────────────────────────────────────────────────────── */
+// ─── Excel ───────────────────────────────────────────────────────────────────
+function downloadExcel(data) {
+  const lines = (data.lines || []).map((l, i) => ({ ...l, no: i + 1 }));
+  // the lines of each sale order under its own heading, as on the print page
+  const orders = [...new Map(lines.map((l) => [l.ogSaleOrderId, l])).values()];
+  const rows = orders.flatMap((o) => [{ kind: "group", label: `Sale order ${o.erpDocNumber || ""}  |  ${o.orderTitle || ""}` }, ...lines.filter((l) => l.ogSaleOrderId === o.ogSaleOrderId)]);
+  return downloadDocument({
+    file: `Uncertified_Statement_${data.uaNo}`, sheet: "Uncertified Statement", landscape: true,
+    title: "UNCERTIFIED STATEMENT", number: data.uaNo, status: data.workflowStatus,
+    info: [["ERP Doc No", data.uaNo, "Date", date(data.uaDate)], ["Project Code", data.projectCode, "Remarks", data.remarks]],
+    blocks: [{
+      columns: [
+        { head: "Sl", key: "no", type: "int", width: 6 },
+        { head: "BOQ Sl", key: "boqSlNo", type: "code", width: 10 },
+        { head: "Description", key: "itemName", width: 40 },
+        { head: "BOQ Qty", key: "boqQty", type: "qty", width: 13 },
+        { head: "Unit", key: "unit", type: "code", width: 8 },
+        { head: "Unit Rate", key: "unitRate", type: "money", width: 14 },
+        amount("Claim", "claimAmount", { total: Number(data.totalClaim ?? 0) }),
+        amount("Certified", "certifiedAmount", { total: Number(data.totalCertified ?? 0) }),
+        amount("Difference", "difference", { total: Number(data.totalDifference ?? 0), formula: undefined }),
+        amount("Over Billing / Calc Mistake", "overBillingCalculationMistake", { width: 15, total: true }),
+        amount("Cert Hold, Amendment Pending", "certifiedHoldAmendmentPending", { width: 15, total: true }),
+        amount("Non BOQ Items Rate", "nonBoqItemsRate", { width: 15, total: true }),
+        amount("Hold, Unsatisfactory Work", "holdWork", { width: 15, total: true }),
+        amount("Hold, Work Not Complete", "holdForFullWorkNotCompleted", { width: 15, total: true }),
+        { head: "Remarks", key: "remarks", width: 26 },
+      ],
+      rows, empty: "No lines",
+    }],
+    people: approvals(data),
+    data: { name: "Lines", lead: [["Statement No", data.uaNo], ["Date", date(data.uaDate)], ["Project", data.projectCode]], extra: [{ head: "Sale Order", key: "erpDocNumber", type: "code", width: 16 }, { head: "Order Title", key: "orderTitle", width: 30 }] },
+  });
+}
+
 export default function UncertifiedStatementPrintPage() {
   const { uuid }    = useParams();
   const [data,      setData]    = useState(null);
@@ -264,7 +301,7 @@ export default function UncertifiedStatementPrintPage() {
     <>
       <PrintTopBar
         title={`Uncertified Statement — ${data.uaNo}`}
-        onDownloadPDF={printAsPDF}
+        onDownloadPDF={printAsPDF} onDownloadExcel={() => downloadExcel(data)}
         onDownloadDocx={() => downloadDocx(data, qrCanvasRef)}
       />
 

@@ -14,6 +14,7 @@ import { API_ENDPOINTS } from "@/config/api.config";
 import BatchingPlantForm from "@/components/resource/batching/BatchingPlantForm";
 import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
 import { useDeletePending } from "@/hooks/useDeletePending";
+import { printPage } from "@/lib/printPreview";
 
 const BP = API_ENDPOINTS.RESOURCE.BATCHING_PLANT;
 
@@ -23,6 +24,7 @@ export default function Page() {
 
   const [openApproval, setOpenApproval] = useState(false);
   const [openTimeline, setOpenTimeline] = useState(false);
+  const [uuid, setUuid] = useState("");
 
   const access = getPageAccess({ pageCode: "batching_plant", pageType: "EDIT" });
   const { isPendingForMe, myLevel, refresh, dismiss } = useMyApprovalStatus(
@@ -40,6 +42,7 @@ export default function Page() {
     onTimeLine:  () => setOpenTimeline(true),
     onApprove:   access.canApprove ? () => setOpenApproval(true) : undefined,
     isPendingApproval: isPendingForMe,
+    onDownload: uuid ? printPage(`/print/batching-plant/${uuid}`) : undefined,
   });
 
   return (
@@ -50,7 +53,7 @@ export default function Page() {
       pendingDeletion={isPendingDeletion ? pendingInfo : null}
       onDismissDeletion={dismissDeletion}
     >
-      <BatchingPlantForm mode={access.mode} docketId={id} onAfterSubmit={refresh} />
+      <BatchingPlantForm mode={access.mode} docketId={id} onAfterSubmit={refresh} onUuid={setUuid} />
 
       <ApprovalActionModal
         open={openApproval}

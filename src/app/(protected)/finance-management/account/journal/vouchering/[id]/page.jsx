@@ -14,6 +14,7 @@ import { API_ENDPOINTS }    from "@/config/api.config";
 import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
 import { useDeletePending } from "@/hooks/useDeletePending";
 import JournalVoucherForm   from "@/components/finance/account/journal/JournalVoucherForm";
+import { printPage } from "@/lib/printPreview";
 
 const BASE = API_ENDPOINTS.FINANCE.JOURNAL_VOUCHERING.BASE;
 
@@ -40,7 +41,7 @@ export default function Page() {
     router,
     onTimeLine:        () => setOpenTimeline(true),
     onApprove:         access.canApprove ? () => setOpenApproval(true) : undefined,
-    onDownload:        uuid ? () => window.open(`/print/journal-voucher/${uuid}`, "_blank") : undefined,
+    onDownload:        uuid ? printPage(`/print/journal-voucher/${uuid}`) : undefined,
     isPendingApproval: isPendingForMe,
   });
 

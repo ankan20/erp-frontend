@@ -1,5 +1,6 @@
 import { ACTION_EVENT } from "@/lib/dataSync";
 import { fxQuality } from "@/lib/fxQuality";
+import { scrolledBy } from "./scrolledBy";
 
 /**
  * Snow for the whole window. Flakes fall over every page and settle on the top edge of
@@ -295,7 +296,18 @@ export function startSnow(canvas, { isDark }) {
     }
     busy = true;
   }
-  const onScroll = () => { scrolledAt = performance.now(); };
+  // The page moves, so the snow in front of it moves too: near flakes nearly as much, far ones less.
+  const tops = new WeakMap();
+  const onScroll = (e) => {
+    scrolledAt = performance.now();
+    const by = scrolledBy(e, tops);
+    if (!by || Math.abs(by) > H) return;
+    for (const f of flakes) {
+      f.y -= by * (0.35 + f.r * 0.2);
+      if (f.y < -12) { f.y += H + 16; f.x = Math.random() * W; }
+      else if (f.y > H + 6) { f.y -= H + 14; f.x = Math.random() * W; }
+    }
+  };
   const onInput = () => { lastInput = performance.now(); };
 
   // ─── physics

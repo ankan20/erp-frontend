@@ -232,6 +232,7 @@ export default function ExpandableTextField({
       <div
         ref={fieldRef}
         role="button"
+        data-text-field // looks like a field: event-day themes do not dress it as a button
         tabIndex={0}
         aria-disabled={disabled || undefined}
         aria-label={title}

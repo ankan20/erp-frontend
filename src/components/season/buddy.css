@@ -1,11 +1,11 @@
 /* The character of the day (Buddy.jsx, buddies/*.jsx). Small, never clickable, nothing runs while it is idle. */
-.bd { --ex: 0px; --ey: 1px; position: fixed; right: 74px; bottom: 0; z-index: 9989; width: 108px; pointer-events: none; }
+.bd { --ex: 0px; --ey: 1px; position: fixed; right: 74px; bottom: 0; z-index: 44; width: 108px; pointer-events: none; }
 .bd-body { transform: translate3d(0, 54px, 0); transition: transform .45s cubic-bezier(.3, 1.4, .5, 1); }
 .bd-body { transform-origin: 50% 100%; }
 .bd[data-held] .bd-body { transform: none; }
 .bd[data-held] .bd-left { transform: rotate(110deg); } .bd[data-held] .bd-right { transform: rotate(-110deg); }
 .bd-body svg { display: block; width: 100%; margin-bottom: -4px; overflow: visible; }
-.bd[data-duck] .bd-body { transform: translate3d(0, 108%, 0); transition-duration: .2s; }
+.bd[data-duck] .bd-body, .bd[data-away] .bd-body { transform: translate3d(0, 108%, 0); transition-duration: .2s; }
 .bd.bd-up .bd-body { transform: none; }
 .bd-pupil { transform: translate(var(--ex), var(--ey)); transition: transform .12s ease-out; }
 .bd-shut, .bd-m1, .bd-m2, .bd-happy .bd-open, .bd-happy .bd-m0, .bd-sad .bd-m0, .bd-wow .bd-m0 { opacity: 0; }
