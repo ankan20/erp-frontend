@@ -9,7 +9,9 @@ import { flySanta, santaLanded } from "@/lib/season";
 import SantaFlight from "./SantaFlight";
 import SeasonGreeting from "./SeasonGreeting";
 import { startSnow } from "./snowEngine";
+import { startFrost } from "./frost";
 import "./christmas.css";
+import "./frost.css";
 
 const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const isDark = () => document.documentElement.getAttribute("data-christmas") === "on";
@@ -27,12 +29,15 @@ export default function SeasonRoot() {
   const { inSeason, christmas, snow, flight } = useSeason();
   const hasNavbar = useHasNavbarControls();
   const themed = christmas && !isPrint;
+  const frosty = themed && snow; // snowy buttons, icons and backgrounds need both switches on
 
   useBrowserLayoutEffect(() => {
     if (!themed) return;
     christmasOn();
     return christmasOff;
   }, [themed]);
+
+  useEffect(() => (frosty ? startFrost() : undefined), [frosty]);
 
   // ?santa, ?santa=24 or ?santa=25 on any address previews it
   useEffect(() => {
@@ -45,6 +50,7 @@ export default function SeasonRoot() {
     <>
       {/* the main window's snow already covers split-view windows */}
       {snow && !inPane && <SnowCanvas />}
+      {frosty && !inPane && <div aria-hidden className="season-ice"><i /><i /><i /></div>}
       {flight && !inPane && <SantaFlight key={flight.id} wish={flight.wish} gifts={flight.gifts} onEnd={santaLanded} />}
       {!hasNavbar && !inPane && (
         <>
