@@ -11,8 +11,9 @@ export default function MessageAttachment({ type, url, name, size, mine = false,
   if (type === "image") {
     return (
       <a href={url} target="_blank" rel="noopener noreferrer" className="block">
-        <img src={url} alt={name || "image"} onLoad={onLoad}
-          className="rounded-lg max-w-[220px] max-h-[240px] object-cover bg-gray-100" />
+        {/* one fixed size, so pictures load only when scrolled to and nothing jumps when they arrive */}
+        <img src={url} alt={name || "image"} onLoad={onLoad} width={220} height={165} loading="lazy" decoding="async"
+          className="rounded-lg w-[220px] h-[165px] max-w-full object-cover bg-gray-100" />
       </a>
     );
   }

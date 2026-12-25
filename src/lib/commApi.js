@@ -12,8 +12,20 @@ export const respondInvite         = (id, accept) => apiRequest({ url: `${C}/inv
 export const getConvDetail         = (id)    => apiRequest({ url: `${C}/conversations/${id}` });
 
 // ─── Messages ──────────────────────────────────────────────────────────────
-export const getMessages    = (convId, beforeId)  => apiRequest({ url: `${C}/conversations/${convId}/messages`, params: beforeId ? { beforeId } : {} });
-export const getNewMessages = (convId, afterId)   => apiRequest({ url: `${C}/conversations/${convId}/messages/new`, params: afterId ? { afterId } : {} });
+// The newest page; or the page before (beforeId) or after (afterId) a message; or the messages around one (aroundId)
+export const getMessages    = (convId, beforeId, { afterId, aroundId } = {}) => apiRequest({
+  url: `${C}/conversations/${convId}/messages`,
+  params: { ...(beforeId ? { beforeId } : {}), ...(afterId ? { afterId } : {}), ...(aroundId ? { aroundId, limit: 25 } : {}) },
+});
+// Words and/or dates (YYYY-MM-DD), newest first, 30 at a time
+export const searchMessages = (convId, { q, from, to, beforeId } = {}) => apiRequest({
+  url: `${C}/conversations/${convId}/search`,
+  params: { ...(q ? { q } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), ...(beforeId ? { beforeId } : {}) },
+});
+// changedWithin (seconds): also return older messages whose attachment was deleted in that time
+export const getNewMessages = (convId, afterId, changedWithin) =>
+  apiRequest({ url: `${C}/conversations/${convId}/messages/new`, params: afterId ? { afterId, ...(changedWithin ? { changedWithin } : {}) } : {} });
+export const deleteAttachment = (msgId) => apiRequest({ url: `${C}/messages/${msgId}/attachment`, method: "DELETE" });
 export const sendMessage    = (convId, content, { replyToId } = {}) =>
   apiRequest({ url: `${C}/conversations/${convId}/messages`, method: "POST", data: { content, type: "text", ...(replyToId ? { replyToId } : {}) } });
 

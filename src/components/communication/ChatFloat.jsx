@@ -1,15 +1,17 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import {
   X, ChevronLeft, Send, Search, MessageCircle,
-  Phone, Zap, Loader2, PhoneCall, Video, Users, CornerUpLeft, Forward, UserPlus, Check,
+  Phone, Zap, Loader2, PhoneCall, Video, Users, CornerUpLeft, Forward, UserPlus, Check, Trash2, ChevronsDown,
 } from "lucide-react";
 import {
   AttachButton, AttachmentPreview, MessageAttachment, ShareDialog, SmartReplies, validateChatFile,
   PendingApprovalPicker, RecordLink, RecordStatusTag, PeoplePicker,
 } from "@/components/communication/shared";
+import ChatSearch from "@/components/communication/ChatSearch";
+import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { detectModuleFromPath } from "@/lib/moduleRegistry";
 import { useComm } from "@/context/CommContext";
 import {
@@ -17,6 +19,7 @@ import {
   startDirect,
   getMessages,
   getNewMessages,
+  deleteAttachment,
   sendMessage as apiSendMsg,
   sendMedia,
   setTyping as apiSetTyping,
@@ -33,6 +36,10 @@ import {
   respondInvite,
   getConvDetail,
 } from "@/lib/commApi";
+
+// "2026-12-25 15:45:10" → "25 Dec, 15:45" (as the server wrote it, like the time under each message)
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const fmtDeletedAt = (s) => `${Number(s.slice(8, 10))} ${MONTHS[Number(s.slice(5, 7)) - 1]}, ${s.slice(11, 16)}`;
 
 // ── Pending chat/group invites (accept → open chat with full history) ────────
 function PendingInvites({ onOpen }) {
@@ -305,6 +312,13 @@ function ChatWindow({ convId: initialConvId, userId, userName, onBack }) {
   const [loading,  setLoading]  = useState(true);
   const [typing,   setTyping]   = useState([]);
   const [lastId,   setLastId]   = useState(null);
+  const [hasMore,  setHasMore]  = useState(false);
+  const [hasNewer, setHasNewer] = useState(false);   // opened at an old message: newer ones are not loaded yet
+  const [away,     setAway]     = useState(false);   // scrolled up: show the "newest message" button
+  const [unseen,   setUnseen]   = useState(0);       // arrived meanwhile
+  const [searching, setSearching] = useState(false);
+  const [foundId,  setFoundId]  = useState(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const bottomRef  = useRef(null);
   const pollRef    = useRef(null);
 
@@ -325,6 +339,7 @@ function ChatWindow({ convId: initialConvId, userId, userName, onBack }) {
         const msgs = r?.messages || [];
         if (!cancelled) {
           setMessages(msgs);
+          setHasMore(!!r?.hasMore);
           setLastId(msgs.length ? msgs[msgs.length - 1].id : null);
         }
         // Loading history marks it read on the server — update the badge now
@@ -341,8 +356,90 @@ function ChatWindow({ convId: initialConvId, userId, userName, onBack }) {
   const stickToBottom = useRef(true);
   const onListScroll = () => {
     const el = listRef.current;
-    if (el) stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    if (!el) return;
+    const below = el.scrollHeight - el.scrollTop - el.clientHeight;
+    stickToBottom.current = !hasNewer && below < 80;
+    if (el.scrollTop < 200) loadOlder();
+    if (hasNewer && below < 400) loadNewer();
+    setAway(hasNewer || below > 300);
+    if (stickToBottom.current) setUnseen(0);
   };
+
+  // Older messages come a page at a time as the user scrolls up
+  const olderBusy = useRef(false);
+  const heightBefore = useRef(null);
+  const loadOlder = async () => {
+    if (olderBusy.current || !hasMore || !messages.length) return;
+    olderBusy.current = true;
+    setLoadingOlder(true);
+    try {
+      const r = await getMessages(convId, messages[0].id);
+      const older = r?.messages || [];
+      const el = listRef.current;
+      if (el) heightBefore.current = el.scrollHeight - el.scrollTop;
+      setMessages(prev => {
+        const have = new Set(prev.map(m => m.id));
+        return [...older.filter(m => !have.has(m.id)), ...prev];
+      });
+      setHasMore(!!r?.hasMore);
+    } catch {}
+    setLoadingOlder(false);
+    olderBusy.current = false;
+  };
+  const loadNewer = async () => {
+    if (olderBusy.current || !messages.length) return;
+    olderBusy.current = true;
+    try {
+      const r = await getMessages(convId, null, { afterId: messages[messages.length - 1].id });
+      const have = new Set(messages.map(m => m.id));
+      setMessages(prev => [...prev, ...(r?.messages || []).filter(m => !have.has(m.id))]);
+      setHasNewer(!!r?.hasNewer);
+    } catch {}
+    olderBusy.current = false;
+  };
+
+  // The newest page again (from an old part of the chat), or just the end of the list
+  const goToNewest = async () => {
+    setUnseen(0);
+    setAway(false);
+    stickToBottom.current = true;
+    if (!hasNewer) { bottomRef.current?.scrollIntoView({ block: "end" }); return; }
+    try {
+      const r = await getMessages(convId);
+      const msgs = r?.messages || [];
+      setMessages(msgs);
+      setHasMore(!!r?.hasMore);
+      setHasNewer(false);
+      setLastId(msgs.length ? msgs[msgs.length - 1].id : null);
+    } catch {}
+  };
+
+  // A search result: show it with the messages around it
+  const openMessage = async (id) => {
+    setSearching(false);
+    if (!messages.some(m => m.id === id)) {
+      try {
+        const r = await getMessages(convId, null, { aroundId: id });
+        setMessages(r?.messages || []);
+        setHasMore(!!r?.hasMore);
+        setHasNewer(!!r?.hasNewer);
+      } catch { return; }
+    }
+    stickToBottom.current = false;
+    setFoundId(id);
+    setTimeout(() => setFoundId(f => (f === id ? null : f)), 3000);
+  };
+  useLayoutEffect(() => {
+    if (foundId) listRef.current?.querySelector(`[data-msg="${foundId}"]`)?.scrollIntoView({ block: "center" });
+  }, [foundId]);
+
+  // Keep the message being read where it was when a page is added above it
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el || heightBefore.current === null) return;
+    el.scrollTop = el.scrollHeight - heightBefore.current;
+    heightBefore.current = null;
+  }, [messages]);
   const scrollToBottom = () => {
     if (stickToBottom.current) bottomRef.current?.scrollIntoView({ block: "end" });
   };
@@ -364,14 +461,50 @@ function ChatWindow({ convId: initialConvId, userId, userName, onBack }) {
     return () => setOpenConversation(null);
   }, [convId]);
 
+  const pollCount      = useRef(0);
+  const changesAskedAt = useRef(0);
+  useEffect(() => { changesAskedAt.current = Date.now(); }, [convId]);
+  const [confirm, setConfirm] = useState(null);
+  // only messages that really changed, so nothing else is drawn again
+  const replaceMessages = (list) => setMessages(prev => {
+    const byId = new Map(list.map(m => [m.id, m]));
+    const differs = (m) => byId.has(m.id) && byId.get(m.id).attachmentDeletedAt !== m.attachmentDeletedAt;
+    return prev.some(differs) ? prev.map(m => (differs(m) ? byId.get(m.id) : m)) : prev;
+  });
+  const askDeleteAttachment = (msg) => setConfirm({
+    title: "Delete this attachment?",
+    description: `${msg.fileName || "The file"} is removed for everyone in this chat and from the server. This cannot be undone.`,
+    confirmLabel: "Delete",
+    variant: "destructive",
+    onConfirm: async () => {
+      try {
+        const m = await deleteAttachment(msg.id);
+        if (m?.id) replaceMessages([m]);
+        refresh();
+      } catch (e) {
+        setSendError(e?.message || "The attachment could not be deleted");
+      }
+    },
+  });
+
   useEffect(() => {
     if (!convId) return;
     pollRef.current = setInterval(async () => {
       try {
-        const r = await getNewMessages(convId, lastId);
-        const newMsgs = Array.isArray(r) ? r : [];
+        // every fifth time also ask which attachments were deleted since the last time
+        const askChanges = lastId && ++pollCount.current % 5 === 0;
+        const asked = Date.now();
+        const r = await getNewMessages(convId, lastId,
+          askChanges ? Math.ceil((asked - changesAskedAt.current) / 1000) + 5 : undefined);
+        if (askChanges) changesAskedAt.current = asked;
+        const all = Array.isArray(r) ? r : [];
+        const newMsgs = all.filter(m => !lastId || m.id > lastId);
+        const changed = all.filter(m => lastId && m.id <= lastId);
+        if (changed.length) replaceMessages(changed);
         if (newMsgs.length) {
-          setMessages(prev => {
+          if (!stickToBottom.current) setUnseen(n => n + newMsgs.filter(m => !m.isMine).length);
+          // in an old part of the chat they are only counted; scrolling down gets there
+          if (!hasNewer) setMessages(prev => {
             const ids = new Set(prev.map(m => m.id));
             const toAdd = newMsgs.filter(m => !ids.has(m.id));
             return toAdd.length ? [...prev, ...toAdd] : prev;
@@ -386,7 +519,7 @@ function ChatWindow({ convId: initialConvId, userId, userName, onBack }) {
       } catch {}
     }, 2000);
     return () => clearInterval(pollRef.current);
-  }, [convId, lastId]);
+  }, [convId, lastId, hasNewer]);
 
   const [pendingFile, setPendingFile] = useState(null);
   const [replyTo,     setReplyTo]     = useState(null);
@@ -395,6 +528,7 @@ function ChatWindow({ convId: initialConvId, userId, userName, onBack }) {
   const [sendError,   setSendError]   = useState(null);
 
   const appendNew = async () => {
+    if (hasNewer) return goToNewest();
     const r = await getNewMessages(convId, lastId);
     const newMsgs = Array.isArray(r) ? r : [];
     if (newMsgs.length) {
@@ -485,6 +619,10 @@ function ChatWindow({ convId: initialConvId, userId, userName, onBack }) {
             {(detail.members || []).map(m => m.userName).join(", ")}
           </p>}
         </div>
+        {convId && (
+          <button title="Search in this chat" onClick={() => setSearching(s => !s)}
+            className="p-1.5 rounded-full text-[#003b8e] hover:bg-gray-200"><Search size={15} /></button>
+        )}
         {convId && (detail?.type === "direct" || isGroup) && (
           <button title="Add people" onClick={() => setAdding(true)}
             className="p-1.5 rounded-full text-[#003b8e] hover:bg-gray-200"><UserPlus size={15} /></button>
@@ -492,13 +630,17 @@ function ChatWindow({ convId: initialConvId, userId, userName, onBack }) {
       </div>
       {notice && <p className="text-[11px] text-center bg-emerald-50 text-emerald-700 py-1">{notice}</p>}
 
+      <div className="relative flex-1 min-h-0 flex flex-col">
+      {searching && <ChatSearch convId={convId} onPick={openMessage} onClose={() => setSearching(false)} />}
       <div ref={listRef} onScroll={onListScroll} className="flex-1 overflow-y-auto px-3 py-2 space-y-2 bg-[#f9fafb]">
         {loading ? (
           <div className="flex justify-center py-8"><Loader2 size={18} className="animate-spin text-gray-400" /></div>
         ) : messages.length === 0 ? (
           <p className="text-center text-xs text-gray-400 py-8">No messages yet. Say hi! 👋</p>
         ) : (
-          messages.map(msg => {
+          <>
+          {loadingOlder && <div className="flex justify-center py-1"><Loader2 size={14} className="animate-spin text-gray-400" /></div>}
+          {messages.map(msg => {
             const mine = msg.isMine || msg.senderId === me;
             const actions = !msg.isDeleted && (
               <div className="flex flex-col gap-0.5 opacity-0 group-hover:opacity-100 transition shrink-0">
@@ -510,10 +652,17 @@ function ChatWindow({ convId: initialConvId, userId, userName, onBack }) {
                   className="p-1 rounded-full text-gray-400 hover:text-[#003b8e] hover:bg-gray-200">
                   <Forward size={13} />
                 </button>
+                {mine && msg.fileUrl && (
+                  <button title="Delete attachment" onClick={() => askDeleteAttachment(msg)}
+                    className="p-1 rounded-full text-gray-400 hover:text-red-600 hover:bg-gray-200">
+                    <Trash2 size={13} />
+                  </button>
+                )}
               </div>
             );
             return (
-              <div key={msg.id} className={`group flex items-center gap-1 ${mine ? "justify-end" : "justify-start"}`}>
+              <div key={msg.id} data-msg={msg.id}
+                className={`group flex items-center gap-1 rounded-lg transition-colors duration-500 ${foundId === msg.id ? "bg-amber-200/60" : ""} ${mine ? "justify-end" : "justify-start"}`}>
                 {mine && actions}
                 <div className={`max-w-[78%] rounded-2xl px-2.5 py-1.5 text-sm shadow-sm min-w-0
                   ${mine ? "bg-[#003b8e] text-white rounded-br-sm" : "bg-white text-gray-800 border border-gray-200 rounded-bl-sm"}`}>
@@ -528,7 +677,15 @@ function ChatWindow({ convId: initialConvId, userId, userName, onBack }) {
                           <MessageAttachment type={msg.type} url={msg.fileUrl} name={msg.fileName} size={msg.fileSize} mine={mine} onLoad={scrollToBottom} />
                         </div>
                       )}
-                      {msg.content && <p className="whitespace-pre-wrap break-words">{msg.content}</p>}
+                      {msg.attachmentDeletedAt && (
+                        <p className="flex items-center gap-1 text-xs italic opacity-75">
+                          <Trash2 size={12} className="shrink-0" />
+                          {mine ? "You" : msg.senderName || "Someone"} deleted an attachment, {fmtDeletedAt(msg.attachmentDeletedAt)}
+                        </p>
+                      )}
+                      {msg.content && !(msg.attachmentDeletedAt && msg.content === "Deleted an attachment") && (
+                        <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                      )}
                     </>
                   )}
                   <p className={`text-[10px] mt-0.5 text-right ${mine ? "text-blue-200" : "text-gray-400"}`}>
@@ -538,7 +695,8 @@ function ChatWindow({ convId: initialConvId, userId, userName, onBack }) {
                 {!mine && actions}
               </div>
             );
-          })
+          })}
+          </>
         )}
         {typing.length > 0 && (
           <div className="flex justify-start">
@@ -549,6 +707,19 @@ function ChatWindow({ convId: initialConvId, userId, userName, onBack }) {
         )}
         <div ref={bottomRef} />
       </div>
+      {away && !loading && (
+        <button title="Go to the newest message" onClick={goToNewest}
+          className="absolute bottom-3 right-4 w-9 h-9 rounded-full bg-white border border-gray-300 shadow text-[#003b8e] flex items-center justify-center hover:bg-gray-100">
+          <ChevronsDown size={18} />
+          {unseen > 0 && (
+            <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#003b8e] text-white text-[10px] leading-[18px]">
+              {unseen > 99 ? "99+" : unseen}
+            </span>
+          )}
+        </button>
+      )}
+      </div>
+      <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
 
       <div className="px-3 pt-2 pb-2 border-t border-gray-200 space-y-2">
         {showSuggestions && (
