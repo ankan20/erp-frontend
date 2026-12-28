@@ -639,10 +639,6 @@ function Settings() {
           <Field label="Count absent from" hint="Unmarked working days before this date are not absent (blank = first attendance marked)">
             <TextInput type="date" value={s.attendance.tracking_from || ""} onChange={(v) => setS({ ...s, attendance: { ...s.attendance, tracking_from: v } })} />
           </Field>
-          <label className="flex items-center gap-2 pl-[152px]">
-            <input type="checkbox" checked={!!s.attendance.allow_outside_if_no_site} onChange={(e) => setS({ ...s, attendance: { ...s.attendance, allow_outside_if_no_site: e.target.checked } })} />
-            Allow marking from anywhere when no site is set up
-          </label>
         </Section>
       </div>
 

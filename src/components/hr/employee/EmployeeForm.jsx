@@ -4,6 +4,7 @@
 // Sections of label / value rows, three to a line on wide screens.
 
 import { Field, ReadValue, SelectInput, TextArea, TextInput, fmtDate, fmtMoney } from "@/components/hr/common/HrKit";
+import { hasPayroll } from "@/lib/hrLogin";
 
 export const EMP_STATUSES = ["Active", "On Notice", "Inactive"];
 export const EMP_TYPES = ["Full-time", "Part-time", "Contract", "Intern"];
@@ -62,7 +63,7 @@ export const EMP_SECTIONS = [
     ],
   },
   {
-    title: "Salary & statutory",
+    title: "Salary & statutory", payroll: true,
     fields: [
       { key: "ctc_annual", label: "Annual CTC (₹)", type: "number", money: true },
       { key: "basic_monthly", label: "Basic / month", type: "number", money: true },
@@ -76,7 +77,7 @@ export const EMP_SECTIONS = [
     ],
   },
   {
-    title: "Bank",
+    title: "Bank", payroll: true,
     fields: [
       { key: "payment_mode", label: "Payment mode", type: "select", options: ["NEFT", "RTGS", "Cheque", "Cash"] },
       { key: "bank_name", label: "Bank name" },
@@ -117,7 +118,7 @@ export default function EmployeeForm({ form, setForm, editing, isNew, errors = {
 
   return (
     <div className="space-y-3">
-      {sections.map((sec) => (
+      {sections.filter((s) => !s.payroll || hasPayroll()).map((sec) => (
         <div key={sec.title}>
           <div className="text-[12px] font-bold uppercase tracking-wide text-[#1f4e79] border-b border-[#b5b5b5] mb-1 pb-0.5 flex items-center gap-3">
             {sec.title}

@@ -10,6 +10,7 @@ import { sidebarConfig } from "@/config/sidebar.config";
 import { getLocalStorage } from "@/lib/localStorage";
 import { getCookie } from "@/lib/cookies";
 import { ROLE } from "@/config/role.config";
+import { isHrLogin } from "@/lib/hrLogin";
 
 // Flatten once: every item with a path, plus the top-level section it sits in
 let routes = null;
@@ -54,6 +55,7 @@ export function canOpenRoute(path) {
   const role  = getCookie("role");
 
   if (role === ROLE.ADMIN2) return { allowed: info.permissionKey === "org_structure", title }; // works on that page only
+  if (isHrLogin() && info.section !== "HRMS") return { allowed: false, title }; // an HR login works on HRMS only
   if (info.section === "Settings") return { allowed: role === ROLE.SUPER_ADMIN, title };
   if (info.section === "Master")   return { allowed: true, title };   // master pages check access themselves
   if (!info.permissionKey)         return { allowed: true, title };

@@ -25,6 +25,7 @@ export const API_ENDPOINTS = {
     CREATE_USER: "/setting/create-user", //used for update also,
     EMPLOYEE_OPTIONS: "/setting/employee-options", // GET employees with no login yet (?search)
     USER_EMPLOYEE_SYNC: "/setting/user-employee-sync", // GET preview, POST apply
+    HR_ACCESS: "/setting/hr-access", // GET users with their HR ticks · /:userId PUT {hr, payroll} (super admin)
     GET_ALL_PROJECTS: "/setting/project-list",
     CREATE_PROJECT: "/setting/create-project",
     GET_PROJECT_BY_ID: "/setting/project", //get and put for update
@@ -1070,7 +1071,9 @@ export const API_ENDPOINTS = {
       DAY:       "/hr/attendance/day",     // GET ?date
       RECORD:    "/hr/attendance/record",  // PUT (HR)
       COMP_OFFS: "/hr/attendance/comp-offs", // GET ?status · /:id/decide POST
-      SITES:     "/hr/attendance/sites",   // GET · POST · /:id PUT
+      SITES:     "/hr/attendance/sites",   // GET · POST · /:id PUT DELETE
+      SITE_PROJECTS: "/hr/attendance/sites/projects", // GET projects a site can belong to
+      WARNINGS:  "/hr/attendance/warnings", // GET ?status=Open|Settled · /:id/decide POST {reason}
       SITE_FIND: "/hr/attendance/sites/find", // POST {text}: address, Google Maps link or coordinates
       SETUP:     "/hr/attendance/setup",   // GET · /:empId PUT
       PHONES:    "/hr/attendance/phones",  // GET · /:id/decide POST {action, remarks} · /:id/remove POST
@@ -1105,6 +1108,7 @@ export const API_ENDPOINTS = {
       DEPARTMENT_SUMMARY: "/hr/payroll/department-summary", // GET ?month&year
     },
     PERFORMANCE: {
+      PEOPLE:            "/hr/performance/people",            // GET who a review can be written for (own team, or all for HR)
       REVIEWS_LIST:      "/hr/performance/reviews",           // GET ?search&status&department
       REVIEWS_GET:       "/hr/performance/reviews/",          // /:id GET
       REVIEWS_CREATE:    "/hr/performance/reviews",           // POST

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { API_ENDPOINTS } from "@/config/api.config";
+import { isHrLogin } from "@/lib/hrLogin";
 import RichTextEditor from "@/components/issue-tracker/RichTextEditor";
 import { Btn, Field, HrDialog, SelectInput, TextInput, fmtDate, hrCall } from "@/components/hr/common/HrKit";
 
@@ -113,7 +114,7 @@ export default function NoticeFormDialog({ kind, notice, onClose, onSaved }) {
     setBusy("draft");
     const r = await saveDraft();
     setBusy("");
-    if (r?.data) { toast.success("Draft saved"); onSaved(); }
+    if (r?.data) { toast.success(isHrLogin() ? "Draft saved" : "Draft saved. HR will check and publish it."); onSaved(); }
   };
   const askPublish = () => {
     const problem = check() || (f.audience === "selected" && !chosen.length ? "Choose at least one employee" : null);
@@ -158,7 +159,7 @@ export default function NoticeFormDialog({ kind, notice, onClose, onSaved }) {
         <>
           <Btn kind="plain" onClick={onClose}>Cancel</Btn>
           <Btn kind="draft" loading={busy === "draft"} disabled={!!busy} onClick={save}>Save as Draft</Btn>
-          <Btn kind="submit" disabled={!!busy || !people} onClick={askPublish}>Publish…</Btn>
+          {isHrLogin() && <Btn kind="submit" disabled={!!busy || !people} onClick={askPublish}>Publish…</Btn>}
         </>
       }>
       <Field label="Title" required><TextInput value={f.title} onChange={set("title")} maxLength={200} /></Field>

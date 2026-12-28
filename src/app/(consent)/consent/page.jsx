@@ -7,7 +7,7 @@ import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { getCookie } from "@/lib/cookies";
 import { getLocalStorage, setLocalStorage } from "@/lib/localStorage";
-import { ROLE_HOME } from "@/config/role.config";
+import { homePath } from "@/lib/hrLogin";
 import { CheckCircle2, Circle, AlertCircle, Loader2 } from "lucide-react";
 
 const ACK_KEYS = {
@@ -65,8 +65,7 @@ export default function ConsentPage() {
       });
       setLocalStorage("consent_accepted", "true");
       toast.success("Agreement accepted. Welcome!");
-      const role = getCookie("role");
-      router.replace(ROLE_HOME[role] || "/");
+      router.replace(homePath("/"));
     } catch (err) {
       toast.error(err.message || "Could not record consent. Please try again.");
       setSubmitting(false);

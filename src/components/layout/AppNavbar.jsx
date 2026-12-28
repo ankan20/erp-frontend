@@ -7,6 +7,7 @@ import { useShortcuts } from "@/components/shortcuts/ShortcutProvider";
 import Image from "next/image";
 import { toast } from "sonner";
 import { clearAuthCookies, setCookie } from "@/lib/cookies";
+import { HR_HOME, hasPayroll, isHrLogin } from "@/lib/hrLogin";
 import { getCookie } from "@/lib/cookies";
 import {
   getLocalStorage,
@@ -102,6 +103,8 @@ export default function AppNavbar() {
     return { projectId: "", projectCode: "", clientName: "", projectName: "" };
   });
 
+  const [hrLogin] = useState(isHrLogin);
+
   const [username] = useState(() => {
     try { return getLocalStorage("userName") || ""; } catch { return ""; }
   });
@@ -175,7 +178,7 @@ export default function AppNavbar() {
 
   const handleLogout = async () => {
     // Save current path so user role can return after re-login + project select
-    if (role === roleMap.user && pathname && pathname !== "/" && pathname !== "/login") {
+    if (role === roleMap.user && !hrLogin && pathname && pathname !== "/" && pathname !== "/login") {
       sessionStorage.setItem("returnTo", pathname);
     }
     try {
@@ -250,7 +253,7 @@ export default function AppNavbar() {
               <NavTooltip label="Dashboard">
                 <button
                   className="cursor-pointer"
-                  onClick={() => router.push("/dashboard")}
+                  onClick={() => router.push(hrLogin ? HR_HOME : "/dashboard")}
                 >
                   <Image
                     src="/assets/icons/computer-monitor.png"
@@ -261,6 +264,7 @@ export default function AppNavbar() {
                 </button>
               </NavTooltip>
 
+              {!hrLogin && <>
               <NavTooltip label="Master">
                 <button
                   className="cursor-pointer"
@@ -306,6 +310,7 @@ export default function AppNavbar() {
                   />
                 </button>
               </NavTooltip>
+              </>}
             </div>
 
             {/* SPACE BETWEEN ICONS AND TCODE */}
@@ -379,6 +384,13 @@ export default function AppNavbar() {
         <div className="w-full lg:w-150 flex justify-between items-start gap-4">
           {/* PROJECT INFO */}
           <div className="text-[13px] lg:text-[14px] space-y-0.5">
+            {hrLogin ? (
+              <div className="flex items-center leading-none">
+                <span className="min-w-[110px] lg:min-w-[130px] font-bold">Logged in as</span>
+                <span className="mr-2">:</span>
+                <span className="font-bold text-red-600">HR{hasPayroll() ? " + Payroll" : ""} (all projects)</span>
+              </div>
+            ) : <>
             <div className="flex items-center leading-none">
               <span className="min-w-27.5 lg:min-w-32.5 font-bold">
                 Project Code
@@ -414,6 +426,7 @@ export default function AppNavbar() {
                 {projectInfo.projectName || "-"}
               </span>
             </div>
+            </>}
 
             <div className="flex items-center leading-none">
               <span className="min-w-[110px] lg:min-w-[130px] font-bold">

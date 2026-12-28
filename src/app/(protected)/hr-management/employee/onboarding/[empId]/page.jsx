@@ -9,6 +9,7 @@ import { getPageActions } from "@/components/common/PageActionButtons";
 import PageNotAvailable from "@/components/common/PageNotAvailable";
 import { getPageAccess } from "@/helper/getPageAccess";
 import { API_ENDPOINTS } from "@/config/api.config";
+import { isHrLogin } from "@/lib/hrLogin";
 import {
   Btn, Field, HrDialog, Notice, PageLoader, Pill, ReadValue, Section, SelectInput, TextArea, TextInput,
   fmtDate, fmtDateTime, hrCall,
@@ -28,7 +29,9 @@ export default function OnboardingChecklist() {
   const router = useRouter();
   const access = getPageAccess({ pageCode: "onboarding", pageType: "EDIT" });
   const pageActions = getPageActions({ router });
-  const canEdit = access.allowed && !access.disabled;
+  const mayEdit = access.allowed && !access.disabled;
+  const canEdit = mayEdit && isHrLogin();                       // the whole checklist
+  const canDo = (t) => mayEdit && t.can_do;                     // status and remark of this task
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -125,9 +128,9 @@ export default function OnboardingChecklist() {
               {l}
             </label>
           ))}
-          <button type="button" className="ml-auto text-[#1f5f8b] underline" onClick={() => router.push(`/hr-management/employee/${e.id}`)}>
+          {isHrLogin() && <button type="button" className="ml-auto text-[#1f5f8b] underline" onClick={() => router.push(`/hr-management/employee/${e.id}`)}>
             Open employee record
-          </button>
+          </button>}
         </div>
 
         {Object.keys(groups).length === 0 && <div className="text-[13px] text-gray-500">No task matches this filter.</div>}
@@ -168,7 +171,7 @@ export default function OnboardingChecklist() {
                         />
                       </td>
                       <td className="border border-[#b5b5b5] px-1 py-0.5 w-[140px]">
-                        <select value={t.status} disabled={!canEdit || saving === t.id} onChange={(ev) => onStatus(t, ev.target.value)} className={cell}>
+                        <select value={t.status} disabled={!canDo(t) || saving === t.id} onChange={(ev) => onStatus(t, ev.target.value)} className={cell}>
                           {STATUS_OPTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                         </select>
                       </td>
@@ -179,7 +182,7 @@ export default function OnboardingChecklist() {
                         <input
                           key={`${t.id}-${t.notes}`}
                           defaultValue={t.notes || ""}
-                          disabled={!canEdit}
+                          disabled={!canDo(t)}
                           placeholder="Add remark"
                           onBlur={(ev) => ev.target.value !== (t.notes || "") && update(t, { notes: ev.target.value })}
                           className={cell}

@@ -6,6 +6,8 @@ import PageHeader from "@/components/layout/PageHeader";
 import DataTable from "@/components/common/DataTable";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
+import { isHrLogin } from "@/lib/hrLogin";
+import { getLocalStorage } from "@/lib/localStorage";
 import { getPageActions } from "@/components/common/PageActionButtons";
 import { toast } from "sonner";
 import PerformanceScoreTab from "@/components/hr/performance/PerformanceScoreTab";
@@ -45,7 +47,25 @@ function StarRating({ value }) {
   );
 }
 
+function PersonSelect({ people, value, onChange }) {
+  return (
+    <div>
+      <label className="text-xs text-gray-500 mb-1 block">Employee</label>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <option value="">{people.length ? "Select..." : "Nobody reports to you"}</option>
+        {people.map((p) => <option key={p.id} value={p.id}>{p.full_name} ({p.emp_code})</option>)}
+      </select>
+    </div>
+  );
+}
+
 export default function PerformancePage() {
+  const [hr] = useState(isHrLogin); // others work on the people who report to them
+  const canEdit = !!(getLocalStorage("permissions") || {})["performance_appraisal.EDIT"];
+  const [people, setPeople] = useState([]);
+  useEffect(() => {
+    if (canEdit) apiRequest({ url: API_ENDPOINTS.HR.PERFORMANCE.PEOPLE }).then((r) => setPeople(r?.data || [])).catch(() => {});
+  }, [canEdit]);
   const [tab, setTab] = useState(0); // 0=Reviews, 1=Discipline, 2=PIP, 3=Performance Score (auto)
   const [reviews, setReviews] = useState([]);
   const [discipline, setDiscipline] = useState([]);
@@ -103,7 +123,7 @@ export default function PerformancePage() {
   };
 
   const actions = getPageActions(
-    tab === 0
+    !canEdit ? [] : tab === 0
       ? [{ label: "Add Review", onClick: () => setShowReviewModal(true), variant: "primary" }]
       : tab === 1
       ? [{ label: "Add Case", onClick: () => setShowDiscModal(true), variant: "primary" }]
@@ -151,7 +171,7 @@ export default function PerformancePage() {
 
         {/* Tabs */}
         <div className="step-tabs overflow-x-auto" role="tablist">
-          {["Performance Reviews", "Discipline Cases", "PIP Tracker", "Performance Score"].map((t, i) => (
+          {["Performance Reviews", "Discipline Cases", "PIP Tracker", ...(hr ? ["Performance Score"] : [])].map((t, i) => (
             <button
               key={t}
               onClick={() => setTab(i)}
@@ -340,7 +360,8 @@ export default function PerformancePage() {
           <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
             <h2 className="text-lg font-semibold text-gray-900">Add Performance Review</h2>
             <div className="space-y-3">
-              {[["Employee ID", "employee_id", "number"], ["Cycle Name", "cycle_name", "text"], ["Rating (0-5)", "rating", "number"], ["Goals % Complete", "goals_completion_pct", "number"], ["Notes", "notes", "text"]].map(([lbl, key, type]) => (
+              <PersonSelect people={people} value={reviewForm.employee_id} onChange={(v) => setReviewForm((f) => ({ ...f, employee_id: v }))} />
+              {[["Cycle Name", "cycle_name", "text"], ["Rating (0-5)", "rating", "number"], ["Goals % Complete", "goals_completion_pct", "number"], ["Notes", "notes", "text"]].map(([lbl, key, type]) => (
                 <div key={key}>
                   <label className="text-xs text-gray-500 mb-1 block">{lbl}</label>
                   <input type={type} value={reviewForm[key]} onChange={(e) => setReviewForm((f) => ({ ...f, [key]: e.target.value }))} className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
@@ -367,10 +388,7 @@ export default function PerformancePage() {
           <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
             <h2 className="text-lg font-semibold text-gray-900">Create Discipline Case</h2>
             <div className="space-y-3">
-              <div>
-                <label className="text-xs text-gray-500 mb-1 block">Employee ID</label>
-                <input type="number" value={discForm.employee_id} onChange={(e) => setDiscForm((f) => ({ ...f, employee_id: e.target.value }))} className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-              </div>
+              <PersonSelect people={people} value={discForm.employee_id} onChange={(v) => setDiscForm((f) => ({ ...f, employee_id: v }))} />
               <div>
                 <label className="text-xs text-gray-500 mb-1 block">Incident Type</label>
                 <select value={discForm.incident_type} onChange={(e) => setDiscForm((f) => ({ ...f, incident_type: e.target.value }))} className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">

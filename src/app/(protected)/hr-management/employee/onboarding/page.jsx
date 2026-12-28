@@ -10,6 +10,7 @@ import DataTable from "@/components/common/DataTable";
 import PageNotAvailable from "@/components/common/PageNotAvailable";
 import { getPageAccess } from "@/helper/getPageAccess";
 import { API_ENDPOINTS } from "@/config/api.config";
+import { isHrLogin } from "@/lib/hrLogin";
 import { Btn, Field, FigureStrip, GridTable, HrDialog, PageLoader, Pill, Section, SelectInput, Tabs, TextInput, fmtDate, hrCall } from "@/components/hr/common/HrKit";
 
 const O = API_ENDPOINTS.HR.ONBOARDING;
@@ -27,6 +28,7 @@ function Progress({ done, total, pct }) {
 
 export default function OnboardingPage() {
   const router = useRouter();
+  const [hr] = useState(isHrLogin); // others tick off the tasks that are theirs; HR starts and joins
   const access = getPageAccess({ pageCode: "onboarding", pageType: "LIST" });
   const pageActions = getPageActions({ router });
   const [list, setList] = useState([]);
@@ -43,14 +45,14 @@ export default function OnboardingPage() {
   const load = useCallback(async () => {
     const [l, w, r] = await Promise.all([
       hrCall({ url: O.LIST, method: "GET" }),
-      hrCall({ url: O.PENDING_START, method: "GET" }),
-      hrCall({ url: O.READY_TO_JOIN, method: "GET" }),
+      hr ? hrCall({ url: O.PENDING_START, method: "GET" }) : null,
+      hr ? hrCall({ url: O.READY_TO_JOIN, method: "GET" }) : null,
     ]);
     setList(l?.data || []);
     setWaiting(w?.data || []);
     setReady(r?.data || []);
     setLoading(false);
-  }, []);
+  }, [hr]);
 
   useEffect(() => {
     if (!access.allowed) return;
@@ -108,12 +110,12 @@ export default function OnboardingPage() {
       <div className="p-3">
         <FigureStrip
           items={[
-            { label: "Waiting to start", value: waiting.length, sub: "joined, no checklist", tone: waiting.length ? "text-amber-700" : undefined, onClick: () => setTab("waiting"), active: tab === "waiting" },
+            hr && { label: "Waiting to start", value: waiting.length, sub: "joined, no checklist", tone: waiting.length ? "text-amber-700" : undefined, onClick: () => setTab("waiting"), active: tab === "waiting" },
             { label: "Not started", value: by("Not Started"), onClick: () => setTab("Not Started"), active: tab === "Not Started" },
             { label: "In progress", value: by("In Progress"), onClick: () => setTab("In Progress"), active: tab === "In Progress" },
             { label: "Overdue", value: by("Overdue"), tone: by("Overdue") ? "text-red-600" : undefined, sub: "a task is past its due date", onClick: () => setTab("Overdue"), active: tab === "Overdue" },
             { label: "Completed", value: by("Completed"), tone: "text-green-700", onClick: () => setTab("Completed"), active: tab === "Completed" },
-          ]}
+          ].filter(Boolean)}
         />
         {ready.length > 0 && (
           <div className="mb-3">
@@ -145,10 +147,10 @@ export default function OnboardingPage() {
           onChange={setTab}
           tabs={[
             { value: "open", label: "Open", count: list.length - by("Completed") },
-            { value: "waiting", label: "Waiting to Start", count: waiting.length },
+            hr && { value: "waiting", label: "Waiting to Start", count: waiting.length },
             { value: "Overdue", label: "Overdue", count: by("Overdue") },
             { value: "Completed", label: "Completed", count: by("Completed") },
-          ]}
+          ].filter(Boolean)}
         />
 
         {tab === "waiting" ? (
@@ -172,7 +174,7 @@ export default function OnboardingPage() {
           <>
             <SearchSection
               onSearch={({ search: s }) => setSearch(s || "")}
-              actions={access.canAdd ? [{ label: "+ Start Onboarding", onClick: () => setStartOpen(true) }] : []}
+              actions={access.canAdd && hr ? [{ label: "+ Start Onboarding", onClick: () => setStartOpen(true) }] : []}
             />
             <DataTable columns={columns} data={rows} onRowClick={(r) => router.push(`/hr-management/employee/onboarding/${r.id}`)} />
           </>

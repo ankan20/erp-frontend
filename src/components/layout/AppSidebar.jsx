@@ -6,6 +6,7 @@ import { sidebarConfig } from "@/config/sidebar.config";
 import { ChevronRight, ChevronDown, Menu } from "lucide-react";
 import { getCookie } from "@/lib/cookies";
 import { ROLE } from "@/config/role.config";
+import { isHrLogin } from "@/lib/hrLogin";
 import { useIssueTrackerStatus } from "@/lib/issueTrackerStatus";
 import { canOpenRoute } from "@/lib/routeAccess";
 import { activeMenuPath, hasActiveItem, isActiveItem } from "@/lib/menuMatch";
@@ -93,6 +94,7 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
         .map((it) => (it.children ? { ...it, children: stripPermissionOnly(it.children) } : it));
 
     const visibleConfig = stripPermissionOnly(sidebarConfig).filter((item) => {
+      if (isHrLogin()) return item.key === "hr"; // logged in as HR: HRMS only
       // Issues & Requests: own access list + kill switch, decided by the backend
       if (item.issueTracker) return showIssues;
       if (role === ROLE.SUPER_ADMIN) {

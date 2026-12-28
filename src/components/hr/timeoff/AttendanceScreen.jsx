@@ -53,6 +53,10 @@ function getPosition() {
   });
 }
 
+const todayIso = () => {
+  const d = new Date();
+  return `${monthNow()}-${String(d.getDate()).padStart(2, "0")}`;
+};
 const mapLink = (lat, lng) => `https://www.google.com/maps?q=${lat},${lng}`;
 
 /* ═══════════════════════════ page ═══════════════════════════ */
@@ -75,6 +79,8 @@ export default function AttendanceScreen() {
   const tabs = [
     { value: "mine", label: "My Attendance" },
     me.can_view_all && { value: "register", label: "Register" },
+    me.can_view_all && { value: "daily", label: "Daily & Selfies" },
+    me.can_view_all && { value: "warnings", label: "Location Warnings", count: me.open_warnings || null },
     { value: "compoff", label: "Comp-off Claims" },
     me.can_manage && { value: "sites", label: "Sites" },
     me.can_manage && { value: "setup", label: "Employee Setup" },
@@ -87,7 +93,9 @@ export default function AttendanceScreen() {
       <div className="p-3 text-[13px]">
         <Tabs tabs={tabs} value={tab} onChange={setTab} />
         {tab === "mine" && <MyAttendance me={me} month={month} setMonth={setMonth} reload={loadMe} />}
-        {tab === "register" && <Register canEdit={me.can_manage} />}
+        {tab === "register" && <Register canEdit={me.can_manage} onChanged={loadMe} />}
+        {tab === "daily" && <Daily canSettle={me.can_manage} onChanged={loadMe} />}
+        {tab === "warnings" && <Warnings onChanged={loadMe} />}
         {tab === "compoff" && <CompOffs />}
         {tab === "sites" && <Sites />}
         {tab === "setup" && <Setup />}
@@ -142,7 +150,7 @@ function MyAttendance({ me, month, setMonth, reload }) {
         <Section title={`Today — ${fmtDate(me.today)}`} bodyClass="p-2 space-y-1.5">
           <Field label="Employee"><ReadValue>{me.employee.full_name} ({me.employee.emp_code})</ReadValue></Field>
           <Field label="Day"><ReadValue>{dayLabel(me.today_type)}</ReadValue></Field>
-          <Field label="Checked in"><ReadValue>{t?.check_in_at ? `${time(t.check_in_at)} at ${t.check_in_site || "-"}${t.check_in_distance_m != null ? ` (${t.check_in_distance_m} m)` : ""}` : "Not yet"}</ReadValue></Field>
+          <Field label="Checked in"><ReadValue>{t?.check_in_at ? `${time(t.check_in_at)} at ${t.check_in_site || t.check_in_place || (t.site_warning ? "a place outside our sites" : "-")}${t.check_in_distance_m != null ? ` (${t.check_in_distance_m} m)` : ""}` : "Not yet"}</ReadValue></Field>
           <Field label="Checked out"><ReadValue>{t?.check_out_at ? `${time(t.check_out_at)} — ${t.work_hours} h` : "Not yet"}</ReadValue></Field>
           {t?.comp_off_status && (
             <Field label="Comp-off"><ReadValue>{t.comp_off_days} day(s) of {t.comp_off_leave} — {t.comp_off_status}</ReadValue></Field>
@@ -152,7 +160,8 @@ function MyAttendance({ me, month, setMonth, reload }) {
           )}
           {appOnly && <Field label="My phone"><ReadValue>{me.phone ? me.phone.model || "Registered" : "Registered at your first check-in"}</ReadValue></Field>}
           {appOnly && nextAction && <Notice tone="info">Attendance is marked from the <b>Edox Flow</b> app on your phone.</Notice>}
-          {me.sites.length === 0 && <Notice tone="warn">No attendance site is set up for you. Ask HR to add your site.</Notice>}
+          {me.sites.length === 0 && <Notice tone="info">You have no site of your own. You can still mark attendance: if the place is not one of our sites, your location is saved and HR checks it.</Notice>}
+          <WarningNote r={t} />
           {blocked && <Notice tone="error">{blocked}</Notice>}
           <div className="flex items-center gap-2 pt-1">
             {nextAction && appOnly ? null : nextAction ? (
@@ -167,7 +176,7 @@ function MyAttendance({ me, month, setMonth, reload }) {
 
         <Section title="My sites" bodyClass="p-2">
           <GridTable
-            empty="No site"
+            empty="No site of your own"
             rows={nearest.length ? nearest : me.sites}
             columns={[
               { key: "name", header: "Site" },
@@ -190,6 +199,7 @@ function MyAttendance({ me, month, setMonth, reload }) {
 }
 
 function MonthCalendar({ me, month, setMonth }) {
+  const [open, setOpen] = useState(null);
   const first = me.days[0] ? new Date(`${me.days[0].date}T00:00:00`) : null;
   const lead = first ? (first.getDay() + 6) % 7 : 0;
   const s = me.summary || {};
@@ -209,21 +219,73 @@ function MonthCalendar({ me, month, setMonth }) {
         {me.days.map((d) => {
           const r = d.record;
           return (
-            <div key={d.date} className={`border-r border-b border-[#b5b5b5] min-h-[64px] px-1.5 py-1 ${d.date === me.today ? "outline outline-2 outline-[#4d8ea3] -outline-offset-2" : ""}`}>
+            <div key={d.date} onClick={r ? () => setOpen(d) : undefined} title={r ? "Click to see the details and selfies" : undefined}
+              className={`border-r border-b border-[#b5b5b5] min-h-[64px] px-1.5 py-1 ${r ? "cursor-pointer hover:bg-[#f2f8fb]" : ""} ${d.date === me.today ? "outline outline-2 outline-[#4d8ea3] -outline-offset-2" : ""}`}>
               <div className="flex items-center justify-between">
                 <span className="font-semibold">{Number(d.date.slice(8))}</span>
                 {d.code && <span className={`px-1 rounded-sm text-[11px] ${codeStyle(d.code)}`}>{d.code}</span>}
               </div>
               {d.holiday && <div className="text-[11px] text-[#144664] truncate" title={d.holiday}>{d.holiday}</div>}
               {r?.check_in_at && <div className="text-[11px] text-gray-700">{time(r.check_in_at)} – {r.check_out_at ? time(r.check_out_at) : "…"}</div>}
+              {r?.site_warning === "Open" && <div className="text-[11px] text-[#9a5b00]">⚠ HR to check place</div>}
               {r?.comp_off_status && <div className="text-[11px] text-[#1f5f8b]">Comp-off {r.comp_off_days} ({r.comp_off_status})</div>}
             </div>
           );
         })}
       </div>
       <Legend />
+      <HrDialog open={!!open} title={open ? `My attendance — ${fmtDate(open.date)}` : ""} onClose={() => setOpen(null)}
+        footer={<Btn kind="plain" onClick={() => setOpen(null)}>Close</Btn>}>
+        {open && <DayDetails r={open.record} />}
+      </HrDialog>
     </Section>
   );
+}
+
+/* One attendance day in full: times, place and selfies. Used for my own day and by HR. */
+function DayDetails({ r }) {
+  return (
+    <>
+      <Selfies inUrl={r.check_in_selfie} outUrl={r.check_out_selfie} />
+      <Field label="Status"><ReadValue>{r.status}{r.source === "HR" ? " (entered by HR)" : ""}</ReadValue></Field>
+      <Field label="Check in"><Mark r={r} way="in" /></Field>
+      <Field label="Check out"><Mark r={r} way="out" /></Field>
+      <Field label="Hours"><ReadValue>{r.work_hours != null ? `${r.work_hours} h` : "-"}</ReadValue></Field>
+      {r.remarks && <Field label="Remarks"><ReadValue>{r.remarks}</ReadValue></Field>}
+      <WarningNote r={r} />
+    </>
+  );
+}
+
+/* Time and place of a check-in or check-out: the site, or the address, point and map outside every site. */
+function Mark({ r, way }) {
+  const at = r[`check_${way}_at`];
+  if (!at) return <span className="text-gray-500 py-1">Not marked</span>;
+  const site = r[`check_${way}_site`], lat = r[`check_${way}_lat`], lng = r[`check_${way}_lng`];
+  const acc = r[`check_${way}_accuracy`], place = r[`check_${way}_place`], far = r[`check_${way}_distance_m`];
+  return (
+    <div className="py-0.5 leading-snug">
+      <span className="font-semibold">{time(at)}</span>
+      {site ? <> · {site}{far != null ? ` (${far} m)` : ""}</> : lat != null && r.site_warning && (
+        <span className="text-[#9a5b00]"> · Outside every site</span>
+      )}
+      {!site && lat != null && <div className="text-[12px]">{place || "Address not found"}</div>}
+      {lat != null && (
+        <div className="text-[11px] text-gray-600">
+          <a className="text-[#1f5f8b] underline" onClick={(e) => e.stopPropagation()} href={mapLink(lat, lng)} target="_blank" rel="noreferrer">{lat.toFixed(5)}, {lng.toFixed(5)}</a>
+          {acc ? ` · accurate to ${acc} m` : ""}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function WarningNote({ r }) {
+  if (!r?.site_warning) return null;
+  if (r.site_warning === "Open") {
+    return <Notice tone="warn">⚠ Marked outside every site. The attendance is counted; HR has still to settle this warning.</Notice>;
+  }
+  return <Notice tone="ok">Outside every site: settled{r.site_warning_by ? ` by ${r.site_warning_by}` : ""}{r.site_warning_at ? `, ${fmtDateTime(r.site_warning_at)}` : ""}. Reason: {r.site_warning_reason}</Notice>;
 }
 
 function Legend() {
@@ -237,7 +299,7 @@ function Legend() {
 }
 
 /* ═══════════════════════════ register ═══════════════════════════ */
-function Register({ canEdit }) {
+function Register({ canEdit, onChanged }) {
   const [month, setMonth] = useState(monthNow());
   const [data, setData] = useState(null);
   const [search, setSearch] = useState("");
@@ -256,7 +318,7 @@ function Register({ canEdit }) {
       <div className="flex flex-wrap items-center gap-2 mb-2">
         <span className="font-semibold">Month</span>
         <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="h-[30px] border border-[#8f8f8f] rounded-sm px-1 bg-white" />
-        <span className="text-gray-600">Absences count from {fmtDate(data.tracking_from)}.{canEdit ? " Click a day to enter or correct it." : ""}</span>
+        <span className="text-gray-600">Absences count from {fmtDate(data.tracking_from)}.{canEdit ? " Click a day to enter or correct it." : ""} ⚠ = marked outside every site, HR to settle.</span>
         <div className="ml-auto w-64"><TextInput value={search} onChange={setSearch} placeholder="Search employee" /></div>
       </div>
       <div className="overflow-auto border border-[#b5b5b5]">
@@ -282,10 +344,10 @@ function Register({ canEdit }) {
                   const c = r.cells[d.date] || {};
                   return (
                     <td key={d.date}
-                      title={[c.in && `In ${c.in}`, c.out && `Out ${c.out}`, c.hours != null && `${c.hours} h`, c.src === "HR" && "Entered by HR", c.remarks].filter(Boolean).join(" · ")}
+                      title={[c.in && `In ${c.in}`, c.out && `Out ${c.out}`, c.hours != null && `${c.hours} h`, c.src === "HR" && "Entered by HR", c.warning === "Open" && "Outside every site: HR to settle", c.remarks].filter(Boolean).join(" · ")}
                       onClick={() => canEdit && setEdit({ employee: r, date: d.date, cell: c })}
                       className={`${td} ${codeStyle(c.code)} ${canEdit ? "cursor-pointer hover:outline hover:outline-1 hover:outline-[#4d8ea3]" : ""}`}>
-                      {c.code}
+                      {c.code}{c.warning === "Open" && <span className="text-[#b45f06]" aria-label="Location warning">⚠</span>}
                     </td>
                   );
                 })}
@@ -297,8 +359,137 @@ function Register({ canEdit }) {
         </table>
       </div>
       <Legend />
-      {edit && <EditDay edit={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); load(); }} />}
+      {edit && <EditDay edit={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); load(); onChanged(); }} />}
     </div>
+  );
+}
+
+/* ═══════════════════════════ daily list with selfies ═══════════════════════════ */
+function Daily({ canSettle, onChanged }) {
+  const [day, setDay] = useState(todayIso());
+  const [data, setData] = useState(null);
+  const [search, setSearch] = useState("");
+  const [show, setShow] = useState("marked");
+  const [open, setOpen] = useState(null);
+  const load = useCallback(async () => {
+    const r = await hrCall({ url: A.DAY, method: "GET", params: { date: day } });
+    setData(r?.data || null);
+  }, [day]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load on day change
+  useEffect(() => { load(); }, [load]);
+  if (!data) return <PageLoader />;
+  const is = {
+    marked: (r) => !!r.record,
+    warning: (r) => r.record?.site_warning === "Open",
+    missing: (r) => !r.record && !r.leave,
+    all: () => true,
+  };
+  const n = (k) => data.rows.filter(is[k]).length;
+  const rows = data.rows.filter(is[show]).filter((r) => !search || `${r.full_name} ${r.emp_code} ${r.department}`.toLowerCase().includes(search.toLowerCase()));
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-2 mb-2">
+        <span className="font-semibold">Date</span>
+        <input type="date" value={day} max={todayIso()} onChange={(e) => e.target.value && setDay(e.target.value)} className="h-[30px] border border-[#8f8f8f] rounded-sm px-1 bg-white" />
+        <div className="w-56">
+          <SelectInput value={show === "all" ? "" : show} onChange={(v) => setShow(v || "all")} placeholder={`Everyone (${n("all")})`} options={[
+            { value: "marked", label: `Marked (${n("marked")})` },
+            { value: "warning", label: `Location warnings (${n("warning")})` },
+            { value: "missing", label: `Not marked (${n("missing")})` },
+          ]} />
+        </div>
+        <span className="text-gray-600">{dayLabel(data.day_type)}</span>
+        <div className="ml-auto w-64"><TextInput value={search} onChange={setSearch} placeholder="Search employee" /></div>
+      </div>
+      <GridTable
+        empty="Nobody to show"
+        rows={rows}
+        onRowClick={(r) => r.record && setOpen(r.record)}
+        columns={[
+          { key: "full_name", header: "Employee", width: 190, render: (r) => <>{r.full_name}<div className="text-[11px] text-gray-600">{r.emp_code} · {r.department || "-"}</div></> },
+          { key: "status", header: "Status", width: 100, render: (r) => r.record?.status || (r.leave ? `Leave (${r.leave})` : <span className="text-gray-500">Not marked</span>) },
+          { key: "ip", header: "In selfie", width: 76, render: (r) => <Thumb url={r.record?.check_in_selfie} label="Check-in selfie" /> },
+          { key: "in", header: "Check in", render: (r) => (r.record ? <Mark r={r.record} way="in" /> : "-") },
+          { key: "op", header: "Out selfie", width: 76, render: (r) => <Thumb url={r.record?.check_out_selfie} label="Check-out selfie" /> },
+          { key: "out", header: "Check out", render: (r) => (r.record ? <Mark r={r.record} way="out" /> : "-") },
+          { key: "h", header: "Hours", width: 60, align: "right", render: (r) => r.record?.work_hours ?? "-" },
+          { key: "w", header: "Location", width: 110, render: (r) => <WarningPill r={r.record} /> },
+        ]}
+      />
+      {open && <WarningDialog r={open} canSettle={canSettle} onClose={() => setOpen(null)} onDone={() => { setOpen(null); load(); onChanged(); }} />}
+    </div>
+  );
+}
+
+function Thumb({ url, label }) {
+  if (!url) return <span className="text-gray-400">-</span>;
+  return (
+    <a href={url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title={`${label}: open full size`}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- file server picture */}
+      <img src={url} alt={label} loading="lazy" className="h-[60px] w-[48px] object-cover border border-[#b5b5b5] rounded-sm" />
+    </a>
+  );
+}
+
+function WarningPill({ r }) {
+  if (!r?.site_warning) return <span className="text-gray-400">-</span>;
+  return r.site_warning === "Open"
+    ? <span className="inline-block px-1.5 py-0.5 rounded-sm bg-[#fdf6e3] border border-[#d9a441] text-[#7a5b00] text-[12px] font-semibold whitespace-nowrap">⚠ To settle</span>
+    : <span className="text-[#2f6b1f]" title={r.site_warning_reason}>Settled</span>;
+}
+
+/* ═══════════════════════════ location warnings ═══════════════════════════ */
+function Warnings({ onChanged }) {
+  const [status, setStatus] = useState("Open");
+  const [data, setData] = useState(null);
+  const [open, setOpen] = useState(null);
+  const load = useCallback(async () => {
+    const r = await hrCall({ url: A.WARNINGS, method: "GET", params: { status } });
+    setData(r?.data || { rows: [] });
+  }, [status]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load on status change
+  useEffect(() => { load(); }, [load]);
+  if (!data) return <PageLoader />;
+  return (
+    <div>
+      <Notice tone="info">People without a site of their own can mark attendance from anywhere. A place outside every site is counted and listed here until HR settles it with a reason.</Notice>
+      <div className="w-48 my-2"><SelectInput value={status === "Open" ? "" : status} onChange={(v) => setStatus(v || "Open")} placeholder="To settle" options={["Settled"]} /></div>
+      <GridTable
+        empty={status === "Open" ? "No warnings to settle" : "Nothing settled yet"}
+        rows={data.rows}
+        onRowClick={setOpen}
+        columns={[
+          { key: "att_date", header: "Date", width: 100, render: (r) => fmtDate(r.att_date) },
+          { key: "employee_name", header: "Employee", width: 180, render: (r) => <>{r.employee_name}<div className="text-[11px] text-gray-600">{r.emp_code} · {r.department || "-"}</div></> },
+          { key: "ip", header: "Selfie", width: 64, render: (r) => <Thumb url={r.check_in_selfie || r.check_out_selfie} label="Selfie" /> },
+          { key: "in", header: "Check in", render: (r) => <Mark r={r} way="in" /> },
+          { key: "out", header: "Check out", render: (r) => <Mark r={r} way="out" /> },
+          ...(status === "Settled" ? [{ key: "why", header: "Reason", render: (r) => <>{r.site_warning_reason}<div className="text-[11px] text-gray-600">{r.site_warning_by} · {fmtDateTime(r.site_warning_at)}</div></> }] : []),
+          { key: "act", header: "", width: 80, render: () => <Btn size="sm" kind="plain">{data.can_manage && status === "Open" ? "Settle" : "View"}</Btn> },
+        ]}
+      />
+      {open && <WarningDialog r={open} canSettle={data.can_manage} onClose={() => setOpen(null)} onDone={() => { setOpen(null); load(); onChanged(); }} />}
+    </div>
+  );
+}
+
+/* A day in full; with an open warning HR writes the reason and settles it here. */
+function WarningDialog({ r, canSettle, onClose, onDone }) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ask = canSettle && r.site_warning === "Open";
+  const save = async () => {
+    setBusy(true);
+    const ok = await hrCall({ url: `${A.WARNINGS}/${r.id}/decide`, method: "POST", data: { reason } }, { success: true });
+    setBusy(false);
+    if (ok) onDone();
+  };
+  return (
+    <HrDialog open title={`${r.employee_name} — ${fmtDate(r.att_date)}`} onClose={onClose} width={600}
+      footer={<><Btn kind="plain" onClick={onClose}>Close</Btn>{ask && <Btn kind="submit" loading={busy} disabled={!reason.trim()} onClick={save} data-shortcut="submit">Settle Warning</Btn>}</>}>
+      <DayDetails r={r} />
+      {ask && <Field label="Reason" required hint="To change the day itself (for example to Absent), use the Register"><TextArea value={reason} onChange={setReason} placeholder="Why this place is accepted" /></Field>}
+    </HrDialog>
   );
 }
 
@@ -318,6 +509,7 @@ function EditDay({ edit, onClose, onDone }) {
       footer={<><Btn kind="plain" onClick={onClose}>Cancel</Btn><Btn kind="submit" loading={busy} onClick={save} data-shortcut="submit">Save</Btn></>}>
       <Selfies inUrl={c.in_selfie} outUrl={c.out_selfie} />
       {c.src === "GPS" && <Notice tone="info">Marked by the employee with GPS. Your change is saved as an HR entry.</Notice>}
+      {c.warning === "Open" && <Notice tone="warn">⚠ Marked outside every site. Saving here also settles the warning, with your remarks as the reason. To settle it without changing the day, use Location Warnings.</Notice>}
       <Field label="Status" required><SelectInput value={f.status} onChange={(v) => setF({ ...f, status: v })} options={["Present", "Half Day", "Absent", "On Leave", "Holiday", "Week Off"]} /></Field>
       <Field label="In time"><TextInput type="time" value={f.check_in} onChange={(v) => setF({ ...f, check_in: v })} /></Field>
       <Field label="Out time" hint="On a weekly off / holiday the hours decide the comp-off"><TextInput type="time" value={f.check_out} onChange={(v) => setF({ ...f, check_out: v })} /></Field>
@@ -413,10 +605,14 @@ function Sites() {
   const [text, setText] = useState("");
   const [finding, setFinding] = useState(false);
   const [places, setPlaces] = useState([]);
+  const [projects, setProjects] = useState([]);
+  const [removing, setRemoving] = useState(null);
+  const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     const r = await hrCall({ url: A.SITES, method: "GET" });
     setRows(r?.data || []);
   }, []);
+  useEffect(() => { hrCall({ url: A.SITE_PROJECTS, method: "GET" }).then((r) => setProjects(r?.data || [])); }, []);
    
   useEffect(() => { load(); }, [load]);
   const start = (site) => { setText(""); setPlaces([]); setEdit(site); };
@@ -456,14 +652,28 @@ function Sites() {
     }
     setLocating(false);
   };
+  const pickProject = (id) => {
+    const p = projects.find((x) => String(x.id) === String(id));
+    setEdit((e) => ({ ...e, project_id: id || null }));
+    // a new site starts at the location saved on the project
+    if (p?.latitude != null && p.longitude != null && !edit.latitude && !edit.longitude) {
+      point(p.latitude, p.longitude, { _note: "Taken from the location saved on the project. Check the pin." });
+    }
+  };
+  const remove = async () => {
+    setBusy(true);
+    const r = await hrCall({ url: `${A.SITES}/${removing.id}`, method: "DELETE" }, { success: true });
+    setBusy(false);
+    if (r) { setRemoving(null); setEdit(null); load(); }
+  };
   const save = async () => {
     const { _err, _note, _found, ...data } = edit;
     const r = await hrCall({ url: edit.id ? `${A.SITES}/${edit.id}` : A.SITES, method: edit.id ? "PUT" : "POST", data }, { success: true });
     if (r) { setEdit(null); load(); }
   };
   return (
-    <Section title="Attendance sites" right={<Btn onClick={() => start({ name: "", address: "", latitude: "", longitude: "", radius_m: 200, is_active: true })}>Add Site</Btn>}>
-      <Notice tone="info">Employees can check in only inside a site boundary. You can set a site from anywhere: search the place, paste a Google Maps link, or click it on the map. At the site itself, press <b>Use my location</b>.</Notice>
+    <Section title="Attendance sites" right={<Btn onClick={() => start({ name: "", project_id: null, address: "", latitude: "", longitude: "", radius_m: 200, is_active: true })}>Add Site</Btn>}>
+      <Notice tone="info">Employees check in at the sites of their projects, and at sites with no project (open to all). You can set a site from anywhere: search the place, paste a Google Maps link, or click it on the map. At the site itself, press <b>Use my location</b>.</Notice>
       <div className="mt-2">
         {!rows ? <PageLoader /> : (
           <GridTable
@@ -472,20 +682,28 @@ function Sites() {
             onRowClick={(s) => start({ ...s })}
             columns={[
               { key: "name", header: "Site" },
+              { key: "project", header: "Project", render: (s) => (s.project_id ? <>{s.project_code}<div className="text-[11px] text-gray-600">{s.project_name}</div></> : <span className="text-gray-600">All staff (no project)</span>) },
               { key: "address", header: "Address", render: (s) => s.address || "-" },
               { key: "pt", header: "Point", width: 200, render: (s) => <a className="text-[#1f5f8b] underline" onClick={(e) => e.stopPropagation()} href={mapLink(s.latitude, s.longitude)} target="_blank" rel="noreferrer">{s.latitude.toFixed(5)}, {s.longitude.toFixed(5)}</a> },
               { key: "radius_m", header: "Boundary", width: 90, align: "right", render: (s) => `${s.radius_m} m` },
-              { key: "member_count", header: "Employees", width: 90, align: "right", render: (s) => s.member_count || "All" },
+              { key: "member_count", header: "Extra people", width: 100, align: "right", render: (s) => s.member_count || "-" },
               { key: "is_active", header: "Status", width: 85, render: (s) => <Pill value={s.is_active ? "Active" : "Inactive"} /> },
+              { key: "del", header: "", width: 70, render: (s) => <Btn size="sm" kind="danger" onClick={(e) => { e.stopPropagation(); setRemoving(s); }}>Delete</Btn> },
             ]}
           />
         )}
       </div>
-      <p className="text-[11px] text-gray-600 mt-1">&quot;All&quot; = no employee is tied to the site; employees without a site of their own can use every active site.</p>
+      <p className="text-[11px] text-gray-600 mt-1">Extra people = given this site by HR on Employee Setup, besides the people of its project.</p>
+      <HrDialog open={!!removing} title={`Delete ${removing?.name || ""}?`} onClose={() => setRemoving(null)} width={460}
+        footer={<><Btn kind="plain" onClick={() => setRemoving(null)}>Cancel</Btn><Btn kind="danger" loading={busy} onClick={remove}>Delete Site</Btn></>}>
+        <p>Nobody can check in at this site any more, and this cannot be undone. Attendance already marked here stays and keeps the site name.</p>
+        <p className="mt-2 text-gray-600">People left without any site can still mark attendance, with a warning for HR. To close a site only for some time, edit it and untick Active.</p>
+      </HrDialog>
       <HrDialog open={!!edit} title={edit?.id ? `Edit ${edit.name}` : "Add site"} onClose={() => setEdit(null)} width={680}
         footer={<><Btn kind="plain" onClick={() => setEdit(null)}>Cancel</Btn><Btn kind="submit" onClick={save} data-shortcut="submit">Save Site</Btn></>}>
         {edit && <>
           <Field label="Site name" required><TextInput value={edit.name} onChange={(v) => setEdit({ ...edit, name: v })} /></Field>
+          <Field label="Project" hint="People with a role in this project check in here"><SelectInput value={edit.project_id} onChange={pickProject} placeholder="All staff (no project)" options={projects.map((p) => ({ value: p.id, label: `${p.code} — ${p.name || ""}` }))} /></Field>
           <Field label="Address"><TextInput value={edit.address || ""} onChange={(v) => setEdit({ ...edit, address: v })} /></Field>
           <Field label="Find location" hint="Address or landmark, a Google Maps link, or coordinates like 22.5726, 88.3639">
             <TextInput value={text} onChange={setText} placeholder="Search or paste here"
@@ -534,10 +752,12 @@ function Setup() {
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- load on open
   useEffect(() => { load(); }, [load]);
+  const [onlyLost, setOnlyLost] = useState(false);
   const siteName = useMemo(() => Object.fromEntries((data?.sites || []).map((s) => [s.id, s.name])), [data]);
   if (!data) return <PageLoader />;
   const userOpts = users.map((u) => ({ value: u.id, label: `${u.username}${u.emp_code ? ` (${u.emp_code})` : ""}` }));
-  const rows = data.rows.filter((r) => !search || `${r.full_name} ${r.emp_code}`.toLowerCase().includes(search.toLowerCase()));
+  const lost = data.rows.filter((r) => r.no_site && r.login);
+  const rows = (onlyLost ? lost : data.rows).filter((r) => !search || `${r.full_name} ${r.emp_code}`.toLowerCase().includes(search.toLowerCase()));
   const save = async () => {
     const r = await hrCall({ url: `${A.SETUP}/${edit.id}`, method: "PUT", data: {
       user_id: edit.user_id || null, reporting_manager_id: edit.reporting_manager_id || null, site_ids: edit.site_ids,
@@ -548,20 +768,23 @@ function Setup() {
   return (
     <div>
       {unlinked > 0 && <Notice tone="warn">{unlinked} employee(s) have no ERP login linked, so they cannot mark attendance or apply for leave themselves.</Notice>}
+      {lost.length > 0 && <Notice tone="warn">{lost.length} employee(s) have no site: no project with a site, and none given here. They can mark attendance from anywhere, with a warning for HR.
+        <button type="button" className="ml-2 text-[#1f5f8b] underline" onClick={() => setOnlyLost(!onlyLost)}>{onlyLost ? "Show everyone" : "Show them"}</button></Notice>}
       <div className="flex items-center gap-2 my-2">
         <span className="text-gray-600">A login is found by the same employee code automatically; link it here when the codes differ.</span>
         <div className="ml-auto w-64"><TextInput value={search} onChange={setSearch} placeholder="Search employee" /></div>
       </div>
       <GridTable
         rows={rows}
-        onRowClick={(r) => setEdit({ id: r.id, name: r.full_name, user_id: r.user_id || r.login?.id || "", reporting_manager_id: r.reporting_manager_id || "", site_ids: r.site_ids })}
+        onRowClick={(r) => setEdit({ id: r.id, name: r.full_name, user_id: r.user_id || r.login?.id || "", reporting_manager_id: r.reporting_manager_id || "", site_ids: r.site_ids, project_site_ids: r.project_site_ids })}
         columns={[
           { key: "emp_code", header: "Code", width: 100 },
           { key: "full_name", header: "Employee" },
           { key: "department", header: "Department", render: (r) => r.department || "-" },
           { key: "login", header: "ERP login", render: (r) => (r.login ? <>{r.login.username}{r.login_by === "code" && <span className="text-gray-600"> (same code)</span>}</> : <span className="text-[#9c2b27]">Not linked</span>) },
           { key: "manager", header: "Reporting manager (approves leave)", render: (r) => r.manager || "-" },
-          { key: "sites", header: "Sites", render: (r) => (r.site_ids.length ? r.site_ids.map((id) => siteName[id]).filter(Boolean).join(", ") : "Any active site") },
+          { key: "projects", header: "Projects", render: (r) => r.projects.join(", ") || "-" },
+          { key: "sites", header: "Sites", render: (r) => [...new Set([...r.project_site_ids, ...r.site_ids])].map((id) => siteName[id]).filter(Boolean).join(", ") || <span className="text-[#9a5b00]">No site</span> },
           { key: "act", header: "", width: 60, render: () => <Btn size="sm" kind="plain">Edit</Btn> },
         ]}
       />
@@ -570,14 +793,14 @@ function Setup() {
         {edit && <>
           <Field label="ERP login"><SelectInput value={edit.user_id} onChange={(v) => setEdit({ ...edit, user_id: v })} options={userOpts} placeholder="Not linked" /></Field>
           <Field label="Reporting manager"><SelectInput value={edit.reporting_manager_id} onChange={(v) => setEdit({ ...edit, reporting_manager_id: v })} options={userOpts} placeholder="None" /></Field>
-          <Field label="Sites" hint="None ticked = any active site">
+          <Field label="Extra sites" hint="Sites of the person's projects are already open to them">
             <div className="flex flex-col gap-1 py-1">
               {data.sites.length === 0 && <span className="text-gray-600">No sites yet — add one on the Sites tab.</span>}
               {data.sites.map((s) => (
                 <label key={s.id} className="flex items-center gap-2">
-                  <input type="checkbox" checked={edit.site_ids.includes(s.id)}
+                  <input type="checkbox" checked={edit.site_ids.includes(s.id) || edit.project_site_ids.includes(s.id)} disabled={edit.project_site_ids.includes(s.id)}
                     onChange={(e) => setEdit({ ...edit, site_ids: e.target.checked ? [...edit.site_ids, s.id] : edit.site_ids.filter((x) => x !== s.id) })} />
-                  {s.name} <span className="text-gray-600">({s.radius_m} m)</span>
+                  {s.name} <span className="text-gray-600">({s.project_code || "all staff"}{edit.project_site_ids.includes(s.id) ? ", from their project" : ""})</span>
                 </label>
               ))}
             </div>
