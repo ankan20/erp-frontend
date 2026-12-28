@@ -2,7 +2,8 @@
 
 import DialogField from "@/components/common/erp-form/DialogField";
 import { EdoxMark } from "@/components/common/EdoxLoader";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import RowsAsNeeded from "@/components/common/RowsAsNeeded";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -241,15 +242,22 @@ export default function SubGroupSection({ refreshTrigger }) {
   const expandAll = () => setExpanded(new Set(parentIds));
   const collapseAll = () => setExpanded(new Set());
 
-  const rootItems = childrenByParent.get("root") || [];
+  // the open part of the tree, top to bottom: each row once, its children right below it
+  const shownRows = useMemo(() => {
+    const out = [];
+    const add = (items) => (items || []).forEach((item) => {
+      out.push(item);
+      if (expanded.has(item.subGroupId)) add(childrenByParent.get(item.subGroupId));
+    });
+    add(childrenByParent.get("root"));
+    return out;
+  }, [childrenByParent, expanded]);
 
-  const renderRows = (items) =>
-    items.map((item) => {
+  const renderRow = (item) => {
       const kids = childrenByParent.get(item.subGroupId) || [];
       const isOpen = expanded.has(item.subGroupId);
       return (
-        <Fragment key={item.subGroupId}>
-          <tr className={`hover:bg-blue-50/30 transition-colors ${item.level > 0 ? "bg-gray-50/60" : ""}`}>
+          <tr key={item.subGroupId} className={`hover:bg-blue-50/30 transition-colors ${item.level > 0 ? "bg-gray-50/60" : ""}`}>
             <td className="px-3 py-2 font-mono text-xs text-gray-500">{item.subGroupCode}</td>
             <td className="px-3 py-2 text-gray-700">{item.groupName}</td>
             <td className="px-3 py-2" title={item.path}>
@@ -316,10 +324,8 @@ export default function SubGroupSection({ refreshTrigger }) {
               </div>
             </td>
           </tr>
-          {isOpen && renderRows(childrenByParent.get(item.subGroupId) || [])}
-        </Fragment>
       );
-    });
+  };
 
   const parent = parentOptions.find((p) => String(p.subGroupId) === form.parentId);
   const newLevel = parent ? parent.level + 1 : 0;
@@ -441,19 +447,21 @@ export default function SubGroupSection({ refreshTrigger }) {
               <th className="border-b border-[#c5dbed] px-3 py-2 w-20 text-center font-semibold">Action</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100">
-            {loading ? (
+          {loading || data.length === 0 ? (
+            <tbody>
               <tr>
-                <td colSpan={9} className="py-10"><div className="flex justify-center"><EdoxMark size={32} /></div></td>
+                {loading ? (
+                  <td colSpan={9} className="py-10"><div className="flex justify-center"><EdoxMark size={32} /></div></td>
+                ) : (
+                  <td colSpan={9} className="text-center py-8 text-gray-400 text-xs">No sub groups yet</td>
+                )}
               </tr>
-            ) : data.length === 0 ? (
-              <tr>
-                <td colSpan={9} className="text-center py-8 text-gray-400 text-xs">No sub groups yet</td>
-              </tr>
-            ) : (
-              renderRows(rootItems)
-            )}
-          </tbody>
+            </tbody>
+          ) : (
+            <RowsAsNeeded rows={shownRows} rowHeight={37} className="divide-y divide-gray-100 border-b border-gray-100">
+              {renderRow}
+            </RowsAsNeeded>
+          )}
         </table>
       </div>
 

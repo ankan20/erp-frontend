@@ -20,11 +20,13 @@
 //   Alt+N           create a new master with the typed name (when the page offers it)
 //   Delete / Backspace on an empty field + Enter / Tab   clear (when a clear option exists)
 
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Loader2, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useFxLite } from "@/lib/fxQuality";
 
 const MAX_SHOWN = 150;
+const FIRST_SHOWN = 40; // more than the list shows without scrolling
 
 // position:fixed is measured from the nearest ancestor with transform/translate/filter
 // (e.g. a dialog centred with translate). Find it so the dropdown is placed right.
@@ -78,6 +80,17 @@ export function Highlight({ text, words, markClassName = "font-semibold text-[#0
     }
   }
   return out;
+}
+
+/** The entries of an open list. A weak device draws the first ones, and the rest once the list is on the screen. */
+function ListRows({ rows, active, draw }) {
+  const lite = useFxLite();
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => startTransition(() => setAll(true)), 150);
+    return () => clearTimeout(t);
+  }, []);
+  return (all || !lite || active >= FIRST_SHOWN ? rows : rows.slice(0, FIRST_SHOWN)).map(draw);
 }
 
 export default function SearchCombobox({
@@ -200,11 +213,10 @@ export default function SearchCombobox({
     const offsetY = cRect ? cRect.top - scrollY : 0;
     const bottomEdge = cRect ? cRect.bottom - scrollY : window.innerHeight;
     const base = { position: "fixed", left: left - offsetX, minWidth, maxWidth, zIndex: 999999 };
-    setDropdownStyle(
-      goUp
+    const next = goUp
         ? { ...base, bottom: bottomEdge - rect.top + 2, maxHeight: Math.min(spaceAbove, 300) }
-        : { ...base, top: rect.bottom + 2 - offsetY, maxHeight: Math.min(spaceBelow, 300) },
-    );
+        : { ...base, top: rect.bottom + 2 - offsetY, maxHeight: Math.min(spaceBelow, 300) };
+    setDropdownStyle((prev) => (Object.keys({ ...prev, ...next }).every((k) => prev[k] === next[k]) ? prev : next));
   }, [dropdownPosition]);
 
   const indexOfSelected = useCallback(
@@ -240,7 +252,7 @@ export default function SearchCombobox({
   // follow the page / dialog while it scrolls
   useEffect(() => {
     if (!open) return;
-    const onMove = () => place();
+    const onMove = (e) => { if (!listRef.current?.contains(e.target)) place(); }; // not for the list's own scrolling
     window.addEventListener("scroll", onMove, true);
     window.addEventListener("resize", onMove);
     return () => {
@@ -497,7 +509,7 @@ export default function SearchCombobox({
           className="erp-listbox border border-[var(--erp-panel-border)] rounded-sm bg-white shadow-[0_6px_18px_rgb(28_58_94/0.18)] flex flex-col overflow-y-auto text-[13px]"
           style={dropdownStyle}
         >
-          {rows.map((row, i) => {
+          <ListRows rows={rows} active={active} draw={(row, i) => {
             const isActive = i === active;
             const isSel = row.kind === "item" && String(row.item[valueKey]) === String(value);
             const base = cn(
@@ -539,7 +551,7 @@ export default function SearchCombobox({
                 <Highlight text={labelOf(row.item)} words={words} markClassName={markClassName} />
               </div>
             );
-          })}
+          }} />
 
           {filtered.length === 0 && !showCustom && !showCreate && (
             <div className="px-3 py-2 text-gray-500">{typed ? `No match for “${typed}”` : emptyText}</div>

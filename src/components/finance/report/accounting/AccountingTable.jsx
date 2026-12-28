@@ -2,6 +2,7 @@
 
 import { formatAmount } from "@/helper/numberFormatter";
 import { useResizableTable } from "@/hooks/useResizableTable";
+import RowsAsNeeded from "@/components/common/RowsAsNeeded";
 import { hitProps } from "./reportSearch";
 
 export default function AccountingTable({
@@ -72,8 +73,9 @@ export default function AccountingTable({
             </tfoot>
           )}
 
-          <tbody>
-            {rows.map((row, i) => (
+          {/* Find steps through the matching rows on the page, so while it is used every row is drawn */}
+          <RowsAsNeeded rows={rows} rowHeight={26} all={!!term}>
+            {(row, i) => (
               <tr
                 key={row._key ?? i}
                 {...hitProps(isHit(row))}
@@ -103,8 +105,8 @@ export default function AccountingTable({
                   );
                 })}
               </tr>
-            ))}
-          </tbody>
+            )}
+          </RowsAsNeeded>
         </table>
       </div>
     </div>

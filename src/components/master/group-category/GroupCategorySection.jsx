@@ -18,6 +18,7 @@ import { apiRequest } from "@/lib/apiClient";
 import API_BASE_URL from "@/config/api.config";
 import { toast } from "sonner";
 import { Pencil, Trash2 } from "lucide-react";
+import RowsAsNeeded from "@/components/common/RowsAsNeeded";
 import SaveButton from "@/components/common/SaveButton";
 import { useColumnResize } from "@/hooks/useColumnResize";
 import { createdOnText } from "@/lib/createdOn";
@@ -231,17 +232,21 @@ export default function GroupCategorySection({
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-gray-100">
+          {loading || data.length === 0 ? (
+            <tbody>
             {loading ? (
               <tr>
                 <td colSpan={title === "Group" ? 6 : 4} className="py-10"><div className="flex justify-center"><EdoxMark size={32} /></div></td>
               </tr>
-            ) : data.length === 0 ? (
+            ) : (
               <tr>
                 <td colSpan={title === "Group" ? 6 : 4} className="text-center py-6 text-gray-400 text-xs">No {title.toLowerCase()}s yet</td>
               </tr>
-            ) : (
-              data.map((item) => (
+            )}
+            </tbody>
+          ) : (
+            <RowsAsNeeded rows={data} rowHeight={37} className="divide-y divide-gray-100 border-b border-gray-100">
+              {(item) => (
                 <tr key={item[idKey]} className="hover:bg-gray-50 transition-colors">
                   <td className="px-3 py-2 font-medium text-gray-800 whitespace-nowrap">{item[nameKey]}</td>
                   <td className="px-3 py-2 text-gray-500 whitespace-nowrap">{item.headUnder}</td>
@@ -289,9 +294,9 @@ export default function GroupCategorySection({
                     </div>
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
+              )}
+            </RowsAsNeeded>
+          )}
         </table>
       </div>
 

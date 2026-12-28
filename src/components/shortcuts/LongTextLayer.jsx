@@ -77,10 +77,25 @@ function titleFor(el) {
 const TEXT_CELL_MIN = 28; // characters before a table text cell is clipped
 
 // keep long plain text from widening item tables
-function clipTextCells(root = document) {
-  root.querySelectorAll("table.erp-skin > tbody > tr > td:not(.erp-clip)").forEach((td) => {
+const TEXT_CELL = "table.erp-skin > tbody > tr > td:not(.erp-clip)";
+function clipTextCells(cells = document.querySelectorAll(TEXT_CELL)) {
+  cells.forEach((td) => {
+    if ((td.textContent || "").trim().length < TEXT_CELL_MIN) return;
     if (td.querySelector(FIELD_SELECTOR) || td.querySelector("button, table")) return;
-    if ((td.textContent || "").trim().length >= TEXT_CELL_MIN) td.classList.add("erp-clip");
+    td.classList.add("erp-clip");
+  });
+}
+
+// the text cells a change of the page touched: looking at all of them after every change is slow in long tables
+function changedCells(list, into) {
+  const add = (td) => { if (td?.matches(TEXT_CELL)) into.add(td); };
+  list.forEach((m) => {
+    add(m.target.closest?.("td"));
+    m.addedNodes.forEach((n) => {
+      if (n.nodeType !== 1) return;
+      if (n.tagName === "TD") add(n);
+      else n.querySelectorAll("td").forEach(add);
+    });
   });
 }
 
@@ -167,11 +182,14 @@ export default function LongTextLayer() {
 
     clipTextCells();
     let pending = null;
-    const mo = new MutationObserver(() => {
-      if (pending) return;
+    const changed = new Set();
+    const mo = new MutationObserver((list) => {
+      changedCells(list, changed);
+      if (pending || !changed.size) return;
       pending = requestAnimationFrame(() => {
         pending = null;
-        clipTextCells();
+        clipTextCells(changed);
+        changed.clear();
       });
     });
     mo.observe(document.body, { childList: true, subtree: true });

@@ -189,8 +189,12 @@ export default function DateYearAutofill() {
       childList: true, subtree: true, attributes: true,
       attributeFilter: ["class", "style", "type", "value", "disabled", "readonly", "hidden", "open"],
     });
-    const events = ["input", "change", "focusin", "focusout", "reset", "transitionend", "animationend", "scroll"];
+    const events = ["input", "change", "focusin", "focusout", "reset", "transitionend", "animationend"];
     events.forEach((ev) => document.addEventListener(ev, schedule, true));
+    // a label scrolls together with its field, so one look when the scrolling stops is enough
+    let stopped = 0;
+    const onScroll = () => { clearTimeout(stopped); stopped = setTimeout(schedule, 120); };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     window.addEventListener("resize", schedule);
     const ro = new ResizeObserver(schedule);
     ro.observe(document.body);
@@ -200,6 +204,8 @@ export default function DateYearAutofill() {
     return () => {
       document.removeEventListener("keydown", onKeyDown, true);
       events.forEach((ev) => document.removeEventListener(ev, schedule, true));
+      clearTimeout(stopped);
+      document.removeEventListener("scroll", onScroll, { capture: true });
       window.removeEventListener("resize", schedule);
       observer.disconnect();
       ro.disconnect();

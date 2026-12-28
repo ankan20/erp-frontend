@@ -41,6 +41,7 @@ html[data-season-lite] .season-greeting b { animation: none; }
   opacity: var(--o);
   animation: season-fall var(--t) linear var(--d) infinite;
 }
+.season-flakes[data-held] i { animation-play-state: paused; } /* useStepAside.js */
 html[data-christmas="on"] .season-flakes i { background: #fff; }
 @keyframes season-fall { to { transform: translate3d(var(--w), calc(100vh + 16px), 0); } }
 @media (prefers-reduced-motion: reduce) { .season-flakes { display: none; } }

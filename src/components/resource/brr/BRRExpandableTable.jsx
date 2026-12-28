@@ -1,25 +1,25 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { memo, useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUp, ArrowDown, ArrowUpDown, Search, Plug } from "lucide-react";
 import {
   Tooltip, TooltipTrigger, TooltipContent, TooltipProvider,
 } from "@/components/ui/tooltip";
 import { useColumnResize } from "@/hooks/useColumnResize";
+import FilterValues from "@/components/common/FilterValues";
+import RowsAsNeeded from "@/components/common/RowsAsNeeded";
 import { createdOnText, createdOnSortValue } from "@/lib/createdOn";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
+// The full text on hover, for a cell that is cut off. Measured when the mouse arrives: measuring every cell while the
+// list was drawn made the browser lay the table out again and again.
 function TruncatedCell({ value, maxW }) {
-  const ref = useRef(null);
-  const [overflows, setOverflows] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (el) setOverflows(el.scrollWidth > el.clientWidth);
-  }, [value]);
-  const inner = <div ref={ref} className={`${maxW} truncate`}>{value}</div>;
-  if (!overflows) return inner;
+  const [cut, setCut] = useState(false);
+  const onEnter = (e) => setCut(e.pointerType !== "touch" && e.currentTarget.scrollWidth > e.currentTarget.clientWidth);
+  const inner = <div onPointerEnter={onEnter} className={`${maxW} truncate`}>{value}</div>;
+  if (!cut) return inner;
   return (
     <Tooltip>
       <TooltipTrigger asChild>{inner}</TooltipTrigger>
@@ -136,6 +136,135 @@ function SortFilterHeader({ col, sortConfig, onSort, filterConfig, onOpenFilter,
   );
 }
 
+// ─── One bill ────────────────────────────────────────────────────────────────
+// Kept as it is until its own bill changes, so a filter box or more rows further down cost nothing here.
+// actions: a ref to the page's click handlers, which are new functions on every render.
+const BillRow = memo(function BillRow({ row, idx, actions }) {
+  const brb      = row.brb;
+  const isEven   = idx % 2 === 0;
+  const hasBrb   = !!brb;
+  const brrApproved = (row.status || "").toLowerCase() === "approved";
+  const canCreate   = brrApproved && !hasBrb;
+
+  return (
+    <tr
+      className={`border-b border-[#e6e4e4] ${isEven ? "bg-[#f2f2f2]" : "bg-white"} hover:bg-[#e6e6e6] transition-colors`}
+    >
+      {/* Sl */}
+      <td className="border border-[#e6e4e4] px-2 py-1.5 text-center text-gray-500">{idx + 1}</td>
+
+      {/* BRR No — clickable */}
+      <td className="border border-[#e6e4e4] px-2 py-1.5">
+        <span
+          className="text-blue-600 font-medium cursor-pointer hover:underline"
+          onClick={() => actions.current.onParentRowClick?.(row)}
+        >
+          <TruncatedCell value={row.brrNo || "—"} maxW="max-w-[110px]" />
+        </span>
+      </td>
+
+      {/* BRB No — clickable if exists */}
+      <td className="border border-[#e6e4e4] px-2 py-1.5">
+        {hasBrb ? (
+          <span
+            className="text-blue-600 font-medium cursor-pointer hover:underline"
+            onClick={() => actions.current.onBrbClick?.(row)}
+          >
+            <TruncatedCell value={brb.brbNo || "—"} maxW="max-w-[110px]" />
+          </span>
+        ) : (
+          <span className="text-gray-400 italic text-[10px]">No BRB</span>
+        )}
+      </td>
+
+      {/* Date */}
+      <td className="border border-[#e6e4e4] px-2 py-1.5 whitespace-nowrap text-gray-700">
+        {row.brrDate || "—"}
+      </td>
+
+      {/* Party Name */}
+      <td className="border border-[#e6e4e4] px-2 py-1.5">
+        <TruncatedCell value={row.partyName || "—"} maxW="max-w-[160px]" />
+      </td>
+
+      {/* Category */}
+      <td className="border border-[#e6e4e4] px-2 py-1.5">
+        <TruncatedCell value={row.orderCategory?.replace(/_/g, " ") || "—"} maxW="max-w-[140px]" />
+      </td>
+
+      {/* Order No */}
+      <td className="border border-[#e6e4e4] px-2 py-1.5">
+        <TruncatedCell value={row.orderNo || "—"} maxW="max-w-[120px]" />
+      </td>
+
+      {/* Party Bill No */}
+      <td className="border border-[#e6e4e4] px-2 py-1.5">
+        <TruncatedCell value={row.partyBillNo || "—"} maxW="max-w-[110px]" />
+      </td>
+
+      {/* Basic — BRB primary, BRR strikethrough if different */}
+      <td className="border border-[#e6e4e4] px-2 py-1.5 text-right">
+        <AmountCell brrAmt={row.brrBasicAmount} brbAmt={brb?.basicAmount} />
+      </td>
+
+      {/* GST */}
+      <td className="border border-[#e6e4e4] px-2 py-1.5 text-right">
+        <AmountCell brrAmt={row.brrGstAmount} brbAmt={brb?.gstAmount} />
+      </td>
+
+      {/* Total */}
+      <td className="border border-[#e6e4e4] px-2 py-1.5 text-right">
+        <AmountCell brrAmt={row.brrTotalAmount} brbAmt={brb?.totalAmount} />
+      </td>
+
+      {/* BRR Status */}
+      <td className="border border-[#e6e4e4] px-2 py-1.5 text-center">
+        <StatusBadge value={row.status} />
+      </td>
+
+      {/* BRB Status */}
+      <td className="border border-[#e6e4e4] px-2 py-1.5 text-center">
+        {hasBrb
+          ? <StatusBadge value={brb.workflowStatus} />
+          : <span className="text-gray-300 text-[10px]">—</span>}
+      </td>
+
+      {/* Created On */}
+      <td className="border border-[#e6e4e4] px-2 py-1.5 whitespace-nowrap text-gray-700">{row.createdOn}</td>
+
+      {/* Action */}
+      <td
+        className="border border-[#e6e4e4] px-2 py-1.5 text-center"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              disabled={!canCreate}
+              onClick={() => canCreate && actions.current.onCreateBilling?.(row)}
+              className={`inline-flex items-center justify-center w-7 h-7 rounded transition-colors
+                ${canCreate
+                  ? "bg-[#7fc3d4] border border-[#4a9fb5] text-black hover:bg-[#6ab8cb] cursor-pointer"
+                  : "bg-gray-100 border border-gray-300 text-gray-300 cursor-not-allowed opacity-50"
+                }`}
+            >
+              <Plug size={13} />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="left" variant="text">
+            {canCreate
+              ? "Create Billing Record"
+              : hasBrb
+                ? `BRB already exists (${brb.workflowStatus})`
+                : "BRR must be Approved to create BRB"}
+          </TooltipContent>
+        </Tooltip>
+      </td>
+    </tr>
+  );
+});
+
 // ─── Main component ──────────────────────────────────────────────────────────
 
 export default function BRRExpandableTable({
@@ -151,6 +280,8 @@ export default function BRRExpandableTable({
   const [dropdownPos, setDropdownPos]         = useState({ top: 0, left: 0 });
   const [filterSearch, setFilterSearch]       = useState("");
   const dropdownRef = useRef(null);
+  const actions = useRef({});
+  useEffect(() => { actions.current = { onParentRowClick, onBrbClick, onCreateBilling }; });
   const { tableRef } = useColumnResize();
 
   useEffect(() => {
@@ -183,7 +314,7 @@ export default function BRRExpandableTable({
   };
 
   // Flatten rows for filter/sort — derive filter-visible fields
-  const flatData = data.map((row) => ({
+  const flatData = useMemo(() => data.map((row) => ({
     ...row,
     brbNo:      row.brb?.brbNo      || "",
     brrStatus:  row.status          || "",
@@ -194,7 +325,7 @@ export default function BRRExpandableTable({
     totalAmount: row.brb?.totalAmount  ?? row.brrTotalAmount  ?? "",
     createdOn:   createdOnText(row),
     _createdOnTs: createdOnSortValue(row),
-  }));
+  })), [data]);
 
   const getUniqueValues = useCallback((key) => {
     const seen = new Set();
@@ -220,7 +351,7 @@ export default function BRRExpandableTable({
   const isFilterActive = (col) => { const s = filterConfig[col]; return s && s.length > 0; };
   const clearFilter    = (col) => setFilterConfig((prev) => ({ ...prev, [col]: [] }));
 
-  const filtered = flatData.filter((row) => {
+  const filtered = useMemo(() => flatData.filter((row) => {
     const matchesSearch = !search || [
       row.brrNo, row.brbNo, row.orderNo, row.partyBillNo, row.partyName,
       row.orderCategory, row.brrStatus, row.brbStatus,
@@ -231,9 +362,9 @@ export default function BRRExpandableTable({
       const v = row[col]; return sel.includes(v == null ? "-" : String(v));
     });
     return matchesSearch && matchesFilter;
-  });
+  }), [flatData, search, filterConfig]);
 
-  const sorted = [...filtered].sort((a, b) => {
+  const sorted = useMemo(() => [...filtered].sort((a, b) => {
     if (!sortConfig.key) return 0;
     if (sortConfig.key === "createdOn") {
       const d = a._createdOnTs - b._createdOnTs || 0;
@@ -267,7 +398,9 @@ export default function BRRExpandableTable({
     if (sa < sb) return sortConfig.direction === "asc" ? -1 : 1;
     if (sa > sb) return sortConfig.direction === "asc" ? 1 : -1;
     return 0;
-  });
+  }), [filtered, sortConfig]);
+
+  const drawBill = useCallback((row, idx) => <BillRow key={row.id ?? idx} row={row} idx={idx} actions={actions} />, []);
 
   const renderFilterDropdown = () => {
     if (!activeFilterCol || typeof document === "undefined") return null;
@@ -311,21 +444,7 @@ export default function BRRExpandableTable({
             >Clear</button>
           )}
         </div>
-        <div className="max-h-[200px] overflow-y-auto">
-          {visible.map((val) => (
-            <div
-              key={val} onClick={() => toggleFilterValue(activeFilterCol, val)}
-              className="flex items-center gap-2 px-3 py-1.5 hover:bg-blue-50 cursor-pointer"
-            >
-              <input
-                type="checkbox" readOnly
-                checked={selected.length === 0 ? false : selected.includes(val)}
-                className="cursor-pointer accent-blue-500 shrink-0"
-              />
-              <span className="text-xs text-gray-700 whitespace-normal break-words">{val}</span>
-            </div>
-          ))}
-        </div>
+        <FilterValues key={filterSearch} values={visible} selected={selected} onToggle={(val) => toggleFilterValue(activeFilterCol, val)} />
       </div>,
       document.body,
     );
@@ -355,140 +474,19 @@ export default function BRRExpandableTable({
                 </th>
               </tr>
             </thead>
-            <tbody>
-              {sorted.length === 0 ? (
+            {sorted.length === 0 ? (
+              <tbody>
                 <tr>
                   <td colSpan={COLS.length + 2} className="text-center py-8 text-sm text-gray-400 border border-[#e6e4e4]">
                     No records found
                   </td>
                 </tr>
-              ) : sorted.map((row, idx) => {
-                const brb      = row.brb;
-                const isEven   = idx % 2 === 0;
-                const hasBrb   = !!brb;
-                const brrApproved = (row.status || "").toLowerCase() === "approved";
-                const canCreate   = brrApproved && !hasBrb;
-
-                return (
-                  <tr
-                    key={row.id ?? idx}
-                    className={`border-b border-[#e6e4e4] ${isEven ? "bg-[#f2f2f2]" : "bg-white"} hover:bg-[#e6e6e6] transition-colors`}
-                  >
-                    {/* Sl */}
-                    <td className="border border-[#e6e4e4] px-2 py-1.5 text-center text-gray-500">{idx + 1}</td>
-
-                    {/* BRR No — clickable */}
-                    <td className="border border-[#e6e4e4] px-2 py-1.5">
-                      <span
-                        className="text-blue-600 font-medium cursor-pointer hover:underline"
-                        onClick={() => onParentRowClick && onParentRowClick(row)}
-                      >
-                        <TruncatedCell value={row.brrNo || "—"} maxW="max-w-[110px]" />
-                      </span>
-                    </td>
-
-                    {/* BRB No — clickable if exists */}
-                    <td className="border border-[#e6e4e4] px-2 py-1.5">
-                      {hasBrb ? (
-                        <span
-                          className="text-blue-600 font-medium cursor-pointer hover:underline"
-                          onClick={() => onBrbClick && onBrbClick(row)}
-                        >
-                          <TruncatedCell value={brb.brbNo || "—"} maxW="max-w-[110px]" />
-                        </span>
-                      ) : (
-                        <span className="text-gray-400 italic text-[10px]">No BRB</span>
-                      )}
-                    </td>
-
-                    {/* Date */}
-                    <td className="border border-[#e6e4e4] px-2 py-1.5 whitespace-nowrap text-gray-700">
-                      {row.brrDate || "—"}
-                    </td>
-
-                    {/* Party Name */}
-                    <td className="border border-[#e6e4e4] px-2 py-1.5">
-                      <TruncatedCell value={row.partyName || "—"} maxW="max-w-[160px]" />
-                    </td>
-
-                    {/* Category */}
-                    <td className="border border-[#e6e4e4] px-2 py-1.5">
-                      <TruncatedCell value={row.orderCategory?.replace(/_/g, " ") || "—"} maxW="max-w-[140px]" />
-                    </td>
-
-                    {/* Order No */}
-                    <td className="border border-[#e6e4e4] px-2 py-1.5">
-                      <TruncatedCell value={row.orderNo || "—"} maxW="max-w-[120px]" />
-                    </td>
-
-                    {/* Party Bill No */}
-                    <td className="border border-[#e6e4e4] px-2 py-1.5">
-                      <TruncatedCell value={row.partyBillNo || "—"} maxW="max-w-[110px]" />
-                    </td>
-
-                    {/* Basic — BRB primary, BRR strikethrough if different */}
-                    <td className="border border-[#e6e4e4] px-2 py-1.5 text-right">
-                      <AmountCell brrAmt={row.brrBasicAmount} brbAmt={brb?.basicAmount} />
-                    </td>
-
-                    {/* GST */}
-                    <td className="border border-[#e6e4e4] px-2 py-1.5 text-right">
-                      <AmountCell brrAmt={row.brrGstAmount} brbAmt={brb?.gstAmount} />
-                    </td>
-
-                    {/* Total */}
-                    <td className="border border-[#e6e4e4] px-2 py-1.5 text-right">
-                      <AmountCell brrAmt={row.brrTotalAmount} brbAmt={brb?.totalAmount} />
-                    </td>
-
-                    {/* BRR Status */}
-                    <td className="border border-[#e6e4e4] px-2 py-1.5 text-center">
-                      <StatusBadge value={row.status} />
-                    </td>
-
-                    {/* BRB Status */}
-                    <td className="border border-[#e6e4e4] px-2 py-1.5 text-center">
-                      {hasBrb
-                        ? <StatusBadge value={brb.workflowStatus} />
-                        : <span className="text-gray-300 text-[10px]">—</span>}
-                    </td>
-
-                    {/* Created On */}
-                    <td className="border border-[#e6e4e4] px-2 py-1.5 whitespace-nowrap text-gray-700">{row.createdOn}</td>
-
-                    {/* Action */}
-                    <td
-                      className="border border-[#e6e4e4] px-2 py-1.5 text-center"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <button
-                            type="button"
-                            disabled={!canCreate}
-                            onClick={() => canCreate && onCreateBilling && onCreateBilling(row)}
-                            className={`inline-flex items-center justify-center w-7 h-7 rounded transition-colors
-                              ${canCreate
-                                ? "bg-[#7fc3d4] border border-[#4a9fb5] text-black hover:bg-[#6ab8cb] cursor-pointer"
-                                : "bg-gray-100 border border-gray-300 text-gray-300 cursor-not-allowed opacity-50"
-                              }`}
-                          >
-                            <Plug size={13} />
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent side="left" variant="text">
-                          {canCreate
-                            ? "Create Billing Record"
-                            : hasBrb
-                              ? `BRB already exists (${brb.workflowStatus})`
-                              : "BRR must be Approved to create BRB"}
-                        </TooltipContent>
-                      </Tooltip>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
+              </tbody>
+            ) : (
+              <RowsAsNeeded rows={sorted} rowHeight={41}>
+                {drawBill}
+              </RowsAsNeeded>
+            )}
           </table>
         </div>
         {renderFilterDropdown()}

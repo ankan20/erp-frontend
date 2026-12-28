@@ -8,6 +8,7 @@ import { API_ENDPOINTS } from "@/config/api.config";
 import { toast } from "sonner";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { useColumnResize } from "@/hooks/useColumnResize";
+import RowsAsNeeded from "@/components/common/RowsAsNeeded";
 import Highlight from "./Highlight";
 import {
   ArrowUp,
@@ -390,10 +391,13 @@ function ChildTable({ items: rawItems = [], onItemClick, highlight = "" }) {
             {CHILD_COLS.map((col) => <ColHeader key={col.key} col={col} />)}
           </tr>
         </thead>
-        <tbody>
-          {sorted.length === 0 ? (
+        {sorted.length === 0 ? (
+          <tbody>
             <tr><td colSpan={CHILD_COLS.length + 1} className="px-4 py-3 text-xs text-gray-400">No items</td></tr>
-          ) : sorted.map((item, ci) => (
+          </tbody>
+        ) : (
+          <RowsAsNeeded rows={sorted} rowHeight={29}>
+          {(item, ci) => (
             <tr
               key={ci}
               onClick={(e) => { e.stopPropagation(); onItemClick?.(item); }}
@@ -407,8 +411,9 @@ function ChildTable({ items: rawItems = [], onItemClick, highlight = "" }) {
                 </td>
               ))}
             </tr>
-          ))}
-        </tbody>
+          )}
+          </RowsAsNeeded>
+        )}
       </table>
       {renderFilterDropdown()}
     </div>

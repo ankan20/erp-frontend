@@ -8,6 +8,7 @@ import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { Field, inputCls, btnPrimary, btnSecondary, UserAvatar } from "@/components/mis/MisModal";
 import { TASK_PRIORITIES, fmtDateTime } from "@/lib/misTasks";
 import { followupApi } from "@/lib/misFollowups";
+import { listAll } from "@/lib/listAll";
 import {
   workItemApi, WI_STATES, WI_TYPES, PARENT_TYPES, CHILD_TYPE, SPRINT_TYPES_OK, POINT_TYPES,
   TYPE_STYLE, STATE_STYLE, typeLabel, typePlural,
@@ -107,7 +108,7 @@ export default function WorkItemSheet({ open, itemId, draft, projectCode, projec
     workItemApi.assignable(effProject, type).then((r) => setUsers(r?.data || [])).catch(() => setUsers([]));
     const pt = PARENT_TYPES[type] || [];
     if (!pt.length) { setParents([]); return; }
-    workItemApi.list({ projectCode: effProject, type: pt.join(","), limit: 500 })
+    listAll((page) => workItemApi.list({ projectCode: effProject, type: pt.join(","), limit: 500, page }))
       .then((r) => setParents((r?.data?.items || []).filter((p) => !["Done", "Removed"].includes(p.state) || String(p.id) === form.parentId)))
       .catch(() => setParents([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -403,11 +404,11 @@ function LinksTab({ item, projectCode, canEdit, onChanged, onOpenItem }) {
   useEffect(() => {
     setTarget("");
     if (kind === "WORK_ITEM") {
-      workItemApi.list({ projectCode: projectCode || "company", limit: 500 })
+      listAll((page) => workItemApi.list({ projectCode: projectCode || "company", limit: 500, page }))
         .then((r) => setOptions((r?.data?.items || []).filter((w) => w.id !== item.id)
           .map((w) => ({ value: String(w.id), label: `${w.taskCode} · ${w.title}` })))).catch(() => setOptions([]));
     } else if (kind === "FOLLOWUP") {
-      followupApi.list({ scope: "involved", perPage: 300 })
+      listAll((page) => followupApi.list({ scope: "involved", perPage: 300, page }))
         .then((r) => setOptions((r?.data?.items || []).map((f) => ({ value: String(f.id), label: `${f.fuCode} · ${f.title}` })))).catch(() => setOptions([]));
     }
   }, [kind, projectCode, item.id]);

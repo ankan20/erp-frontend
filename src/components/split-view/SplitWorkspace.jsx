@@ -267,7 +267,7 @@ export default function SplitWorkspace({ children, disabled = false }) {
   const dragTitle = drag?.kind === "swap" ? (drag.id === MAIN ? "Main page" : titleFor(panes.find((p) => p.id === drag.id)?.url)) : "";
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+    <div data-page-area className="flex min-w-0 flex-1 flex-col overflow-hidden">
       {active && (
         <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-[#b5c7d8] bg-[#e8f2ff] px-2 py-1 text-[12px] text-[#144664]">
           <span className="font-semibold">Split view</span>

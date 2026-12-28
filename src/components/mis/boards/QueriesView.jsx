@@ -8,6 +8,7 @@ import { MisModal, Field, inputCls, btnPrimary, btnSecondary, UserAvatar } from 
 import { TASK_PRIORITIES, fmtDate, todayISO } from "@/lib/misTasks";
 import { workItemApi, WI_TYPES, POINT_TYPES, STATE_STYLE, typeLabel } from "@/lib/misBoards";
 import { TypeBadge } from "./WorkItemSheet";
+import { listAll } from "@/lib/listAll";
 
 const plusDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const BUILT_IN = [
@@ -71,7 +72,7 @@ export default function QueriesView({ projectCode, sprints, users, onOpen, refre
   const run = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await workItemApi.list({ projectCode: projectCode || "company", limit: 500, ...filters });
+      const r = await listAll((page) => workItemApi.list({ projectCode: projectCode || "company", limit: 500, ...filters, page }));
       setRows(r?.data?.items || []);
       setTotal(r?.data?.total || 0);
       setSelected(new Set());

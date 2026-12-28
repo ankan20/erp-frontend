@@ -3,7 +3,7 @@
 
 import ProtectedLayoutAuth from "@/components/common/ProtectedLayoutAuth";
 import AppNavbar from "@/components/layout/AppNavbar";
-import AppSidebar from "@/components/layout/AppSidebar";
+import SideMenu from "@/components/layout/SideMenu";
 import { NavigationHistoryProvider } from "@/context/NavigationHistoryContext";
 import CommFab from "@/components/communication/CommFab";
 import ChatFloat from "@/components/communication/ChatFloat";
@@ -13,7 +13,7 @@ import TaskAlerts from "@/components/mis/task/TaskAlerts";
 // CommProvider + CallPopup live in the root layout (CommRoot) so calls survive navigation
 import { isVisiting } from "@/lib/masterId";
 import { usePathname } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense } from "react";
 import SplitWorkspace from "@/components/split-view/SplitWorkspace";
 import PaneBridge from "@/components/split-view/PaneBridge";
 import DataSyncBoundary from "@/components/split-view/DataSyncBoundary";
@@ -24,25 +24,6 @@ import ShortcutProvider from "@/components/shortcuts/ShortcutProvider";
 import NoticePopup from "@/components/hr/notices/NoticePopup";
 import AutoCapitalize from "@/components/common/AutoCapitalize";
 import FormKeyboard from "@/components/shortcuts/FormKeyboard";
-
-// Open or closed belongs to the menu alone: kept in the layout, every click on it drew the top bar, the chat and
-// everything else around the page again. Remembered here while the project home ("/") shows no menu.
-let menuCollapsed = true;
-function SideMenu() {
-  const [collapsed, setCollapsed] = useState(menuCollapsed);
-  const change = (next) => { menuCollapsed = next; setCollapsed(next); };
-  return (
-    <div
-      className={`
-        ${collapsed ? "w-[50px]" : "w-[240px]"}
-        transition-all duration-300
-        h-full
-      `}
-    >
-      <AppSidebar collapsed={collapsed} setCollapsed={change} />
-    </div>
-  );
-}
 
 export default function ProtectedLayout({ children }) {
   const pathname = usePathname();

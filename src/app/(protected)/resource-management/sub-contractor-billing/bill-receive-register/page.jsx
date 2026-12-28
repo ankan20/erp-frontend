@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { toast } from "sonner";
@@ -100,11 +100,11 @@ export default function Page() {
     setToDate(to || "");
   };
 
-  const displayData = data.filter((row) => {
+  const displayData = useMemo(() => data.filter((row) => {
     if (fromDate && row._rawDate && row._rawDate < fromDate) return false;
     if (toDate   && row._rawDate && row._rawDate > toDate)   return false;
     return true;
-  });
+  }), [data, fromDate, toDate]);
 
   const handleParentRowClick = (row) => {
     router.push(`/resource-management/sub-contractor-billing/bill-receive-register/${row.id}`);

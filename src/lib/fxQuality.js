@@ -1,9 +1,10 @@
-// How much a device can carry on event days.
+// How much a device can carry: event days, the snow, the side menu, blur behind pop-ups.
 //   lite : detailed drawings, few moving parts, nothing drawn per frame (phones with little memory, old laptops)
 //   rich : the same, plus light, smoke, fire and sparks drawn by the graphics chip (components/season/fx)
 // The first guess comes from what the browser tells about the device. The fx engine then measures itself: a device
-// that turns out slow is remembered as "lite" for a week, then it gets another chance. The Christmas snow does the same
-// (season/snowEngine.js) and switches over at once, without a reload (useFxLite). "Reduce motion" and data saver always mean lite.
+// that turns out slow is remembered as "lite" for a week, then it gets another chance. The Christmas snow
+// (season/snowEngine.js) and, all year, the side menu (layout/SideMenu.jsx) watch the device too. Everything switches
+// over at once, without a reload (useFxLite). "Reduce motion" and data saver always mean lite.
 import { useSyncExternalStore } from "react";
 import { getCookie, setCookie } from "@/lib/cookies";
 
@@ -19,7 +20,8 @@ function guess() {
   const memory = navigator.deviceMemory; // Chrome only: 0.25 … 8
   const phone = window.matchMedia("(pointer: coarse)").matches;
   if (phone) return cores >= 6 && (memory === undefined || memory >= 8) ? "rich" : "lite";
-  return cores >= 4 && (memory === undefined || memory >= 4) ? "rich" : "lite";
+  if (cores < 4 || memory < 4 || (cores <= 4 && memory <= 4)) return "lite"; // 4 threads with 4 GB: the usual old office PC
+  return "rich";
 }
 export function fxQuality() {
   if (typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return "lite";
