@@ -1,14 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import HeaderWrapper from "@/components/layout/HeaderWrapper";
 import PageHeader from "@/components/layout/PageHeader";
 import { API_ENDPOINTS } from "@/config/api.config";
 import {
   Btn, Field, FigureStrip, GridTable, HrDialog, Notice, PageLoader, Pill, ReadValue, Section, SelectInput, Tabs,
-  TextArea, TextInput, fmtDate, hrCall,
+  TextArea, TextInput, fmtDate, fmtDateTime, hrCall,
 } from "@/components/hr/common/HrKit";
+
+const SitePointMap = dynamic(() => import("./SitePointMap"), { ssr: false, loading: () => <div className="h-[260px] border border-[#b5b5b5] bg-[#f7f7f7]" /> });
 
 const A = API_ENDPOINTS.HR.ATTENDANCE;
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -75,6 +78,7 @@ export default function AttendanceScreen() {
     { value: "compoff", label: "Comp-off Claims" },
     me.can_manage && { value: "sites", label: "Sites" },
     me.can_manage && { value: "setup", label: "Employee Setup" },
+    me.can_manage && { value: "phones", label: "Phones & Selfie" },
   ].filter(Boolean);
 
   return (
@@ -87,6 +91,7 @@ export default function AttendanceScreen() {
         {tab === "compoff" && <CompOffs />}
         {tab === "sites" && <Sites />}
         {tab === "setup" && <Setup />}
+        {tab === "phones" && <Phones />}
       </div>
     </HeaderWrapper>
   );
@@ -102,6 +107,7 @@ function MyAttendance({ me, month, setMonth, reload }) {
     return <Notice tone="warn">Your login is not linked to an employee record, so you cannot mark attendance. Ask HR to link it on Attendance › Employee Setup.</Notice>;
   }
   const t = me.today_record;
+  const appOnly = !!me.settings.device_lock;   // one phone per employee: the browser cannot mark
   const nextAction = !t?.check_in_at ? "in" : !t?.check_out_at ? "out" : null;
 
   const locate = async () => {
@@ -144,10 +150,12 @@ function MyAttendance({ me, month, setMonth, reload }) {
           {me.today_type !== "Working" && nextAction && (
             <Notice tone="info">Today is a {dayLabel(me.today_type).toLowerCase()}. Check in and check out to claim leave for the hours you work.</Notice>
           )}
+          {appOnly && <Field label="My phone"><ReadValue>{me.phone ? me.phone.model || "Registered" : "Registered at your first check-in"}</ReadValue></Field>}
+          {appOnly && nextAction && <Notice tone="info">Attendance is marked from the <b>Edox Flow</b> app on your phone.</Notice>}
           {me.sites.length === 0 && <Notice tone="warn">No attendance site is set up for you. Ask HR to add your site.</Notice>}
           {blocked && <Notice tone="error">{blocked}</Notice>}
           <div className="flex items-center gap-2 pt-1">
-            {nextAction ? (
+            {nextAction && appOnly ? null : nextAction ? (
               <Btn kind={nextAction === "in" ? "approve" : "submit"} loading={busy} onClick={mark} className="min-w-[160px]">
                 {nextAction === "in" ? "Check In" : "Check Out"}
               </Btn>
@@ -308,12 +316,29 @@ function EditDay({ edit, onClose, onDone }) {
   return (
     <HrDialog open title={`${edit.employee.full_name} — ${fmtDate(edit.date)}`} onClose={onClose}
       footer={<><Btn kind="plain" onClick={onClose}>Cancel</Btn><Btn kind="submit" loading={busy} onClick={save} data-shortcut="submit">Save</Btn></>}>
+      <Selfies inUrl={c.in_selfie} outUrl={c.out_selfie} />
       {c.src === "GPS" && <Notice tone="info">Marked by the employee with GPS. Your change is saved as an HR entry.</Notice>}
       <Field label="Status" required><SelectInput value={f.status} onChange={(v) => setF({ ...f, status: v })} options={["Present", "Half Day", "Absent", "On Leave", "Holiday", "Week Off"]} /></Field>
       <Field label="In time"><TextInput type="time" value={f.check_in} onChange={(v) => setF({ ...f, check_in: v })} /></Field>
       <Field label="Out time" hint="On a weekly off / holiday the hours decide the comp-off"><TextInput type="time" value={f.check_out} onChange={(v) => setF({ ...f, check_out: v })} /></Field>
       <Field label="Remarks" required><TextArea value={f.remarks} onChange={(v) => setF({ ...f, remarks: v })} placeholder="Why HR is entering / changing this day" /></Field>
     </HrDialog>
+  );
+}
+
+function Selfies({ inUrl, outUrl }) {
+  const shots = [["Check-in selfie", inUrl], ["Check-out selfie", outUrl]].filter(([, u]) => u);
+  if (!shots.length) return null;
+  return (
+    <div className="flex gap-3 mb-1">
+      {shots.map(([label, u]) => (
+        <a key={label} href={u} target="_blank" rel="noreferrer" className="text-[11px] text-gray-600">
+          {/* eslint-disable-next-line @next/next/no-img-element -- file server picture */}
+          <img src={u} alt={label} className="h-[120px] w-[96px] object-cover border border-[#b5b5b5] rounded-sm" />
+          {label}
+        </a>
+      ))}
+    </div>
   );
 }
 
@@ -375,40 +400,76 @@ function CompOffs() {
 }
 
 /* ═══════════════════════════ sites ═══════════════════════════ */
+// a finished number inside its range, else null (the server also reads 22.57° N and the like)
+const coord = (v, max) => {
+  const s = String(v ?? "").trim();
+  return /^[+-]?\d+(\.\d+)?$/.test(s) && Math.abs(Number(s)) <= max ? Number(s) : null;
+};
+
 function Sites() {
   const [rows, setRows] = useState(null);
   const [edit, setEdit] = useState(null);
   const [locating, setLocating] = useState(false);
+  const [text, setText] = useState("");
+  const [finding, setFinding] = useState(false);
+  const [places, setPlaces] = useState([]);
   const load = useCallback(async () => {
     const r = await hrCall({ url: A.SITES, method: "GET" });
     setRows(r?.data || []);
   }, []);
    
   useEffect(() => { load(); }, [load]);
+  const start = (site) => { setText(""); setPlaces([]); setEdit(site); };
+  const point = (lat, lng, extra = {}) => setEdit((e) => e && ({ ...e, latitude: Number(lat).toFixed(7), longitude: Number(lng).toFixed(7), _err: null, _note: null, ...extra }));
+  const choose = (p) => {
+    setPlaces([]);
+    // the address follows the search until HR types their own
+    if (p.name) setEdit((e) => e && ({ ...e, address: !e.address || e.address === e._found ? p.name : e.address, _found: p.name }));
+    point(p.latitude, p.longitude);
+  };
+  const find = async (what) => {
+    if (!what.trim() || finding) return;
+    setFinding(true);
+    setPlaces([]);
+    const r = await hrCall({ url: A.SITE_FIND, method: "POST", data: { text: what } });
+    setFinding(false);
+    if (!r) return;
+    if (r.data.length === 1) choose(r.data[0]);
+    else setPlaces(r.data);
+  };
+  // both numbers or a map link pasted into Latitude / Longitude: fill both boxes
+  const pasted = (e) => {
+    const t = e.clipboardData.getData("text").trim();
+    if (coord(t, 180) != null || !/\d.*[\s,].*\d|https?:|goo\.gl/.test(t)) return;
+    e.preventDefault();
+    find(t);
+  };
   const here = async () => {
     setLocating(true);
     try {
       const p = await getPosition();
-      setEdit((e) => ({ ...e, latitude: p.latitude.toFixed(7), longitude: p.longitude.toFixed(7) }));
+      point(p.latitude, p.longitude, {
+        _note: `Your device's location, accurate to about ${p.accuracy} m.${p.accuracy > 100 ? " That is not exact (common on a computer): drag the pin to the right spot." : ""}`,
+      });
     } catch (err) {
-      setEdit((e) => ({ ...e, _err: err.message }));
+      setEdit((e) => e && ({ ...e, _err: err.message }));
     }
     setLocating(false);
   };
   const save = async () => {
-    const { _err, ...data } = edit;
+    const { _err, _note, _found, ...data } = edit;
     const r = await hrCall({ url: edit.id ? `${A.SITES}/${edit.id}` : A.SITES, method: edit.id ? "PUT" : "POST", data }, { success: true });
     if (r) { setEdit(null); load(); }
   };
   return (
-    <Section title="Attendance sites" right={<Btn onClick={() => setEdit({ name: "", address: "", latitude: "", longitude: "", radius_m: 200, is_active: true })}>Add Site</Btn>}>
-      <Notice tone="info">Employees can check in only inside a site boundary. Stand at the site and press <b>Use my location</b> to fill in the point, then set how far around it counts.</Notice>
+    <Section title="Attendance sites" right={<Btn onClick={() => start({ name: "", address: "", latitude: "", longitude: "", radius_m: 200, is_active: true })}>Add Site</Btn>}>
+      <Notice tone="info">Employees can check in only inside a site boundary. You can set a site from anywhere: search the place, paste a Google Maps link, or click it on the map. At the site itself, press <b>Use my location</b>.</Notice>
       <div className="mt-2">
         {!rows ? <PageLoader /> : (
           <GridTable
             empty="No sites yet"
             rows={rows}
-            onRowClick={(s) => setEdit({ ...s })}
+            onRowClick={(s) => start({ ...s })}
             columns={[
               { key: "name", header: "Site" },
               { key: "address", header: "Address", render: (s) => s.address || "-" },
@@ -421,18 +482,34 @@ function Sites() {
         )}
       </div>
       <p className="text-[11px] text-gray-600 mt-1">&quot;All&quot; = no employee is tied to the site; employees without a site of their own can use every active site.</p>
-      <HrDialog open={!!edit} title={edit?.id ? `Edit ${edit.name}` : "Add site"} onClose={() => setEdit(null)} width={560}
+      <HrDialog open={!!edit} title={edit?.id ? `Edit ${edit.name}` : "Add site"} onClose={() => setEdit(null)} width={680}
         footer={<><Btn kind="plain" onClick={() => setEdit(null)}>Cancel</Btn><Btn kind="submit" onClick={save} data-shortcut="submit">Save Site</Btn></>}>
         {edit && <>
           <Field label="Site name" required><TextInput value={edit.name} onChange={(v) => setEdit({ ...edit, name: v })} /></Field>
           <Field label="Address"><TextInput value={edit.address || ""} onChange={(v) => setEdit({ ...edit, address: v })} /></Field>
-          <Field label="Latitude" required><TextInput value={edit.latitude} onChange={(v) => setEdit({ ...edit, latitude: v })} /></Field>
-          <Field label="Longitude" required><TextInput value={edit.longitude} onChange={(v) => setEdit({ ...edit, longitude: v })} /></Field>
+          <Field label="Find location" hint="Address or landmark, a Google Maps link, or coordinates like 22.5726, 88.3639">
+            <TextInput value={text} onChange={setText} placeholder="Search or paste here"
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); find(text); } }} />
+            <Btn kind="plain" loading={finding} onClick={() => find(text)}>Find</Btn>
+          </Field>
+          {places.length > 0 && (
+            <div className="ml-[152px] border border-[#b5b5b5] divide-y divide-[#e2e2e2] max-h-[140px] overflow-auto">
+              {places.map((p) => (
+                <button key={`${p.latitude},${p.longitude}`} type="button" onClick={() => choose(p)}
+                  className="block w-full text-left px-2 py-1 text-[12px] hover:bg-[#eef5fb]">{p.name}</button>
+              ))}
+            </div>
+          )}
+          <SitePointMap lat={coord(edit.latitude, 90)} lng={coord(edit.longitude, 180)} radius={edit.radius_m} onPick={point} />
+          <p className="text-[11px] text-gray-500">Click the map or drag the pin to the exact spot. The circle is the boundary.</p>
+          <Field label="Latitude" required><TextInput value={edit.latitude} onPaste={pasted} onChange={(v) => setEdit({ ...edit, latitude: v })} /></Field>
+          <Field label="Longitude" required><TextInput value={edit.longitude} onPaste={pasted} onChange={(v) => setEdit({ ...edit, longitude: v })} /></Field>
           <div className="pl-[152px] flex items-center gap-2">
             <Btn kind="plain" loading={locating} onClick={here}>Use my location</Btn>
             {edit.latitude && edit.longitude && <a className="text-[#1f5f8b] underline" href={mapLink(edit.latitude, edit.longitude)} target="_blank" rel="noreferrer">Check on map</a>}
           </div>
           {edit._err && <Notice tone="error">{edit._err}</Notice>}
+          {edit._note && <Notice tone="info">{edit._note}</Notice>}
           <Field label="Boundary (m)" required hint="20 to 5,000 m around the point. 100–300 m suits most sites."><TextInput type="number" value={edit.radius_m} onChange={(v) => setEdit({ ...edit, radius_m: v })} /></Field>
           <label className="flex items-center gap-2 pl-[152px]"><input type="checkbox" checked={!!edit.is_active} onChange={(e) => setEdit({ ...edit, is_active: e.target.checked })} />Active</label>
         </>}
@@ -505,6 +582,96 @@ function Setup() {
               ))}
             </div>
           </Field>
+        </>}
+      </HrDialog>
+    </div>
+  );
+}
+
+/* ═══════════════════════════ phones & selfie ═══════════════════════════ */
+const SELFIE = [{ value: "off", label: "Off" }, { value: "optional", label: "Optional (employee may skip)" }, { value: "required", label: "Required" }];
+
+function Phones() {
+  const [data, setData] = useState(null);
+  const [search, setSearch] = useState("");
+  const [open, setOpen] = useState(null);      // { kind: "decide" | "remove", row }
+  const [remarks, setRemarks] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    const r = await hrCall({ url: A.PHONES, method: "GET" });
+    if (r) setData(r.data);
+  }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load on open
+  useEffect(() => { load(); }, [load]);
+  if (!data) return <PageLoader />;
+
+  const send = async (opts) => {
+    setBusy(true);
+    const r = await hrCall(opts, { success: true });
+    setBusy(false);
+    if (r) { setOpen(null); load(); }
+  };
+  const rule = (d) => send({ url: A.RULES, method: "PUT", data: d });
+  const ask = (kind, row) => { setRemarks(""); setOpen({ kind, row }); };
+  const decide = (action) => send({ url: `${A.PHONES}/${open.row.id}/decide`, method: "POST", data: { action, remarks } });
+  const person = (r) => <>{r.employee_name} <span className="text-gray-600">({r.emp_code})</span></>;
+  const rows = data.active.filter((r) => !search || `${r.employee_name} ${r.emp_code} ${r.model}`.toLowerCase().includes(search.toLowerCase()));
+
+  return (
+    <div className="space-y-3">
+      <Section title="Rules" bodyClass="p-2 space-y-1.5">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={data.rules.device_lock} disabled={busy} onChange={(e) => rule({ device_lock: e.target.checked })} />
+          Attendance only from the Edox Flow app, one phone for each employee
+        </label>
+        <p className="text-[11px] text-gray-600">The first phone an employee checks in from is registered to them. Nobody else can mark attendance from it, also after the app is deleted and installed again. When this is off, attendance can also be marked from the website and from any phone.</p>
+        <Field label="Selfie"><SelectInput value={data.rules.selfie} disabled={busy} onChange={(v) => v && rule({ selfie: v })} options={SELFIE} /></Field>
+      </Section>
+
+      <Section title={`Requests to change phone (${data.pending.length})`}>
+        <GridTable
+          empty="No requests"
+          rows={data.pending}
+          columns={[
+            { key: "employee_name", header: "Employee", render: person },
+            { key: "current_model", header: "Phone now", render: (r) => r.current_model || "-" },
+            { key: "model", header: "New phone", render: (r) => r.model || "-" },
+            { key: "reason", header: "Reason" },
+            { key: "act", header: "", width: 70, render: (r) => <Btn size="sm" onClick={() => ask("decide", r)}>Decide</Btn> },
+          ]}
+        />
+      </Section>
+
+      <Section title={`Registered phones (${data.active.length})`} right={<div className="w-64 normal-case font-normal"><TextInput value={search} onChange={setSearch} placeholder="Search employee or phone" /></div>}>
+        <GridTable
+          empty="No phones yet. A phone is registered at the first check-in."
+          rows={rows}
+          columns={[
+            { key: "employee_name", header: "Employee", render: person },
+            { key: "model", header: "Phone", render: (r) => r.model || "-" },
+            { key: "last_used_at", header: "Last used", width: 170, render: (r) => fmtDateTime(r.last_used_at) },
+            { key: "decided_by", header: "Approved by", width: 150, render: (r) => r.decided_by || "First check-in" },
+            { key: "act", header: "", width: 80, render: (r) => <Btn size="sm" kind="plain" onClick={() => ask("remove", r)}>Remove</Btn> },
+          ]}
+        />
+      </Section>
+
+      <HrDialog open={!!open} title={open?.kind === "remove" ? "Remove phone" : "Change phone"} onClose={() => setOpen(null)}
+        footer={open?.kind === "remove"
+          ? <><Btn kind="plain" onClick={() => setOpen(null)}>Cancel</Btn><Btn kind="danger" loading={busy} onClick={() => send({ url: `${A.PHONES}/${open.row.id}/remove`, method: "POST", data: { remarks } })}>Remove</Btn></>
+          : <><Btn kind="plain" onClick={() => setOpen(null)}>Close</Btn><Btn kind="danger" loading={busy} onClick={() => decide("reject")}>Reject</Btn><Btn kind="approve" loading={busy} onClick={() => decide("approve")}>Approve</Btn></>}>
+        {open && <>
+          <Field label="Employee"><ReadValue>{person(open.row)}</ReadValue></Field>
+          {open.kind === "decide" ? <>
+            <Field label="Phone now"><ReadValue>{open.row.current_model || "-"}</ReadValue></Field>
+            <Field label="New phone"><ReadValue>{open.row.model || "-"}</ReadValue></Field>
+            <Field label="Reason"><ReadValue>{open.row.reason}</ReadValue></Field>
+            <Notice tone="info">After approval only the new phone works.</Notice>
+          </> : <>
+            <Field label="Phone"><ReadValue>{open.row.model || "-"}</ReadValue></Field>
+            <Notice tone="warn">The next phone this employee checks in from will be registered without asking you.</Notice>
+          </>}
+          <Field label="Remarks" hint={open.kind === "decide" ? "Required when rejecting" : undefined}><TextArea value={remarks} onChange={setRemarks} /></Field>
         </>}
       </HrDialog>
     </div>

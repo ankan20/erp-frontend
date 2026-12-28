@@ -1070,7 +1070,10 @@ export const API_ENDPOINTS = {
       RECORD:    "/hr/attendance/record",  // PUT (HR)
       COMP_OFFS: "/hr/attendance/comp-offs", // GET ?status · /:id/decide POST
       SITES:     "/hr/attendance/sites",   // GET · POST · /:id PUT
+      SITE_FIND: "/hr/attendance/sites/find", // POST {text}: address, Google Maps link or coordinates
       SETUP:     "/hr/attendance/setup",   // GET · /:empId PUT
+      PHONES:    "/hr/attendance/phones",  // GET · /:id/decide POST {action, remarks} · /:id/remove POST
+      RULES:     "/hr/attendance/rules",   // PUT {device_lock, selfie: off|optional|required}
     },
     STATUTORY: {
       YEAR:   "/hr/statutory",         // GET ?year
