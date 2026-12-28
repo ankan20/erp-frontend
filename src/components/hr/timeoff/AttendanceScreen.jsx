@@ -11,7 +11,7 @@ import {
   TextArea, TextInput, fmtDate, fmtDateTime, hrCall,
 } from "@/components/hr/common/HrKit";
 
-const SitePointMap = dynamic(() => import("./SitePointMap"), { ssr: false, loading: () => <div className="h-[260px] border border-[#b5b5b5] bg-[#f7f7f7]" /> });
+const SitePointMap = dynamic(() => import("./SitePointMap"), { ssr: false, loading: () => <div className="h-[380px] border border-[#b5b5b5] bg-[#f7f7f7]" /> });
 
 const A = API_ENDPOINTS.HR.ATTENDANCE;
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
