@@ -101,7 +101,8 @@ export default function RecruitmentPage() {
   /* modals */
   const [jobModal, setJobModal] = useState(null); // {job?}
   const [candModal, setCandModal] = useState(null); // {candidate?, jobId?}
-  const [drawerId, setDrawerId] = useState(null);
+  // ?candidate=12 opens that candidate (from the calendar on the HR dashboard)
+  const [drawerId, setDrawerId] = useState(() => (typeof window === "undefined" ? null : Number(new URLSearchParams(window.location.search).get("candidate")) || null));
   const [move, setMove] = useState(null); // {candidate, stage}
   const [schedule, setSchedule] = useState(null); // {candidate?, interview?}
   const [result, setResult] = useState(null); // interview

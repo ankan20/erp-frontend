@@ -1014,6 +1014,8 @@ export const API_ENDPOINTS = {
   HR: {
     DASHBOARD: {
       HOME:       "/hr/dashboard",              // GET ?view=hr|self&project_id&department — HR view or own details
+      CALENDAR:   "/hr/dashboard/calendar",     // GET ?month&project_id&department&employee_id — HR login
+      CALENDAR_DAY: "/hr/dashboard/calendar/day", // GET ?date + the same filters: names, times, interviews
       MY_PAYSLIP: "/hr/dashboard/my-payslip/",  // /:entryId GET — own payslip only
     },
     ORG: { // one chart for the company; every change answers with the whole fresh chart

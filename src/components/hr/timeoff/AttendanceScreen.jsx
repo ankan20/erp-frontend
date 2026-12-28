@@ -367,7 +367,8 @@ function Register({ canEdit, onChanged }) {
 
 /* ═══════════════════════════ daily list with selfies ═══════════════════════════ */
 function Daily({ canSettle, onChanged }) {
-  const [day, setDay] = useState(todayIso());
+  const asked = useSearchParams().get("date"); // from the calendar on the HR dashboard
+  const [day, setDay] = useState(/^\d{4}-\d{2}-\d{2}$/.test(asked || "") && asked <= todayIso() ? asked : todayIso());
   const [data, setData] = useState(null);
   const [search, setSearch] = useState("");
   const [show, setShow] = useState("marked");

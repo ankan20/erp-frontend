@@ -10,6 +10,7 @@ import {
   TextInput, fmtDate, fmtMoney, hrCall,
 } from "@/components/hr/common/HrKit";
 import { hasPayroll } from "@/lib/hrLogin";
+import HrCalendar from "./HrCalendar";
 
 const D = API_ENDPOINTS.HR.DASHBOARD;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -102,6 +103,8 @@ function HrView({ d, project, dept, setParam }) {
         { label: "Joined this month", value: f.joined_this_month },
         { label: "No ERP login", value: f.without_login, tone: f.without_login ? "text-[#9c2b27]" : undefined, sub: "can't use self-service", onClick: () => go("/hr-management/admin/attendance?tab=setup") },
       ].filter(Boolean)} />
+
+      <HrCalendar project={project} dept={dept} people={d.people} />
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 items-start">
         <Section title="Waiting for action" bodyClass="">
