@@ -83,6 +83,14 @@ function MassModal({ open, onClose, mode, labourList, alreadyInTableIds, checked
     return labourList.filter((l) => !alreadyInTableIds.includes(l.manId));
   }, [mode, labourList, alreadyInTableIds, checkedRows]);
 
+  // After a sheet upload: sheet workers first, in the sheet's own serial order.
+  const listed = useMemo(() => {
+    if (!sheet) return available;
+    const pos = (l) => sheet.serials.get(l.manId) ?? Infinity;
+    const inSheet = available.filter((l) => sheet.serials.has(l.manId)).sort((a, b) => pos(a) - pos(b));
+    return [...inSheet, ...available.filter((l) => !sheet.serials.has(l.manId))];
+  }, [available, sheet]);
+
   // Initialise on open
   useEffect(() => {
     if (!open) return;
@@ -129,9 +137,9 @@ function MassModal({ open, onClose, mode, labourList, alreadyInTableIds, checked
         data: fd,
       });
       const d = res?.data || {};
-      const ids = new Set((d.matched || []).map((m) => m.manId));
-      setSelected(available.filter((l) => ids.has(l.manId)).map((l) => l.manId));
-      setSheet({ ...d, ids, fileName: file.name });
+      const serials = new Map((d.matched || []).map((m, i) => [m.manId, m.serial ?? i + 1]));
+      setSelected(available.filter((l) => serials.has(l.manId)).map((l) => l.manId));
+      setSheet({ ...d, serials, fileName: file.name });
       if (d.warning) toast.warning(d.warning);
     } catch (err) {
       toast.error(err?.message || "Could not read the labour sheet");
@@ -152,7 +160,7 @@ function MassModal({ open, onClose, mode, labourList, alreadyInTableIds, checked
       supl:           totalWH,
     };
 
-    const chosen = available.filter((l) => selected.includes(l.manId));
+    const chosen = listed.filter((l) => selected.includes(l.manId));
 
     if (mode === "change") {
       onSave(chosen.map((l) => ({ manId: l.manId, ...timeData })), "change");
@@ -275,7 +283,11 @@ function MassModal({ open, onClose, mode, labourList, alreadyInTableIds, checked
               </div>
               {sheet.unmatched?.length > 0 && (
                 <div className="mt-1 text-red-600">
-                  Not matched: {sheet.unmatched.join(", ")}
+                  Not matched:{" "}
+                  {(sheet.unmatchedRows
+                    ? sheet.unmatchedRows.map((r) => `${r.serial}. ${r.sheetName}`)
+                    : sheet.unmatched
+                  ).join(", ")}
                 </div>
               )}
             </div>
@@ -293,13 +305,14 @@ function MassModal({ open, onClose, mode, labourList, alreadyInTableIds, checked
                     <th className="w-[40px] border-b border-gray-300 px-2 py-1.5 text-center">
                       <input type="checkbox" checked={allSelected} onChange={toggleAll} className="cursor-pointer" />
                     </th>
+                    <th className="w-[50px] border-b border-gray-300 px-2 py-1.5 text-center font-semibold text-gray-700 whitespace-nowrap">Sl No</th>
                     <th className="border-b border-gray-300 px-2 py-1.5 text-left font-semibold text-gray-700 whitespace-nowrap">Man ID</th>
                     <th className="border-b border-gray-300 px-2 py-1.5 text-left font-semibold text-gray-700">Full Name</th>
                     <th className="border-b border-gray-300 px-2 py-1.5 text-left font-semibold text-gray-700">Category</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {available.map((l, idx) => {
+                  {listed.map((l, idx) => {
                     const isChecked = selected.includes(l.manId);
                     return (
                       <tr
@@ -318,6 +331,9 @@ function MassModal({ open, onClose, mode, labourList, alreadyInTableIds, checked
                             className="cursor-pointer"
                           />
                         </td>
+                        <td className="border-b border-gray-100 px-2 py-1.5 text-center text-gray-500">
+                          {sheet ? sheet.serials.get(l.manId) ?? "—" : idx + 1}
+                        </td>
                         <td className="border-b border-gray-100 px-2 py-1.5">
                           <span className="inline-block bg-[#dde7f2] text-[#1a3a5c] rounded px-1.5 py-0.5 text-[11px] font-mono font-semibold">
                             {l.manId}
@@ -325,7 +341,7 @@ function MassModal({ open, onClose, mode, labourList, alreadyInTableIds, checked
                         </td>
                         <td className="border-b border-gray-100 px-2 py-1.5 font-medium">
                           {l.fullName}
-                          {sheet?.ids?.has(l.manId) && (
+                          {sheet?.serials.has(l.manId) && (
                             <span className="ml-2 rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-semibold text-green-700">In sheet</span>
                           )}
                         </td>
