@@ -3,15 +3,14 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
-import { ROLE_HOME } from "@/config/role.config";
-import { getCookie } from "@/lib/cookies";
+import { homePath } from "@/lib/hrLogin";
 import { getLocalStorage } from "@/lib/localStorage";
 
 // where this browser session should go (null on the server)
 const noSubscribe = () => () => {};
 const readTarget = () => {
   if (!getLocalStorage("token")) return "/login";
-  return ROLE_HOME[getCookie("role")] || "/dashboard";
+  return homePath();
 };
 
 /**

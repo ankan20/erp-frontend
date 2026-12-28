@@ -11,11 +11,13 @@ import PageNotAvailable from "@/components/common/PageNotAvailable";
 import { getPageAccess } from "@/helper/getPageAccess";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { FigureStrip, PageLoader, Pill, Tabs, fmtDate, fmtMoney, hrCall } from "@/components/hr/common/HrKit";
+import { hasPayroll, isHrLogin } from "@/lib/hrLogin";
 
 const E = API_ENDPOINTS.HR.EMPLOYEE;
 
 export default function EmployeeMasterPage() {
   const router = useRouter();
+  const hr = isHrLogin();
   const access = getPageAccess({ pageCode: "employee_management", pageType: "LIST" });
   const pageActions = getPageActions({ router });
   const [employees, setEmployees] = useState([]);
@@ -75,7 +77,7 @@ export default function EmployeeMasterPage() {
     { header: "Joining", accessor: "joining" },
     { header: "Location", accessor: "work_location" },
     { header: "Reporting To", accessor: "reporting_manager" },
-    { header: "Annual CTC", accessor: "ctc", align: "right" },
+    ...(hasPayroll() ? [{ header: "Annual CTC", accessor: "ctc", align: "right" }] : []),
     { header: "Employee Status", accessor: "employee_status", render: (r) => <Pill value={r.employee_status} /> },
   ];
 
@@ -115,9 +117,10 @@ export default function EmployeeMasterPage() {
         <SearchSection
           onSearch={setSearch}
           showDateRange
-          actions={access.canAdd ? [{ label: "+ New Employee", onClick: () => router.push("/hr-management/employee/new") }] : []}
+          actions={access.canAdd && hr ? [{ label: "+ New Employee", onClick: () => router.push("/hr-management/employee/new") }] : []}
         />
-        <DataTable columns={columns} data={rows} onRowClick={(r) => router.push(`/hr-management/employee/${r.id}`)} />
+        <DataTable columns={columns} data={rows} onRowClick={hr ? (r) => router.push(`/hr-management/employee/${r.id}`) : undefined} />
+        {!hr && <p className="text-[12px] text-gray-600 mt-1">This is the staff directory. Personal and salary details open only in an HR login.</p>}
         <p className="text-[11px] text-gray-500 mt-1">From / To filter on the date of joining.</p>
       </div>
     </HeaderWrapper>

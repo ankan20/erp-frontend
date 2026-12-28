@@ -11,6 +11,7 @@ import API_BASE_URL, { API_ENDPOINTS } from "@/config/api.config";
 import { ROLE, ROLE_HOME } from "@/config/role.config";
 import { clearAuthCookies, getCookie, setCookie } from "@/lib/cookies";
 import { setPerson } from "@/lib/eventDay";
+import { HR_LOGIN_KEY } from "@/lib/hrLogin";
 import { getLocalStorage, setLocalStorage } from "@/lib/localStorage";
 
 const LOGIN_KEY = "masterLogin";
@@ -34,6 +35,11 @@ export async function applyLogin(user) {
   setPerson(user); // birthday and gender, for the event days
   setCookie("role", user.role);
   if (user.role === ROLE.SUPER_ADMIN) setCookie("companyId", companyId);
+  localStorage.removeItem(HR_LOGIN_KEY);
+  if (user.hrLogin) { // logged in as HR: its rights come with the login, there is no project to choose
+    setLocalStorage(HR_LOGIN_KEY, { payroll: !!user.hrLogin.payroll });
+    setLocalStorage("permissions", user.hrLogin.permissions);
+  }
 }
 
 // Not apiRequest: these calls carry a chosen token, and a 401 here must not sign the browser out.

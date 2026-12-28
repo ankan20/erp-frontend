@@ -11,8 +11,7 @@ import { Label } from "@/components/ui/label";
 import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
-import { getCookie } from "@/lib/cookies";
-import { ROLE_HOME } from "@/config/role.config";
+import { homePath } from "@/lib/hrLogin";
 import { getLocalStorage, setLocalStorage } from "@/lib/localStorage";
 import { applyLogin } from "@/lib/masterId";
 import LoginSnowman from "@/components/season/LoginSnowman";
@@ -23,6 +22,7 @@ const LoginForm = () => {
     password: "",
   });
 
+  const [loginAs, setLoginAs] = useState("user"); // "hr" = the whole HRMS, for users the super admin marked as HR
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -63,6 +63,7 @@ const LoginForm = () => {
       data: {
         loginUserName: formData.loginId,
         password: formData.password,
+        loginAs,
       },
       requireAuth: false, 
     });
@@ -78,7 +79,6 @@ const LoginForm = () => {
     toast.success("Login successful");
 
     const token = getLocalStorage("token");
-    const role = getCookie("role");
 
     if (token) {
     if (user.consent_required === true && user.role !== "master") {
@@ -86,7 +86,7 @@ const LoginForm = () => {
       router.replace("/consent");
     } else {
       setLocalStorage("consent_accepted", "true");
-      router.replace(ROLE_HOME[role] || "/");
+      router.replace(homePath("/"));
     }
   }
 
@@ -100,14 +100,13 @@ const LoginForm = () => {
 
 useEffect(()=>{
     const token = getLocalStorage("token");
-    const role = getCookie("role");
 
     if (token) {
     // User already has a session — mark consent as accepted so the guard doesn't block them
     if (getLocalStorage("consent_accepted") !== "false") {
       setLocalStorage("consent_accepted", "true");
     }
-    router.replace(ROLE_HOME[role] || "/");
+    router.replace(homePath("/"));
   }
 },[])
 
@@ -153,6 +152,19 @@ useEffect(()=>{
             className="max-w-130 "
           >
             <div className="space-y-3">
+              <div className="grid grid-cols-[170px_1fr] items-center gap-4">
+                <span id="login-as" className="text-[22px] font-normal">Log in as</span>
+                <div role="radiogroup" aria-labelledby="login-as" className="flex w-fit rounded-md border border-gray-400 overflow-hidden bg-white">
+                  {[["user", "User"], ["hr", "HR"]].map(([v, l]) => (
+                    <button key={v} type="button" role="radio" aria-checked={loginAs === v} disabled={loading}
+                      onClick={() => { setLoginAs(v); setErrorMessage(""); }}
+                      className={`h-10 w-24 text-[18px] cursor-pointer transition-colors ${loginAs === v ? "bg-[#6d98c9] text-white font-medium" : "text-gray-700 hover:bg-gray-100"}`}>
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid grid-cols-[170px_1fr] items-center gap-4">
                 <Label className="text-[22px] font-normal">Log in ID</Label>
                 <Input

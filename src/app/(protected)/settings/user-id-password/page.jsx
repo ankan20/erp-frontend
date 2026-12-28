@@ -12,6 +12,7 @@ import { roleMap } from "@/config/role.config";
 import PageHeader from "@/components/layout/PageHeader";
 import { getPageActions } from "@/components/common/PageActionButtons";
 import HeaderWrapper from "@/components/layout/HeaderWrapper";
+import HrAccess from "@/components/user-id-password/HrAccess";
 import UserEmployeeSync from "@/components/user-id-password/UserEmployeeSync";
 
 export default function Page() {
@@ -21,6 +22,7 @@ export default function Page() {
   const [filteredData, setFilteredData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [syncOpen, setSyncOpen] = useState(false);
+  const [hrOpen, setHrOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -121,6 +123,10 @@ export default function Page() {
                 label: "Sync with Employees",
                 onClick: () => setSyncOpen(true),
               },
+              {
+                label: "HR Access",
+                onClick: () => setHrOpen(true),
+              },
             ]}
           />
 
@@ -133,6 +139,7 @@ export default function Page() {
             }}
           />
         </div>
+        {hrOpen && <HrAccess onClose={() => setHrOpen(false)} />}
         {syncOpen && (
           <UserEmployeeSync
             onClose={() => setSyncOpen(false)}

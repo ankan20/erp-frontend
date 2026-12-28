@@ -9,6 +9,7 @@ import { getPageActions } from "@/components/common/PageActionButtons";
 import PageNotAvailable from "@/components/common/PageNotAvailable";
 import { getPageAccess } from "@/helper/getPageAccess";
 import { API_ENDPOINTS } from "@/config/api.config";
+import { hasPayroll, isHrLogin } from "@/lib/hrLogin";
 import { apiRequest } from "@/lib/apiClient";
 import ScoreCard from "@/components/hr/performance/ScoreCard";
 import {
@@ -45,7 +46,8 @@ const parseDocs = (s) => {
 export default function EmployeeDetailPage() {
   const { empId } = useParams();
   const router = useRouter();
-  const access = getPageAccess({ pageCode: "employee_management", pageType: "EDIT" });
+  const access = isHrLogin() ? getPageAccess({ pageCode: "employee_management", pageType: "EDIT" }) : { allowed: false };
+  const payroll = hasPayroll();
   const pageActions = getPageActions({ router });
   const canEdit = access.allowed && !access.disabled;
 
@@ -193,6 +195,7 @@ export default function EmployeeDetailPage() {
   const rated = perf.reviews.filter((r) => r.rating);
   const avgRating = rated.length ? (rated.reduce((s, r) => s + Number(r.rating), 0) / rated.length).toFixed(1) : "-";
 
+  const fixedDocs = payroll ? FIXED_DOCS : FIXED_DOCS.filter((d) => d.docType !== "bank_proof");
   const docRow = (d) => {
     const existing = d.docType === "cv" ? (emp.cv_url ? { url: emp.cv_url } : null) : docs.find((x) => x.doc_type === d.docType);
     return { ...d, url: existing?.url, number: d.numKey ? emp[d.numKey] : null };
@@ -219,7 +222,7 @@ export default function EmployeeDetailPage() {
             <Btn size="sm" kind="plain" onClick={() => router.push(`/hr-management/employee/onboarding/${emp.id}`)}>
               Onboarding {ob ? `${ob.done}/${ob.total}` : "— not started"}
             </Btn>
-            {ex ? (
+            {!payroll ? null : ex ? (
               <Btn size="sm" kind="plain" onClick={() => router.push(`/hr-management/employee/fnf/${ex.id}`)}>Exit {ex.exit_no} · {ex.status}</Btn>
             ) : status !== "Inactive" && (
               <Btn size="sm" kind="plain" onClick={() => router.push(`/hr-management/employee/fnf/new?employee=${emp.id}`)}>Record exit</Btn>
@@ -243,7 +246,7 @@ export default function EmployeeDetailPage() {
           onChange={setTab}
           tabs={[
             { value: "profile", label: "Profile" },
-            { value: "documents", label: "Documents", count: FIXED_DOCS.map(docRow).filter((d) => d.url).length + otherDocs.length },
+            { value: "documents", label: "Documents", count: fixedDocs.map(docRow).filter((d) => d.url).length + otherDocs.length },
             { value: "performance", label: "Performance" },
             { value: "history", label: "Letters & History", count: (emp.letters || []).length },
           ]}
@@ -292,7 +295,7 @@ export default function EmployeeDetailPage() {
                     ),
                   },
                 ]}
-                rows={FIXED_DOCS.map(docRow)}
+                rows={fixedDocs.map(docRow)}
               />
             </Section>
             <Section title="Other documents" bodyClass="" right={canEdit && <Btn size="sm" onClick={() => setLinkOpen(true)}>+ Add link</Btn>}>
@@ -363,7 +366,7 @@ export default function EmployeeDetailPage() {
             <Section title="Letters" bodyClass="">
               <GridTable
                 empty="No letters for this employee."
-                onRowClick={(l) => router.push(letterPath(l))}
+                onRowClick={payroll ? (l) => router.push(letterPath(l)) : undefined}
                 columns={[
                   { key: "ref_no", header: "Ref No", width: 160 },
                   { key: "letter_type", header: "Letter", render: (l) => LETTER_TYPES[l.letter_type]?.label || l.letter_type },
@@ -373,7 +376,7 @@ export default function EmployeeDetailPage() {
                 rows={emp.letters || []}
               />
             </Section>
-            {status !== "Active" || ex ? (
+            {payroll && (status !== "Active" || ex) ? (
               <div className="flex flex-wrap gap-2">
                 {["relieving", "experience"].map((t) => (
                   <Btn key={t} kind="plain" size="sm" onClick={() => router.push(`/hr-management/employee/fnf/letter/new?type=${t}&employee=${emp.id}`)}>

@@ -1,9 +1,11 @@
 import { ROLE_HOME } from "@/config/role.config";
 
 import { getCookie } from "@/lib/cookies";
+import { HR_HOME, isHrLogin } from "@/lib/hrLogin";
 export const getFirstAllowedPage = (sidebarConfig, permissions) => {
   const role = getCookie("role");
 
+  if (isHrLogin()) return HR_HOME;
   if (ROLE_HOME[role]) return ROLE_HOME[role];
 
   const findFirstPath = (items) => {

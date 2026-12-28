@@ -4,6 +4,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import { ROLE, ROLE_HOME } from "@/config/role.config";
 import { getCookie } from "@/lib/cookies";
+import { homePath } from "@/lib/hrLogin";
 import { getLocalStorage } from "@/lib/localStorage";
 
 const roleAccess = {
@@ -48,7 +49,7 @@ export const useAuthGuard = () => {
     }
 
     if (pathname === "/login") {
-      router.replace(ROLE_HOME[role] || "/");
+      router.replace(homePath("/"));
     }
   }, [token, role, pathname]);
 

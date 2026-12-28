@@ -73,7 +73,7 @@ function Field({ label, value }) {
   );
 }
 
-export default function CandidateDrawer({ candidateId, onClose, onChanged, onMove, onEdit, onSchedule, onResult }) {
+export default function CandidateDrawer({ candidateId, onClose, onChanged, onMove, onEdit, onSchedule, onResult, readOnly = false }) {
   const [c, setC] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -184,7 +184,7 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
           <div className="mt-3"><StatusBanner c={c} /></div>
 
           {/* Actions */}
-          {c.stage !== "Joined" && (
+          {c.stage !== "Joined" && !readOnly && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {primary && (
                 <button
@@ -236,7 +236,7 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
 
         <div className="flex-1 overflow-y-auto p-3 space-y-3">
           {/* Letters (offer stage) */}
-          {["Selected", "Offer", "Joined"].includes(c.stage) && (
+          {!readOnly && ["Selected", "Offer", "Joined"].includes(c.stage) && (
             <section className="border border-[#b5b5b5]">
               <div className="bg-[#e8f0df] px-2 py-1 border-b border-[#b5b5b5] font-bold text-[13px] uppercase tracking-wide">Letters</div>
               <table className="w-full border-collapse text-[13px]">
@@ -281,10 +281,10 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
                 )}
                 <input ref={fileRef} type="file" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp" className="hidden"
                   onChange={(e) => { uploadCv(e.target.files?.[0]); e.target.value = ""; }} />
-                <button disabled={uploading} onClick={() => fileRef.current?.click()} className="text-xs px-2.5 py-1 rounded-sm border border-[#8f8f8f] bg-white text-black hover:bg-gray-50 disabled:opacity-60">
+                {!readOnly && <button disabled={uploading} onClick={() => fileRef.current?.click()} className="text-xs px-2.5 py-1 rounded-sm border border-[#8f8f8f] bg-white text-black hover:bg-gray-50 disabled:opacity-60">
                   {uploading ? "Reading CV…" : c.resume_url ? "Replace CV" : "Upload CV"}
-                </button>
-                <button data-shortcut="edit" onClick={() => onEdit(c)} className="text-xs px-2.5 py-1 rounded-sm border border-[#8f8f8f] bg-white text-black hover:bg-gray-50">Edit</button>
+                </button>}
+                {!readOnly && <button data-shortcut="edit" onClick={() => onEdit(c)} className="text-xs px-2.5 py-1 rounded-sm border border-[#8f8f8f] bg-white text-black hover:bg-gray-50">Edit</button>}
               </div>
             </div>
             {c.cv_summary && <p className="text-[13px] text-gray-800 border-l-4 border-[#6d9dc5] bg-[#eef5fb] px-2 py-1 mb-3">{c.cv_summary}</p>}
@@ -294,8 +294,8 @@ export default function CandidateDrawer({ candidateId, onClose, onChanged, onMov
               <Field label="Current Company" value={c.current_company} />
               <Field label="Designation" value={c.current_designation} />
               <Field label="Location" value={c.current_location} />
-              <Field label="Current CTC" value={c.current_ctc} />
-              <Field label="Expected CTC" value={c.expected_ctc} />
+              {!readOnly && <Field label="Current CTC" value={c.current_ctc} />}
+              {!readOnly && <Field label="Expected CTC" value={c.expected_ctc} />}
               <Field label="Notice Period" value={c.notice_period} />
               <Field label="Source" value={c.source} />
               <Field label="Applied On" value={fmtDate(c.applied_date)} />

@@ -9,6 +9,7 @@ import {
   Btn, Field, FigureStrip, GridTable, HrDialog, Notice, PageLoader, Pill, ReadValue, Section, SelectInput, Tabs,
   TextInput, fmtDate, fmtMoney, hrCall,
 } from "@/components/hr/common/HrKit";
+import { hasPayroll } from "@/lib/hrLogin";
 
 const D = API_ENDPOINTS.HR.DASHBOARD;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -109,7 +110,7 @@ function HrView({ d, project, dept, setParam }) {
             { key: "n", header: "Count", width: 70, align: "right", render: (w) => <b className={w.n ? "text-[#7a5b00]" : "text-gray-500"}>{w.n}</b> },
           ]} />
         </Section>
-        <Section title="Payroll" bodyClass="p-2 space-y-1">
+        {hasPayroll() && <Section title="Payroll" bodyClass="p-2 space-y-1">
           {d.payroll ? <>
             <Field label="Month"><ReadValue>{MONTHS[d.payroll.month - 1]} {d.payroll.year}</ReadValue></Field>
             <Field label="Employees"><ReadValue>{d.payroll.employees}</ReadValue></Field>
@@ -117,15 +118,15 @@ function HrView({ d, project, dept, setParam }) {
             <Field label="Paid / not paid"><ReadValue>{d.payroll.paid} / {d.payroll.pending}</ReadValue></Field>
           </> : <p className="text-gray-600">No payroll run yet.</p>}
           <Btn size="sm" kind="plain" onClick={() => go("/hr-management/admin/payroll")}>Open Payroll</Btn>
-        </Section>
-        <Section title="Statutory (whole company)" bodyClass="p-2 space-y-1">
+        </Section>}
+        {hasPayroll() && <Section title="Statutory (whole company)" bodyClass="p-2 space-y-1">
           {d.statutory ? <>
             <Field label="Still to pay"><ReadValue>{fmtMoney(d.statutory.due)}</ReadValue></Field>
             <Field label="Overdue"><ReadValue><span className={d.statutory.overdue ? "text-[#9c2b27] font-semibold" : ""}>{d.statutory.overdue}</span></ReadValue></Field>
             <Field label="Paid late (year)"><ReadValue>{d.statutory.late}</ReadValue></Field>
           </> : <p className="text-gray-600">No access to Statutory Compliance.</p>}
           {d.statutory && <Btn size="sm" kind="plain" onClick={() => go("/hr-management/admin/statutory-compliance")}>Open Statutory</Btn>}
-        </Section>
+        </Section>}
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">

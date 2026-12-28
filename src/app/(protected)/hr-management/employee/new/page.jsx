@@ -9,6 +9,7 @@ import { getPageActions } from "@/components/common/PageActionButtons";
 import PageNotAvailable from "@/components/common/PageNotAvailable";
 import { getPageAccess } from "@/helper/getPageAccess";
 import { API_ENDPOINTS } from "@/config/api.config";
+import { isHrLogin } from "@/lib/hrLogin";
 import { Btn, Notice, hrCall, today } from "@/components/hr/common/HrKit";
 import EmployeeForm, { EMP_SECTIONS, validateEmployee } from "@/components/hr/employee/EmployeeForm";
 
@@ -25,7 +26,7 @@ const START = {
 
 export default function NewEmployeePage() {
   const router = useRouter();
-  const access = getPageAccess({ pageCode: "employee_management", pageType: "ADD" });
+  const access = isHrLogin() ? getPageAccess({ pageCode: "employee_management", pageType: "ADD" }) : { allowed: false };
   const pageActions = getPageActions({ router });
   const [form, setForm] = useState(START);
   const [errors, setErrors] = useState({});

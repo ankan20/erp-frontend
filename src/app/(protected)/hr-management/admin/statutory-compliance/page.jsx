@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import HeaderWrapper from "@/components/layout/HeaderWrapper";
 import PageHeader from "@/components/layout/PageHeader";
 import { API_ENDPOINTS } from "@/config/api.config";
+import { hasPayroll } from "@/lib/hrLogin";
+import PageNotAvailable from "@/components/common/PageNotAvailable";
 import {
   Btn, Field, FigureStrip, GridTable, HrDialog, Notice, PageLoader, Pill, ReadValue, Section, SelectInput, TextInput,
   fmtDate, fmtMoney, hrCall, today,
@@ -16,7 +18,7 @@ const YEARS = (() => {
   return [y - 2, y - 1, y].map(String);
 })();
 
-export default function StatutoryPage() {
+function StatutoryPage() {
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [kind, setKind] = useState("");
   const [data, setData] = useState(null);
@@ -124,4 +126,9 @@ export default function StatutoryPage() {
       </HrDialog>
     </HeaderWrapper>
   );
+}
+
+// salary pages: only an HR login with the Payroll tick
+export default function Page() {
+  return hasPayroll() ? <StatutoryPage /> : <PageNotAvailable />;
 }

@@ -6,6 +6,7 @@ import HeaderWrapper from "@/components/layout/HeaderWrapper";
 import PageHeader from "@/components/layout/PageHeader";
 import { getPageActions } from "@/components/common/PageActionButtons";
 import { API_ENDPOINTS } from "@/config/api.config";
+import { isHrLogin } from "@/lib/hrLogin";
 import { getLocalStorage } from "@/lib/localStorage";
 import { Btn, GridTable, HrDialog, PageLoader, Pill, Section, Tabs, fmtDate, fmtDateTime, hrCall } from "@/components/hr/common/HrKit";
 import NoticeBody from "./NoticeBody";
@@ -92,7 +93,8 @@ export default function NoticeScreen({ kind }) {
   const [perms] = useState(() => getLocalStorage("permissions") || {});
   const page = kind.toLowerCase();
   const canEdit = !!perms[`${page}.EDIT`];
-  const canManage = canEdit || !!perms[`${page}.VIEW`];
+  const [hr] = useState(isHrLogin); // others with Edit write drafts; HR checks and publishes
+  const canManage = canEdit || (hr && !!perms[`${page}.VIEW`]);
   const [tab, setTab] = useState(canManage ? "manage" : "mine");
   const [rows, setRows] = useState(null);
   const [form, setForm] = useState(null);
@@ -119,7 +121,7 @@ export default function NoticeScreen({ kind }) {
       <div className="p-3">
         {canManage && (
           <Tabs value={tab} onChange={setTab} tabs={[
-            { value: "manage", label: `All ${page}s`, count: rows?.length },
+            { value: "manage", label: hr ? `All ${page}s` : "My drafts", count: rows?.length },
             { value: "mine", label: "For me", count: my?.filter((n) => !n.read).length || undefined },
           ]} />
         )}
@@ -149,7 +151,7 @@ export default function NoticeScreen({ kind }) {
         )}
       </div>
       {form && <NoticeFormDialog kind={kind} notice={form.notice} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(); }} />}
-      {open && <Details n={open} canEdit={canEdit} onClose={() => setOpen(null)} onChanged={load} />}
+      {open && <Details n={open} canEdit={canEdit && hr} onClose={() => setOpen(null)} onChanged={load} />}
     </HeaderWrapper>
   );
 }

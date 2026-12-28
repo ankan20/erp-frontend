@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import HeaderWrapper from "@/components/layout/HeaderWrapper";
 import PageHeader from "@/components/layout/PageHeader";
 import { API_ENDPOINTS } from "@/config/api.config";
+import { isHrLogin } from "@/lib/hrLogin";
+import { getLocalStorage } from "@/lib/localStorage";
 import { toast } from "sonner";
 import { createdOnText } from "@/lib/createdOn";
 import {
@@ -74,6 +76,9 @@ const notify = (id) => window.dispatchEvent(new CustomEvent("recruitment:candida
 
 /* ═══════════════════════════════════════════════════════════ */
 export default function RecruitmentPage() {
+  // outside an HR login: see vacancies and candidates, raise a vacancy as a draft; HR does the rest
+  const [hr] = useState(isHrLogin);
+  const canRaise = hr || !!(getLocalStorage("permissions") || {})["recruitment.EDIT"];
   const [tab, setTab] = useState("overview");
   const [jobs, setJobs] = useState([]);
   const [candidates, setCandidates] = useState([]);
@@ -190,9 +195,9 @@ export default function RecruitmentPage() {
             {jobs.map((j) => <option key={j.id} value={j.id}>{j.title}{j.status !== "Open" ? ` (${j.status})` : ""}</option>)}
           </select>
           <div className="ml-auto flex gap-2">
-            <Btn kind="plain" onClick={() => setJobModal({})}>Post Vacancy</Btn>
-            <Btn kind="plain" onClick={() => setSchedule({})}>Schedule Interview</Btn>
-            <Btn onClick={() => setCandModal({ jobId: jobFilter || undefined })}>Add Candidate</Btn>
+            {canRaise && <Btn kind="plain" onClick={() => setJobModal({})}>{hr ? "Post Vacancy" : "Raise Vacancy"}</Btn>}
+            {hr && <Btn kind="plain" onClick={() => setSchedule({})}>Schedule Interview</Btn>}
+            {hr && <Btn onClick={() => setCandModal({ jobId: jobFilter || undefined })}>Add Candidate</Btn>}
           </div>
         </div>
 
@@ -354,7 +359,7 @@ export default function RecruitmentPage() {
                       } },
                       { key: "act", header: "", width: 150, render: (c) => {
                         const nx = nextStage(c.stage);
-                        if (!nx || needsReason(c.stage) || c.stage === "Offer") return null;
+                        if (!hr || !nx || needsReason(c.stage) || c.stage === "Offer") return null;
                         return (
                           <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
                             {["Selected", "Offer"].includes(nx)
@@ -404,7 +409,9 @@ export default function RecruitmentPage() {
                     { key: "status", header: "Status", width: 85, render: (j) => <Pill value={j.status} /> },
                     { key: "website", header: "Website", width: 110, render: (j) => <WebsiteCell j={j} /> },
                     { key: "created", header: "Created On", width: 140, render: (j) => createdOnText(j) },
-                    { key: "act", header: "", width: 230, render: (j) => (
+                    { key: "act", header: "", width: 230, render: (j) => (!hr ? (
+                      canRaise && j.mine && j.status === "Draft" ? <Btn size="sm" kind="plain" onClick={() => setJobModal({ job: j })}>Edit</Btn> : null
+                    ) : (
                       <div className="flex gap-1 flex-wrap">
                         {!["Closed", "Draft"].includes(j.status) && <Btn size="sm" onClick={() => setCandModal({ jobId: j.id })}>Candidate</Btn>}
                         <Btn size="sm" kind="plain" onClick={() => setJobModal({ job: j })}>Edit</Btn>
@@ -412,7 +419,7 @@ export default function RecruitmentPage() {
                         {j.status !== "Closed" && <Btn size="sm" kind="danger" onClick={() => setJobState(j.id, "Closed")}>Close</Btn>}
                         {j.status !== "Open" && <Btn size="sm" kind="approve" onClick={() => setJobState(j.id, "Open", j.status === "Draft" ? "posted" : "reopened")}>{j.status === "Draft" ? "Post" : "Reopen"}</Btn>}
                       </div>
-                    ) },
+                    )) },
                   ]}
                 />
               </Section>
@@ -490,6 +497,7 @@ export default function RecruitmentPage() {
                       { key: "stage", header: "Stage", width: 160, render: (c) => <StageBadge stage={c.stage} before={c.stage_before_exit} /> },
                       needsReason(view) || view === "all"
                         ? { key: "reason", header: "Reason / remarks", render: (c) => c.status_reason ? <>{c.status_reason}{c.status_remarks && <div className="text-[11px] text-gray-600 truncate max-w-xs">{c.status_remarks}</div>}</> : "-" }
+                        : !hr ? { key: "skills", header: "Skills", render: (c) => c.skills || "-" }
                         : { key: "ctc", header: "CTC (current / expected)", render: (c) => `${c.current_ctc || "-"} / ${c.expected_ctc || "-"}` },
                       PARKED_STAGES.includes(view)
                         ? { key: "follow", header: "Follow up", width: 105, render: (c) => fmtDate(c.follow_up_date) }
@@ -535,7 +543,7 @@ export default function RecruitmentPage() {
                       </>
                     ) },
                     { key: "created", header: "Created On", width: 140, render: (iv) => createdOnText(iv) },
-                    { key: "act", header: "", width: 170, render: (iv) => iv.status === "Scheduled" && (
+                    { key: "act", header: "", width: 170, render: (iv) => hr && iv.status === "Scheduled" && (
                       <div className="flex gap-1">
                         <Btn size="sm" onClick={() => setResult(iv)}>Record result</Btn>
                         <Btn size="sm" kind="plain" onClick={() => setSchedule({ interview: iv })}>Reschedule</Btn>
@@ -572,6 +580,7 @@ export default function RecruitmentPage() {
       {drawerId && (
         <CandidateDrawer
           candidateId={drawerId}
+          readOnly={!hr}
           onClose={() => setDrawerId(null)}
           onChanged={fetchAll}
           onMove={askMove}

@@ -4,6 +4,7 @@ import { Suspense, useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { getLocalStorage } from "@/lib/localStorage";
 import { isMasterHome } from "@/lib/masterId";
+import { isHrLogin } from "@/lib/hrLogin";
 import MyProfileView from "@/components/profile/MyProfileView";
 import { EdoxSplash } from "@/components/common/EdoxLoader";
 import { useIntro } from "@/hooks/useIntro";
@@ -26,7 +27,8 @@ export default function DashboardPage() {
   const router = useRouter();
   const authed = useSyncExternalStore(noSubscribe, hasToken, () => null);
 
-  useEffect(() => { if (authed === false) router.replace("/"); }, [authed, router]);
+  // an HR login has its own dashboard, the one in HRMS
+  useEffect(() => { if (authed === false || isHrLogin()) router.replace("/"); }, [authed, router]);
   useEffect(() => { if (authed) flySanta(); }, [authed]); // 24 and 25 December, once per login
 
   if (!authed) return <div className="min-h-screen bg-[#eef1f5]" />;

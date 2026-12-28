@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { API_ENDPOINTS } from "@/config/api.config";
+import { isHrLogin } from "@/lib/hrLogin";
 import { Btn } from "@/components/hr/common/HrKit";
 import RichTextEditor from "@/components/issue-tracker/RichTextEditor";
 import { Modal, call, inputCls, labelCls } from "./shared";
@@ -50,6 +51,7 @@ export default function VacancyFormModal({ job, onClose, onSaved }) {
   const [form, setForm] = useState(() => Object.fromEntries(Object.keys(EMPTY).map((k) => [k, job ? job[k] ?? "" : EMPTY[k]])));
   const [withAssessment, setWithAssessment] = useState(!!job?.assessment);
   const [saving, setSaving] = useState("");
+  const hr = isHrLogin(); // others send a draft: HR sets the salary band, the website and posts it
   const isDraft = !job || job.status === "Draft";
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -70,28 +72,28 @@ export default function VacancyFormModal({ job, onClose, onSaved }) {
       : { url: R.JOBS_CREATE, method: "POST", data });
     setSaving("");
     if (!r?.data) return;
-    toast.success(status === "Draft" ? "Draft saved" : isDraft ? "Vacancy posted" : "Vacancy updated");
+    toast.success(!hr ? (job ? "Saved" : "Sent to HR") : status === "Draft" ? "Draft saved" : isDraft ? "Vacancy posted" : "Vacancy updated");
     onSaved();
   };
 
   return (
     <Modal
-      title={!job ? "Post New Vacancy" : isDraft ? "Edit Draft Vacancy" : "Edit Vacancy"}
+      title={!hr ? (job ? "Edit Vacancy Request" : "Raise a Vacancy") : !job ? "Post New Vacancy" : isDraft ? "Edit Draft Vacancy" : "Edit Vacancy"}
       onClose={onClose}
       width="max-w-3xl"
       keepOpen
       footer={
         <>
           <Btn kind="plain" onClick={onClose}>Cancel</Btn>
-          {isDraft && <Btn kind="draft" loading={saving === "Draft"} disabled={!!saving} onClick={() => save("Draft")}>Save as Draft</Btn>}
-          <Btn data-shortcut="submit" kind="submit" loading={!!saving && saving !== "Draft"} disabled={!!saving} onClick={() => save(isDraft ? "Open" : form.status)}>
-            {isDraft ? "Post Vacancy" : "Save"}
+          {hr && isDraft && <Btn kind="draft" loading={saving === "Draft"} disabled={!!saving} onClick={() => save("Draft")}>Save as Draft</Btn>}
+          <Btn data-shortcut="submit" kind="submit" loading={!!saving && (!hr || saving !== "Draft")} disabled={!!saving} onClick={() => save(!hr ? "Draft" : isDraft ? "Open" : form.status)}>
+            {!hr ? (job ? "Save" : "Send to HR") : isDraft ? "Post Vacancy" : "Save"}
           </Btn>
         </>
       }
     >
       <div className="grid grid-cols-2 gap-3">
-        {FIELDS.map(([lbl, key, type]) => (
+        {FIELDS.filter(([, key]) => hr || key !== "salary_band").map(([lbl, key, type]) => (
           <div key={key}>
             <label className={labelCls}>{lbl}</label>
             <input type={type} value={form[key]} onChange={(e) => set(key)(e.target.value)} className={inputCls} />
@@ -125,11 +127,11 @@ export default function VacancyFormModal({ job, onClose, onSaved }) {
             </>
           )}
         </div>
-        <div className="col-span-2 border border-[#b5b5b5] rounded-sm bg-[#f7f7f7] px-3 py-2 space-y-1.5">
+        {hr && <div className="col-span-2 border border-[#b5b5b5] rounded-sm bg-[#f7f7f7] px-3 py-2 space-y-1.5">
           <Check label="Show on website" checked={form.show_on_website} onChange={set("show_on_website")} />
           <Check label="Show the salary band to the public" disabled={!form.show_on_website} checked={form.show_salary} onChange={set("show_salary")} />
           <p className="text-[12px] text-gray-600">Anyone can read the title, description, requirements and assessment on the careers page while the vacancy is Open and its deadline is not over. Drafts are never shown.</p>
-        </div>
+        </div>}
       </div>
     </Modal>
   );
