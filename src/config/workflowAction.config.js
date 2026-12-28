@@ -8,6 +8,8 @@ import {
   ThumbsUp,
   ThumbsDown,
   Ban,
+  Truck,
+  FileCheck2,
 } from "lucide-react";
 
 export const WORKFLOW_ACTIONS = {
@@ -194,5 +196,34 @@ export const WORKFLOW_ACTIONS = {
     text: "text-gray-600",
     lightBg: "bg-gray-50",
     badge: "bg-gray-100 text-gray-600",
+  },
+
+  // after approval: the goods on their way (the new status is in the comment), proof of delivery
+  TRANSIT_STATUS: {
+    label: "Transit Status",
+    icon: Truck,
+    color: "bg-indigo-500",
+    border: "border-indigo-500",
+    text: "text-indigo-700",
+    lightBg: "bg-indigo-50",
+    badge: "bg-indigo-100 text-indigo-700",
+  },
+  POD_UPLOADED: {
+    label: "POD Uploaded",
+    icon: Upload,
+    color: "bg-blue-500",
+    border: "border-blue-500",
+    text: "text-blue-700",
+    lightBg: "bg-blue-50",
+    badge: "bg-blue-100 text-blue-700",
+  },
+  POD_VERIFIED: {
+    label: "POD Verified",
+    icon: FileCheck2,
+    color: "bg-green-600",
+    border: "border-green-600",
+    text: "text-green-700",
+    lightBg: "bg-green-50",
+    badge: "bg-green-100 text-green-700",
   },
 };

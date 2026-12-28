@@ -16,6 +16,7 @@ import { API_ENDPOINTS }    from "@/config/api.config";
 import { getLocalStorage }  from "@/lib/localStorage";
 import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
 import { useDeletePendingIds } from "@/hooks/useDeletePendingIds";
+import { statusGroup } from "@/components/logistics/common/LogisticsStatusBadge";
 
 const LB = API_ENDPOINTS.RESOURCE.MATERIAL_MANAGEMENT.LOGISTICS.BILL_REGISTER;
 
@@ -67,7 +68,7 @@ export default function Page() {
 
   const counts = useMemo(() => {
     const c = { Draft: 0, Pending: 0, Approved: 0, Rejected: 0 };
-    data.forEach((r) => { if (r.workflowStatus in c) c[r.workflowStatus]++; });
+    data.forEach((r) => { const s = statusGroup(r.workflowStatus); if (s in c) c[s]++; });
     return c;
   }, [data]);
 
@@ -77,7 +78,7 @@ export default function Page() {
   );
 
   const handleSearch = ({ search, from, to }) => {
-    let out = statusFilter === "All" ? data : data.filter((r) => r.workflowStatus === statusFilter);
+    let out = statusFilter === "All" ? data : data.filter((r) => statusGroup(r.workflowStatus) === statusFilter);
     if (search) {
       const q = search.toLowerCase();
       out = out.filter((r) => Object.values(r).some((v) => String(v).toLowerCase().includes(q)));
@@ -96,7 +97,7 @@ export default function Page() {
 
   const handleStatusChip = (s) => {
     setStatusFilter(s);
-    setFilteredData(s === "All" ? data : data.filter((r) => r.workflowStatus === s));
+    setFilteredData(s === "All" ? data : data.filter((r) => statusGroup(r.workflowStatus) === s));
   };
 
   const columns = [

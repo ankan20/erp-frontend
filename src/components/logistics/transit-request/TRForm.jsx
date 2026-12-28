@@ -301,13 +301,13 @@ export default function TRForm({
     let toastId;
     try {
       toastId = toast.loading("Submitting TR...");
-      await apiRequest({ url: `${TR.SUBMIT}/${trId}`, method: "POST" });
+      const res = await apiRequest({ url: `${TR.SUBMIT}/${trId}`, method: "POST" });
       toast.dismiss(toastId);
       toast.success("TR submitted for approval");
       setIsSubmitted(true);
       setIsEditing(false);
       setAllowSubmit(false);
-      onAfterSubmit?.();
+      onAfterSubmit?.(res?.data);
     } catch (err) {
       toast.dismiss(toastId);
       toast.error(err?.message || "Failed to submit");

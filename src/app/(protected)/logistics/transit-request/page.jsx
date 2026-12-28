@@ -16,6 +16,7 @@ import { API_ENDPOINTS }    from "@/config/api.config";
 import { getLocalStorage }  from "@/lib/localStorage";
 import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
 import { useDeletePendingIds } from "@/hooks/useDeletePendingIds";
+import { statusGroup } from "@/components/logistics/common/LogisticsStatusBadge";
 
 const TR = API_ENDPOINTS.RESOURCE.MATERIAL_MANAGEMENT.LOGISTICS.TRANSIT_REQUEST;
 
@@ -79,7 +80,7 @@ export default function Page() {
 
   const wfCounts = useMemo(() => {
     const c = { Draft: 0, Pending: 0, Approved: 0, Rejected: 0 };
-    data.forEach((r) => { if (r.workflowStatus in c) c[r.workflowStatus]++; });
+    data.forEach((r) => { const s = statusGroup(r.workflowStatus); if (s in c) c[s]++; });
     return c;
   }, [data]);
 
@@ -91,7 +92,7 @@ export default function Page() {
 
   const applyFilters = (list, wf, tr, tabVal) => {
     let out = list;
-    if (tabVal === "workflow" && wf !== "All")     out = out.filter((r) => r.workflowStatus === wf);
+    if (tabVal === "workflow" && wf !== "All")     out = out.filter((r) => statusGroup(r.workflowStatus) === wf);
     if (tabVal === "transit"  && tr !== "All")     out = out.filter((r) => r.transitStatus  === tr);
     return out;
   };

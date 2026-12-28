@@ -335,13 +335,13 @@ export default function LBForm({
     let toastId;
     try {
       toastId = toast.loading("Submitting Bill...");
-      await apiRequest({ url: `${LB.SUBMIT}/${lbId}`, method: "POST" });
+      const res = await apiRequest({ url: `${LB.SUBMIT}/${lbId}`, method: "POST" });
       toast.dismiss(toastId);
       toast.success("Bill submitted for approval");
       setIsSubmitted(true);
       setIsEditing(false);
       setAllowSubmit(false);
-      onAfterSubmit?.();
+      onAfterSubmit?.(res?.data);
     } catch (err) {
       toast.dismiss(toastId);
       toast.error(err?.message || "Failed to submit");

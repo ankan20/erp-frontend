@@ -40,6 +40,9 @@ export default function Page() {
 
   const canOpenApproval = access.canApprove || isPendingForMe;
 
+  // the header shows the new status right after a step
+  const showStep = (step) => setDetail((d) => d && { ...d, ...step });
+
   const actions = getPageActions({
     router,
     onTimeLine:        () => setOpenTimeline(true),
@@ -83,7 +86,7 @@ export default function Page() {
       <LBForm
         mode={access.mode}
         lbId={billId}
-        onAfterSubmit={refresh}
+        onAfterSubmit={(step) => { refresh(); showStep(step); }}
         onDetailLoaded={setDetail}
         onUuid={setUuid}
       />
@@ -119,9 +122,10 @@ export default function Page() {
           { type: "reback",  api: LB.REBACK  },
           { type: "reject",  api: LB.REJECT  },
         ]}
-        onSuccess={() => {
+        onSuccess={(res) => {
           setOpenApproval(false);
           refresh();
+          showStep(res?.data);
           router.refresh();
         }}
       />

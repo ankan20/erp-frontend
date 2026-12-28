@@ -16,6 +16,7 @@ import { API_ENDPOINTS }    from "@/config/api.config";
 import { getLocalStorage }  from "@/lib/localStorage";
 import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
 import { useDeletePendingIds } from "@/hooks/useDeletePendingIds";
+import { statusGroup } from "@/components/logistics/common/LogisticsStatusBadge";
 
 const DC = API_ENDPOINTS.RESOURCE.MATERIAL_MANAGEMENT.LOGISTICS.DC;
 
@@ -63,7 +64,7 @@ export default function Page() {
 
   const counts = useMemo(() => {
     const c = { Draft: 0, Pending: 0, Approved: 0, Rejected: 0 };
-    data.forEach((r) => { if (r.workflowStatus in c) c[r.workflowStatus]++; });
+    data.forEach((r) => { const s = statusGroup(r.workflowStatus); if (s in c) c[s]++; });
     return c;
   }, [data]);
 
@@ -86,7 +87,7 @@ export default function Page() {
   };
 
   const applyStatusFilter = (list, filter) =>
-    filter === "All" ? list : list.filter((r) => r.workflowStatus === filter);
+    filter === "All" ? list : list.filter((r) => statusGroup(r.workflowStatus) === filter);
 
   const handleStatusChip = (s) => {
     setStatusFilter(s);

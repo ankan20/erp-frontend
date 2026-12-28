@@ -15,6 +15,7 @@ const PRESETS = {
   Approved:      { bar: "bg-emerald-500", fg: "text-emerald-800", bg: "bg-emerald-50" },
   Rejected:      { bar: "bg-rose-500",    fg: "text-rose-800",    bg: "bg-rose-50"    },
   Reback:        { bar: "bg-orange-500",  fg: "text-orange-800",  bg: "bg-orange-50"  },
+  Correction:    { bar: "bg-orange-500",  fg: "text-orange-800",  bg: "bg-orange-50"  },
 
   // transit
   Pending_Dispatch:    { bar: "bg-slate-400", fg: "text-slate-700", bg: "bg-slate-50"  },
@@ -42,10 +43,13 @@ const PRESETS = {
 
 const FALLBACK = { bar: "bg-slate-400", fg: "text-slate-700", bg: "bg-slate-50" };
 
+// "Pending_L1", "Pending_L2" … are all "Pending" for a colour, a count or a filter
+export const statusGroup = (status) => (/^Pending_L\d+$/.test(status || "") ? "Pending" : status);
+
 export default function LogisticsStatusBadge({ status, size = "sm" }) {
   if (!status) return <span className="text-gray-400 text-xs">—</span>;
   const key = String(status).trim();
-  const p = PRESETS[key] || FALLBACK;
+  const p = PRESETS[statusGroup(key)] || FALLBACK;
   const label = key.replace(/_/g, " ");
   const sizing = size === "xs"
     ? "text-[10px] py-[1px] pr-2"

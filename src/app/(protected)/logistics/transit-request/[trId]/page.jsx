@@ -57,6 +57,9 @@ export default function Page() {
       ? `/logistics/delivery-challan/new?trId=${trId}`
       : null;
 
+  // the header shows the new status right after a step
+  const showStep = (step) => setDetail((d) => d && { ...d, ...step });
+
   const actions = getPageActions({
     router,
     onTimeLine:        () => setOpenTimeline(true),
@@ -105,7 +108,7 @@ export default function Page() {
       <TRForm
         mode={access.mode}
         trId={trId}
-        onAfterSubmit={refresh}
+        onAfterSubmit={(step) => { refresh(); showStep(step); }}
         onDetailLoaded={setDetail}
         onUuid={setUuid}
       />
@@ -132,9 +135,10 @@ export default function Page() {
           { type: "reback",  api: TR.REBACK  },
           { type: "reject",  api: TR.REJECT  },
         ]}
-        onSuccess={() => {
+        onSuccess={(res) => {
           setOpenApproval(false);
           refresh();
+          showStep(res?.data);
           router.refresh();
         }}
       />
