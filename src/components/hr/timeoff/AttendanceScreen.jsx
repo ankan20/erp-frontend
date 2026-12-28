@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import HeaderWrapper from "@/components/layout/HeaderWrapper";
 import PageHeader from "@/components/layout/PageHeader";
 import { API_ENDPOINTS } from "@/config/api.config";
+import MediaImage, { mediaUrl } from "@/components/common/MediaImage";
 import {
   Btn, Field, FigureStrip, GridTable, HrDialog, Notice, PageLoader, Pill, ReadValue, Section, SelectInput, Tabs,
   TextArea, TextInput, fmtDate, fmtDateTime, hrCall,
@@ -424,9 +425,8 @@ function Daily({ canSettle, onChanged }) {
 function Thumb({ url, label }) {
   if (!url) return <span className="text-gray-400">-</span>;
   return (
-    <a href={url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title={`${label}: open full size`}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- file server picture */}
-      <img src={url} alt={label} loading="lazy" className="h-[60px] w-[48px] object-cover border border-[#b5b5b5] rounded-sm" />
+    <a href={mediaUrl(url)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title={`${label}: open full size`}>
+      <MediaImage src={url} alt={label} className="h-[60px] w-[48px] object-cover border border-[#b5b5b5] rounded-sm" />
     </a>
   );
 }
@@ -524,9 +524,8 @@ function Selfies({ inUrl, outUrl }) {
   return (
     <div className="flex gap-3 mb-1">
       {shots.map(([label, u]) => (
-        <a key={label} href={u} target="_blank" rel="noreferrer" className="text-[11px] text-gray-600">
-          {/* eslint-disable-next-line @next/next/no-img-element -- file server picture */}
-          <img src={u} alt={label} className="h-[120px] w-[96px] object-cover border border-[#b5b5b5] rounded-sm" />
+        <a key={label} href={mediaUrl(u)} target="_blank" rel="noreferrer" title="Open full size" className="text-[11px] text-gray-600">
+          <MediaImage src={u} alt={label} className="h-[120px] w-[96px] object-cover border border-[#b5b5b5] rounded-sm" />
           {label}
         </a>
       ))}

@@ -11,6 +11,7 @@ import { API_ENDPOINTS } from "@/config/api.config";
 import { refreshIssueTrackerStatus } from "@/lib/issueTrackerStatus";
 import { createdOnText } from "@/lib/createdOn";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import MediaImage, { mediaUrl } from "@/components/common/MediaImage";
 import RichTextEditor, { RICH_CLASS } from "./RichTextEditor";
 
 const EP = API_ENDPOINTS.ISSUE_TRACKER;
@@ -154,9 +155,8 @@ function DoneInfo({ it }) {
       {it.doneImages.length > 0 && (
         <div className="flex flex-wrap gap-2 pt-1">
           {it.doneImages.map((u) => (
-            <a key={u} href={u} target="_blank" rel="noopener noreferrer">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={u} alt="" className="h-20 w-20 object-cover rounded border border-gray-200" />
+            <a key={u} href={mediaUrl(u)} target="_blank" rel="noopener noreferrer">
+              <MediaImage src={u} alt="" className="h-20 w-20 object-cover rounded border border-gray-200" />
             </a>
           ))}
         </div>
@@ -270,8 +270,7 @@ function DoneDialog({ item, onClose, onSaved }) {
             <div className="flex flex-wrap gap-2">
               {thumbs.map((t) => (
                 <div key={t.key} className="relative">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={t.url} alt="" className="h-20 w-20 object-cover rounded border border-gray-200" />
+                  <MediaImage src={t.url} alt="" className="h-20 w-20 object-cover rounded border border-gray-200" />
                   <button type="button" title="Remove" onClick={t.drop}
                     className="absolute -top-1.5 -right-1.5 rounded-full bg-white border border-gray-300 p-0.5 cursor-pointer hover:bg-red-50">
                     <X size={12} />

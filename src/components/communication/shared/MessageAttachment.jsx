@@ -1,18 +1,20 @@
 "use client";
 
 import { Download, FileText } from "lucide-react";
+import MediaImage, { mediaUrl } from "@/components/common/MediaImage";
 import { formatBytes } from "./chatMedia";
 
 // Renders the media part of a chat message. type: image | video | audio | file
 // onLoad fires once an image/video knows its size (useful for keeping a chat scrolled to the bottom)
 export default function MessageAttachment({ type, url, name, size, mine = false, onLoad }) {
   if (!url) return null;
+  url = mediaUrl(url);
 
   if (type === "image") {
     return (
       <a href={url} target="_blank" rel="noopener noreferrer" className="block">
         {/* one fixed size, so pictures load only when scrolled to and nothing jumps when they arrive */}
-        <img src={url} alt={name || "image"} onLoad={onLoad} width={220} height={165} loading="lazy" decoding="async"
+        <MediaImage src={url} alt={name || "image"} onLoad={onLoad} width={220} height={165}
           className="rounded-lg w-[220px] h-[165px] max-w-full object-cover bg-gray-100" />
       </a>
     );

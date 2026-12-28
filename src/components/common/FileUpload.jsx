@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import MediaImage, { mediaUrl } from "@/components/common/MediaImage";
 import {
   UploadCloud,
   Download,
@@ -153,7 +154,7 @@ export default function FileUpload({
   showLabel = true,
 
   onChange,
-  existingUrl    = "",
+  existingUrl: storedUrl = "",
   onClearExisting,
   disabled       = false,
   resetKey       = 0,
@@ -255,6 +256,7 @@ export default function FileUpload({
 
   // ── display flags ────────────────────────────────────────────────────────
   const showNew      = !!selectedFile;
+  const existingUrl  = mediaUrl(storedUrl);
   const showExisting = !selectedFile && !!existingUrl;
   const showNoFile   = !selectedFile && !existingUrl && disabled;
 
@@ -420,7 +422,9 @@ function FileCard({ meta, name, size, maxSize, status, downloadUrl, onRemove, th
           title="Preview image"
           className="shrink-0 relative group w-9 h-[44px] rounded-lg border border-gray-200 overflow-hidden bg-gray-50 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
         >
-          <img src={thumbnailUrl} alt="preview" onError={() => setBadThumb(thumbnailUrl)} className="w-full h-full object-cover transition-opacity group-hover:opacity-60" />
+          {isSaved
+            ? <MediaImage src={thumbnailUrl} alt="preview" fallback={<meta.Icon className={`w-4 h-4 m-auto ${meta.iconClass}`} />} className="w-full h-full object-cover transition-opacity group-hover:opacity-60" />
+            : <img src={thumbnailUrl} alt="preview" onError={() => setBadThumb(thumbnailUrl)} className="w-full h-full object-cover transition-opacity group-hover:opacity-60" />}
           <span className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
             <Eye className="w-3.5 h-3.5 text-white drop-shadow" />
           </span>
