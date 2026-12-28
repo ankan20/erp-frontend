@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { sidebarConfig } from "@/config/sidebar.config";
 import { ChevronRight, ChevronDown, Menu } from "lucide-react";
@@ -78,45 +78,55 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
   // Role-based sidebar filtering
   const role = getCookie("role"); // raw cookie value e.g. "super_admin"
   const issueTracker = useIssueTrackerStatus();
-  // Permission-only entries (permissionOnly: true) exist just for the
-  // permission grid — never render them as menu items.
-  const stripPermissionOnly = (items) =>
-    (items || [])
-      .filter((it) => it && !it.permissionOnly)
-      .map((it) => (it.children ? { ...it, children: stripPermissionOnly(it.children) } : it));
+  const onMaster = pathname.startsWith("/master");
+  const showIssues = !!issueTracker?.showMenu;
+  // the permission list as stored: a cheap way to see that it changed (project switch) without decoding it
+  const permissionText = typeof window === "undefined" ? "" : localStorage.getItem("permissions");
 
-  const visibleConfig = stripPermissionOnly(sidebarConfig).filter((item) => {
-    // Issues & Requests: own access list + kill switch, decided by the backend
-    if (item.issueTracker) return !!issueTracker?.showMenu;
-    if (role === ROLE.SUPER_ADMIN) {
-      if (item.title === "Settings") return true;
-      if (item.title === "MIS") return true; // super admin sees / edits everyone's tasks
-      if (item.title === "Master") return pathname.startsWith("/master");
-      return false;
-    }
-    if (role === ROLE.ADMIN) return item.title === "Master";
-    if (role === ROLE.ADMIN2) return item.key === "hr"; // only Organization Structure, see canOpenRoute
-    // General user: Resources etc., plus Master only when on a /master/* page
-    if (item.title === "Settings") return false;
-    if (item.title === "Master") return pathname.startsWith("/master");
-    return true;
-  });
+  // Built once, not on every hover and click: it checks the permissions of every entry.
+  const { visibleConfig, menuConfig } = useMemo(() => {
+    // Permission-only entries (permissionOnly: true) exist just for the
+    // permission grid — never render them as menu items.
+    const stripPermissionOnly = (items) =>
+      (items || [])
+        .filter((it) => it && !it.permissionOnly)
+        .map((it) => (it.children ? { ...it, children: stripPermissionOnly(it.children) } : it));
 
-  // HRMS: show only what this user may open (self-service pages for everyone, the rest by permission),
-  // so a general user sees just HR Dashboard / Attendance / Leave. Empty groups are dropped.
-  const keepAllowed = (items) =>
-    (items || []).reduce((acc, it) => {
-      if (it.children) {
-        const kids = keepAllowed(it.children);
-        if (kids.length) acc.push({ ...it, children: kids });
-      } else if (!it.path || canOpenRoute(it.path).allowed) {
-        acc.push(it);
+    const visibleConfig = stripPermissionOnly(sidebarConfig).filter((item) => {
+      // Issues & Requests: own access list + kill switch, decided by the backend
+      if (item.issueTracker) return showIssues;
+      if (role === ROLE.SUPER_ADMIN) {
+        if (item.title === "Settings") return true;
+        if (item.title === "MIS") return true; // super admin sees / edits everyone's tasks
+        if (item.title === "Master") return onMaster;
+        return false;
       }
-      return acc;
-    }, []);
-  const menuConfig = visibleConfig
-    .map((item) => (item.key === "hr" ? { ...item, children: keepAllowed(item.children) } : item))
-    .filter((item) => !item.children || item.children.length);
+      if (role === ROLE.ADMIN) return item.title === "Master";
+      if (role === ROLE.ADMIN2) return item.key === "hr"; // only Organization Structure, see canOpenRoute
+      // General user: Resources etc., plus Master only when on a /master/* page
+      if (item.title === "Settings") return false;
+      if (item.title === "Master") return onMaster;
+      return true;
+    });
+
+    // HRMS: show only what this user may open (self-service pages for everyone, the rest by permission),
+    // so a general user sees just HR Dashboard / Attendance / Leave. Empty groups are dropped.
+    const keepAllowed = (items) =>
+      (items || []).reduce((acc, it) => {
+        if (it.children) {
+          const kids = keepAllowed(it.children);
+          if (kids.length) acc.push({ ...it, children: kids });
+        } else if (!it.path || canOpenRoute(it.path).allowed) {
+          acc.push(it);
+        }
+        return acc;
+      }, []);
+    const menu = visibleConfig
+      .map((item) => (item.key === "hr" ? { ...item, children: keepAllowed(item.children) } : item))
+      .filter((item) => !item.children || item.children.length);
+    return { visibleConfig, menuConfig: menu };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- permissionText is what keepAllowed reads
+  }, [role, onMaster, showIssues, permissionText]);
 
   const renderItems = (items, level = 0, parentKey = "") => {
     if (!items) return null;

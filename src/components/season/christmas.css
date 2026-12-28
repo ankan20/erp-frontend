@@ -52,7 +52,6 @@ html[data-christmas="on"] .season-flakes i { background: #fff; }
 @media print { html[data-christmas="on"] { color-scheme: light; background: none; } }
 
 /* cursor over snow that can be picked up */
-html[data-snow-cursor="grab"], html[data-snow-cursor="grab"] * { cursor: grab !important; }
 html[data-snow-cursor="grabbing"], html[data-snow-cursor="grabbing"] * { cursor: grabbing !important; user-select: none !important; }
 
 /* the side menu: fir green, berry red for the open module, gold for the page you are on */

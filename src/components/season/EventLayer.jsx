@@ -10,6 +10,7 @@ import { eventVars, playShow } from "@/lib/eventDay";
 import { useFxLite } from "@/lib/fxQuality";
 import { dressVars, menuVars } from "./dress";
 import { startFrost } from "./frost";
+import { useDecorDepth } from "./decorDepth";
 import { garland } from "./garland";
 import EventControls from "./EventControls";
 import EventFlags from "./EventFlags";
@@ -35,6 +36,7 @@ export default function EventLayer() {
   const inApp = !SIGNED_OUT_PAGES.test(path);
   const art = useArt(available);
   const lite = useFxLite();
+  useDecorDepth(!!available && !inPane); // the character and the flying pieces
 
   // colours, for the split-view windows too
   useLayoutEffect(() => {

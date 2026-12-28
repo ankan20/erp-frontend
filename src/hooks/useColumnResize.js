@@ -32,8 +32,11 @@ const MIN_COL_PX = 40;
  * removed first. Used by the hook below and by the page-wide layer
  * (components/erp-grid/TableResizeLayer) that gives every table resizable
  * columns. A table (or a parent) with data-col-resize="off" is left alone.
+ * sticky: Map(th → is it position: sticky), when the caller has read it for several tables at once.
  */
-export function attachColumnResize(table) {
+export const isStickyCell = (th) => getComputedStyle(th).position === "sticky";
+
+export function attachColumnResize(table, sticky = null) {
   if (!table) return () => {};
   if (table.__colResizeCleanup) table.__colResizeCleanup();
   const thead = table.querySelector("thead");
@@ -190,9 +193,7 @@ export function attachColumnResize(table) {
     // ── Handle injection ──────────────────────────────────────────────────────
     const handleCleanups = [];
 
-    function attachHandle(th, colIdx) {
-      const computedPos = getComputedStyle(th).position;
-      const isSticky    = computedPos === "sticky";
+    function attachHandle(th, colIdx, isSticky) {
       const prevPos     = th.style.position;
       if (!isSticky) th.style.position = "relative";
 
@@ -262,12 +263,15 @@ export function attachColumnResize(table) {
       // swapped since the user resized, start again from the natural layout.
       if (leavesChanged()) resetSizing();
 
-      const leaves = getLeafHeaders();
-      leaves.forEach(({ th, colIdx }, i) => {
+      // Read every heading before changing the first one. Reading and changing in turn made the browser style the
+      // whole page again for each column: over a second on long pages with several tables.
+      const leaves = getLeafHeaders().map((leaf) => ({ ...leaf, isSticky: sticky?.get(leaf.th) ?? isStickyCell(leaf.th) }));
+      sticky = null; // read ahead for the first time only
+      leaves.forEach(({ th, colIdx, isSticky }, i) => {
         // every column, the last one too (the table grows / shrinks with it);
         // a table can still opt out for its last column: data-col-resize-last="false"
         if (i === leaves.length - 1 && th.dataset.colResizeLast === "false") return;
-        handleCleanups.push(attachHandle(th, colIdx));
+        handleCleanups.push(attachHandle(th, colIdx, isSticky));
       });
     }
 

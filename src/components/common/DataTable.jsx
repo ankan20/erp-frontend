@@ -396,13 +396,25 @@ export default function DataTable({
 
   // ─── KEYBOARD: ↑ / ↓ move the highlighted row, Enter opens it
   // (same as clicking the document number in the second column)
-  const [activeRow, setActiveRow] = useState(null);
+  // The highlight is an attribute put on the row itself, not state: with state every key press rendered the
+  // whole table again, which weak devices felt while an arrow key was held down.
+  const activeRow = useRef(null);
   const containerRef = useRef(null);
   const keyNav = useRef({});
-  const activeIndex = activeRow != null && activeRow < pageRows.length ? activeRow : null;
+  const markActiveRow = useCallback(() => {
+    const box = containerRef.current;
+    if (!box) return null;
+    const now = activeRow.current == null ? null : box.querySelector("table")?.tBodies[0]?.rows[activeRow.current] || null;
+    const old = box.querySelector('tr[data-active-row="true"]');
+    if (old && old !== now) old.removeAttribute("data-active-row");
+    if (now && now !== old) now.setAttribute("data-active-row", "true");
+    return now;
+  }, []);
 
   useEffect(() => {
-    keyNav.current = { rows: pageRows, onRowClick, activeIndex, filterOpen: !!activeFilterCol };
+    keyNav.current = { rows: pageRows, onRowClick, filterOpen: !!activeFilterCol };
+    if (activeRow.current >= pageRows.length) activeRow.current = null;
+    markActiveRow(); // rows may have been added, removed or drawn again
   });
 
   useEffect(() => {
@@ -410,7 +422,8 @@ export default function DataTable({
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       if (!["ArrowDown", "ArrowUp", "Enter"].includes(e.key)) return;
       const box = containerRef.current;
-      const { rows, onRowClick: open, activeIndex: current, filterOpen } = keyNav.current;
+      const { rows, onRowClick: open, filterOpen } = keyNav.current;
+      const current = activeRow.current;
       if (!box || !rows.length || filterOpen || topDialog() || isTypingTarget(e.target)) return;
       // only the first table on the screen answers (a hidden tab's table does not)
       const first = Array.from(document.querySelectorAll("[data-key-table]")).find((el) => el.getClientRects().length);
@@ -430,17 +443,13 @@ export default function DataTable({
         current == null
           ? e.key === "ArrowDown" ? 0 : rows.length - 1
           : Math.min(Math.max(current + (e.key === "ArrowDown" ? 1 : -1), 0), rows.length - 1);
-      setActiveRow(next);
-      box.focus({ preventScroll: true });
+      activeRow.current = next;
+      if (document.activeElement !== box) box.focus({ preventScroll: true });
+      markActiveRow()?.scrollIntoView({ block: "nearest" });
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
-  useEffect(() => {
-    if (activeIndex == null) return;
-    containerRef.current?.querySelector('tr[data-active-row="true"]')?.scrollIntoView({ block: "nearest" });
-  }, [activeIndex]);
+  }, [markActiveRow]);
 
   const getAlignClass = (align) => {
     if (align === "center") return "text-center";
@@ -714,9 +723,8 @@ export default function DataTable({
                 return (
                 <tr
                   key={rowIndex}
-                  data-active-row={rowIndex === activeIndex}
                   className={`
-                    ${rowIndex === activeIndex ? "outline outline-2 -outline-offset-2 outline-[#2f6f9f] !bg-[#dbeafe]" : ""}
+                    data-[active-row=true]:outline data-[active-row=true]:outline-2 data-[active-row=true]:-outline-offset-2 data-[active-row=true]:outline-[#2f6f9f] data-[active-row=true]:!bg-[#dbeafe]
                     ${hasPendingDelete
                       ? "bg-orange-50 hover:bg-orange-100 border-l-2 border-l-orange-400"
                       : rowIndex % 2 === 0 ? "bg-[#f2f2f2] hover:bg-[#e6e6e6]" : "bg-white hover:bg-[#e6e6e6]"}

@@ -123,7 +123,12 @@ export function startFrost(look = "on", vars = {}) {
   let stopped = false;
   const run = () => { timer = 0; if (!stopped) scan(look); };
   // weak devices look around when they have nothing else to do
-  const later = () => { if (!timer) timer = setTimeout(() => { if (lite && window.requestIdleCallback) requestIdleCallback(run, { timeout: 800 }); else run(); }, lite ? 300 : 180); };
+  // The side menu is sliding (its width changes). Dressing measures every button on the page, so it
+  // waits for the end of the slide instead of falling into the middle of it.
+  let slideEnds = 0;
+  const onSlide = (e) => { if (e.propertyName === "width" && e.target.offsetHeight > 200) slideEnds = performance.now() + 360; };
+  window.addEventListener("transitionrun", onSlide, { capture: true, passive: true });
+  const later = () => { if (!timer) timer = setTimeout(() => { if (lite && window.requestIdleCallback) requestIdleCallback(run, { timeout: 800 }); else run(); }, Math.max(lite ? 300 : 180, slideEnds - performance.now())); };
   // the snow lying on tables is put in and taken out by snowEngine: nothing new to dress
   const ownSnow = (n) => n.nodeType !== 1 || n.classList.contains("season-table-snow");
   const watcher = new MutationObserver((list) => {
@@ -141,6 +146,7 @@ export function startFrost(look = "on", vars = {}) {
     if (stopLast === stop) stopLast = null;
     clearTimeout(timer);
     watcher.disconnect();
+    window.removeEventListener("transitionrun", onSlide, { capture: true });
     events.forEach((e) => window.removeEventListener(e, onEvent, { capture: true }));
     root.removeAttribute("data-frost");
     root.removeAttribute("data-frost-lite");

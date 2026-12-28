@@ -11,6 +11,7 @@ import SantaFlight from "./SantaFlight";
 import SeasonGreeting from "./SeasonGreeting";
 import { startSnow } from "./snowEngine";
 import { startFrost } from "./frost";
+import { useDecorDepth } from "./decorDepth";
 import "./christmas.css";
 import "./frost.css";
 
@@ -42,6 +43,8 @@ export default function SeasonRoot() {
   const lite = useFxLite(); // weak device, or one that just proved slow
   const themed = christmas && !isPrint;
   const frosty = themed && snow; // snowy buttons, icons and backgrounds need both switches on
+
+  useDecorDepth(inSeason && snow && !isPrint && !inPane);
 
   useBrowserLayoutEffect(() => {
     if (!themed) return;
