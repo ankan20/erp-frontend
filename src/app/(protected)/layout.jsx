@@ -25,10 +25,28 @@ import NoticePopup from "@/components/hr/notices/NoticePopup";
 import AutoCapitalize from "@/components/common/AutoCapitalize";
 import FormKeyboard from "@/components/shortcuts/FormKeyboard";
 
+// Open or closed belongs to the menu alone: kept in the layout, every click on it drew the top bar, the chat and
+// everything else around the page again. Remembered here while the project home ("/") shows no menu.
+let menuCollapsed = true;
+function SideMenu() {
+  const [collapsed, setCollapsed] = useState(menuCollapsed);
+  const change = (next) => { menuCollapsed = next; setCollapsed(next); };
+  return (
+    <div
+      className={`
+        ${collapsed ? "w-[50px]" : "w-[240px]"}
+        transition-all duration-300
+        h-full
+      `}
+    >
+      <AppSidebar collapsed={collapsed} setCollapsed={change} />
+    </div>
+  );
+}
+
 export default function ProtectedLayout({ children }) {
   const pathname = usePathname();
   const isHome = pathname === "/";
-  const [collapsed, setCollapsed] = useState(true);
   // inside a split window only the page is shown (no navbar / sidebar)
   const inPane = useIsInsidePane();
 
@@ -52,17 +70,7 @@ export default function ProtectedLayout({ children }) {
           <div className="flex flex-1 overflow-hidden">
 
             {/* SIDEBAR */}
-            {!isHome && !inPane && (
-              <div
-                className={`
-                  ${collapsed ? "w-[50px]" : "w-[240px]"}
-                  transition-all duration-300
-                  h-full
-                `}
-              >
-                <AppSidebar collapsed={collapsed} setCollapsed={setCollapsed} />
-              </div>
-            )}
+            {!isHome && !inPane && <SideMenu />}
 
             {/* MAIN CONTENT (+ split view windows when opened; off inside a window) */}
             <SplitWorkspace disabled={inPane}>

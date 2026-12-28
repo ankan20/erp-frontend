@@ -67,11 +67,47 @@ let pen = null;
 const cache = new Map();
 const NOT_A_COLOR = "rgb(1, 2, 3)";
 
+// A colour as the canvas writes it, or null when it cannot read it. A word it does not know leaves fillStyle as it
+// was, so the same answer from two different starts means it was read.
+function parse(token) {
+  pen.fillStyle = "#010203";
+  pen.fillStyle = token;
+  const first = pen.fillStyle;
+  pen.fillStyle = "#030201";
+  pen.fillStyle = token;
+  return first === pen.fillStyle ? first : null;
+}
+
+// var(--x, fallback) → its value on <html>. NOT_A_COLOR when that has none: the element would then show the colour of
+// what is around it. null = too tangled to read here.
+let rootStyle = null; // only while a sheet is built
+function withoutVars(token) {
+  for (let i = 0; i < 8 && token.includes("var("); i++) {
+    let missing = false;
+    const next = token.replace(/var\(\s*(--[\w-]+)\s*(?:,((?:[^()]|\([^()]*\))*))?\)/g, (all, name, fallback) => {
+      const v = (rootStyle ||= getComputedStyle(document.documentElement)).getPropertyValue(name).trim() || fallback?.trim();
+      if (!v) missing = true;
+      return v || all;
+    });
+    if (missing) return NOT_A_COLOR;
+    if (next === token) return null;
+    token = next;
+  }
+  return token;
+}
+
 function resolve(token) {
   if (cache.has(token)) return cache.get(token);
-  probe.style.color = "";
-  probe.style.color = token;
-  const css = probe.style.color ? getComputedStyle(probe).color : NOT_A_COLOR;
+  // Read without touching the page. Asking a hidden element for each colour made the browser style the whole page
+  // again each time: a second and more when a long page opened.
+  const plain = withoutVars(token);
+  let css = plain && parse(plain.replace(/currentcolor/gi, NOT_A_COLOR));
+  if (css === "#010203" || (plain && !css && !CSS.supports("color", plain))) css = NOT_A_COLOR; // no colour at all
+  if (!css) {
+    probe.style.color = "";
+    probe.style.color = token;
+    css = probe.style.color ? getComputedStyle(probe).color : NOT_A_COLOR;
+  }
   let out = null;
   if (css !== NOT_A_COLOR) {
     pen.clearRect(0, 0, 1, 1);
@@ -175,39 +211,74 @@ function mapDeclarations(style) {
   return out;
 }
 
-function mapRule(rule) {
+// ─── leaving [data-keep-colors] alone
+// Each selector gets a condition on the element it is for. (@scope … to (…) says the same in one line, but cost
+// about a third of a millisecond for every element on the page: seconds on long pages and slow devices.)
+const KEEP = "[data-keep-colors], [data-keep-colors] *";
+const OUTSIDE = `:where(:not(${KEEP}))`;
+
+function splitList(selector) {
+  const out = [];
+  let depth = 0, quote = "", start = 0;
+  for (let i = 0; i < selector.length; i++) {
+    const ch = selector[i];
+    if (ch === "\\") { i++; continue; }
+    if (quote) { if (ch === quote) quote = ""; continue; }
+    if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "(" || ch === "[") depth++;
+    else if (ch === ")" || ch === "]") depth--;
+    else if (ch === "," && !depth) { out.push(selector.slice(start, i).trim()); start = i + 1; }
+  }
+  out.push(selector.slice(start).trim());
+  return out;
+}
+// ".a .b::before" → [".a .b", "::before"]
+function cutPseudo(selector) {
+  let depth = 0, quote = "";
+  for (let i = 0; i < selector.length; i++) {
+    const ch = selector[i];
+    if (ch === "\\") { i++; continue; }
+    if (quote) { if (ch === quote) quote = ""; continue; }
+    if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "(" || ch === "[") depth++;
+    else if (ch === ")" || ch === "]") depth--;
+    else if (ch === ":" && !depth && (selector[i + 1] === ":" || /^:(before|after|first-line|first-letter)\b/.test(selector.slice(i)))) {
+      return [selector.slice(0, i), selector.slice(i)];
+    }
+  }
+  return [selector, ""];
+}
+const isEverything = (selector) => /^\*?$/.test(cutPseudo(selector)[0].trim());
+function outside(selector) {
+  const [element, pseudo] = cutPseudo(selector);
+  return `${element}${/(^|[\s>+~])$/.test(element) ? "*" : ""}${OUTSIDE}${pseudo}`;
+}
+
+function mapRule(rule, nested = false) {
   if (rule instanceof CSSStyleRule) {
-    const body = mapDeclarations(rule.style) + mapRules(rule.cssRules);
-    return body && `${rule.selectorText}{${body}}`;
+    const body = mapDeclarations(rule.style) + mapRules(rule.cssRules, true);
+    if (!body) return "";
+    const list = splitList(rule.selectorText);
+    // "&:hover" is the rule around it, which has the condition already
+    if (nested && list.every((s) => /^&[^\s>+~]*$/.test(s))) return `${rule.selectorText}{${body}}`;
+    // "*" is asked for every element: recolour all, then give the kept areas their own colours back
+    if (!nested && !rule.cssRules?.length && list.every(isEverything)) {
+      const back = declarations(rule.style.cssText).filter(([prop]) => roleOf(prop)).map(([p, v]) => `${p}:${v};`).join("");
+      return `${rule.selectorText}{${body}}${list.map((s) => `:where(${KEEP})${cutPseudo(s)[1]}`).join(",")}{${back}}`;
+    }
+    return `${list.map(outside).join(",")}{${body}}`;
   }
   if (rule instanceof CSSKeyframesRule || rule instanceof CSSImportRule) return "";
   if (rule instanceof CSSMediaRule && /^print/.test(rule.media.mediaText)) return "";
   if (rule.cssRules) {
-    const body = mapRules(rule.cssRules);
+    const body = mapRules(rule.cssRules, nested);
     return body && `${rule.cssText.slice(0, rule.cssText.indexOf("{"))}{${body}}`;
   }
   return rule.constructor.name === "CSSNestedDeclarations" ? mapDeclarations(rule.style) : "";
 }
-function mapRules(rules) {
+function mapRules(rules, nested = false) {
   let out = "";
-  for (const r of rules || []) out += mapRule(r);
-  return out;
-}
-
-// @scope must sit inside a layer, not around it, or the layers would stop matching.
-const SCOPE = "@scope (html) to ([data-keep-colors])";
-function mapTop(rules) {
-  let out = "";
-  let plain = "";
-  const flush = () => { if (plain) out += `${SCOPE}{${plain}}`; plain = ""; };
-  for (const r of rules || []) {
-    if (r.constructor.name === "CSSLayerBlockRule") {
-      flush();
-      const body = mapTop(r.cssRules);
-      if (body) out += `@layer ${r.name}{${body}}`;
-    } else plain += mapRule(r);
-  }
-  flush();
+  for (const r of rules || []) out += mapRule(r, nested);
   return out;
 }
 
@@ -216,9 +287,13 @@ const inlineSeen = new Set();
 let inlineCss = "";
 const quoteAttr = (s) => s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\a ");
 
+// Never recoloured (see OUTSIDE), so not read either: reading a colour makes the browser style the whole page first,
+// which was felt each time the side menu opened.
+const keepsColors = (el) => !!el.closest("[data-keep-colors]");
+
 function readInline(el) {
   const text = el.getAttribute?.("style");
-  if (text && !inlineSeen.has(text) && inlineSeen.size < 3000 && /#|rgb|var\(|white|black|gr[ae]y/i.test(text)) {
+  if (text && !inlineSeen.has(text) && inlineSeen.size < 3000 && /#|rgb|var\(|white|black|gr[ae]y/i.test(text) && !keepsColors(el)) {
     inlineSeen.add(text);
     let body = "";
     for (const [prop, value] of declarations(text)) {
@@ -227,18 +302,18 @@ function readInline(el) {
       const next = mapValue(value.replace(/\s*!important/, ""), role);
       if (next !== value) body += `${prop}:${next} !important;`;
     }
-    if (body) inlineCss += `[style="${quoteAttr(text)}"]{${body}}`;
+    if (body) inlineCss += `[style="${quoteAttr(text)}"]${OUTSIDE}{${body}}`;
   }
   if (el instanceof SVGElement) {
     for (const attr of ["fill", "stroke"]) {
       const v = el.getAttribute(attr);
       const isText = el.localName === "text" || el.localName === "tspan";
       const key = `${attr}|${v}|${isText}`;
-      if (!v || inlineSeen.has(key) || !/^(#|rgb|white$|black$)/i.test(v)) continue;
+      if (!v || inlineSeen.has(key) || !/^(#|rgb|white$|black$)/i.test(v) || keepsColors(el)) continue;
       inlineSeen.add(key);
       const next = mapValue(v, isText ? "text" : attr === "stroke" ? "line" : "bg");
       if (next !== v) {
-        inlineCss += `${isText ? ":is(text,tspan)" : ":not(text,tspan)"}[${attr}="${quoteAttr(v)}"]{${attr}:${next}}`;
+        inlineCss += `${isText ? ":is(text,tspan)" : ":not(text,tspan)"}[${attr}="${quoteAttr(v)}"]${OUTSIDE}{${attr}:${next}}`;
       }
     }
   }
@@ -255,12 +330,13 @@ function build() {
   let css = "";
   for (const s of document.styleSheets) {
     try {
-      if (!s.disabled && !s.ownerNode?.hasAttribute("data-christmas-extra")) css += mapTop(s.cssRules);
+      if (!s.disabled && !s.ownerNode?.hasAttribute("data-christmas-extra")) css += mapRules(s.cssRules);
     } catch { /* a stylesheet from another site cannot be read */ }
   }
+  rootStyle = null;
   sheet.replaceSync(css);
 }
-const applyInline = () => inlineSheet.replaceSync(inlineCss && `${SCOPE}{${inlineCss}}`);
+const applyInline = () => { rootStyle = null; inlineSheet.replaceSync(inlineCss); };
 
 export function christmasOn() {
   paintWith(darken);
@@ -300,8 +376,11 @@ function paintWith(paint) {
   // pages load more styles as you move around
   headWatcher?.disconnect();
   headWatcher = new MutationObserver((list) => {
-    const isStyle = (n) => n.localName === "style" || n.localName === "link" || n.parentNode?.localName === "style";
-    if (!list.some((m) => m.target.localName === "style" || [...m.addedNodes, ...m.removedNodes].some(isStyle))) return;
+    // Every drop-down and pop-up adds and removes a small style that only locks scrolling. Nothing in it to recolour:
+    // building everything again for it was felt each time one opened or closed.
+    const hasColour = (style) => /#[0-9a-f]{3}|rgb|hsl|hwb|lab|lch|color|fill|stroke|background|border|shadow|gradient/i.test(style.textContent);
+    const isStyle = (n) => (n.localName === "style" ? hasColour(n) : n.localName === "link" || (n.parentNode?.localName === "style" && hasColour(n.parentNode)));
+    if (!list.some((m) => (m.target.localName === "style" ? hasColour(m.target) : [...m.addedNodes, ...m.removedNodes].some(isStyle)))) return;
     clearTimeout(timer);
     timer = setTimeout(build, 30);
     for (const m of list) for (const n of m.addedNodes) if (n.localName === "link") n.addEventListener("load", build, { once: true });

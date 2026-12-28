@@ -356,6 +356,7 @@ export function startSanta(back, front, { gifts = false, onDone }) {
   let W, H, dpr, S, moon, sky, hills, clouds, team, rim, raf = 0, t0 = 0, last = 0, done = false;
   const lite = fxQuality() === "lite"; // weak device: the same flight at screen sharpness 1, 30 frames, less dust and snow
   let frames = 0;
+  let shrink = 1, sum = 0, n = 0; // the picture gets coarser until the device keeps up
   let dust = [];
   let flakes = [];
   let presents = []; // { x, y, vx, vy, turn, spin, size, img, land, rest }
@@ -368,7 +369,7 @@ export function startSanta(back, front, { gifts = false, onDone }) {
 
   function resize() {
     W = window.innerWidth; H = window.innerHeight;
-    dpr = lite ? 1 : Math.min(window.devicePixelRatio || 1, 1.75);
+    dpr = (lite ? 1 : Math.min(window.devicePixelRatio || 1, 1.75)) * shrink;
     for (const c of [back, front]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
     S = clamp((W * 0.6) / 780, 0.4, 1.6);
     moon = { x: W * 0.5, y: H * 0.36, r: Math.min(W * 0.36, H * 0.29) };
@@ -478,6 +479,15 @@ export function startSanta(back, front, { gifts = false, onDone }) {
     if (lite && last && now - last < 30) return;
     t0 ||= now;
     frames += 1;
+    if (last && now - last < 400) { sum += now - last; n += 1; }
+    if (n === 24) {
+      const ms = sum / n;
+      sum = n = 0;
+      if (ms > (lite ? 46 : 28)) {
+        if (shrink > 0.5) { shrink *= 0.7; resize(); }
+        else if (ms > 90) { markSlow(); done = true; cancelAnimationFrame(raf); onDone(); return; } // a slide show: straight to the page
+      }
+    }
     const t = (now - t0) / 1000, dt = Math.min(0.05, (now - (last || now)) / 1000);
     last = now;
     if (t > seconds) { if (!lite && !document.hidden && frames / t < 32) markSlow(); done = true; cancelAnimationFrame(raf); onDone(); return; }

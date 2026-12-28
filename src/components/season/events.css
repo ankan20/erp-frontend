@@ -24,6 +24,9 @@ html[data-event][data-event] :is([data-season-navbar], [data-event-navbar])::aft
 .ev-p { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); opacity: 0; will-change: transform, opacity; animation: ev-fall 7s linear both; }
 /* a thin dark edge, so white pieces show on white pages too */
 .ev-p > svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 1px rgb(20 20 50 / .6)); }
+/* weak devices: no filter and no second movement inside a moving piece */
+.ev-lite .ev-p > svg { filter: none; }
+.ev-lite .ev-flap { animation: none; }
 html[data-ev-hold] .ev-p { animation-play-state: paused !important; }
 .ev-flap { animation: ev-flap .24s ease-in-out infinite alternate; }
 .ev-fall { top: -60px; }
@@ -117,6 +120,10 @@ html[data-ev-hold] .ev-p { animation-play-state: paused !important; }
 
 /* the paper flags as cloth: folds, a hem, a little shade at the top */
 .season-greeting b.ev-cloth { background: linear-gradient(rgb(0 0 0 / .28), transparent 16%), linear-gradient(90deg, rgb(0 0 0 / .24), rgb(255 255 255 / .16) 22%, rgb(0 0 0 / .1) 46%, rgb(255 255 255 / .3) 68%, rgb(0 0 0 / .26)), var(--flag); text-shadow: 0 1px 1px rgb(0 0 0 / .3); }
+
+/* weak devices: what moves without end stands still, so the page has the device to itself. What arrives, flies
+   past or answers you still plays. */
+html[data-season-lite] :is(.ev-login .ev-swing, .ev-login [class*="ev-a-"], .ev-charm .ev-flap) { animation: none; }
 
 /* where the effects engine paints (fx/) */
 .fx-host, .fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity .3s; }

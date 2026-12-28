@@ -533,4 +533,4 @@ html[data-event] .edox-splash[data-scene="board"].edox-leave { animation-name: e
 /* A pop-up opened inside a page covers everything: while one is open the top bar steps down, and so do
    the snow and the event-day decorations. (Pop-ups for phones only, "lg:hidden", do not count.) */
 [data-app-top]:has(~ div .erp-page .fixed.inset-0:not([class*="lg:"])) { z-index: 0; }
-body:has(.erp-page .fixed.inset-0:not([class*="lg:"]), [data-slot$="-overlay"], [aria-modal="true"]) [data-decor] { z-index: 0; }
+html [data-decor][data-decor-under] { z-index: 0; } /* marked by components/season/decorDepth.js; a body:has() rule here made every small change restyle the whole page */

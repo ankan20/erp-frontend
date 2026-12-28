@@ -78,9 +78,10 @@ function pageSurfaces() {
   return new Map(list.map((el, i) => [el, [scrollers.includes(el) && "scroll", i === list.length - 1 && "corners"].filter(Boolean).join(" ")]));
 }
 
-function scan(lite, look) {
+function scan(look) {
   const wanted = new Map();
-  const skip = `${SKIP}${lite ? ",td" : ""}${look === "event" ? ",[data-text-field]" : ""}`; // long lists stay plain on weak devices
+  // table rows stay plain: a cap on every row crowds the small buttons there, and slows long lists
+  const skip = `${SKIP},td${look === "event" ? ",[data-text-field]" : ""}`;
   for (const el of document.querySelectorAll(BUTTONS)) {
     if (!el.closest(skip)) wanted.set(el, capFor(el, true));
   }
@@ -120,22 +121,33 @@ export function startFrost(look = "on", vars = {}) {
 
   let timer = 0;
   let stopped = false;
-  const run = () => { timer = 0; if (!stopped) scan(lite, look); };
+  const run = () => { timer = 0; if (!stopped) scan(look); };
   // weak devices look around when they have nothing else to do
-  const later = () => { if (!timer) timer = setTimeout(() => { if (lite && window.requestIdleCallback) requestIdleCallback(run, { timeout: 800 }); else run(); }, lite ? 300 : 180); };
-  const watcher = new MutationObserver(later);
+  // The side menu is sliding (its width changes). Dressing measures every button on the page, so it
+  // waits for the end of the slide instead of falling into the middle of it.
+  let slideEnds = 0;
+  const onSlide = (e) => { if (e.propertyName === "width" && e.target.offsetHeight > 200) slideEnds = performance.now() + 360; };
+  window.addEventListener("transitionrun", onSlide, { capture: true, passive: true });
+  const later = () => { if (!timer) timer = setTimeout(() => { if (lite && window.requestIdleCallback) requestIdleCallback(run, { timeout: 800 }); else run(); }, Math.max(lite ? 300 : 180, slideEnds - performance.now())); };
+  // the snow lying on tables is put in and taken out by snowEngine: nothing new to dress
+  const ownSnow = (n) => n.nodeType !== 1 || n.classList.contains("season-table-snow");
+  const watcher = new MutationObserver((list) => {
+    if (list.some((m) => ![...m.addedNodes, ...m.removedNodes].every(ownSnow))) later();
+  });
   watcher.observe(document.body, { childList: true, subtree: true });
   // a click can change which button is filled in, or fold the menu
-  const events = ["click", "keyup", "resize", "transitionend"];
-  events.forEach((e) => window.addEventListener(e, later, { capture: true, passive: true }));
-  scan(lite, look);
+  const events = lite ? ["click", "keyup", "resize"] : ["click", "keyup", "resize", "transitionend"];
+  const onEvent = (e) => { if (e.type !== "keyup" || e.key === "Enter" || e.key === " ") later(); }; // not on every letter typed
+  events.forEach((e) => window.addEventListener(e, onEvent, { capture: true, passive: true }));
+  scan(look);
   const stop = () => {
     if (stopped) return;
     stopped = true;
     if (stopLast === stop) stopLast = null;
     clearTimeout(timer);
     watcher.disconnect();
-    events.forEach((e) => window.removeEventListener(e, later, { capture: true }));
+    window.removeEventListener("transitionrun", onSlide, { capture: true });
+    events.forEach((e) => window.removeEventListener(e, onEvent, { capture: true }));
     root.removeAttribute("data-frost");
     root.removeAttribute("data-frost-lite");
     for (const k in { ...vars, ...corners }) root.style.removeProperty(k);

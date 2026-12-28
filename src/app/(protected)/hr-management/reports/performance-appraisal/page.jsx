@@ -181,7 +181,7 @@ export default function PerformancePage() {
                 </div>
 
                 <div className="flex gap-4 flex-col xl:flex-row">
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1">{/* min-w-0: the table scrolls inside instead of stretching the page */}
                     <DataTable
                       columns={REVIEW_COLS}
                       data={reviews.map((r) => ({ ...r, rating: r.rating ? `${r.rating} ★` : "—", goals_completion_pct: r.goals_completion_pct != null ? `${r.goals_completion_pct}%` : "—" }))}

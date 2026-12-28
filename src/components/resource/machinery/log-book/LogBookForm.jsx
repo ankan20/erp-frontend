@@ -205,7 +205,7 @@ export default function LogBookForm({ mode = "create", logBookId, onAfterSubmit 
             <Input value={logBookNo || "[Auto]"} disabled className={getInputClass(false, true)} />
           </div>
           <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-            <div className={`${labelClass} max-sm:!w-full`}>Create Date</div>
+            <div className={`${labelClass} max-sm:!w-full`}>Create Date<span className="text-red-500">*</span></div>
             <DateField
               {...register("createDate")}
               disabled={disabled}

@@ -7,8 +7,10 @@ import { useIsInsidePane } from "@/components/split-view/splitStore";
 import { useHasNavbarControls, useSeason } from "./SeasonControls";
 import { eventTintOff, eventTintOn } from "@/lib/christmasSheet";
 import { eventVars, playShow } from "@/lib/eventDay";
+import { useFxLite } from "@/lib/fxQuality";
 import { dressVars, menuVars } from "./dress";
 import { startFrost } from "./frost";
+import { useDecorDepth } from "./decorDepth";
 import { garland } from "./garland";
 import EventControls from "./EventControls";
 import EventFlags from "./EventFlags";
@@ -33,6 +35,8 @@ export default function EventLayer() {
   const hasSwitches = hasNavbar || path === "/dashboard"; // the switches are in the page's own header there
   const inApp = !SIGNED_OUT_PAGES.test(path);
   const art = useArt(available);
+  const lite = useFxLite();
+  useDecorDepth(!!available && !inPane); // the character and the flying pieces
 
   // colours, for the split-view windows too
   useLayoutEffect(() => {
@@ -54,7 +58,7 @@ export default function EventLayer() {
   }, [event, christmas]);
 
   // buttons, page backgrounds and page corners; a page opened in split view dresses itself too
-  useEffect(() => (event && !christmas ? startFrost("event", dressVars(event)) : undefined), [event, christmas]);
+  useEffect(() => (event && !christmas ? startFrost("event", dressVars(event)) : undefined), [event, christmas, lite]);
 
   const place = isLogin ? "login" : inApp ? "app" : null;
   useEffect(() => { if (event && place && !inPane) playShow(place); }, [event, place, inPane]);

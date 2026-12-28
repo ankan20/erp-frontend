@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { ROLE, ROLE_HOME } from "@/config/role.config";
 import { getCookie } from "@/lib/cookies";
 import { getLocalStorage } from "@/lib/localStorage";
@@ -12,7 +12,12 @@ const roleAccess = {
   user: ["/"],
 };
 
+// false on the server and for the very first render in the browser, true from then on
+const never = () => () => {};
+const useOpened = () => useSyncExternalStore(never, () => true, () => false);
+
 export const useAuthGuard = () => {
+  const opened = useOpened();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -46,6 +51,10 @@ export const useAuthGuard = () => {
       router.replace(ROLE_HOME[role] || "/");
     }
   }, [token, role, pathname]);
+
+  // The server cannot know who is signed in and sends the loading screen. The first render here has to be the same:
+  // when it was the page itself, React threw the server's answer away and built every screen twice (error #418).
+  if (!opened) return { authorized: false, loading: true };
 
   // PURE calculation (no state)
   if (!token || role === ROLE.MASTER) return { authorized: false, loading: true };
