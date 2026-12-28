@@ -48,7 +48,7 @@ const LIST_PATH = {
   brr: "/resource-management/sub-contractor-billing/bill-receive-register",
   payment_request: "/resource-management/sub-contractor-billing/payment-request",
   log_book: "/resource-management/services/plant-machinery/log-sheet",
-  log_entry: "/resource-management/services/plant-machinery/log-sheet",
+  log_entry: "/resource-management/services/plant-machinery/log-sheet?tab=sheets",
   batching: "/resource-management/services/plant-machinery/batching-plant",
   dlr: "/resource-management/services/manpower/dlr",
   transit_request: "/logistics/transit-request",

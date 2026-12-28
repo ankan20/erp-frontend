@@ -1,5 +1,5 @@
 import { ACTION_EVENT } from "@/lib/dataSync";
-import { fxQuality } from "@/lib/fxQuality";
+import { fxQuality, markSlow } from "@/lib/fxQuality";
 import { scrolledBy } from "./scrolledBy";
 
 /**
@@ -16,6 +16,10 @@ import { scrolledBy } from "./scrolledBy";
  * Snow on a table is drawn on a small canvas placed inside the page's scrolling area, so the
  * browser moves it together with the table. Snowmen stand on the big window canvas (they may
  * overlap the header) and step over to the table's canvas while the page is scrolling.
+ *
+ * Weak devices ("lite") keep the settled snow and all the play, but draw only while something moves: with the page
+ * at rest nothing runs except a look around once a second. Their falling flakes are a few CSS ones (SeasonRoot).
+ * Strong ones watch their own speed and are switched to that mode when they cannot keep up.
  *
  * The canvas never catches the mouse. The window listeners take a press only when it is on
  * a ball or on snow, and never when a button, link or field is under settled snow.
@@ -55,7 +59,10 @@ export function startSnow(canvas, { isDark }) {
   const screen = canvas.getContext("2d");
   let ctx = screen; // where the drawing functions draw
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const lite = fxQuality() === "lite"; // weak device: plain sharpness and a third of the flakes, all the play stays
+  const lite = fxQuality() === "lite";
+  let asleep = false, nap = 0; // lite only: waiting for something to happen
+  let stale = true;            // the settled snow has to be drawn again
+  let wasDark = null, wasMoving = false, wasDialog = false;
   let dpr = 1, W = 0, H = 0, raf = 0, last = 0, scanAt = 0, busy = true;
   let flakes = [];
   let balls = [];        // { x, y, r, vx, vy, on, off, spin, ledge }
@@ -126,6 +133,7 @@ export function startSnow(canvas, { isDark }) {
     const caps = new Float32Array(l.depth.length).fill(MAX_DEPTH);
     const near = l.el.parentElement?.parentElement || l.el.parentElement;
     for (const c of near?.querySelectorAll(CONTROL) || []) {
+      if (l.el.contains(c)) continue; // the table's own buttons are below its edge
       const b = c.getBoundingClientRect();
       const gap = r.top - b.bottom;
       if (!b.width || gap < -4 || gap > MAX_DEPTH + 5 || b.right < r.left || b.left > r.right) continue;
@@ -161,6 +169,7 @@ export function startSnow(canvas, { isDark }) {
         return l;
       });
     }
+    if (found.length !== ledges.length || found.some((l) => !ledges.includes(l))) stale = true;
     for (const l of ledges) if (!found.includes(l)) detach(l);
     for (const b of balls) if (b.ledge && b.ledge !== floor && !found.includes(b.ledge)) b.ledge = null;
     ledges = found;
@@ -173,6 +182,7 @@ export function startSnow(canvas, { isDark }) {
         for (const b of balls) if (b.ledge === l && b !== drag?.ball) { b.x += dx; b.y += dy; place(b); }
         l.x = r.left; l.y = r.top;
         l.shown = visibleTop(l.el, r);
+        if (balls.length) stale = true;
       }
       if (!l.sheet) continue;
       // where the table is inside its scrolling area; does not change by scrolling
@@ -185,6 +195,7 @@ export function startSnow(canvas, { isDark }) {
         Object.assign(l.sheet.style, { left: `${left}px`, top: `${top}px`, width: `${l.w}px`, height: `${tall}px` });
         l.sheet.width = Math.round(l.w * dpr);
         l.sheet.height = Math.round(tall * dpr);
+        stale = true;
       }
     }
   }
@@ -295,11 +306,14 @@ export function startSnow(canvas, { isDark }) {
       }
     }
     busy = true;
+    wake();
   }
   // The page moves, so the snow in front of it moves too: near flakes nearly as much, far ones less.
   const tops = new WeakMap();
   const onScroll = (e) => {
     scrolledAt = performance.now();
+    if (balls.length) wake(); // settled snow scrolls with its table by itself; only what stands on it is moved here
+    if (!flakes.length) return;
     const by = scrolledBy(e, tops);
     if (!by || Math.abs(by) > H) return;
     for (const f of flakes) {
@@ -462,14 +476,15 @@ export function startSnow(canvas, { isDark }) {
     onInput();
     swallowClick = false;
     if (e.button || e.pointerType === "touch") return;
-    if (press(e.clientX, e.clientY, e.target)) { swallowClick = true; eat(e); }
+    if (press(e.clientX, e.clientY, e.target)) { swallowClick = true; eat(e); wake(); }
   };
   const onMouseDown = (e) => { if (drag) eat(e); }; // no text selection while dragging
   const onMove = (e) => {
     eye.tx = e.clientX;
     eye.ty = e.clientY;
     if (e.pointerType === "touch") return;
-    if (drag) { if (!e.buttons) return letGo(); moveTo(e.clientX, e.clientY); e.stopPropagation(); return; }
+    if (drag) { wake(); if (!e.buttons) return letGo(); moveTo(e.clientX, e.clientY); e.stopPropagation(); return; }
+    if (balls.length > 1) wake(); // snowmen look at the cursor
     const can = !dialogOpen && (ballAt(e.clientX, e.clientY) || snowAt(e.clientX, e.clientY, e.target));
     if (!!can !== hovering) setCursor(can ? "grab" : null);
   };
@@ -485,6 +500,7 @@ export function startSnow(canvas, { isDark }) {
     settle(l, b.x, b.r * 0.5);
     balls = balls.filter((o) => o !== b);
     busy = true;
+    wake();
   };
   const onTouchStart = (e) => {
     onInput();
@@ -493,7 +509,7 @@ export function startSnow(canvas, { isDark }) {
     eye.ty = t.clientY;
     if (e.touches.length === 1 && press(t.clientX, t.clientY, e.target)) eat(e);
   };
-  const onTouchMove = (e) => { if (drag) { eat(e); moveTo(e.touches[0].clientX, e.touches[0].clientY); } };
+  const onTouchMove = (e) => { if (drag) { wake(); eat(e); moveTo(e.touches[0].clientX, e.touches[0].clientY); } };
   const onTouchEnd = (e) => { if (drag) { eat(e); letGo(); } };
 
   // ─── drawing
@@ -753,12 +769,15 @@ export function startSnow(canvas, { isDark }) {
     } else if (s.length > 1) perform(s, ink);
     else s.forEach((o) => drawBall(o, ink));
   }
-  function draw(scrolling) {
+  function draw(scrolling, piles) {
     const ink = isDark() ? INK.dark : INK.light;
     const roots = balls.filter((b) => !b.on);
     const bound = new Set(); // drawn on a table's own canvas this time
     for (const l of ledges) {
       if (!l.sheet) continue;
+      const own = scrolling || dialogOpen || !l.shown; // what stands on it is drawn here too
+      if (own) for (const b of roots) if (b.ledge === l && b !== drag?.ball) bound.add(b);
+      if (!piles) continue; // a table's snow changes slowly
       ctx = l.pen;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 1;
@@ -767,8 +786,7 @@ export function startSnow(canvas, { isDark }) {
       ctx.setTransform(dpr, 0, 0, dpr, -l.x * dpr, (l.tall - l.y) * dpr);
       pile(l, ink);
       drawDebris(l);
-      if (!scrolling && !dialogOpen && l.shown) continue;
-      for (const b of roots) if (b.ledge === l && b !== drag?.ball) { bound.add(b); drawStack(b, ink); }
+      if (own) for (const b of roots) if (b.ledge === l && bound.has(b)) drawStack(b, ink);
     }
     ctx = screen;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -814,30 +832,67 @@ export function startSnow(canvas, { isDark }) {
   function resize() {
     W = window.innerWidth;
     H = window.innerHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, lite ? 1.25 : 2);
+    dpr = Math.min(window.devicePixelRatio || 1, lite ? 1 : 1.5); // soft shapes: more sharpness costs a lot and is not seen
     for (const l of ledges) l.tall = 0; // redo the table canvases too
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     Object.assign(floor, { w: W, y: H, depth: fit(floor.depth, W) });
-    flakes = calm ? [] : Array.from({ length: lite ? clamp(Math.round((W * H) / 40000), 10, 26) : clamp(Math.round((W * H) / 17000), 22, 90) }, () => newFlake(true));
+    flakes = calm || lite ? [] : Array.from({ length: clamp(Math.round((W * H) / 17000), 22, 90) }, () => newFlake(true));
     for (const b of balls) { b.x = clamp(b.x, b.r, W - b.r); if (b.ledge === floor) b.ledge = null; }
-    busy = true;
+    busy = stale = true;
+    wake();
   }
+
+  // Too slow for the full snow? The time between frames over 1.5 seconds, without the longest stop in it (opening a big
+  // form is no sign of a weak device). Three bad stretches in a row are. The first seconds of a page do not count.
+  let begun = 0, seen = 0, from = 0, n = 0, worst = 0, bad = 0;
+  function measure(now) {
+    const gap = now - seen;
+    seen = now;
+    begun ||= now;
+    if (now - begun < 5000) return;
+    if (!from || gap > 3000) { from = now; n = worst = 0; return; } // starts, or the tab was away
+    n += 1;
+    worst = Math.max(worst, gap);
+    if (now - from < 1500 || n < 3) return;
+    bad = (now - from - worst) / (n - 1) > 27 ? bad + 1 : 0;
+    from = now;
+    n = worst = 0;
+    if (bad >= 3) markSlow(); // SeasonRoot starts the light version
+  }
+
+  const alive = () => (busy && !dialogOpen) || drag || act || crush || bits.length > 0;
+  function wake() {
+    if (!asleep) return;
+    asleep = false;
+    clearTimeout(nap);
+    last = performance.now() - 16;
+    raf = requestAnimationFrame(frame);
+  }
+  function sleep() {
+    cancelAnimationFrame(raf);
+    asleep = true;
+    nap = setTimeout(wake, 1000); // has a table come or gone?
+  }
+
   function frame(now) {
     raf = requestAnimationFrame(frame);
+    if (!lite) measure(now);
     const scrolling = now - scrolledAt < 160;
     if (now - last < (scrolling ? 0 : busy || drag || act || crush || bits.length ? 10 : 30)) return; // 30 fps is plenty for drifting snow
     const dt = Math.min(0.04, (now - last) / 1000);
     last = now;
-    if (now > scanAt) {
-      scanAt = now + 400;
+    const live = alive() || scrolling;
+    const looked = now > scanAt;
+    if (looked) {
+      scanAt = now + (lite ? 900 : 400);
       scan();
       for (const l of all()) for (let i = 1; i < l.depth.length - 1; i++) l.depth[i] += ((l.depth[i - 1] + l.depth[i + 1]) / 2 - l.depth[i]) * 0.2;
       for (const l of all()) for (let i = 0; i < l.depth.length; i++) if (l.depth[i] > MAX_DEPTH) l.depth[i] -= (l.depth[i] - MAX_DEPTH) * 0.003; // heaps melt slowly
       for (const d of debris) d.age += 0.4;
       debris = debris.filter((d) => d.age < 45);
     }
-    follow();
+    if (live || looked) follow(); // reads the layout, so not on every frame
     if (eye.tx !== null) {
       const k = eye.x === null ? 1 : 1 - Math.exp(-14 * dt);
       eye.x = (eye.x ?? 0) + (eye.tx - (eye.x ?? 0)) * k;
@@ -854,18 +909,31 @@ export function startSnow(canvas, { isDark }) {
     }
     bits = bits.filter((p) => p.life > 0 && p.y < H + 10);
     if (crush) stepCrush(dt);
+    const spots = dialogOpen ? [] : open();
     for (let i = 0; i < flakes.length; i++) {
       const f = flakes[i], was = f.y;
       f.y += f.v * dt;
       f.sway += dt * 1.3;
       f.turn += dt * 0.5;
       f.x += Math.sin(f.sway) * 10 * dt;
-      const l = dialogOpen ? null : open().find((g) => over(g, f.x) && was <= g.y - depthAt(g, f.x) && f.y > g.y - depthAt(g, f.x));
+      const l = spots.find((g) => over(g, f.x) && was <= g.y - depthAt(g, f.x) && f.y > g.y - depthAt(g, f.x));
       if (l) settle(l, f.x, f.r * 1.4);
       if (l || f.y > H + 8) flakes[i] = newFlake(false);
     }
     if (!dialogOpen) busy = step(dt);
-    draw(scrolling);
+    const dark = isDark();
+    if (dark !== wasDark || scrolling !== wasMoving || dialogOpen !== wasDialog) {
+      wasDark = dark; wasMoving = scrolling; wasDialog = dialogOpen;
+      stale = true;
+    }
+    const looking = balls.length > 1 && eye.tx !== null && Math.hypot(eye.tx - eye.x, eye.ty - eye.y) > 0.5;
+    const piles = live || stale || (looked && !lite);
+    if (!lite || piles || looking) draw(scrolling, piles);
+    stale = false;
+    if (lite && !alive() && !looking && !(scrolling && balls.length)) { // awake until the scrolling is over
+      if (live) stale = true; // one last picture, of everything at rest
+      sleep();
+    }
   }
 
   const opts = { capture: true };
@@ -881,6 +949,7 @@ export function startSnow(canvas, { isDark }) {
   raf = requestAnimationFrame(frame);
   return () => {
     cancelAnimationFrame(raf);
+    clearTimeout(nap);
     events.forEach(([n, fn, o]) => window.removeEventListener(n, fn, o));
     ledges.forEach(detach);
     setCursor(null);

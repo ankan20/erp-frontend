@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useFxLite } from "@/lib/fxQuality";
 import { useSeason } from "./SeasonControls";
 
 /**
@@ -11,6 +12,7 @@ import { useSeason } from "./SeasonControls";
  *    look with one eye, and he hides quickly when you stop typing or the mouse comes near.
  *    Timing and eye are different each time.
  *  - wrong login: sad
+ * On weak devices he does all of this too, but stands still (and costs nothing) while there is nothing to react to.
  * Only told how many characters there are, never the password itself.
  */
 const REST = { lx: 46, ly: 100, rx: 154, ry: 100, lean: 0, lidL: 0, lidR: 0, ex: 0, ey: 0, turn: 1, mouth: 1, think: 0 };
@@ -21,14 +23,17 @@ const HEAD = { x: 100, y: 78 };
 export default function LoginSnowman({ formRef, field, passwordLength, showPassword, failed }) {
   const { inSeason, snow } = useSeason();
   const on = inSeason && snow;
+  const lite = useFxLite();
   const svg = useRef(null);
   const live = useRef({ typedAt: -1e9 });
+  const wake = useRef(null);
 
   useEffect(() => {
     Object.assign(live.current, { field, showPassword, failed, hasPassword: passwordLength > 0 });
+    wake.current?.();
   }, [field, showPassword, failed, passwordLength]);
   useEffect(() => {
-    if (passwordLength) live.current.typedAt = performance.now();
+    if (passwordLength) { live.current.typedAt = performance.now(); wake.current?.(); }
   }, [passwordLength]);
   useEffect(() => {
     if (!on) return;
@@ -36,11 +41,19 @@ export default function LoginSnowman({ formRef, field, passwordLength, showPassw
     const part = Object.fromEntries([...root.querySelectorAll("[data-p]")].map((n) => [n.dataset.p, n]));
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const mouse = { x: null, y: null };
-    const onMove = (e) => { mouse.x = e.clientX; mouse.y = e.clientY; };
+    const onMove = (e) => { mouse.x = e.clientX; mouse.y = e.clientY; wake.current(); };
     window.addEventListener("pointermove", onMove, { passive: true });
     let now = { ...REST };
     let raf = 0;
     let last = performance.now();
+    let nap = 0; // weak device: standing still until something happens
+    const drawn = new Map();
+    const set = (name, attr, value) => { // only what changed is written, so a still snowman is not painted again
+      const key = `${name} ${attr}`, v = String(value);
+      if (drawn.get(key) === v) return;
+      drawn.set(key, v);
+      part[name].setAttribute(attr, v);
+    };
 
     const toward = (x, y) => {
       const r = root.getBoundingClientRect();
@@ -79,6 +92,7 @@ export default function LoginSnowman({ formRef, field, passwordLength, showPassw
 
     const frame = (t) => {
       raf = requestAnimationFrame(frame);
+      if (lite && t - last < 30) return;
       const dt = Math.min(0.05, (t - last) / 1000);
       last = t;
       const s = live.current;
@@ -123,7 +137,7 @@ export default function LoginSnowman({ formRef, field, passwordLength, showPassw
         else Object.assign(want, { rx: SHOULDER.rx + px, ry: SHOULDER.ry + py, lx: 79, ly: 60 });
       } else if (s.failed) {
         Object.assign(want, { lx: 58, ly: 146, rx: 142, ry: 146, mouth: -1, lidL: 0.3, lidR: 0.3, lean: calm ? 0 : Math.sin(t / 160) * 2.5 });
-      } else if (!calm) {
+      } else if (!calm && !lite) {
         want.ry += Math.sin(t / 900) * 3;
         want.ly += Math.sin(t / 900 + 1) * 3;
         if (t % 9000 < 1500) { want.rx = 156 + Math.sin(t / 90) * 7; want.ry = 78; } // hello
@@ -133,43 +147,59 @@ export default function LoginSnowman({ formRef, field, passwordLength, showPassw
       const pace = !covering ? 13 : sneak.stage === "caught" ? 30 : sneak.stage === "gap" ? 7 : 11; // creeps out, snaps back
       const ease = calm ? 1 : 1 - Math.exp(-pace * dt);
       const lids = calm ? 1 : 1 - Math.exp(-26 * dt);
+      const before = now;
       now = Object.fromEntries(Object.keys(now).map((k) => [k, now[k] + (want[k] - now[k]) * (k.startsWith("lid") ? lids : ease)]));
 
-      part.body.setAttribute("transform", `rotate(${now.lean.toFixed(2)} 100 190)`);
+      set("body", "transform", `rotate(${now.lean.toFixed(2)} 100 190)`);
       // the whole head turns towards what he looks at: it tips from the neck, the face slides round
       const hx = now.ex * now.turn, hy = now.ey * now.turn;
-      part.head.setAttribute("transform", `translate(${(hx * 4).toFixed(2)} ${(hy * 2).toFixed(2)}) rotate(${(hx * 9).toFixed(2)} 100 104)`);
-      part.face.setAttribute("transform", `translate(${(100 + hx * 9).toFixed(2)} ${(hy * 6).toFixed(2)}) scale(${(1 - Math.abs(hx) * 0.16).toFixed(3)} 1) translate(-100 0)`);
+      set("head", "transform", `translate(${(hx * 4).toFixed(2)} ${(hy * 2).toFixed(2)}) rotate(${(hx * 9).toFixed(2)} 100 104)`);
+      set("face", "transform", `translate(${(100 + hx * 9).toFixed(2)} ${(hy * 6).toFixed(2)}) scale(${(1 - Math.abs(hx) * 0.16).toFixed(3)} 1) translate(-100 0)`);
       // carrot: long from the side, round and short from the front
       const nx = hx * 22, ny = hy * 13 + 1.5, nl = Math.hypot(nx, ny) || 1, wx = (-ny / nl) * 4, wy = (nx / nl) * 4;
-      part.nose.setAttribute("d", `M${(100 + wx).toFixed(1)} ${(81 + wy).toFixed(1)}L${(100 + nx).toFixed(1)} ${(81 + ny).toFixed(1)}L${(100 - wx).toFixed(1)} ${(81 - wy).toFixed(1)}Z`);
+      set("nose", "d", `M${(100 + wx).toFixed(1)} ${(81 + wy).toFixed(1)}L${(100 + nx).toFixed(1)} ${(81 + ny).toFixed(1)}L${(100 - wx).toFixed(1)} ${(81 - wy).toFixed(1)}Z`);
       for (const [side, cx] of [["L", 90], ["R", 110]]) {
         const open = 1 - now[`lid${side}`];
-        part[`eye${side}`].setAttribute("ry", (6.6 * Math.max(0.06, open)).toFixed(2));
-        part[`pupil${side}`].setAttribute("cx", (cx + now.ex * 3).toFixed(2));
-        part[`pupil${side}`].setAttribute("cy", (73 + now.ey * 2.6 * open).toFixed(2));
-        part[`pupil${side}`].setAttribute("ry", (3.5 * Math.max(0, open)).toFixed(2));
+        set(`eye${side}`, "ry", (6.6 * Math.max(0.06, open)).toFixed(2));
+        set(`pupil${side}`, "cx", (cx + now.ex * 3).toFixed(2));
+        set(`pupil${side}`, "cy", (73 + now.ey * 2.6 * open).toFixed(2));
+        set(`pupil${side}`, "ry", (3.5 * Math.max(0, open)).toFixed(2));
       }
-      part.mouth.setAttribute("d", `M90 ${(90 - now.mouth).toFixed(1)}Q100 ${(90 + now.mouth * 7).toFixed(1)} 110 ${(90 - now.mouth).toFixed(1)}`);
+      set("mouth", "d", `M90 ${(90 - now.mouth).toFixed(1)}Q100 ${(90 + now.mouth * 7).toFixed(1)} 110 ${(90 - now.mouth).toFixed(1)}`);
       for (const side of ["l", "r"]) {
         const hx = now[`${side}x`], hy = now[`${side}y`], sx = SHOULDER[`${side}x`], sy = SHOULDER[`${side}y`];
         // elbow bends outward when the hand comes in to the face
         const bend = Math.max(0, 46 - Math.hypot(hx - sx, hy - sy) * 0.6) * (side === "l" ? -1 : 1);
-        part[`${side}Arm`].setAttribute("d", `M${sx} ${sy}Q${((sx + hx) / 2 + bend).toFixed(1)} ${((sy + hy) / 2 + 8).toFixed(1)} ${hx.toFixed(1)} ${hy.toFixed(1)}`);
+        set(`${side}Arm`, "d", `M${sx} ${sy}Q${((sx + hx) / 2 + bend).toFixed(1)} ${((sy + hy) / 2 + 8).toFixed(1)} ${hx.toFixed(1)} ${hy.toFixed(1)}`);
         const turn = (Math.atan2(hy - sy, hx - sx) * 180) / Math.PI + 90;
-        part[`${side}Hand`].setAttribute("transform", `translate(${hx.toFixed(1)} ${hy.toFixed(1)}) rotate(${turn.toFixed(1)})`);
+        set(`${side}Hand`, "transform", `translate(${hx.toFixed(1)} ${hy.toFixed(1)}) rotate(${turn.toFixed(1)})`);
       }
       // the pointing hand sticks a finger out
-      part.lFinger.setAttribute("opacity", spying && dir.x <= 0 ? 1 : 0);
-      part.rFinger.setAttribute("opacity", spying && dir.x > 0 ? 1 : 0);
-      part.think.setAttribute("opacity", now.think.toFixed(2));
+      set("lFinger", "opacity", spying && dir.x <= 0 ? 1 : 0);
+      set("rFinger", "opacity", spying && dir.x > 0 ? 1 : 0);
+      set("think", "opacity", now.think.toFixed(2));
+
+      const still = !covering && !spying && !s.failed && Object.keys(now).every((k) => Math.abs(now[k] - before[k]) < 0.01);
+      if (lite && still) {
+        cancelAnimationFrame(raf);
+        nap = setTimeout(() => wake.current?.(), 4300 - (t % 4300) + 10); // the next blink
+      }
+    };
+    wake.current = () => {
+      if (!nap) return;
+      clearTimeout(nap);
+      nap = 0;
+      last = performance.now() - 33;
+      raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(nap);
+      wake.current = null;
       window.removeEventListener("pointermove", onMove);
     };
-  }, [on, formRef]);
+  }, [on, lite, formRef]);
 
   if (!on) return null;
   const mitten = (side) => (

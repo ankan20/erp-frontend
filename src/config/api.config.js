@@ -251,6 +251,7 @@ export const API_ENDPOINTS = {
         REBACK:        "/resource/machinery/log-book/reback",
         REJECT:        "/resource/machinery/log-book/reject",
         HISTORY:            "/resource/machinery/log-book/history",
+        LAST_ENTRY:         "/resource/machinery/log-book/last-entry", // /:id GET ?projectCode&entryId
         MY_APPROVAL_STATUS: "/resource/machinery/log-book/my-approval-status", // /:id GET
       },
       LOG_ENTRY: {

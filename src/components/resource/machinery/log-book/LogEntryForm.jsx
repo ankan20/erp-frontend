@@ -1,7 +1,7 @@
 "use client";
 
 import DateField from "@/components/common/DateField";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -14,23 +14,21 @@ import EditButton from "@/components/common/EditButton";
 import SaveDraftButton from "@/components/common/SaveDraftButton";
 import SearchableSelect from "@/components/common/SearchableSelect";
 import { apiRequest } from "@/lib/apiClient";
-import { API_ENDPOINTS } from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
 import { getInputClass, labelClass as baseLabelClass } from "@/lib/formStyles";
 
 const labelClass = `${baseLabelClass} shrink-0 min-w-[180px] w-[180px]`;
-import { useRouter } from "next/navigation";
-import { zodDate } from "@/lib/dateUtils";
-import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
-
-const LE = API_ENDPOINTS.RESOURCE.MACHINERY.LOG_ENTRY;
-const LB = API_ENDPOINTS.RESOURCE.MACHINERY.LOG_BOOK;
+import { useRouter, useSearchParams } from "next/navigation";
+import { zodDate, zodTime } from "@/lib/dateUtils";
+import { useCopySource, copyLoadedToast } from "@/lib/copyRecord";
+import { LB, LE, LOG_PATHS, atText, entryPeriod, minutesText, orderError } from "@/lib/logSheet";
+import LastEntryNote from "./LastEntryNote";
 
 const schema = z.object({
   logBookId: z.string().min(1, "Required"),
-  runningDate: zodDate(z, "runningDate"),
-  runningStartTime: z.string().optional(),
-  runningFinishTime: z.string().optional(),
+  runningDate: zodDate(z, "Running Date", true),
+  runningStartTime: zodTime(z, "Running Start Time", true),
+  runningFinishTime: zodTime(z, "Running Finish Time", true),
   projectSubLocation: z.string().optional(),
   segmentLayer: z.string().optional(),
   workMonitoringBy: z.string().optional(),
@@ -48,9 +46,14 @@ const defaultValues = {
   operatorName: "",
 };
 
-const SectionTitle = ({ children }) => (
-  <div className="erp-panel-title pt-3 border-b border-[#9ab8cc] mb-1">{children}</div>
-);
+const FieldError = ({ children }) =>
+  children ? <div className="text-xs text-red-600 sm:pl-[188px]">{children}</div> : null;
+
+const pad = (n) => String(n).padStart(2, "0");
+const nowAt = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
 
 export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }) {
   // Copy: /new?copy=<id> pre-fills this create form from that record.
@@ -67,6 +70,8 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
   // Auto-populated from selected log book
   const [autoFields, setAutoFields] = useState({ partyName: "", machineryName: "", machineryRegNo: "" });
   const router = useRouter();
+  // /new?logBook=<id>: opened from that log book
+  const fromLogBook = useSearchParams().get("logBook");
 
   const projectInfo = getLocalStorage("projectInfo");
   const projectCode = projectInfo?.projectCode;
@@ -76,13 +81,53 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
 
   const disabled = mode === "view" || mode === "approver" || !isEditing || isSubmitted || isSubmitting;
 
+  // The last entry of the selected log book: this entry can only start after it
+  const [logBookId, runningDate, startTime, finishTime] =
+    watch(["logBookId", "runningDate", "runningStartTime", "runningFinishTime"]);
+  const showLast = (mode === "create" || mode === "edit") && !isSubmitted;
+  const [last, setLast] = useState(null);       // answer for `last.logBookId`
+  const [lastFailed, setLastFailed] = useState(false);
+  const [lastTry, setLastTry] = useState(0);
+  const reloadLast = useCallback(() => setLastTry((n) => n + 1), []);
+
+  useEffect(() => {
+    if (!showLast || !projectCode || !logBookId) return;
+    let stale = false;
+    setLastFailed(false);
+    apiRequest({
+      url: `${LB.LAST_ENTRY}/${logBookId}`,
+      method: "GET",
+      params: { projectCode, ...(entryId ? { entryId } : {}) },
+    })
+      .then((res) => !stale && setLast(res?.data || null))
+      .catch(() => { if (!stale) { setLast(null); setLastFailed(true); } });
+    return () => { stale = true; };
+  }, [showLast, projectCode, logBookId, entryId, lastTry]);
+
+  const lastOfBook = last && String(last.logBookId) === logBookId ? last : null;
+  const period = entryPeriod(runningDate, startTime, finishTime);
+  const orderIssue = disabled ? null : orderError(runningDate, startTime, finishTime, lastOfBook);
+  const issueOf = (field) => (orderIssue?.field === field ? orderIssue.message : null);
+
   // Fetch log books for searchable select
   useEffect(() => {
     if (!projectCode) return;
     apiRequest({ url: `${LB.LIST}?projectCode=${projectCode}`, method: "GET" })
-      .then((res) => setLogBooks(res.data || []))
+      .then((res) => {
+        const books = res.data || [];
+        setLogBooks(books);
+        const book = mode === "create" && !isCopy && books.find((b) => String(b.id) === fromLogBook);
+        if (book && !getValues("logBookId")) {
+          setValue("logBookId", String(book.id));
+          setAutoFields({
+            partyName: book.partyName || "",
+            machineryName: book.machineryName || "",
+            machineryRegNo: book.machineryRegNo || "",
+          });
+        }
+      })
       .catch(() => {});
-  }, [projectCode]);
+  }, [projectCode, fromLogBook, isCopy, mode, getValues, setValue]);
 
   // Load entry details for edit/view
   useEffect(() => {
@@ -103,9 +148,10 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
 
         const fd = {
           logBookId: String(d.logBookId || ""),
-          runningDate: d.runningDate || "",
-          runningStartTime: d.runningStartTime || "",
-          runningFinishTime: d.runningFinishTime || "",
+          // a copy is a new entry: its time comes after the last entry, never the old one's
+          runningDate: isCopy ? "" : d.runningDate || "",
+          runningStartTime: isCopy ? "" : d.runningStartTime || "",
+          runningFinishTime: isCopy ? "" : d.runningFinishTime || "",
           projectSubLocation: d.projectSubLocation || "",
           segmentLayer: d.segmentLayer || "",
           workMonitoringBy: d.workMonitoringBy || "",
@@ -145,9 +191,9 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
     return {
       projectCode,
       logBookId: Number(v.logBookId),
-      ...(v.runningDate ? { runningDate: v.runningDate } : {}),
-      ...(v.runningStartTime ? { runningStartTime: v.runningStartTime } : {}),
-      ...(v.runningFinishTime ? { runningFinishTime: v.runningFinishTime } : {}),
+      runningDate: v.runningDate,
+      runningStartTime: v.runningStartTime,
+      runningFinishTime: v.runningFinishTime,
       ...(v.projectSubLocation ? { projectSubLocation: v.projectSubLocation } : {}),
       ...(v.segmentLayer ? { segmentLayer: v.segmentLayer } : {}),
       ...(v.workMonitoringBy ? { workMonitoringBy: v.workMonitoringBy } : {}),
@@ -156,6 +202,10 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
   };
 
   const handleSaveDraft = async () => {
+    if (orderIssue) {
+      toast.error(orderIssue.message, { duration: 5000 });
+      return;
+    }
     let toastId;
     try {
       toastId = toast.loading(mode === "create" ? "Creating Log Entry..." : "Updating Log Entry...");
@@ -170,10 +220,11 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
       setAllowSubmit(true);
       toast.success("Draft saved successfully", { id: toastId });
       if (mode === "create" && res.data?.entryId) {
-        setTimeout(() => router.push(`/resource-management/services/plant-machinery/log-sheet/log-entry/${res.data.entryId}`), 400);
+        setTimeout(() => router.push(LOG_PATHS.entry(res.data.entryId)), 400);
       }
     } catch (err) {
       toast.error(err.message || "Failed to save draft", { id: toastId });
+      reloadLast(); // someone may have added an entry to this log book meanwhile
     }
   };
 
@@ -227,7 +278,7 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
         <span className="erp-panel-title pt-2">Machinery Details:</span>
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-          <div className={`${labelClass} max-sm:!w-full`}>Log Book No</div>
+          <div className={`${labelClass} max-sm:!w-full`}>Log Book No<span className="text-red-500">*</span></div>
           <Controller
             name="logBookId"
             control={control}
@@ -274,20 +325,53 @@ export default function LogEntryForm({ mode = "create", entryId, onAfterSubmit }
       <div className="erp-panel flex flex-col gap-0.5">
         <span className="erp-panel-title">Running Details:</span>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-          <div className={`${labelClass} max-sm:!w-full`}>Running Date</div>
-          <DateField {...register("runningDate")} disabled={disabled} className={`${getInputClass(false, disabled)} w-full sm:w-auto`} />
-        </div>
+        {showLast && (
+          <LastEntryNote
+            logBookId={logBookId}
+            last={lastOfBook}
+            loading={!lastOfBook && !lastFailed}
+            failed={lastFailed}
+            onRetry={reloadLast}
+          />
+        )}
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-          <div className={`${labelClass} max-sm:!w-full`}>Running Start Time</div>
-          <Input type="time" {...register("runningStartTime")} disabled={disabled} placeholder="Time Selection" className={getInputClass(false, disabled)} />
+          <div className={`${labelClass} max-sm:!w-full`}>Running Date<span className="text-red-500">*</span></div>
+          <DateField
+            {...register("runningDate")}
+            min={disabled ? undefined : (lastOfBook?.slot ? lastOfBook.slot.notBefore : lastOfBook?.nextStartFrom)?.slice(0, 10)}
+            disabled={disabled}
+            className={`${getInputClass(!!errors.runningDate || !!issueOf("date"), disabled)} w-full sm:w-auto`}
+          />
         </div>
+        <FieldError>{issueOf("date")}</FieldError>
 
         <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-          <div className={`${labelClass} max-sm:!w-full`}>Running Finish Time</div>
-          <Input type="time" {...register("runningFinishTime")} disabled={disabled} placeholder="Time Selection" className={getInputClass(false, disabled)} />
+          <div className={`${labelClass} max-sm:!w-full`}>Running Start Time<span className="text-red-500">*</span></div>
+          <Input type="time" {...register("runningStartTime")} disabled={disabled} className={getInputClass(!!errors.runningStartTime || !!issueOf("start"), disabled)} />
         </div>
+        <FieldError>{issueOf("start")}</FieldError>
+
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+          <div className={`${labelClass} max-sm:!w-full`}>Running Finish Time<span className="text-red-500">*</span></div>
+          <Input type="time" {...register("runningFinishTime")} disabled={disabled} className={getInputClass(!!errors.runningFinishTime || !!issueOf("finish"), disabled)} />
+        </div>
+        <FieldError>{issueOf("finish")}</FieldError>
+
+        {period.minutes > 0 && (
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+            <div className={`${labelClass} max-sm:!w-full`}>Running Time</div>
+            <div className="text-[13px] text-[#1c3a5e]">
+              {minutesText(period.minutes)}
+              {period.overnight && <span className="text-amber-700"> · past midnight, finishes {atText(period.finishAt)}</span>}
+            </div>
+          </div>
+        )}
+        {!disabled && period.finishAt > nowAt() && (
+          <div className="text-xs text-amber-700 sm:pl-[188px]">
+            This time is not over yet. Please check it: later entries cannot start before it.
+          </div>
+        )}
 
         {/* ── JOB LOCATION ── */}
       </div>

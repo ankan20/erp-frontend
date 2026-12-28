@@ -11,7 +11,7 @@ const rnd = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233 + 4.1) * 437
 function howMany() {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return 0;
   const phone = window.innerWidth < 640;
-  return fxQuality() === "rich" ? (phone ? 13 : 24) : phone ? 7 : 11;
+  return fxQuality() === "rich" ? (phone ? 13 : 24) : phone ? 5 : 8;
 }
 
 /**
@@ -45,7 +45,7 @@ export default function Flock({ event, sprites, flap, intro }) {
   if (!count) return null;
   const motions = [event.motion].flat();
   return (
-    <div aria-hidden data-decor={intro ? undefined : ""} data-keep-colors="art" className={`ev-flock pointer-events-none fixed inset-0 overflow-hidden print:hidden ${intro ? "z-[10001]" : "z-[45]"}`}>
+    <div aria-hidden data-decor={intro ? undefined : ""} data-keep-colors="art" className={`ev-flock ${rich ? "" : "ev-lite"} pointer-events-none fixed inset-0 overflow-hidden print:hidden ${intro ? "z-[10001]" : "z-[45]"}`}>
       <div ref={sky} className="absolute inset-0">
       {Array.from({ length: count }, (_, i) => {
         const motion = motions[i % motions.length];

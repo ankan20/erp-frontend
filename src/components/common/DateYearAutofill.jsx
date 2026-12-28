@@ -112,6 +112,7 @@ export default function DateYearAutofill() {
     const year = String(new Date().getFullYear());
     const prefix = yearPrefix();
     const labels = new Map(); // input -> label span
+    const placed = new WeakMap(); // label span -> { left, top, font, color } as last written
 
     const removeLabel = (el) => {
       labels.get(el)?.remove();
@@ -139,20 +140,24 @@ export default function DateYearAutofill() {
         el.after(span);
         labels.set(el, span);
       }
-      el.setAttribute(ATTR, "");
+      if (!el.hasAttribute(ATTR)) el.setAttribute(ATTR, "");
 
       const cs = getComputedStyle(el);
-      span.style.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-      span.style.color = cs.color;
-      span.style.left = "0px";
-      span.style.top = "0px";
-      const base = span.getBoundingClientRect();
+      const font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const at = placed.get(span) || { left: 0, top: 0 };
+      if (at.font !== font) span.style.font = font;
+      if (at.color !== cs.color) span.style.color = cs.color;
+      const now = span.getBoundingClientRect();
+      const base = { left: now.left - at.left, top: now.top - at.top, height: now.height }; // where 0, 0 is
       const r = el.getBoundingClientRect();
       const x = r.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft)
         + textWidth(prefix, cs) + FIELD_PAD;
       const y = r.top + (r.height - base.height) / 2;
-      span.style.left = `${x - base.left}px`;
-      span.style.top = `${y - base.top}px`;
+      // write only what moved: a label in its place costs no painting
+      const left = x - base.left, top = y - base.top;
+      const moved = !placed.has(span) || Math.abs(left - at.left) > 0.2 || Math.abs(top - at.top) > 0.2;
+      if (moved) { span.style.left = `${left}px`; span.style.top = `${top}px`; }
+      placed.set(span, { left: moved ? left : at.left, top: moved ? top : at.top, font, color: cs.color });
     };
 
     let raf = 0;
@@ -175,7 +180,11 @@ export default function DateYearAutofill() {
       },
     });
 
-    const observer = new MutationObserver(schedule);
+    // The labels' own changes must not count, or every sync would ask for the next one, on every frame.
+    const isLabel = (n) => n.classList?.contains("date-year-ph");
+    const observer = new MutationObserver((list) => {
+      if (list.some((m) => !isLabel(m.target) && !(m.type === "childList" && [...m.addedNodes, ...m.removedNodes].every(isLabel)))) schedule();
+    });
     observer.observe(document.body, {
       childList: true, subtree: true, attributes: true,
       attributeFilter: ["class", "style", "type", "value", "disabled", "readonly", "hidden", "open"],

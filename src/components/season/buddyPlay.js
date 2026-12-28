@@ -121,7 +121,8 @@ export function startPlay({ box, body, who, react }) {
   const onMove = (e) => {
     if (!held) {
       if (e.pointerType === "touch") return;
-      const now = !busy && over(e);
+      // it stands at the bottom edge: nothing to measure while the cursor is anywhere else
+      const now = !busy && e.clientY > window.innerHeight - 240 && over(e);
       if (now !== hover) { hover = now; document.documentElement.style.cursor = now ? "grab" : ""; }
       return;
     }

@@ -23,7 +23,28 @@ html[data-christmas="on"] [data-season-navbar]::after {
   filter: drop-shadow(0 0 4px rgb(255 214 120 / 0.55));
   animation: season-glow 3.2s ease-in-out infinite;
 }
-@keyframes season-glow { 50% { filter: drop-shadow(0 0 1px rgb(255 214 120 / 0.2)) brightness(0.72); } }
+@keyframes season-glow { 50% { opacity: 0.68; } } /* opacity only: the graphics chip does it without painting again */
+/* weak devices (SeasonRoot): the lights and flags hang still */
+html[data-season-lite] [data-season-navbar]::after { animation: none; filter: none; }
+html[data-season-lite] .season-greeting b { animation: none; }
+
+/* weak devices: a few flakes the graphics chip moves by itself, instead of drawing the window again and again */
+.season-flakes { position: fixed; inset: 0; z-index: 9990; overflow: hidden; pointer-events: none; }
+.season-flakes i {
+  position: absolute;
+  top: -8px;
+  left: var(--x);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: #8fb9d8;
+  opacity: var(--o);
+  animation: season-fall var(--t) linear var(--d) infinite;
+}
+html[data-christmas="on"] .season-flakes i { background: #fff; }
+@keyframes season-fall { to { transform: translate3d(var(--w), calc(100vh + 16px), 0); } }
+@media (prefers-reduced-motion: reduce) { .season-flakes { display: none; } }
+@media print { .season-flakes { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   html[data-christmas="on"] [data-season-navbar]::after { animation: none; }
 }
