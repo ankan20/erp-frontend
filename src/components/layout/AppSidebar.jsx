@@ -10,7 +10,8 @@ import { useIssueTrackerStatus } from "@/lib/issueTrackerStatus";
 import { canOpenRoute } from "@/lib/routeAccess";
 import { activeMenuPath, hasActiveItem, isActiveItem } from "@/lib/menuMatch";
 
-export default function AppSidebar({ collapsed, setCollapsed }) {
+/** onNavigate: called when a page is chosen (the phone drawer closes). */
+export default function AppSidebar({ collapsed, setCollapsed, onNavigate }) {
   const pathname = usePathname();
   const activePath = activeMenuPath(sidebarConfig, pathname);
   const router = useRouter();
@@ -147,6 +148,7 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
                 toggleMenu(key, level);
               } else if (item.path) {
                 router.push(item.path);
+                onNavigate?.();
               }
             }}
             className={`flex items-center justify-between cursor-pointer px-3 py-2 border-b-2 border-[var(--menu-line,var(--border))]
@@ -169,7 +171,7 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
             )}
           </div>
           {hasChildren && open && !collapsed && (
-            <div className="border-l border-gray-300 ml-2">
+            <div className="menu-group-in border-l border-gray-300 ml-2">
               {renderItems(item.children, level + 1, key)}
             </div>
           )}
@@ -338,7 +340,7 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
           shadow-xl
           border border-white/40
           bg-[var(--menu-pop,color-mix(in_oklab,var(--color-sky-100)_70%,transparent))]
-          backdrop-blur-md
+          menu-glass backdrop-blur-md
         "
       >
         {/* Module title header — glass tinted */}
@@ -398,7 +400,7 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
           shadow-xl
           border border-white/40
           bg-[var(--menu-pop,color-mix(in_oklab,var(--color-sky-100)_70%,transparent))]
-          backdrop-blur-md
+          menu-glass backdrop-blur-md
         "
       >
         <div className="shrink-0 px-3 py-2 text-xs font-semibold text-[var(--menu-pop-ink,var(--color-sky-800))] uppercase tracking-wide bg-[var(--menu-pop-head,color-mix(in_oklab,var(--color-sky-200)_60%,transparent))] border-b border-white/30">
@@ -456,7 +458,7 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
           shadow-xl
           border border-white/40
           bg-[var(--menu-pop,color-mix(in_oklab,var(--color-sky-100)_70%,transparent))]
-          backdrop-blur-md
+          menu-glass backdrop-blur-md
         "
       >
         <div className="shrink-0 px-3 py-2 text-xs font-semibold text-[var(--menu-pop-ink,var(--color-sky-800))] uppercase tracking-wide bg-[var(--menu-pop-head,color-mix(in_oklab,var(--color-sky-200)_60%,transparent))] border-b border-white/30">
@@ -494,7 +496,7 @@ export default function AppSidebar({ collapsed, setCollapsed }) {
   return (
     <div
       data-keep-colors="menu" // themes do not repaint the menu by themselves; they set its --menu-* colours
-      className={`h-full flex flex-col border-r border-[var(--menu-line,var(--border))] bg-[var(--menu-rail,#dcdcdc)] text-[var(--menu-ink,inherit)] transition-all duration-300 ${
+      className={`h-full flex flex-col border-r border-[var(--menu-line,var(--border))] bg-[var(--menu-rail,#dcdcdc)] text-[var(--menu-ink,inherit)] transition-[width] duration-300 ${
         collapsed ? "w-[50px]" : "w-[240px]"
       }`}
     >

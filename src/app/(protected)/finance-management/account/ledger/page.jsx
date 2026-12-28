@@ -15,6 +15,7 @@ import { getPageAccess }  from "@/helper/getPageAccess";
 import { apiRequest }     from "@/lib/apiClient";
 import { API_ENDPOINTS }  from "@/config/api.config";
 import { useColumnResize } from "@/hooks/useColumnResize";
+import RowsAsNeeded from "@/components/common/RowsAsNeeded";
 import { pdfReport, savePdf } from "@/lib/printPreview";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -99,8 +100,8 @@ function LedgerTable({ entries, showVendor = false }) {
             <th className="border border-[#9e9e9e] px-2 py-1.5 font-semibold text-right whitespace-nowrap w-[120px]">Balance</th>
           </tr>
         </thead>
-        <tbody>
-          {entries.map((row, i) => {
+        <RowsAsNeeded rows={entries} rowHeight={28}>
+          {(row, i) => {
             const badgeCls = DOC_TYPE_BADGE[row.docType] || "bg-gray-100 text-gray-600";
             const balSign = row.balanceType === "Dr"
               ? "text-[#a32020]"
@@ -133,8 +134,8 @@ function LedgerTable({ entries, showVendor = false }) {
                 </td>
               </tr>
             );
-          })}
-        </tbody>
+          }}
+        </RowsAsNeeded>
       </table>
     </div>
   );

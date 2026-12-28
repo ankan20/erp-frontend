@@ -541,15 +541,22 @@ export function startSnow(canvas, { isDark }) {
     busy = true;
     wake();
   };
+  // Listened to only while snow is held: a page-wide "touchmove" that may stop scrolling makes the phone ask this
+  // script before every scroll.
+  const holdTouch = (on) => {
+    const set = on ? "addEventListener" : "removeEventListener";
+    window[set]("touchmove", onTouchMove, { capture: true, passive: false });
+    for (const name of ["touchend", "touchcancel"]) window[set](name, onTouchEnd, { capture: true, passive: false });
+  };
   const onTouchStart = (e) => {
     onInput();
     const t = e.touches[0];
     eye.tx = t.clientX;
     eye.ty = t.clientY;
-    if (e.touches.length === 1 && press(t.clientX, t.clientY, e.target)) eat(e);
+    if (e.touches.length === 1 && press(t.clientX, t.clientY, e.target)) { eat(e); holdTouch(true); }
   };
   const onTouchMove = (e) => { if (drag) { wake(); eat(e); moveTo(e.touches[0].clientX, e.touches[0].clientY); } };
-  const onTouchEnd = (e) => { if (drag) { eat(e); letGo(); } };
+  const onTouchEnd = (e) => { holdTouch(false); if (drag) { eat(e); letGo(); } };
 
   // ─── drawing
   const INK = {
@@ -987,7 +994,7 @@ export function startSnow(canvas, { isDark }) {
   const events = [
     ["pointerdown", onDown, opts], ["mousedown", onMouseDown, opts], ["pointermove", onMove, opts],
     ["pointerup", onUp, opts], ["pointercancel", onUp, opts], ["click", onClick, opts], ["dblclick", onDouble, opts],
-    ["touchstart", onTouchStart, hard], ["touchmove", onTouchMove, hard], ["touchend", onTouchEnd, hard], ["touchcancel", onTouchEnd, hard],
+    ["touchstart", onTouchStart, hard],
     ["keydown", onInput, opts], ["scroll", onScroll, { capture: true, passive: true }], [ACTION_EVENT, react, undefined], ["resize", resize, undefined],
   ];
   events.forEach(([n, fn, o]) => window.addEventListener(n, fn, o));
@@ -997,6 +1004,7 @@ export function startSnow(canvas, { isDark }) {
     cancelAnimationFrame(raf);
     clearTimeout(nap);
     events.forEach(([n, fn, o]) => window.removeEventListener(n, fn, o));
+    holdTouch(false);
     slides.disconnect();
     ledges.forEach(detach);
     setCursor(null);

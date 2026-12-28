@@ -22,6 +22,7 @@ import {
 import { PRIORITY_STYLE, PRIORITY_STRIPE, TASKS_CHANGED, currentProject, fmtDate } from "@/lib/misTasks";
 import { GuideHelpButton, GuideTour } from "@/components/mis/guide/Guide";
 import { HINTS } from "@/config/guideContent";
+import { listAll } from "@/lib/listAll";
 
 const TABS = [
   { id: "board", label: "Board" },
@@ -168,17 +169,17 @@ export default function FollowupBoardView() {
     try {
       if (tab === "mine") {
         const [m, rv] = await Promise.all([
-          followupApi.list({ scope: "mine", perPage: 300, search }),
-          followupApi.list({ scope: "supervised", boardStatus: "Review", perPage: 300, search }),
+          listAll((page) => followupApi.list({ scope: "mine", perPage: 300, page, search })),
+          listAll((page) => followupApi.list({ scope: "supervised", boardStatus: "Review", perPage: 300, page, search })),
         ]);
         setItems(m?.data?.items || []);
         setReview(rv?.data?.items || []);
       } else if (tab === "backlog") {
-        const r = await followupApi.list({ scope: "board", projectCode: project, backlog: 1, perPage: 300, search });
+        const r = await listAll((page) => followupApi.list({ scope: "board", projectCode: project, backlog: 1, perPage: 300, page, search }));
         setItems(r?.data?.items || []);
       } else {
         if (!sprintId) { setItems([]); return; }
-        const r = await followupApi.list({ scope: "board", projectCode: project, sprintId, perPage: 300, search });
+        const r = await listAll((page) => followupApi.list({ scope: "board", projectCode: project, sprintId, perPage: 300, page, search }));
         setItems(r?.data?.items || []);
       }
     } catch (e) {

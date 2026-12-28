@@ -341,6 +341,30 @@ td:has(textarea.has-error:focus) {
 @keyframes edox-cycle-x { 0% { transform: scaleX(0); } 30%, 75% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
 @keyframes edox-cycle-y { 0% { transform: scaleY(0); } 25%, 80% { transform: scaleY(1); } 100% { transform: scaleY(0); } }
 
+/* Pop-ups, lists and side sheets coming and going (animate-in / animate-out of tw-animate-css), without the
+   `filter: blur(0)` of the library: it changes nothing to see, but sends the whole screen through a blur on every
+   frame. On a weak phone that was 117 ms a frame. */
+@keyframes enter {
+  from {
+    opacity: var(--tw-enter-opacity, 1);
+    transform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0));
+  }
+}
+@keyframes exit {
+  to {
+    opacity: var(--tw-exit-opacity, 1);
+    transform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0));
+  }
+}
+
+/* a weak device is busy enough while something loads: the words fade in, without the glow that is painted each frame */
+html[data-season-lite] .edox-word:not(.edox-sep) { color: #0a8c96; animation: edox-fade .4s var(--d) ease-out forwards; }
+
+/* a group of the side menu opens: only opacity and place, the graphics chip does both */
+.menu-group-in { animation: menu-group-in 150ms ease-out; }
+@keyframes menu-group-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .menu-group-in { animation: none; } }
+
 @media (prefers-reduced-motion: reduce) {
   .edox-mark *, .edox-letter, .edox-word, .edox-sep, .edox-msg, .edox-bar, .edox-splash {
     animation: none !important; opacity: 1 !important; transform: none !important; stroke-dashoffset: 0 !important;
@@ -529,6 +553,15 @@ html[data-event] .edox-splash[data-scene="board"].edox-leave { animation-name: e
   html[data-master-visit] .h-screen { height: calc(100vh - 34px); }
   html[data-master-visit] .min-h-screen { min-height: calc(100vh - 34px); }
 }
+
+/* Blurring what is behind a pop-up is the most expensive thing on a phone's screen: it is worked out again on every
+   frame of the fade. Off on phones and weak devices (data-season-lite, lib/fxQuality.js); the tint stays. */
+@media (max-width: 767px) and (pointer: coarse) {
+  .backdrop-blur-xs, .backdrop-blur-sm, .backdrop-blur-md, .supports-backdrop-filter\:backdrop-blur-xs { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .menu-glass { background-color: var(--menu-pop, color-mix(in oklab, var(--color-sky-100) 97%, transparent)) !important; }
+}
+html[data-season-lite] :is(.backdrop-blur-xs, .backdrop-blur-sm, .backdrop-blur-md, .supports-backdrop-filter\:backdrop-blur-xs) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html[data-season-lite] .menu-glass { background-color: var(--menu-pop, color-mix(in oklab, var(--color-sky-100) 97%, transparent)) !important; }
 
 /* A pop-up opened inside a page covers everything: while one is open the top bar steps down, and so do
    the snow and the event-day decorations. (Pop-ups for phones only, "lg:hidden", do not count.) */

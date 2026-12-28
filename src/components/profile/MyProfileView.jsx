@@ -34,6 +34,7 @@ import PersonalCard from "@/components/profile/PersonalCard";
 import { setPerson } from "@/lib/eventDay";
 import DashboardOverview from "@/components/profile/DashboardOverview";
 import { GuideHelpButton, GuideTour } from "@/components/mis/guide/Guide";
+import { listAll } from "@/lib/listAll";
 
 const TABS = [
   { id: "overview", label: "Dashboard" },
@@ -151,8 +152,8 @@ function MyFollowups() {
     setLoading(true);
     try {
       const [m, inv] = await Promise.all([
-        followupApi.list({ scope: "mine", perPage: 300 }),
-        followupApi.list({ scope: "involved", perPage: 100 }),
+        listAll((page) => followupApi.list({ scope: "mine", perPage: 300, page })),
+        listAll((page) => followupApi.list({ scope: "involved", perPage: 300, page })),
       ]);
       const mineRows = m?.data?.items || [];
       const ids = new Set(mineRows.map((x) => x.id));

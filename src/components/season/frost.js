@@ -45,7 +45,7 @@ function capFor(el, isButton) {
 
 // The big coloured areas beside the menu → Map(element, "scroll corners" | …)
 function pageSurfaces() {
-  const area = document.querySelector(MENU)?.parentElement?.nextElementSibling || document.body;
+  const area = document.querySelector("[data-sync-root]")?.closest("[data-page-area]") || document.querySelector(MENU)?.parentElement?.nextElementSibling || document.body;
   const surfaces = [];
   const scrollers = [];
   const look = (el, depth) => {

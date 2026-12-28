@@ -84,6 +84,9 @@ export default function SearchSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // ahead of the first search: a new style sheet makes the browser style the whole page again
+  useEffect(() => { ensureHighlightStyle(); }, []);
+
   const persist = (s, f, t) => writeSession(key, { search: s, from: f, to: t });
 
   // Run the search now (Enter, icon, dates) or after typing pauses (live)

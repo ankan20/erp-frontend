@@ -6,6 +6,7 @@ import { useColumnResize } from "@/hooks/useColumnResize";
 import { ArrowUp, ArrowDown, ArrowUpDown, ChevronDown, Search } from "lucide-react";
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { isTypingTarget, topDialog } from "@/lib/shortcuts";
+import FilterValues from "@/components/common/FilterValues";
 import Pagination, { PAGE_SIZE_OPTIONS } from "@/components/common/Pagination";
 import { CREATED_ON_KEY, CREATED_TS_KEY, parseCreatedAt, formatCreatedOn, rowCreatedAt } from "@/lib/createdOn";
 
@@ -49,6 +50,71 @@ function StatusBadge({ value }) {
     <span className={`inline-block text-[11px] px-2 py-0.5 rounded-full font-medium capitalize ${cls}`}>
       {value.replace(/_/g, " ")}
     </span>
+  );
+}
+
+const byText = new Intl.Collator(undefined, { numeric: true }); // made once: "a2" before "a10"
+
+// ─── SORTING
+// What a value sorts by: { status | date | num | text }. Read once per row; doing it inside the comparison repeated
+// the same date and number checks some 20 times for every row.
+function sortValue(key, value) {
+  const v = value ?? "";
+  const s = String(v).trim();
+  const text = String(v).toLowerCase();
+  let date = null;
+  // DD/MM/YYYY or DD-MM-YYYY
+  const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (dmy) date = new Date(`${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`);
+  // YYYY-MM-DD, YYYY/MM/DD or DD MMM YYYY (e.g. "28 May 2026")
+  else if (/^\d{4}[/-]\d{1,2}[/-]\d{1,2}$/.test(s) || /^\d{1,2}\s+[A-Za-z]+\s+\d{4}$/.test(s)) date = new Date(s);
+  return {
+    status: key.toLowerCase().endsWith("status") ? getStatusRank(v) : null,
+    date: date ? date.getTime() : NaN,
+    // strip commas and leading currency symbols (₹, $, etc.). A document number is text: in "LOG-12" the dash is no minus
+    num: /^(?!(rs|inr)\b)[^\d]*[a-z][^\d]*\d/i.test(s) ? NaN : parseFloat(String(v).replace(/,/g, "").replace(/^[^\d\-.]+/, "")),
+    text,
+  };
+}
+function compareValues(a, b) {
+  // Status columns — workflow order; same-rank values (e.g. pending_l1 vs pending_l2) sort alphabetically
+  if (a.status !== null) return a.status !== b.status ? a.status - b.status : a.text.localeCompare(b.text);
+  if (!isNaN(a.date) && !isNaN(b.date)) return a.date - b.date;
+  if (!isNaN(a.num) && !isNaN(b.num)) return a.num - b.num;
+  return byText.compare(a.text, b.text);
+}
+function sortRows(rows, { key, direction }) {
+  if (!key) return rows;
+  const sign = direction === "asc" ? 1 : -1;
+  if (key === CREATED_ON_KEY) {
+    const ts = (r) => r[CREATED_TS_KEY] ?? -Infinity;
+    return [...rows].sort((a, b) => { const x = ts(a), y = ts(b); return x === y ? 0 : x < y ? -sign : sign; });
+  }
+  return rows
+    .map((row) => ({ row, by: sortValue(key, row[key]) }))
+    .sort((a, b) => sign * compareValues(a.by, b.by))
+    .map((x) => x.row);
+}
+
+const getAlignClass = (align) => {
+  if (align === "center") return "text-center";
+  if (align === "right") return "text-right";
+  return "text-left";
+};
+
+// ─── CELL TEXT
+// The full text on hover. The tooltip is made for the one cell the mouse is on: one for every cell was most of the
+// work of showing a page of rows.
+function CellText({ text, className, children }) {
+  const [hovered, setHovered] = useState(false);
+  if (!hovered) {
+    return <div className={className} onPointerEnter={(e) => { if (e.pointerType !== "touch") setHovered(true); }}>{children}</div>;
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild><div className={className}>{children}</div></TooltipTrigger>
+      <TooltipContent side="top" variant="text">{text}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -223,9 +289,11 @@ export default function DataTable({
   const getUniqueValues = useCallback((accessor) => {
     const seen = new Set();
     data.forEach((row) => cellFilterValues(accessor, row).forEach((v) => seen.add(v)));
-    return [...seen].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    return [...seen].sort(byText.compare);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, columnsProp]);
+
+  const uniqueValues = useMemo(() => (activeFilterCol ? getUniqueValues(activeFilterCol) : []), [activeFilterCol, getUniqueValues]);
 
   const updateFilterConfig = (updater) => {
     const next = typeof updater === "function" ? updater(filterConfig) : updater;
@@ -269,70 +337,18 @@ export default function DataTable({
     updateFilterConfig((prev) => ({ ...prev, [accessor]: [] }));
   };
 
-  // ─── DATA PIPELINE: filter first, then sort 
-  const filteredData = data.filter((row) =>
-    Object.entries(filterConfig).every(([accessor, selected]) => {
-      if (!selected || selected.length === 0) return true;
-      return cellFilterValues(accessor, row).some((v) => selected.includes(v));
-    })
-  );
+  // ─── DATA PIPELINE: filter first, then sort. Kept until the rows, a filter or the sorting change, so opening a
+  // drop-down or typing in it does not go through the whole list again.
+  const filteredData = useMemo(() => {
+    const active = Object.entries(filterConfig)
+      .filter(([, selected]) => selected?.length)
+      .map(([accessor, selected]) => [accessor, new Set(selected)]);
+    if (!active.length) return data;
+    return data.filter((row) => active.every(([accessor, selected]) => cellFilterValues(accessor, row).some((v) => selected.has(v))));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cellFilterValues reads only columnsProp
+  }, [data, filterConfig, columnsProp]);
 
-  const sortedData = [...filteredData].sort((a, b) => {
-    if (!sortConfig.key) return 0;
-    if (sortConfig.key === CREATED_ON_KEY) {
-      const ta = a[CREATED_TS_KEY] ?? -Infinity;
-      const tb = b[CREATED_TS_KEY] ?? -Infinity;
-      if (ta === tb) return 0;
-      return sortConfig.direction === "asc" ? (ta < tb ? -1 : 1) : (ta < tb ? 1 : -1);
-    }
-    const valA = a[sortConfig.key] ?? "";
-    const valB = b[sortConfig.key] ?? "";
-
-    // Status columns — workflow order; same-rank values (e.g. pending_l1 vs pending_l2) sort alphabetically
-    if (sortConfig.key?.toLowerCase().endsWith("status")) {
-      const rankA = getStatusRank(valA);
-      const rankB = getStatusRank(valB);
-      if (rankA !== rankB) {
-        return sortConfig.direction === "asc" ? rankA - rankB : rankB - rankA;
-      }
-      return sortConfig.direction === "asc"
-        ? String(valA).toLowerCase().localeCompare(String(valB).toLowerCase())
-        : String(valB).toLowerCase().localeCompare(String(valA).toLowerCase());
-    }
-
-    // Date-aware comparison — handles DD/MM/YYYY, DD-MM-YYYY, YYYY-MM-DD
-    const parseDate = (v) => {
-      const s = String(v).trim();
-      // DD/MM/YYYY or DD-MM-YYYY
-      const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-      if (dmy) return new Date(`${dmy[3]}-${dmy[2].padStart(2,"0")}-${dmy[1].padStart(2,"0")}`);
-      // YYYY-MM-DD or YYYY/MM/DD
-      const ymd = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
-      if (ymd) return new Date(s);
-      // DD MMM YYYY (e.g. "28 May 2026")
-      const dmmmy = s.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);
-      if (dmmmy) return new Date(s);
-      return null;
-    };
-    const dateA = parseDate(valA);
-    const dateB = parseDate(valB);
-    if (dateA && dateB && !isNaN(dateA) && !isNaN(dateB)) {
-      return sortConfig.direction === "asc" ? dateA - dateB : dateB - dateA;
-    }
-
-    // Numeric-aware comparison — strip commas and leading currency symbols (₹, $, etc.)
-    const toNum = (v) => parseFloat(String(v).replace(/,/g, "").replace(/^[^\d\-\.]+/, ""));
-    const numA = toNum(valA);
-    const numB = toNum(valB);
-    if (!isNaN(numA) && !isNaN(numB)) {
-      return sortConfig.direction === "asc" ? numA - numB : numB - numA;
-    }
-    const strA = String(valA).toLowerCase();
-    const strB = String(valB).toLowerCase();
-    if (strA < strB) return sortConfig.direction === "asc" ? -1 : 1;
-    if (strA > strB) return sortConfig.direction === "asc" ? 1 : -1;
-    return 0;
-  });
+  const sortedData = useMemo(() => sortRows(filteredData, sortConfig), [filteredData, sortConfig]);
 
   // ─── PAGE (client mode slices sortedData; server mode shows rows as given)
   const serverMode = !!pagination && !!onPageChange;
@@ -365,9 +381,10 @@ export default function DataTable({
     selection.onChange(next);
   };
 
-  const pageRows = serverMode || !paginate
-    ? sortedData
-    : sortedData.slice((currentPage - 1) * clientLimit, currentPage * clientLimit);
+  const pageRows = useMemo(
+    () => (serverMode || !paginate ? sortedData : sortedData.slice((currentPage - 1) * clientLimit, currentPage * clientLimit)),
+    [serverMode, paginate, sortedData, currentPage, clientLimit],
+  );
 
   const pagerProps = serverMode
     ? {
@@ -451,17 +468,11 @@ export default function DataTable({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [markActiveRow]);
 
-  const getAlignClass = (align) => {
-    if (align === "center") return "text-center";
-    if (align === "right") return "text-right";
-    return "text-left";
-  };
-
   // ─── FILTER DROPDOWN CONTENT 
   const renderFilterDropdown = () => {
     if (!activeFilterCol) return null;
 
-    const unique = getUniqueValues(activeFilterCol);
+    const unique = uniqueValues;
     const selected = filterConfig[activeFilterCol] || [];
 
     const visibleValues = filterSearch.trim()
@@ -527,34 +538,133 @@ export default function DataTable({
           )}
         </div>
 
-        {/* Value list */}
-        <div className="max-h-[200px] overflow-y-auto">
-          {visibleValues.length === 0 ? (
-            <div className="px-3 py-3 text-xs text-gray-400 text-center">No results</div>
-          ) : (
-            visibleValues.map((val) => {
-              const checked = selected.length === 0 ? true : selected.includes(val);
-              return (
-                <div
-                  key={val}
-                  onClick={() => toggleFilterValue(activeFilterCol, val)}
-                  className="flex items-center gap-2 px-3 py-1.5 hover:bg-blue-50 cursor-pointer"
-                >
-                  <input
-                    type="checkbox"
-                    readOnly
-                    checked={selected.length === 0 ? false : selected.includes(val)}
-                    className="cursor-pointer accent-blue-500 shrink-0"
-                  />
-                  <span className="text-xs text-gray-700 whitespace-normal break-words">{val}</span>
-                </div>
-              );
-            })
-          )}
-        </div>
+        {/* Value list — starts from the top again when the search text changes */}
+        <FilterValues
+          key={filterSearch}
+          values={visibleValues}
+          selected={selected}
+          onToggle={(val) => toggleFilterValue(activeFilterCol, val)}
+        />
       </div>
     );
   };
+
+  // The rows, drawn again only when something in them changes: not for an open filter, its search box or its ticks.
+  const rowsView = useMemo(() => (
+            pageRows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={columns.length}
+                  className="text-center py-6 text-sm text-gray-400 border border-[#e6e4e4]"
+                >
+                  No records found
+                </td>
+              </tr>
+            ) : (
+              pageRows.map((row, rowIndex) => {
+                // workflow lists key rows by `_id` (BulkWorkflowTable rowId="_id"), others by `id`
+                const hasPendingDelete = pendingDeleteIds?.has(Number(row.id ?? row._id));
+                return (
+                <tr
+                  key={rowIndex}
+                  className={`
+                    data-[active-row=true]:outline data-[active-row=true]:outline-2 data-[active-row=true]:-outline-offset-2 data-[active-row=true]:outline-[#2f6f9f] data-[active-row=true]:!bg-[#dbeafe]
+                    ${hasPendingDelete
+                      ? "bg-orange-50 hover:bg-orange-100 border-l-2 border-l-orange-400"
+                      : rowIndex % 2 === 0 ? "bg-[#f2f2f2] hover:bg-[#e6e6e6]" : "bg-white hover:bg-[#e6e6e6]"}
+                  `}
+                >
+                  {columns.map((col, colIndex) => {
+                    const width = col.width || (colIndex === 0 ? "65px" : undefined);
+
+                    // EXISTING: expandedCell tracks by rowIndex — known limitation
+                    const isExpanded =
+                      expandedCell?.page === currentPage &&
+                      expandedCell?.row === rowIndex &&
+                      expandedCell?.col === colIndex;
+
+                    return (
+                      <td
+                        key={colIndex}
+                        style={width ? { width, minWidth: width, maxWidth: width } : {}}
+                        onClick={() => {
+                          // opt-in action cells handle their own clicks
+                          if (col.action) return;
+                          setExpandedCell((prev) =>
+                            prev?.page === currentPage && prev?.row === rowIndex && prev?.col === colIndex
+                              ? null
+                              : { row: rowIndex, col: colIndex, page: currentPage }
+                          );
+                          // EXISTING: colIndex 1 triggers row navigation
+                          if ((colIndex === 1 || clickAnyCell) && onRowClick) {
+                            onRowClick(row);
+                          }
+                        }}
+                        className={`
+                          border border-[#e6e4e4] px-2 py-1 ${col.action ? "" : "cursor-pointer"}
+                          ${getAlignClass(col.align)}
+                          ${colIndex === 1 && !col.action ? "text-blue-600" : ""}
+                          ${col.tdClass || ""}
+                        `}
+                      >
+                        {(() => {
+                          const isStatus = col.accessor?.toLowerCase().endsWith("status");
+                          const rawText  = row[col.accessor] == null || row[col.accessor] === "" ? "-" : String(row[col.accessor]);
+                          const content  = col.action
+                            ? <ActionCell action={col.action} row={row} />
+                            : col.render
+                            ? col.render(row)
+                            : isStatus
+                              ? <StatusBadge value={row[col.accessor]} />
+                              : rawText;
+
+                          // Blinking orange dot on sl column for pending delete rows
+                          const slDot = (hasPendingDelete && colIndex === 0) ? (
+                            <span className="relative flex h-2 w-2 shrink-0 mr-1">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75" />
+                              <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500" />
+                            </span>
+                          ) : null;
+
+                          const tick = (selection && colIndex === 0) ? (() => {
+                            const can = selection.isSelectable?.(row) ?? true;
+                            return (
+                              <input
+                                type="checkbox"
+                                aria-label="Select row"
+                                disabled={!can}
+                                title={can ? undefined : "Not waiting for your action"}
+                                checked={can && selection.keys.has(selection.getKey(row))}
+                                onChange={() => toggleRowSelected(row)}
+                                onClick={(e) => e.stopPropagation()}
+                                className="h-3.5 w-3.5 shrink-0 mr-1 cursor-pointer accent-blue-600 disabled:cursor-not-allowed disabled:opacity-30"
+                              />
+                            );
+                          })() : null;
+
+                          const justifyClass = col.align === "right" ? "justify-end" : col.align === "center" ? "justify-center" : "justify-start";
+                          const innerClass = `flex items-center gap-0.5 ${justifyClass} ${isExpanded ? "whitespace-normal break-words" : "truncate whitespace-nowrap overflow-hidden"}`;
+                          const inner = (
+                            <div className={innerClass}>
+                              {tick}
+                              {slDot}
+                              {content}
+                            </div>
+                          );
+                          if (!col.action && !col.render && !isStatus && !isExpanded) {
+                            return <CellText text={rawText} className={innerClass}>{tick}{slDot}{content}</CellText>;
+                          }
+                          return inner;
+                        })()}
+                      </td>
+                    );
+                  })}
+                </tr>
+                );
+              })
+            )
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- toggleRowSelected follows `selection`
+  ), [pageRows, columns, expandedCell, currentPage, pendingDeleteIds, selection, onRowClick, clickAnyCell]);
 
   // ─── RENDER
   return (
@@ -706,124 +816,7 @@ export default function DataTable({
             </tfoot>
           )}
 
-          <tbody>
-            {pageRows.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={columns.length}
-                  className="text-center py-6 text-sm text-gray-400 border border-[#e6e4e4]"
-                >
-                  No records found
-                </td>
-              </tr>
-            ) : (
-              pageRows.map((row, rowIndex) => {
-                // workflow lists key rows by `_id` (BulkWorkflowTable rowId="_id"), others by `id`
-                const hasPendingDelete = pendingDeleteIds?.has(Number(row.id ?? row._id));
-                return (
-                <tr
-                  key={rowIndex}
-                  className={`
-                    data-[active-row=true]:outline data-[active-row=true]:outline-2 data-[active-row=true]:-outline-offset-2 data-[active-row=true]:outline-[#2f6f9f] data-[active-row=true]:!bg-[#dbeafe]
-                    ${hasPendingDelete
-                      ? "bg-orange-50 hover:bg-orange-100 border-l-2 border-l-orange-400"
-                      : rowIndex % 2 === 0 ? "bg-[#f2f2f2] hover:bg-[#e6e6e6]" : "bg-white hover:bg-[#e6e6e6]"}
-                  `}
-                >
-                  {columns.map((col, colIndex) => {
-                    const width = col.width || (colIndex === 0 ? "65px" : undefined);
-
-                    // EXISTING: expandedCell tracks by rowIndex — known limitation
-                    const isExpanded =
-                      expandedCell?.page === currentPage &&
-                      expandedCell?.row === rowIndex &&
-                      expandedCell?.col === colIndex;
-
-                    return (
-                      <td
-                        key={colIndex}
-                        style={width ? { width, minWidth: width, maxWidth: width } : {}}
-                        onClick={() => {
-                          // opt-in action cells handle their own clicks
-                          if (col.action) return;
-                          setExpandedCell((prev) =>
-                            prev?.page === currentPage && prev?.row === rowIndex && prev?.col === colIndex
-                              ? null
-                              : { row: rowIndex, col: colIndex, page: currentPage }
-                          );
-                          // EXISTING: colIndex 1 triggers row navigation
-                          if ((colIndex === 1 || clickAnyCell) && onRowClick) {
-                            onRowClick(row);
-                          }
-                        }}
-                        className={`
-                          border border-[#e6e4e4] px-2 py-1 ${col.action ? "" : "cursor-pointer"}
-                          ${getAlignClass(col.align)}
-                          ${colIndex === 1 && !col.action ? "text-blue-600" : ""}
-                          ${col.tdClass || ""}
-                        `}
-                      >
-                        {(() => {
-                          const isStatus = col.accessor?.toLowerCase().endsWith("status");
-                          const rawText  = row[col.accessor] == null || row[col.accessor] === "" ? "-" : String(row[col.accessor]);
-                          const content  = col.action
-                            ? <ActionCell action={col.action} row={row} />
-                            : col.render
-                            ? col.render(row)
-                            : isStatus
-                              ? <StatusBadge value={row[col.accessor]} />
-                              : rawText;
-
-                          // Blinking orange dot on sl column for pending delete rows
-                          const slDot = (hasPendingDelete && colIndex === 0) ? (
-                            <span className="relative flex h-2 w-2 shrink-0 mr-1">
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75" />
-                              <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500" />
-                            </span>
-                          ) : null;
-
-                          const tick = (selection && colIndex === 0) ? (() => {
-                            const can = selection.isSelectable?.(row) ?? true;
-                            return (
-                              <input
-                                type="checkbox"
-                                aria-label="Select row"
-                                disabled={!can}
-                                title={can ? undefined : "Not waiting for your action"}
-                                checked={can && selection.keys.has(selection.getKey(row))}
-                                onChange={() => toggleRowSelected(row)}
-                                onClick={(e) => e.stopPropagation()}
-                                className="h-3.5 w-3.5 shrink-0 mr-1 cursor-pointer accent-blue-600 disabled:cursor-not-allowed disabled:opacity-30"
-                              />
-                            );
-                          })() : null;
-
-                          const justifyClass = col.align === "right" ? "justify-end" : col.align === "center" ? "justify-center" : "justify-start";
-                          const inner = (
-                            <div className={`flex items-center gap-0.5 ${justifyClass} ${isExpanded ? "whitespace-normal break-words" : "truncate whitespace-nowrap overflow-hidden"}`}>
-                              {tick}
-                              {slDot}
-                              {content}
-                            </div>
-                          );
-                          if (!col.action && !col.render && !isStatus && !isExpanded) {
-                            return (
-                              <Tooltip>
-                                <TooltipTrigger asChild>{inner}</TooltipTrigger>
-                                <TooltipContent side="top" variant="text">{rawText}</TooltipContent>
-                              </Tooltip>
-                            );
-                          }
-                          return inner;
-                        })()}
-                      </td>
-                    );
-                  })}
-                </tr>
-                );
-              })
-            )}
-          </tbody>
+          <tbody>{rowsView}</tbody>
 
         </table>
       </div>

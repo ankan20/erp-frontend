@@ -27,7 +27,7 @@ html[data-event][data-event] :is([data-season-navbar], [data-event-navbar])::aft
 /* weak devices: no filter and no second movement inside a moving piece */
 .ev-lite .ev-p > svg { filter: none; }
 .ev-lite .ev-flap { animation: none; }
-html[data-ev-hold] .ev-p { animation-play-state: paused !important; }
+html[data-ev-hold] .ev-p, .ev-flock[data-held] :is(.ev-p, .ev-flap) { animation-play-state: paused !important; } /* data-held: useStepAside.js */
 .ev-flap { animation: ev-flap .24s ease-in-out infinite alternate; }
 .ev-fall { top: -60px; }
 .ev-rise { top: 100%; animation-name: ev-rise; animation-timing-function: ease-in; }

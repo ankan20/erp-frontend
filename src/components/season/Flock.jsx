@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fxQuality } from "@/lib/fxQuality";
 import { scrolledBy } from "./scrolledBy";
+import { useStepAside } from "./useStepAside";
 
 const LIFE_MS = 13000;
 const SIZES = { burst: [110, 130], fly: [34, 30] }; // px: smallest, and how much more
@@ -22,6 +23,8 @@ export default function Flock({ event, sprites, flap, intro }) {
   const [count, setCount] = useState(howMany);
   const [rich] = useState(() => fxQuality() === "rich");
   const sky = useRef(null);
+  const layer = useRef(null);
+  useStepAside(layer, !rich && !intro);
   useEffect(() => {
     const t = setTimeout(() => setCount(0), LIFE_MS);
     // hidden tab: hold still
@@ -45,7 +48,7 @@ export default function Flock({ event, sprites, flap, intro }) {
   if (!count) return null;
   const motions = [event.motion].flat();
   return (
-    <div aria-hidden data-decor={intro ? undefined : ""} data-keep-colors="art" className={`ev-flock ${rich ? "" : "ev-lite"} pointer-events-none fixed inset-0 overflow-hidden print:hidden ${intro ? "z-[10001]" : "z-[45]"}`}>
+    <div ref={layer} aria-hidden data-decor={intro ? undefined : ""} data-keep-colors="art" className={`ev-flock ${rich ? "" : "ev-lite"} pointer-events-none fixed inset-0 overflow-hidden print:hidden ${intro ? "z-[10001]" : "z-[45]"}`}>
       <div ref={sky} className="absolute inset-0">
       {Array.from({ length: count }, (_, i) => {
         const motion = motions[i % motions.length];
