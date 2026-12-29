@@ -25,7 +25,7 @@ export const API_ENDPOINTS = {
     CREATE_USER: "/setting/create-user", //used for update also,
     EMPLOYEE_OPTIONS: "/setting/employee-options", // GET employees with no login yet (?search)
     USER_EMPLOYEE_SYNC: "/setting/user-employee-sync", // GET preview, POST apply
-    HR_ACCESS: "/setting/hr-access", // GET users with their HR ticks · /:userId PUT {hr, payroll} (super admin)
+    HR_ACCESS: "/setting/hr-access", // GET users with their HR login · /:userId PUT {hr, payroll, email, password} (super admin)
     GET_ALL_PROJECTS: "/setting/project-list",
     CREATE_PROJECT: "/setting/create-project",
     GET_PROJECT_BY_ID: "/setting/project", //get and put for update

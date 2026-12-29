@@ -22,7 +22,6 @@ const LoginForm = () => {
     password: "",
   });
 
-  const [loginAs, setLoginAs] = useState("user"); // "hr" = the whole HRMS, for users the super admin marked as HR
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -63,7 +62,7 @@ const LoginForm = () => {
       data: {
         loginUserName: formData.loginId,
         password: formData.password,
-        loginAs,
+        web: true, // the HR mail ID is accepted only from the web
       },
       requireAuth: false, 
     });
@@ -153,26 +152,13 @@ useEffect(()=>{
           >
             <div className="space-y-3">
               <div className="grid grid-cols-[170px_1fr] items-center gap-4">
-                <span id="login-as" className="text-[22px] font-normal">Log in as</span>
-                <div role="radiogroup" aria-labelledby="login-as" className="flex w-fit rounded-md border border-gray-400 overflow-hidden bg-white">
-                  {[["user", "User"], ["hr", "HR"]].map(([v, l]) => (
-                    <button key={v} type="button" role="radio" aria-checked={loginAs === v} disabled={loading}
-                      onClick={() => { setLoginAs(v); setErrorMessage(""); }}
-                      className={`h-10 w-24 text-[18px] cursor-pointer transition-colors ${loginAs === v ? "bg-[#6d98c9] text-white font-medium" : "text-gray-700 hover:bg-gray-100"}`}>
-                      {l}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-[170px_1fr] items-center gap-4">
                 <Label className="text-[22px] font-normal">Log in ID</Label>
                 <Input
                   name="loginId"
                   value={formData.loginId}
                   onChange={handleChange}
                   disabled={loading}
-                  placeholder="Login ID or Mobile Number"
+                  placeholder="Login ID, Mobile Number or HR Mail ID"
                   className="h-10 bg-white border-gray-400 text-[20px] font-medium placeholder:text-gray-400 placeholder:text-[15px]"
                 />
               </div>

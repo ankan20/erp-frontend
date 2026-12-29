@@ -7,7 +7,7 @@ import SearchableSelect from "@/components/common/SearchableSelect";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import {
-  misTaskApi, TASK_PRIORITIES, currentProject, loadTeamUsers, todayISO,
+  misTaskApi, PRIORITY_ROW, TASK_PRIORITIES, currentProject, loadTeamUsers, todayISO,
 } from "@/lib/misTasks";
 import { getCookie } from "@/lib/cookies";
 import { GuideHint } from "@/components/mis/guide/Guide";
@@ -49,10 +49,11 @@ const NEW_MEMBER = () => ({ key: Math.random().toString(36).slice(2), userId: ""
  *   task      — existing task to edit (null = create)
  *   access    — { isSuperAdmin, canEditOthers } from /mis/tasks/access
  *   defaults  — prefill for create (e.g. { ownerUserId })
+ *   chooseKind — show the kind tabs (the page has one button per kind, so usually not)
  *   kind      — solo | team | org to start with (members of an existing team task are managed in the detail panel)
  *   series    — change this repeating task
  */
-export default function TaskFormDialog({ open, onClose, task = null, access = {}, defaults = {}, onSaved, kind: firstKind = "solo", series = null }) {
+export default function TaskFormDialog({ open, onClose, task = null, access = {}, defaults = {}, onSaved, kind: firstKind = "solo", chooseKind = false, series = null }) {
   const isEdit = !!task;
   const [picked, setPicked] = useState(firstKind);
   const [wasOpen, setWasOpen] = useState(false);
@@ -115,7 +116,7 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
         jobQty: series.jobQty ?? "", jobUnit: series.jobUnit || "", projectCode: series.projectCode || "", tags: (series.tags || []).join(", ") });
       return;
     }
-    setMore(!task ? !!defaults.startTime : !!(task.description || task.estimatedHours || task.handoverUserId || task.startDate || task.tags?.length || task.priority === "Immediate"));
+    setMore(!!task && !!(task.description || task.estimatedHours || task.handoverUserId || task.tags?.length));
     if (task) {
       setForm({
         ...EMPTY,
@@ -285,7 +286,7 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
       >
         <div className="flex items-center justify-between px-3 py-1.5 border-b border-[#6f7f8f] bg-[#d6e6f2]">
           <h2 className="text-[14px] font-semibold text-black">
-            {isEdit ? `Edit ${KINDS.find((k) => k.value === kind)?.label} · ${task.taskCode}` : series ? "Change Repeating Task" : "New Task"}
+            {isEdit ? `Edit ${KINDS.find((k) => k.value === kind)?.label} · ${task.taskCode}` : series ? "Change Repeating Task" : `New ${KINDS.find((k) => k.value === kind)?.label}`}
           </h2>
           <button type="button" onClick={onClose} aria-label="Close"
             className="w-7 h-7 rounded-sm flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600">
@@ -293,7 +294,7 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
           </button>
         </div>
 
-        {!isEdit && !series && (
+        {!isEdit && !series && chooseKind && (
           <div className="px-3 pt-3">
             <StepTabs label="Kind of task" tabs={kinds} value={kind} onChange={setPicked} />
           </div>
@@ -315,6 +316,16 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
             <input autoFocus maxLength={200} value={form.title} onChange={set("title")} className={inputCls}
               placeholder="What needs to be done?" />
           </Field>
+          <Field label="Priority">
+            <div className="flex gap-2" role="radiogroup" aria-label="Priority">
+              {TASK_PRIORITIES.map((p) => (
+                <button key={p} type="button" role="radio" aria-checked={form.priority === p} onClick={() => setForm((f) => ({ ...f, priority: p }))}
+                  className={`flex-1 h-[30px] text-sm rounded-sm border border-l-[6px] ${PRIORITY_ROW[p].edge} ${form.priority === p ? `${PRIORITY_ROW[p].row} border-[#6f7f8f] font-semibold` : "bg-white border-[#c8c8c8] text-gray-600"}`}>
+                  {form.priority === p ? "✓ " : ""}{p}
+                </button>
+              ))}
+            </div>
+          </Field>
           <Field label="Job qty & unit">
             <div className="flex gap-2">
               <input type="number" min="0" step="any" value={form.jobQty} onChange={set("jobQty")} className={inputCls} aria-label="Job qty" placeholder="Qty" />
@@ -335,14 +346,12 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
                 onChange={(r) => { setRepeat(r); if (r.type && !form.startDate) setForm((f) => ({ ...f, startDate: todayISO() })); }} />
             </Field>
           )}
-          {(repeats || isOrg || isEdit) && (
-            <Field label={repeats ? (repeat.type === "dates" ? "Start time" : "First date & start time") : "Start date & time"}>
-              <div className="flex gap-2">
-                {!(repeats && repeat.type === "dates") && <input type="date" value={form.startDate} onChange={set("startDate")} disabled={timeLocked} className={inputCls} aria-label="Start date" />}
-                <input type="time" value={form.startTime} onChange={set("startTime")} disabled={timeLocked} className={`${inputCls} w-32`} aria-label="Start time (optional)" />
-              </div>
-            </Field>
-          )}
+          <Field label={repeats ? (repeat.type === "dates" ? "Start time" : "First date & start time") : "Start date & time"}>
+            <div className="flex gap-2">
+              {!(repeats && repeat.type === "dates") && <input type="date" value={form.startDate} onChange={set("startDate")} disabled={timeLocked} className={inputCls} aria-label="Start date" />}
+              <input type="time" value={form.startTime} onChange={set("startTime")} disabled={timeLocked} className={`${inputCls} w-32`} aria-label="Start time (optional)" />
+            </div>
+          </Field>
           {repeats ? (
             <Field label="Finish by">
               <div className="flex gap-2">
@@ -355,7 +364,7 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
               </div>
             </Field>
           ) : (
-            <Field label="Due date & time">
+            <Field label="Completion (due) date & time">
               <div className="flex gap-2">
                 <input type="date" value={form.dueDate} onChange={set("dueDate")} disabled={timeLocked} className={inputCls} aria-label="Due date" />
                 <input type="time" value={form.dueTime} onChange={set("dueTime")} disabled={timeLocked} className={`${inputCls} w-32`} aria-label="Due time (optional)" />
@@ -420,11 +429,6 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
               <Field label="Details" className="sm:col-span-2">
                 <textarea rows={3} value={form.description} onChange={set("description")} className={inputCls} />
               </Field>
-              <Field label="Priority">
-                <select value={form.priority} onChange={set("priority")} className={inputCls}>
-                  {TASK_PRIORITIES.map((p) => <option key={p}>{p}</option>)}
-                </select>
-              </Field>
               {!isOrg && (
                 <Field label="Estimated hours">
                   <input type="number" min="0" step="0.25" value={form.estimatedHours} onChange={set("estimatedHours")} className={inputCls}
@@ -436,14 +440,6 @@ export default function TaskFormDialog({ open, onClose, task = null, access = {}
                 <Field label="Handover to">
                   <SearchableSelect options={handoverUsers} value={form.handoverUserId} clearLabel="No one"
                     onChange={(v) => setForm((f) => ({ ...f, handoverUserId: v ?? "" }))} placeholder="Who gets the finished work?" />
-                </Field>
-              )}
-              {!repeats && !isOrg && !isEdit && (
-                <Field label="Start date & time">
-                  <div className="flex gap-2">
-                    <input type="date" value={form.startDate} onChange={set("startDate")} className={inputCls} aria-label="Start date" />
-                    <input type="time" value={form.startTime} onChange={set("startTime")} className={`${inputCls} w-32`} aria-label="Start time (optional)" />
-                  </div>
                 </Field>
               )}
               <Field label="Tags (comma separated)" className="sm:col-span-2">

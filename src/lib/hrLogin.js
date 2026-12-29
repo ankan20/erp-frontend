@@ -1,6 +1,6 @@
-// HR login: the same person and password, entered with "HR" chosen on the login screen. It opens the
-// whole HRMS for every project and nothing else; choosing "User" opens the normal ERP. The server
-// decides (backend app/modules/hr/access.py); this only shows the right screens.
+// HR login: a mail ID and password of its own, made by the super admin (Settings > User ID & Password).
+// It opens the whole HRMS for every project and nothing else; the person's normal login ID opens the
+// normal ERP. The server decides (backend app/modules/hr/access.py); this only shows the right screens.
 import { ROLE_HOME } from "@/config/role.config";
 import { getCookie } from "@/lib/cookies";
 import { getLocalStorage } from "@/lib/localStorage";

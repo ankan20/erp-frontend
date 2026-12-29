@@ -18,6 +18,7 @@ import TaskTimer, { useTick } from "./TaskTimer";
 import ReopenRequestsDialog from "./ReopenRequestsDialog";
 import RepeatingTasks from "./task/RepeatingTasks";
 import MyTaskDashboard from "./task/MyTaskDashboard";
+import TaskTable from "./task/TaskTable";
 import CalendarView from "./task/CalendarView";
 import PeopleDashboard from "./task/PeopleDashboard";
 import RescheduleRequestsDialog from "./task/RescheduleRequestsDialog";
@@ -35,7 +36,7 @@ const BOARD_LIMIT = 200;
 
 // tab → the list scopes (API ?scope=) it can show; the first is the default
 const TABS = [
-  { id: "dashboard", label: "My Dashboard" },         // MyTaskDashboard
+  { id: "dashboard", label: "My Tasks" },             // MyTaskDashboard: my own work, with Start / Finish / Assign Next
   { id: "calendar", label: "Calendar" },              // CalendarView: tasks, events, notices, holidays by date
   { id: "daily", label: "Daily Task Sheet" },         // the day as a table; seniors open their people's (DailyReportView)
   { id: "solo", label: "Solo Tasks", scopes: [["solo", "My own tasks"]] },
@@ -46,7 +47,7 @@ const TABS = [
 ];
 const tabOf = (scope) => TABS.find((t) => t.id === scope && !t.scopes) || TABS.find((t) => t.scopes?.some(([id]) => id === scope));
 
-// list columns, in the order of the daily sheet; `more` ones show with "Scores & details" — drag a header to reorder (order saved per user), drag its edge to resize
+// columns of the detailed list ("Scores & Details"; the plain list is TaskTable), in the order of the daily sheet — drag a header to reorder (order saved per user), drag its edge to resize
 const LIST_COLS = [
   { id: "code", label: "Code" },
   { id: "type", label: "Type" },
@@ -63,12 +64,12 @@ const LIST_COLS = [
   { id: "accept", label: "Accepted", tabs: ["org"] },
   { id: "due", label: "Due" },
   { id: "status", label: "Status" },
-  { id: "handoverTo", label: "Handover to", more: true },
-  { id: "priority", label: "Priority", more: true },
-  { id: "time", label: "Time", more: true },
-  { id: "effort", label: "Time vs Est.", more: true },
-  { id: "result", label: "Result", more: true },
-  { id: "productive", label: "Prod. Hr", more: true },
+  { id: "handoverTo", label: "Handover to" },
+  { id: "priority", label: "Priority" },
+  { id: "time", label: "Time" },
+  { id: "effort", label: "Time vs Est." },
+  { id: "result", label: "Result" },
+  { id: "productive", label: "Prod. Hr" },
 ];
 
 // plain score figure: green ≥ 85, amber ≥ 50, red below; "—" when not worked out yet
@@ -232,8 +233,9 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
   const [moveOpen, setMoveOpen] = useState(false);
 
   const mayAssign = access.isSuperAdmin || access.canEditOthers;
-  const openCreate = (kind = tab === "team" ? "team" : tab === "org" && mayAssign ? "org" : "solo", defaults = {}) => {
-    setEditing(null); setSeries(null); setFormKind(kind); setFormDefaults(defaults); setFormOpen(true);
+  const [chooseKind, setChooseKind] = useState(false);   // from the calendar: the kind is chosen in the form
+  const openCreate = (kind = tab === "team" ? "team" : tab === "org" && mayAssign ? "org" : "solo", defaults = null) => {
+    setEditing(null); setSeries(null); setFormKind(kind); setFormDefaults(defaults || {}); setChooseKind(!!defaults); setFormOpen(true);
   };
   const openEdit = (t) => { setOpenId(null); setSeries(null); setEditing(t); setFormOpen(true); };
   const openSeries = (x) => { setEditing(null); setSeries(x); setFormOpen(true); };
@@ -254,7 +256,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
 
   const cols = columnOrder.filter((id) => {
     const c = LIST_COLS.find((x) => x.id === id);
-    return c && (more || !c.more) && (!c.tabs || c.tabs.includes(tab));
+    return c && (!c.tabs || c.tabs.includes(tab));
   });
 
   const renderCell = (id, t) => {
@@ -336,7 +338,12 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
           {!daily && more && <Btn kind="plain" onClick={() => changeView(view === "board" ? "list" : "board")}>{view === "board" ? "List View" : "Board View"}</Btn>}
           <Btn kind="plain" onClick={load} loading={loading}>Refresh</Btn>
           <GuideHelpButton screen="tasks" />
-          <Btn kind="primary" data-shortcut="create" onClick={() => openCreate()}>New Task</Btn>
+          {!compact && <>
+            <Btn kind="primary" data-shortcut="create" title="Your own work" onClick={() => openCreate("solo")}>+ Solo Task</Btn>
+            <Btn kind="draft" disabled={!mayAssign} title={mayAssign ? "Give work to someone below you" : "Nobody is below you in the Organization Structure"} onClick={() => openCreate("org")}>+ Organisation Task</Btn>
+            <Btn kind="approve" title="Several people, each with their own part" onClick={() => openCreate("team")}>+ Team Task</Btn>
+          </>}
+          {compact && <Btn kind="primary" data-shortcut="create" onClick={() => openCreate("solo")}>+ Solo Task</Btn>}
         </div>
       </div>
       <Frame bare={!tabs.length}>
@@ -427,7 +434,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
         </>
       ) : (
         <div className="bg-white border border-[#b5b5b5] overflow-hidden">
-          <div className="overflow-x-auto">
+          {!more ? <TaskTable rows={data.items} myId={myId} openId={openId} onOpen={setOpenId} /> : <div className="overflow-x-auto">
             <table ref={tableRef} className="w-full text-sm border-collapse">
               <thead className="bg-[#d9d9d9]">
                 <tr>
@@ -462,7 +469,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </div>}
           {pages > 1 && (
             <div className="flex items-center justify-between px-4 py-2 border-t border-gray-100 text-xs text-gray-600">
               <span>{data.total} tasks · page {page} of {pages}</span>
@@ -482,7 +489,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
 
       <RescheduleRequestsDialog open={moveOpen} onClose={() => setMoveOpen(false)} onOpenTask={(id) => { setMoveOpen(false); setOpenId(id); }} onChanged={load} />
       <ReopenRequestsDialog open={reqOpen} onClose={() => setReqOpen(false)} onOpenTask={(id) => { setReqOpen(false); setOpenId(id); }} onChanged={load} />
-      <TaskFormDialog open={formOpen} onClose={() => setFormOpen(false)} task={editing} access={access} onSaved={load} kind={formKind} series={series} defaults={formDefaults} />
+      <TaskFormDialog open={formOpen} onClose={() => setFormOpen(false)} task={editing} access={access} onSaved={load} kind={formKind} chooseKind={chooseKind} series={series} defaults={formDefaults} />
       <TaskDetailSheet
         open={!!openId}
         taskId={openId}

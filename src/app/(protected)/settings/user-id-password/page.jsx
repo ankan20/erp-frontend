@@ -124,7 +124,7 @@ export default function Page() {
                 onClick: () => setSyncOpen(true),
               },
               {
-                label: "HR Access",
+                label: "HR Logins",
                 onClick: () => setHrOpen(true),
               },
             ]}

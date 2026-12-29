@@ -10,6 +10,7 @@ import { GENDERS, OLDEST_DOB, dobError, todayISO } from "@/lib/personal";
 import AuthImage from "@/components/common/AuthImage";
 import { userFileUrl } from "@/lib/userFiles";
 import { Input } from "@/components/ui/input";
+import HrLoginFields, { hrLoginError } from "./HrLoginFields";
 import SaveButton from "@/components/common/SaveButton";
 import EditButton from "@/components/common/EditButton";
 import { apiRequest } from "@/lib/apiClient";
@@ -25,6 +26,8 @@ import { useRouter } from "next/navigation";
 
 // ---------------- SCHEMA ----------------
 const MAX_SIZE = 5 * 1024 * 1024;
+
+const hrValue = (h) => ({ hr: !!h?.hr, payroll: !!h?.payroll, email: h?.hr_email || "", password: "" });
 
 export default function UserForm({ mode = "create", data }) {
   const schema = z.object({
@@ -67,6 +70,11 @@ export default function UserForm({ mode = "create", data }) {
       .catch(() => {});
     return () => { alive = false; };
   }, []);
+
+  // HR login (mail ID + password). Sent only when it was changed here.
+  const savedHr = data?.hrLogin;
+  const [hrLogin, setHrLogin] = useState(() => hrValue(savedHr));
+  const [hrTouched, setHrTouched] = useState(false);
 
   // Delete flags — sent on save when the user removes an existing file
   const [removeSignature, setRemoveSignature] = useState(false);
@@ -204,6 +212,11 @@ export default function UserForm({ mode = "create", data }) {
         toast.error("Pick the employee from the employee directory");
         return;
       }
+      const wrongHr = hrTouched && hrLoginError(hrLogin, savedHr?.ready);
+      if (wrongHr) {
+        toast.error(wrongHr);
+        return;
+      }
       toastId = toast.loading("Saving...");
       values.status = values.status === "true";
       const formData = new FormData();
@@ -217,6 +230,13 @@ export default function UserForm({ mode = "create", data }) {
       if (empLink !== "keep") {
         formData.append("employeeLink", empLink);
         if (empLink === "existing") formData.append("employeeId", empId);
+      }
+
+      if (hrTouched) {
+        formData.append("hrLogin", hrLogin.hr);
+        formData.append("hrPayroll", hrLogin.payroll);
+        formData.append("hrEmail", hrLogin.email.trim());
+        formData.append("hrPassword", hrLogin.password);
       }
 
       const file = signatureRef.current?.files?.[0];
@@ -295,6 +315,8 @@ export default function UserForm({ mode = "create", data }) {
       setRemovePhoto(false);
       setEmpLink("keep");
       setEmpId("");
+      setHrLogin(hrValue(savedHr));
+      setHrTouched(false);
     }
     setIsEditing((prev) => !prev);
   };
@@ -579,6 +601,13 @@ export default function UserForm({ mode = "create", data }) {
         />
       </div>
 
+      </div>
+
+      {/* HR LOGIN: a second login of the same person */}
+      <div className="erp-panel">
+        <span className="erp-panel-title">HR Login</span>
+        <HrLoginFields value={hrLogin} hasPassword={savedHr?.ready} disabled={!isEditing || isSubmitting}
+          onChange={(v) => { setHrLogin(v); setHrTouched(true); }} />
       </div>
 
       {/* EMPLOYEE RECORD (link with HR > Employee Management) */}

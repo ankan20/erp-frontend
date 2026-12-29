@@ -111,7 +111,7 @@ export default function ForgotPasswordForm() {
           </h1>
           <p className="text-[15px] text-gray-500 mt-1">
             {step === 1
-              ? "Enter your Login ID and we'll send an OTP to your registered WhatsApp."
+              ? "Enter your Login ID (or HR Mail ID) and we'll send an OTP to your registered WhatsApp."
               : "Enter the OTP received on WhatsApp and set your new password."}
           </p>
         </div>
@@ -128,7 +128,7 @@ export default function ForgotPasswordForm() {
                 value={loginUserName}
                 onChange={(e) => setLoginUserName(e.target.value)}
                 disabled={loading}
-                placeholder="e.g. johndoe_E001"
+                placeholder="e.g. johndoe_E001, or your HR mail ID"
                 className="h-10 bg-white border-gray-400 text-[16px]"
               />
             </div>

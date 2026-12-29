@@ -31,6 +31,12 @@ export const PRIORITY_STRIPE = {
   Immediate: "border-l-red-500", Scheduled: "border-l-sky-400",
 };
 
+// whole line of the task list
+export const PRIORITY_ROW = {
+  Immediate: { row: "bg-[#fbdcd8]", edge: "border-l-[#d03b30]" },
+  Scheduled: { row: "bg-[#e4f0fa]", edge: "border-l-[#4a90c8]" },
+};
+
 // Any task create/update/delete fires this so the FAB badge and open lists refresh.
 export const TASKS_CHANGED = "erp:tasks-changed";
 export const emitTasksChanged = () => {
@@ -138,6 +144,8 @@ export const misTaskApi = {
   removeMember: (id, mid) => mutate({ url: `${T.ONE}${id}/members/${mid}`, method: "DELETE" }),
   startPart: (id, mid) => mutate({ url: `${T.ONE}${id}/members/${mid}/start`, method: "POST" }),
   finishPart: (id, mid, note) => mutate({ url: `${T.ONE}${id}/members/${mid}/done`, method: "POST", data: { note } }),
+  // the person who has the work names the next one: { userId, part, finish, note }
+  assignNext: (id, data) => mutate({ url: `${T.ONE}${id}/assign-next`, method: "POST", data }),
   sendBackPart: (id, mid, reason) =>
     mutate({ url: `${T.ONE}${id}/members/${mid}/send-back`, method: "POST", data: { reason } }),
 };
