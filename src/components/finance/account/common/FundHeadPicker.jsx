@@ -210,7 +210,7 @@ function LoanForm({ borrower, need, projectCode, onDone, onCancel }) {
 
 const pctOf = (amount, total) => (total > 0 && Number(amount) > 0 ? String(Math.round((Number(amount) / total) * 10000) / 100) : "");
 
-const cellInput = "h-[26px] w-full rounded-sm border bg-white px-1.5 text-right text-[12.5px] tabular-nums outline-none focus:border-[#3b6ea5] disabled:border-gray-200 disabled:bg-gray-100";
+const cellInput = "h-[26px] w-full rounded-sm border bg-white px-1.5 text-right text-[12.5px] tabular-nums outline-none focus:border-[#3b6ea5] disabled:cursor-not-allowed disabled:!border-gray-300 disabled:!bg-[#e6e8eb] disabled:!text-gray-600";
 
 /** Share of the total in %, kept in step with the ₹ amount next to it. */
 function PercentInput({ amount, total, onAmount, disabled, label }) {
@@ -245,7 +245,7 @@ function CurrentCells({ headId, name, path, available, usable, ctx, tint }) {
       </>
     );
   }
-  const off = ctx.total <= 0 || (!usable && !part);
+  const off = ctx.readOnly || ctx.total <= 0 || (!usable && !part);
   const over = ctx.isOut && available != null && Number(part?.amount) > Number(available);
   return (
     <>
@@ -282,14 +282,14 @@ function HeadNode({ node, depth, ctx, colour }) {
               aria-label={hasKids ? `${open ? "Close" : "Open"} ${node.headName}` : undefined}>
               {hasKids ? (open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />) : null}
             </button>
-            <button type="button" disabled={!usable} onClick={() => ctx.onPick(node)}
-              className={`min-w-0 flex-1 truncate text-left ${usable ? "text-gray-900" : "cursor-not-allowed text-gray-400"} ${depth === 0 ? "font-semibold" : ""}`}
-              title={!usable ? (node.status === "Active" ? "Not enough money in this head" : "This head is not active")
+            <button type="button" disabled={!usable || ctx.readOnly} onClick={() => ctx.onPick(node)}
+              className={`min-w-0 flex-1 truncate text-left ${usable ? "text-gray-900 disabled:cursor-not-allowed" : "cursor-not-allowed text-gray-400"} ${depth === 0 ? "font-semibold" : ""}`}
+              title={ctx.readOnly ? "Click Edit to change" : !usable ? (node.status === "Active" ? "Not enough money in this head" : "This head is not active")
                 : splitMode ? "Put what is left on this head (click again to take it off)" : "Choose this head"}>
               {node.headName}
               {node.isShared && depth === 0 && <span className="ml-1 text-[11px] font-normal text-gray-500">(shared)</span>}
             </button>
-            {isOut && !splitMode && !usable && node.status === "Active" && (
+            {isOut && !ctx.readOnly && !splitMode && !usable && node.status === "Active" && (
               <button type="button" onClick={() => setLoanFor(node.id)} title="Take loan from another head"
                 className="text-amber-600 hover:text-amber-700"><HandCoins className="h-3.5 w-3.5" /></button>
             )}
@@ -384,6 +384,9 @@ export default function FundHeadPicker({
   const [label, setLabel] = useState(valueLabel || "");
   const [mode, setMode] = useState("one");      // "one" | "split"
   const [rows, setRows] = useState([]);         // draft split rows while the pop-up is open
+  const [editing, setEditing] = useState(false);
+  // a saved document opens for viewing; its heads open up only after Edit (on the form, or in the pop-up)
+  const readOnly = lockedChange && !editing;
 
   useEffect(() => { setLabel(valueLabel || ""); }, [valueLabel]);
 
@@ -414,6 +417,7 @@ export default function FundHeadPicker({
   useEffect(() => { if (open) load(); }, [open, load]);
 
   const openPicker = () => {
+    setEditing(false);
     if (isSplit) { setMode("split"); setRows(split.map((r) => ({ ...r }))); }
     else { setMode("one"); setRows(value ? [{ headId: value, path: label, amount: Number(amount) || 0 }] : []); }
     setOpen(true);
@@ -501,7 +505,7 @@ export default function FundHeadPicker({
   const currentTotal = mode === "split" ? splitSum : oneOn ? total : 0;
 
   const ctx = { projectCode, allowManage, reload: load, confirm: setConfirm,
-    isOut: direction === "out", total, selectedId: isSplit ? null : value, onPick: mode === "split" ? addRow : pick,
+    isOut: direction === "out", total, readOnly, selectedId: isSplit ? null : value, onPick: mode === "split" ? addRow : pick,
     partOf: (id) => rows.find((r) => r.headId === id), setPart,
     expanded, toggle, addingUnder, setAddingUnder, loanFor, setLoanFor,
     clear: () => { setLabel(""); onSplitChange?.([]); onChange?.(null, ""); },
@@ -514,10 +518,10 @@ export default function FundHeadPicker({
         <button type="button" disabled={fieldDisabled || !bankCashId || changing} onClick={openPicker}
           className={`flex h-[30px] flex-1 items-center gap-2 truncate rounded-sm border px-2 text-left text-[13px] ${
             error ? "border-red-500 bg-red-50"
-              : lockedChange ? "border-amber-400 bg-amber-50 text-gray-800 hover:border-amber-500"
+              : lockedChange ? "border-[#7fa37f] bg-[#edf8ed] text-gray-600 hover:border-[#3b6ea5]"
               : fieldDisabled ? "border-[#7fa37f] bg-[#edf8ed] text-gray-500" : "border-gray-300 bg-white hover:border-[#3b6ea5]"}`}
           title={!bankCashId ? "Choose the bank / cash account first"
-            : lockedChange ? "Document is locked — only the fund head can still be changed (saved immediately)"
+            : lockedChange ? "Click to see the fund heads"
             : isSplit ? splitTitle : label || "Choose fund head"}>
           <Wallet className="h-3.5 w-3.5 shrink-0 text-[#3b6ea5]" />
           {isSplit ? (
@@ -540,7 +544,6 @@ export default function FundHeadPicker({
             className="text-gray-400 hover:text-gray-600" title="Clear"><X className="h-4 w-4" /></button>
         )}
       </div>
-      {lockedChange && <p className="mt-0.5 text-[10px] text-amber-700">Only the fund head can still be changed — saved immediately.</p>}
       {error && <p className="mt-0.5 text-[11px] text-red-500">{error}</p>}
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -576,8 +579,8 @@ export default function FundHeadPicker({
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]">
             {[["one", "One head"], ["split", "Split across heads"]].map(([k, l]) => (
-              <label key={k} className="flex cursor-pointer items-center gap-1.5">
-                <input type="radio" name="fundHeadMode" checked={mode === k} className="accent-[#3b6ea5]"
+              <label key={k} className={`flex items-center gap-1.5 ${readOnly ? "cursor-not-allowed text-gray-500" : "cursor-pointer"}`}>
+                <input type="radio" name="fundHeadMode" checked={mode === k} disabled={readOnly} className="accent-[#3b6ea5] disabled:cursor-not-allowed"
                   onChange={() => { setMode(k); if (k === "split" && rows.length === 1) setRows([{ ...rows[0], amount: total }]); }} />
                 {l}
               </label>
@@ -653,7 +656,17 @@ export default function FundHeadPicker({
             )}
           </div>
 
-          {mode === "split" && total > 0 && (
+          {readOnly && (
+            <div className="flex items-center justify-end gap-3 text-[12.5px]">
+              <span className="text-gray-500">View only. Click Edit to change the fund heads.</span>
+              <button type="button" disabled={loading} onClick={() => setEditing(true)}
+                className="h-[30px] rounded-sm bg-[#3b6ea5] px-5 font-medium text-white hover:bg-[#2c5580] disabled:opacity-40">Edit</button>
+            </div>
+          )}
+          {lockedChange && editing && mode === "one" && (
+            <p className="text-right text-[12px] text-gray-600">Click a head to choose it. It is saved at once.</p>
+          )}
+          {!readOnly && mode === "split" && total > 0 && (
             <div className="flex flex-wrap items-center justify-end gap-3 text-[12.5px]">
               {left > 0.005 && used.length > 0 && (
                 <button type="button" className="text-[12px] text-[#3b6ea5] hover:underline"
@@ -666,12 +679,12 @@ export default function FundHeadPicker({
               </span>
               <button type="button" disabled={!rowsValid || changing || loading} onClick={applySplit}
                 className="h-[30px] rounded-sm bg-[#3b6ea5] px-4 font-medium text-white hover:bg-[#2c5580] disabled:opacity-40">
-                {changing ? <Loader2 className="h-3 w-3 animate-spin" /> : used.length > 1 ? `Apply split (${used.length} heads)` : "Apply"}
+                {changing ? <Loader2 className="h-3 w-3 animate-spin" /> : lockedChange ? "Save" : used.length > 1 ? `Apply split (${used.length} heads)` : "Apply"}
               </button>
             </div>
           )}
 
-          {direction === "out" && mode === "one" && (
+          {direction === "out" && mode === "one" && !readOnly && (
             <p className="text-[11px] text-gray-500">
               Greyed heads don&apos;t have enough money for this payment. Use <HandCoins className="inline h-3 w-3 text-amber-600" /> to
               take a loan from another head or another project — it moves after approval.
