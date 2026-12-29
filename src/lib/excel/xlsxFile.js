@@ -7,8 +7,8 @@
 //   freeze?: { row, col }, filter?: "A5:F20", repeat?: [firstRow, lastRow] (0-based, printed on every page),
 //   landscape?, image?: { data: Uint8Array (png), width, height }, footer?: text, tab?: "1F3864"
 // }
-// v = number | string | Date | boolean; f = formula without "=", then v is its result, so viewers show it at once
-// s = { bold, italic, size, color, fill, border: true | "strong" | { top, bottom }, h, v, wrap, indent, fmt }
+// v = number | string | Date | boolean | [{ text, bold?, size?, color? }] (one cell, more than one look); f = formula without "=", then v is its result, so viewers show it at once
+// s = { bold, italic, size, color, fill, border: true | "strong" | { top, bottom }, h, v, wrap, indent, fmt, line: "B5B5B5" (border colour) }
 
 const esc = (s) => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "")
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -30,17 +30,17 @@ function styleBook() {
   const borders = ["<border><left/><right/><top/><bottom/><diagonal/></border>"], formats = [], xfs = [], known = new Map();
   const put = (list, xml) => { const i = list.indexOf(xml); return i >= 0 ? i : list.push(xml) - 1; };
   const font = (s) => `<font>${s.bold ? "<b/>" : ""}${s.italic ? "<i/>" : ""}<sz val="${s.size || 9}"/><color rgb="FF${s.color || "1A1A1A"}"/><name val="Arial"/><family val="2"/></font>`;
-  const side = (tag, kind) => (kind ? `<${tag} style="${kind === "strong" ? "medium" : "thin"}"><color rgb="FF${kind === "strong" ? STRONG : LINE}"/></${tag}>` : `<${tag}/>`);
-  const border = (b) => {
+  const side = (tag, kind, line) => (kind ? `<${tag} style="${kind === "strong" ? "medium" : "thin"}"><color rgb="FF${kind === "strong" ? STRONG : line}"/></${tag}>` : `<${tag}/>`);
+  const border = (b, line = LINE) => {
     const at = b === true ? { left: 1, right: 1, top: 1, bottom: 1 } : b === "strong" ? { left: 1, right: 1, top: "strong", bottom: "strong" } : b || {};
-    return `<border>${["left", "right", "top", "bottom"].map((k) => side(k, at[k])).join("")}<diagonal/></border>`;
+    return `<border>${["left", "right", "top", "bottom"].map((k) => side(k, at[k], line)).join("")}<diagonal/></border>`;
   };
   const id = (s = {}) => {
     const key = JSON.stringify(s);
     if (known.has(key)) return known.get(key);
     const fontId = put(fonts, font(s));
     const fillId = s.fill ? put(fills, `<fill><patternFill patternType="solid"><fgColor rgb="FF${s.fill}"/><bgColor indexed="64"/></patternFill></fill>`) : 0;
-    const borderId = put(borders, border(s.border));
+    const borderId = put(borders, border(s.border, s.line));
     const fmtId = s.fmt ? 164 + put(formats, s.fmt) : 0;
     const align = `<alignment vertical="${s.v || "center"}"${s.h ? ` horizontal="${s.h}"` : ""}${s.wrap ? ' wrapText="1"' : ""}${s.indent ? ` indent="${s.indent}"` : ""}/>`;
     const n = xfs.push(`<xf numFmtId="${fmtId}" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">${align}</xf>`) - 1;
@@ -55,17 +55,20 @@ function styleBook() {
 }
 
 function stringTable() {
-  const at = new Map();
+  const at = new Map(); // the finished xml of a text → its number
   let uses = 0;
+  const text = (s) => `<t xml:space="preserve">${esc(s)}</t>`;
+  const run = (t) => `<r><rPr>${t.bold ? "<b/>" : ""}<sz val="${t.size || 9}"/><color rgb="FF${t.color || "1A1A1A"}"/><rFont val="Arial"/><family val="2"/></rPr>${text(t.text)}</r>`;
   return {
-    id: (s) => { uses++; if (!at.has(s)) at.set(s, at.size); return at.get(s); },
-    xml: () => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${uses}" uniqueCount="${at.size}">${[...at.keys()].map((s) => `<si><t xml:space="preserve">${esc(s)}</t></si>`).join("")}</sst>`,
+    id: (v) => { const s = Array.isArray(v) ? v.filter((t) => t.text).map(run).join("") : text(v); uses++; if (!at.has(s)) at.set(s, at.size); return at.get(s); },
+    xml: () => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${uses}" uniqueCount="${at.size}">${[...at.keys()].map((s) => `<si>${s}</si>`).join("")}</sst>`,
   };
 }
 
 function cellXml(ref, { v, f, s }, styles, strings) {
   const style = ` s="${styles.id(s)}"`;
   const formula = f ? `<f>${esc(f)}</f>` : "";
+  if (Array.isArray(v)) return `<c r="${ref}"${style} t="s"><v>${strings.id(v)}</v></c>`;
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? `<c r="${ref}"${style}/>` : `<c r="${ref}"${style}>${formula}<v>${serial(v)}</v></c>`;
   if (typeof v === "number") return Number.isFinite(v) ? `<c r="${ref}"${style}>${formula}<v>${v}</v></c>` : `<c r="${ref}"${style}/>`;
   if (typeof v === "boolean") return `<c r="${ref}"${style} t="b">${formula}<v>${v ? 1 : 0}</v></c>`;

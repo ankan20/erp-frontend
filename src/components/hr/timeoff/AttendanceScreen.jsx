@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
+import { FileSpreadsheet, FileText } from "lucide-react";
+import { toast } from "sonner";
 import HeaderWrapper from "@/components/layout/HeaderWrapper";
 import PageHeader from "@/components/layout/PageHeader";
 import { API_ENDPOINTS } from "@/config/api.config";
@@ -11,6 +13,8 @@ import {
   Btn, Field, FigureStrip, GridTable, HrDialog, Notice, PageLoader, Pill, ReadValue, Section, SelectInput, Tabs,
   TextArea, TextInput, fmtDate, fmtDateTime, hrCall,
 } from "@/components/hr/common/HrKit";
+
+import { downloadRegisterExcel, downloadRegisterPdf } from "./registerExport";
 
 const SitePointMap = dynamic(() => import("./SitePointMap"), { ssr: false, loading: () => <div className="h-[380px] border border-[#b5b5b5] bg-[#f7f7f7]" /> });
 
@@ -305,6 +309,7 @@ function Register({ canEdit, onChanged }) {
   const [data, setData] = useState(null);
   const [search, setSearch] = useState("");
   const [edit, setEdit] = useState(null);
+  const [saving, setSaving] = useState(null);      // "excel" | "pdf" while that file is made
   const load = useCallback(async () => {
     const r = await hrCall({ url: A.REGISTER, method: "GET", params: { month } });
     setData(r?.data || null);
@@ -314,13 +319,29 @@ function Register({ canEdit, onChanged }) {
   if (!data) return <PageLoader />;
   const rows = data.rows.filter((r) => !search || `${r.full_name} ${r.emp_code} ${r.department}`.toLowerCase().includes(search.toLowerCase()));
   const td = "border border-[#b5b5b5] px-1 py-0.5 text-center text-[11px]";
+  const download = async (kind) => {
+    setSaving(kind);
+    try {
+      await (kind === "excel" ? downloadRegisterExcel : downloadRegisterPdf)({
+        data, rows, codeStyle, legend: LEGEND,
+        note: `Absences count from ${fmtDate(data.tracking_from)}. ⚠ = marked outside every site, HR to settle.${search ? ` Search: ${search}` : ""}`,
+      });
+    } catch {
+      toast.error("The file could not be made. Please try again.");
+    }
+    setSaving(null);
+  };
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2 mb-2">
         <span className="font-semibold">Month</span>
         <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="h-[30px] border border-[#8f8f8f] rounded-sm px-1 bg-white" />
         <span className="text-gray-600">Absences count from {fmtDate(data.tracking_from)}.{canEdit ? " Click a day to enter or correct it." : ""} ⚠ = marked outside every site, HR to settle.</span>
-        <div className="ml-auto w-64"><TextInput value={search} onChange={setSearch} placeholder="Search employee" /></div>
+        <div className="ml-auto flex items-center gap-2">
+          <Btn kind="plain" loading={saving === "excel"} disabled={!!saving || !rows.length} onClick={() => download("excel")} title="Download the register shown here as Excel"><FileSpreadsheet className="h-4 w-4 text-[#2f6b1f]" />Excel</Btn>
+          <Btn kind="plain" loading={saving === "pdf"} disabled={!!saving || !rows.length} onClick={() => download("pdf")} title="Download the register shown here as PDF"><FileText className="h-4 w-4 text-[#9c2b27]" />PDF</Btn>
+          <div className="w-64"><TextInput value={search} onChange={setSearch} placeholder="Search employee" /></div>
+        </div>
       </div>
       <div className="overflow-auto border border-[#b5b5b5]">
         <table className="border-collapse text-[12px]">
