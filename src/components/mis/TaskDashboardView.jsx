@@ -39,7 +39,7 @@ function Field({ label, children }) {
   return <label className="flex flex-col gap-1 text-xs text-gray-600">{label}{children}</label>;
 }
 
-/** Company working hours — every dashboard viewer sees them, editors change them. */
+/** Company working hours — every dashboard viewer sees them. HR sets the office timing, editors the overtime rules. */
 function WorkHoursCard({ initial, canEdit }) {
   const [f, setF] = useState(initial);
   const [saving, setSaving] = useState(false);
@@ -50,11 +50,10 @@ function WorkHoursCard({ initial, canEdit }) {
     setSaving(true);
     try {
       const r = await misTaskApi.saveWorkHours({
-        ...f, breakStart: f.breakStart || "", breakEnd: f.breakEnd || "",
         reminderMinutes: Number(f.reminderMinutes), overtimeMaxHours: Number(f.overtimeMaxHours),
       });
       setF(r?.data || f);
-      toast.success("Working hours saved");
+      toast.success("Overtime rules saved");
     } catch (e) {
       toast.error(e?.message || "Could not save");
     } finally {
@@ -70,10 +69,10 @@ function WorkHoursCard({ initial, canEdit }) {
         <span className="text-[11px] text-gray-500">— the task clock counts only these hours, for everyone</span>
       </div>
       <div className="p-4 grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
-        <Field label="Office start"><input type="time" className={input} value={f.start} onChange={set("start")} disabled={!canEdit} /></Field>
-        <Field label="Office end"><input type="time" className={input} value={f.end} onChange={set("end")} disabled={!canEdit} /></Field>
-        <Field label="Break from"><input type="time" className={input} value={f.breakStart || ""} onChange={set("breakStart")} disabled={!canEdit} /></Field>
-        <Field label="Break to"><input type="time" className={input} value={f.breakEnd || ""} onChange={set("breakEnd")} disabled={!canEdit} /></Field>
+        <Field label="Office start"><input type="time" className={input} value={f.start} readOnly disabled /></Field>
+        <Field label="Office end"><input type="time" className={input} value={f.end} readOnly disabled /></Field>
+        <Field label="Lunch from"><input type="time" className={input} value={f.breakStart || ""} readOnly disabled /></Field>
+        <Field label="Lunch to"><input type="time" className={input} value={f.breakEnd || ""} readOnly disabled /></Field>
         <Field label="Overtime reminder (min before end)">
           <input type="number" min={0} max={120} className={input} value={f.reminderMinutes} onChange={set("reminderMinutes")} disabled={!canEdit} />
         </Field>
@@ -84,7 +83,7 @@ function WorkHoursCard({ initial, canEdit }) {
       <div className="px-4 pb-3 flex items-center justify-between gap-3">
         <p className="text-[11px] text-gray-500 inline-flex items-start gap-1">
           <Info size={12} className="mt-0.5 shrink-0" />
-          Weekly offs and holidays come from HR settings. Before office end, anyone with a running task is asked whether to continue as overtime; if not, the clock stops at office end.
+          Office timing, lunch, weekly offs and holidays are set by HR (Leave › Settings). Before office end, anyone with a running task is asked whether to continue as overtime; if not, the clock stops at office end.
         </p>
         {canEdit && (
           <button onClick={save} disabled={saving} data-shortcut="submit"

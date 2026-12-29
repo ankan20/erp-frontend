@@ -1,12 +1,12 @@
 // The attendance register as a file, drawn as it looks on the page: same columns, colours and legend.
-// `sheet` = { data (the register answer), rows (those shown), codeStyle, legend, note }
+// `sheet` = { data (the register answer), rows (those shown), codeStyle, legend, note, totals: [[heading, key]],
+//   marks: [[mark, meaning]] and marksOf(cell): "Lt Er" under the code of a late / early day }
 import { buildXlsx, cellName } from "@/lib/excel/xlsxFile";
 import { saveBytes } from "@/lib/excel/saveBytes";
 import { getLocalStorage } from "@/lib/localStorage";
 import { savePdf } from "@/lib/printPreview";
 
 const LINE = "B5B5B5", HEAD = "D9D9D9", OFF = "C9C9C9", GREY = "4B5563", WARN = "B45F06";
-const TOTALS = ["P", "HD", "A", "L", "OT"];
 const WARNING = "Marked outside every site, HR to settle";
 
 const monthName = (m) => new Date(`${m}-01T00:00:00`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
@@ -24,9 +24,9 @@ function look(codeStyle, code) {
 }
 const legendCode = (c) => (c.startsWith("CL") ? "CL" : c);
 
-export async function downloadRegisterExcel({ data, rows, codeStyle, legend, note }) {
+export async function downloadRegisterExcel({ data, rows, codeStyle, legend, note, totals, marks, marksOf }) {
   const { dates, month } = data;
-  const last = dates.length + TOTALS.length;
+  const last = dates.length + totals.length;
   const box = { border: true, line: LINE };
   const out = [], merges = [];
   const add = (height, cells = {}) => out.push({ height, cells }) - 1;
@@ -41,24 +41,25 @@ export async function downloadRegisterExcel({ data, rows, codeStyle, legend, not
   dates.forEach((d, i) => {
     out[top].cells[i + 1] = { v: [{ text: String(Number(d.date.slice(8))), bold: true }, { text: `\n${weekday(d.date)}`, size: 8 }], s: { ...head, fill: d.day_type === "Working" ? HEAD : OFF } };
   });
-  TOTALS.forEach((k, i) => { out[top].cells[dates.length + 1 + i] = { v: k, s: head }; });
+  totals.forEach(([k], i) => { out[top].cells[dates.length + 1 + i] = { v: k, s: head }; });
 
   for (const r of rows) {
     const cells = { 0: { v: [{ text: r.full_name || "-" }, { text: `\n${under(r)}`, size: 8, color: GREY }], s: { ...box, h: "left", indent: 1, wrap: true } } };
     dates.forEach((d, i) => {
       const c = r.cells[d.date] || {}, s = look(codeStyle, c.code);
-      const v = c.warning === "Open" ? [{ text: c.code || "", bold: s.bold, color: s.color }, { text: "⚠", color: WARN }] : c.code || "";
-      cells[i + 1] = { v, s: { ...box, ...s, h: "center" } };
+      const warned = c.warning === "Open", mark = marksOf(c);
+      const v = warned || mark ? [{ text: c.code || "", bold: s.bold, color: s.color }, { text: warned ? "⚠" : "", color: WARN }, { text: mark && `\n${mark}`, size: 7, bold: true, color: WARN }] : c.code || "";
+      cells[i + 1] = { v, s: { ...box, ...s, h: "center", wrap: !!mark } };
     });
-    TOTALS.forEach((k, i) => { cells[dates.length + 1 + i] = { v: r.totals[k] || "", s: { ...box, bold: true, h: "center" } }; });
+    totals.forEach(([, k], i) => { cells[dates.length + 1 + i] = { v: r.totals[k] || "", s: { ...box, bold: true, h: "center" } }; });
     add(28, cells);
   }
   if (!rows.length) across(18, "No employees", { color: GREY, h: "left" });
 
   add(8);
   // one line per code: the code in its colour under Employee, its meaning beside it
-  for (const [code, label] of [...legend, ["⚠", WARNING]]) {
-    const s = code === "⚠" ? { color: WARN } : look(codeStyle, legendCode(code));
+  for (const [code, label] of [...legend, ...marks, ["⚠", WARNING]]) {
+    const s = code === "⚠" || marks.some(([m]) => m === code) ? { color: WARN } : look(codeStyle, legendCode(code));
     const r = add(16, { 0: { v: code, s: { ...box, ...s, h: "center" } }, 1: { v: label, s: { h: "left", indent: 1 } } });
     merges.push(`${cellName(r, 1)}:${cellName(r, last)}`);
   }
@@ -66,12 +67,12 @@ export async function downloadRegisterExcel({ data, rows, codeStyle, legend, not
 
   const XLSX = await import("xlsx");
   saveBytes(buildXlsx([{
-    name: monthName(month), widths: [30, ...dates.map(() => 4.7), ...TOTALS.map(() => 5)], rows: out, merges,
+    name: monthName(month), widths: [30, ...dates.map(() => 4.7), ...totals.map(([k]) => (k.length > 2 ? 6 : 5))], rows: out, merges,
     freeze: { row: top + 1, col: 1 }, repeat: [top, top], landscape: true, footer: `Attendance Register ${monthName(month)}`,
   }], { title: `Attendance Register ${monthName(month)}`, CFB: XLSX.CFB ?? XLSX.default.CFB }), fileName(month));
 }
 
-export async function downloadRegisterPdf({ data, rows, codeStyle, legend, note }) {
+export async function downloadRegisterPdf({ data, rows, codeStyle, legend, note, totals, marks, marksOf }) {
   const { default: jsPDF } = await import("jspdf");
   const { default: autoTable } = await import("jspdf-autotable");
   const { dates, month } = data;
@@ -90,7 +91,7 @@ export async function downloadRegisterPdf({ data, rows, codeStyle, legend, note 
   doc.setFontSize(10).text(`Attendance Register: ${monthName(month)}`, M, y);
   doc.setFont("helvetica", "normal").setFontSize(7.5).setTextColor(`#${GREY}`).text(note.replace("⚠ =", "Triangle ="), M, y + 4);
 
-  const nameW = 44, totalW = 7, dayW = (pageW - 2 * M - nameW - totalW * TOTALS.length) / dates.length;
+  const nameW = 44, totalW = totals.length > 5 ? 8 : 7, dayW = (pageW - 2 * M - nameW - totalW * totals.length) / dates.length;
   const twoLines = (cell, name, small, x, align, bold) => {
     const mid = cell.y + cell.height / 2;
     doc.setTextColor("#1A1A1A").setFont("helvetica", bold ? "bold" : "normal").setFontSize(7.5).text(name, x, mid - 0.4, { align });
@@ -106,12 +107,12 @@ export async function downloadRegisterPdf({ data, rows, codeStyle, legend, note 
 
   autoTable(doc, {
     startY: y + 6.5, margin: { left: M, right: M, top: M, bottom: 11 }, theme: "grid", rowPageBreak: "avoid",
-    head: [["Employee", ...dates.map(() => ""), ...TOTALS]],
-    body: rows.length ? rows.map((r) => ["", ...dates.map((d) => r.cells[d.date]?.code || ""), ...TOTALS.map((k) => r.totals[k] || "")])
-      : [[{ content: "No employees", colSpan: dates.length + TOTALS.length + 1, styles: { halign: "left" } }]],
+    head: [["Employee", ...dates.map(() => ""), ...totals.map(([k]) => k)]],
+    body: rows.length ? rows.map((r) => ["", ...dates.map((d) => r.cells[d.date]?.code || ""), ...totals.map(([, k]) => r.totals[k] || "")])
+      : [[{ content: "No employees", colSpan: dates.length + totals.length + 1, styles: { halign: "left" } }]],
     styles: { font: "helvetica", fontSize: 7, cellPadding: 0.6, halign: "center", valign: "middle", lineColor: `#${LINE}`, lineWidth: 0.1, textColor: "#1A1A1A", minCellHeight: 7.4 },
     headStyles: { fillColor: `#${HEAD}`, textColor: "#1A1A1A", fontStyle: "bold" },
-    columnStyles: Object.fromEntries([nameW, ...dates.map(() => dayW), ...TOTALS.map(() => totalW)].map((cellWidth, i) => [i, { cellWidth }])),
+    columnStyles: Object.fromEntries([nameW, ...dates.map(() => dayW), ...totals.map(() => totalW)].map((cellWidth, i) => [i, { cellWidth }])),
     didParseCell: ({ section, row, column, cell }) => {
       const d = dates[column.index - 1];
       if (section === "head") {
@@ -122,6 +123,7 @@ export async function downloadRegisterPdf({ data, rows, codeStyle, legend, note 
         if (s.fill) cell.styles.fillColor = `#${s.fill}`;
         cell.styles.textColor = `#${s.color}`;
         if (s.bold) cell.styles.fontStyle = "bold";
+        if (marksOf(c)) cell.styles.valign = "top";
         if (c.warning === "Open") Object.assign(cell.styles, { fontSize: 6.3, cellPadding: { top: 0.6, bottom: 0.6, left: 0.2, right: 2 } });
       } else if (rows.length && column.index) cell.styles.fontStyle = "bold";
     },
@@ -132,7 +134,11 @@ export async function downloadRegisterPdf({ data, rows, codeStyle, legend, note 
       } else if (rows.length) {
         const r = rows[row.index];
         if (!column.index) twoLines(cell, fit(r.full_name || "-", 7.5), fit(under(r), 6), cell.x + 1.5, "left");
-        else if (d && r.cells[d.date]?.warning === "Open") warn(cell.x + cell.width - 1.9, cell.y + cell.height / 2 + 0.9);
+        else if (d) {
+          const c = r.cells[d.date] || {}, mark = marksOf(c);
+          if (c.warning === "Open") warn(cell.x + cell.width - 1.9, cell.y + (mark ? 2.8 : cell.height / 2 + 0.9));
+          if (mark) doc.setFont("helvetica", "bold").setFontSize(5).setTextColor(`#${WARN}`).text(mark, cell.x + cell.width / 2, cell.y + cell.height - 1.1, { align: "center" });
+        }
       }
     },
   });
@@ -140,13 +146,15 @@ export async function downloadRegisterPdf({ data, rows, codeStyle, legend, note 
   // legend, on a new page only when there is no room left
   let ly = doc.lastAutoTable.finalY + 6, x = M;
   if (ly > pageH - 14) { doc.addPage(); ly = M + 5; }
-  for (const [code, label] of [...legend, ["⚠", WARNING]]) {
-    const text = code.replace(" …", ""), s = look(codeStyle, legendCode(code));
+  for (const [code, label] of [...legend, ...marks, ["⚠", WARNING]]) {
+    const mark = marks.some(([m]) => m === code);
+    const text = code.replace(" …", ""), s = mark ? { color: WARN, bold: true } : look(codeStyle, legendCode(code));
+    if (x + 45 > pageW - M) { x = M; ly += 5; }
     doc.setFontSize(7).setFont("helvetica", s.bold ? "bold" : "normal");
     const w = code === "⚠" ? 2.2 : doc.getTextWidth(text) + 2;
     if (code === "⚠") warn(x, ly);
     else {
-      doc.setFillColor(`#${s.fill}`).rect(x, ly - 2.9, w, 4, "F");
+      if (s.fill) doc.setFillColor(`#${s.fill}`).rect(x, ly - 2.9, w, 4, "F");
       doc.setTextColor(`#${s.color}`).text(text, x + 1, ly);
     }
     doc.setFont("helvetica", "normal").setTextColor("#1A1A1A").text(label, x + w + 1, ly);

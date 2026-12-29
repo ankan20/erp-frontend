@@ -33,6 +33,13 @@ const CODE_STYLE = {
 const codeStyle = (c) => CODE_STYLE[c] || (c ? "bg-[#f3eefb] text-[#5b3f8c]" : "");   // leave codes (CL, SL …)
 const LEGEND = [["P", "Present"], ["HD", "Half day"], ["A", "Absent"], ["CL / SL …", "On leave"], ["WO", "Weekly off"], ["H", "Holiday"], ["OT", "Worked on off day / holiday"]];
 
+const MARKS = [["Lt", "Came late"], ["Er", "Left early"]];     // under the day's code, when attendance follows the office timing
+const marksOf = (c) => [c.late > 0 && "Lt", c.early > 0 && "Er"].filter(Boolean).join(" ");
+const span = (m) => [m >= 60 && `${Math.floor(m / 60)} h`, m % 60 && `${m % 60} min`].filter(Boolean).join(" ");
+/** "Late 25 min · Left 1 h early" of a day, or "" */
+const timingText = (late, early) => [late > 0 && `Late ${span(late)}`, early > 0 && `Left ${span(early)} early`].filter(Boolean).join(" · ");
+const clock12 = (hm) => new Date(`2000-01-01T${hm}:00`).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+
 const monthNow = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -155,8 +162,10 @@ function MyAttendance({ me, month, setMonth, reload }) {
         <Section title={`Today — ${fmtDate(me.today)}`} bodyClass="p-2 space-y-1.5">
           <Field label="Employee"><ReadValue>{me.employee.full_name} ({me.employee.emp_code})</ReadValue></Field>
           <Field label="Day"><ReadValue>{dayLabel(me.today_type)}</ReadValue></Field>
+          {me.office && <Field label="Office timing"><ReadValue>{clock12(me.office.start)} to {clock12(me.office.end)}{me.office.breakStart ? `, lunch ${clock12(me.office.breakStart)} to ${clock12(me.office.breakEnd)}` : ""}</ReadValue></Field>}
           <Field label="Checked in"><ReadValue>{t?.check_in_at ? `${time(t.check_in_at)} at ${t.check_in_site || t.check_in_place || (t.site_warning ? "a place outside our sites" : "-")}${t.check_in_distance_m != null ? ` (${t.check_in_distance_m} m)` : ""}` : "Not yet"}</ReadValue></Field>
           <Field label="Checked out"><ReadValue>{t?.check_out_at ? `${time(t.check_out_at)} — ${t.work_hours} h` : "Not yet"}</ReadValue></Field>
+          {timingText(t?.late_minutes, t?.early_minutes) && <Field label="Late / early"><ReadValue><span className="text-[#b45f06]">{timingText(t.late_minutes, t.early_minutes)}</span></ReadValue></Field>}
           {t?.comp_off_status && (
             <Field label="Comp-off"><ReadValue>{t.comp_off_days} day(s) of {t.comp_off_leave} — {t.comp_off_status}</ReadValue></Field>
           )}
@@ -217,6 +226,7 @@ function MonthCalendar({ me, month, setMonth }) {
         { label: "On leave", value: s.L || 0 },
         { label: "Holidays", value: s.H || 0 },
         { label: "Weekly off", value: s.WO || 0 },
+        ...(s.late || s.early || me.office ? [{ label: "Came late", value: s.late || 0 }, { label: "Left early", value: s.early || 0 }] : []),
       ]} />
       <div className="grid grid-cols-7 border-l border-t border-[#b5b5b5]">
         {WEEK.map((w) => <div key={w} className="bg-[#d9d9d9] border-r border-b border-[#b5b5b5] px-2 py-1 font-semibold">{w}</div>)}
@@ -232,6 +242,7 @@ function MonthCalendar({ me, month, setMonth }) {
               </div>
               {d.holiday && <div className="text-[11px] text-[#144664] truncate" title={d.holiday}>{d.holiday}</div>}
               {r?.check_in_at && <div className="text-[11px] text-gray-700">{time(r.check_in_at)} – {r.check_out_at ? time(r.check_out_at) : "…"}</div>}
+              {timingText(r?.late_minutes, r?.early_minutes) && <div className="text-[11px] text-[#b45f06]">{timingText(r.late_minutes, r.early_minutes)}</div>}
               {r?.site_warning === "Open" && <div className="text-[11px] text-[#9a5b00]">⚠ HR to check place</div>}
               {r?.comp_off_status && <div className="text-[11px] text-[#1f5f8b]">Comp-off {r.comp_off_days} ({r.comp_off_status})</div>}
             </div>
@@ -255,7 +266,8 @@ function DayDetails({ r }) {
       <Field label="Status"><ReadValue>{r.status}{r.source === "HR" ? " (entered by HR)" : ""}</ReadValue></Field>
       <Field label="Check in"><Mark r={r} way="in" /></Field>
       <Field label="Check out"><Mark r={r} way="out" /></Field>
-      <Field label="Hours"><ReadValue>{r.work_hours != null ? `${r.work_hours} h` : "-"}</ReadValue></Field>
+      <Field label="Hours"><ReadValue>{r.work_hours != null ? `${r.work_hours} h${r.lunch_minutes ? ` (lunch ${span(r.lunch_minutes)} not counted)` : ""}` : "-"}</ReadValue></Field>
+      {timingText(r.late_minutes, r.early_minutes) && <Field label="Late / early"><ReadValue><span className="text-[#b45f06]">{timingText(r.late_minutes, r.early_minutes)}</span></ReadValue></Field>}
       {r.remarks && <Field label="Remarks"><ReadValue>{r.remarks}</ReadValue></Field>}
       <WarningNote r={r} />
     </>
@@ -293,12 +305,13 @@ function WarningNote({ r }) {
   return <Notice tone="ok">Outside every site: settled{r.site_warning_by ? ` by ${r.site_warning_by}` : ""}{r.site_warning_at ? `, ${fmtDateTime(r.site_warning_at)}` : ""}. Reason: {r.site_warning_reason}</Notice>;
 }
 
-function Legend() {
+function Legend({ marks }) {
   return (
     <div className="flex flex-wrap gap-3 mt-2 text-[12px]">
       {LEGEND.map(([c, l]) => (
         <span key={c} className="flex items-center gap-1"><span className={`px-1 rounded-sm ${codeStyle(c.split(" ")[0] === "CL" ? "CL" : c)}`}>{c}</span>{l}</span>
       ))}
+      {marks && MARKS.map(([c, l]) => <span key={c} className="flex items-center gap-1"><span className="text-[#b45f06] text-[10px] font-semibold">{c}</span>{l}</span>)}
     </div>
   );
 }
@@ -319,11 +332,12 @@ function Register({ canEdit, onChanged }) {
   if (!data) return <PageLoader />;
   const rows = data.rows.filter((r) => !search || `${r.full_name} ${r.emp_code} ${r.department}`.toLowerCase().includes(search.toLowerCase()));
   const td = "border border-[#b5b5b5] px-1 py-0.5 text-center text-[11px]";
+  const totals = [...["P", "HD", "A", "L", "OT"].map((k) => [k, k]), ...(data.timing ? [["Late", "late"], ["Early", "early"]] : [])];
   const download = async (kind) => {
     setSaving(kind);
     try {
       await (kind === "excel" ? downloadRegisterExcel : downloadRegisterPdf)({
-        data, rows, codeStyle, legend: LEGEND,
+        data, rows, codeStyle, legend: LEGEND, totals, marks: data.timing ? MARKS : [], marksOf,
         note: `Absences count from ${fmtDate(data.tracking_from)}. ⚠ = marked outside every site, HR to settle.${search ? ` Search: ${search}` : ""}`,
       });
     } catch {
@@ -347,40 +361,41 @@ function Register({ canEdit, onChanged }) {
         <table className="border-collapse text-[12px]">
           <thead className="bg-[#d9d9d9] sticky top-0">
             <tr>
-              <th className="border border-[#b5b5b5] px-2 py-1 text-left min-w-[180px] sticky left-0 bg-[#d9d9d9]">Employee</th>
+              <th className="border border-[#b5b5b5] px-2 py-1 text-left min-w-[180px] sticky left-0 z-[2] bg-[#d9d9d9]">Employee</th>
               {data.dates.map((d) => (
                 <th key={d.date} title={d.holiday || dayLabel(d.day_type)} className={`border border-[#b5b5b5] px-1 py-0.5 w-[30px] ${d.day_type !== "Working" ? "bg-[#c9c9c9]" : ""}`}>
                   {Number(d.date.slice(8))}<div className="font-normal text-[10px]">{WEEK[(new Date(`${d.date}T00:00:00`).getDay() + 6) % 7][0]}</div>
                 </th>
               ))}
-              {["P", "HD", "A", "L", "OT"].map((k) => <th key={k} className="border border-[#b5b5b5] px-1.5">{k}</th>)}
+              {totals.map(([h]) => <th key={h} className="border border-[#b5b5b5] px-1.5">{h}</th>)}
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
-                <td className="border border-[#b5b5b5] px-2 py-0.5 sticky left-0 bg-white">
+                <td className="border border-[#b5b5b5] px-2 py-0.5 sticky left-0 z-[1] bg-white">
                   {r.full_name}<div className="text-[10px] text-gray-600">{r.emp_code} · {r.department || "-"}</div>
                 </td>
                 {data.dates.map((d) => {
                   const c = r.cells[d.date] || {};
                   return (
                     <td key={d.date}
-                      title={[c.in && `In ${c.in}`, c.out && `Out ${c.out}`, c.hours != null && `${c.hours} h`, c.src === "HR" && "Entered by HR", c.warning === "Open" && "Outside every site: HR to settle", c.remarks].filter(Boolean).join(" · ")}
+                      title={[c.in && `In ${c.in}`, c.out && `Out ${c.out}`, c.hours != null && `${c.hours} h${c.lunch ? " without lunch" : ""}`, timingText(c.late, c.early), c.src === "HR" && "Entered by HR", c.warning === "Open" && "Outside every site: HR to settle", c.remarks].filter(Boolean).join(" · ")}
                       onClick={() => canEdit && setEdit({ employee: r, date: d.date, cell: c })}
                       className={`${td} ${codeStyle(c.code)} ${canEdit ? "cursor-pointer hover:outline hover:outline-1 hover:outline-[#4d8ea3]" : ""}`}>
                       {c.code}{c.warning === "Open" && <span className="text-[#b45f06]" aria-label="Location warning">⚠</span>}
+                      {marksOf(c) && <div className="text-[9px] leading-none font-semibold text-[#b45f06]">{marksOf(c)}</div>}
                     </td>
                   );
                 })}
-                {["P", "HD", "A", "L", "OT"].map((k) => <td key={k} className={`${td} font-semibold`}>{r.totals[k] || ""}</td>)}
+                {totals.map(([h, k]) => <td key={h} className={`${td} font-semibold`}>{r.totals[k] || ""}</td>)}
               </tr>
             ))}
-            {rows.length === 0 && <tr><td className="px-2 py-4 text-gray-600" colSpan={data.dates.length + 6}>No employees</td></tr>}
+            {rows.length === 0 && <tr><td className="px-2 py-4 text-gray-600" colSpan={data.dates.length + 1 + totals.length}>No employees</td></tr>}
           </tbody>
         </table>
       </div>
-      <Legend />
+      <Legend marks={data.timing} />
       {edit && <EditDay edit={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); load(); onChanged(); }} />}
     </div>
   );
@@ -404,6 +419,8 @@ function Daily({ canSettle, onChanged }) {
   const is = {
     marked: (r) => !!r.record,
     warning: (r) => r.record?.site_warning === "Open",
+    late: (r) => r.record?.late_minutes > 0,
+    early: (r) => r.record?.early_minutes > 0,
     missing: (r) => !r.record && !r.leave,
     all: () => true,
   };
@@ -418,6 +435,8 @@ function Daily({ canSettle, onChanged }) {
           <SelectInput value={show === "all" ? "" : show} onChange={(v) => setShow(v || "all")} placeholder={`Everyone (${n("all")})`} options={[
             { value: "marked", label: `Marked (${n("marked")})` },
             { value: "warning", label: `Location warnings (${n("warning")})` },
+            { value: "late", label: `Came late (${n("late")})` },
+            { value: "early", label: `Left early (${n("early")})` },
             { value: "missing", label: `Not marked (${n("missing")})` },
           ]} />
         </div>
@@ -430,7 +449,7 @@ function Daily({ canSettle, onChanged }) {
         onRowClick={(r) => r.record && setOpen(r.record)}
         columns={[
           { key: "full_name", header: "Employee", width: 190, render: (r) => <>{r.full_name}<div className="text-[11px] text-gray-600">{r.emp_code} · {r.department || "-"}</div></> },
-          { key: "status", header: "Status", width: 100, render: (r) => r.record?.status || (r.leave ? `Leave (${r.leave})` : <span className="text-gray-500">Not marked</span>) },
+          { key: "status", header: "Status", width: 120, render: (r) => (r.record?.status && <>{r.record.status}<div className="text-[11px] text-[#b45f06]">{timingText(r.record.late_minutes, r.record.early_minutes)}</div></>) || (r.leave ? `Leave (${r.leave})` : <span className="text-gray-500">Not marked</span>) },
           { key: "ip", header: "In selfie", width: 76, render: (r) => <Thumb url={r.record?.check_in_selfie} label="Check-in selfie" /> },
           { key: "in", header: "Check in", render: (r) => (r.record ? <Mark r={r.record} way="in" /> : "-") },
           { key: "op", header: "Out selfie", width: 76, render: (r) => <Thumb url={r.record?.check_out_selfie} label="Check-out selfie" /> },

@@ -517,6 +517,31 @@ const RULES = [
   ["holiday", "Other holiday (festival / company)"],
 ];
 
+function TimePair({ a, b, onA, onB }) {
+  return (
+    <div className="flex items-center gap-2 w-full">
+      <TextInput type="time" value={a || ""} onChange={onA} /><span>to</span><TextInput type="time" value={b || ""} onChange={onB} />
+    </div>
+  );
+}
+
+/* What the numbers mean for an ordinary day, so HR sees the effect before saving. */
+function TimingNote({ office, rules }) {
+  const min = (t) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : 0);
+  const text = (m) => [m >= 60 && `${Math.floor(m / 60)} h`, m % 60 && `${m % 60} min`].filter(Boolean).join(" ") || "0 min";
+  const day = min(office.end) - min(office.start) - (min(office.breakEnd) - min(office.breakStart));
+  const full = Math.round(Number(rules.full_day_hours) * 60), half = Number(rules.half_day_hours), grace = Number(rules.grace_minutes) || 0;
+  if (!(day > 0) || !(full > 0)) return null;
+  if (full > day) return <Notice tone="error">The office day is {text(day)} without lunch. Full day hours cannot be more than that, or everybody would get a half day.</Notice>;
+  const spare = Math.max(day - full, grace);
+  return (
+    <Notice tone="info">
+      Office day: <b>{text(day)}</b> without lunch. Somebody who comes more than {text(spare)} late and leaves at the normal time gets a <b>Half Day</b>
+      {" "}(lower Full day hours to allow more). Less than {half} h is <b>Absent</b>. {rules.timing_from ? "" : "Not used in attendance until you give a date."}
+    </Notice>
+  );
+}
+
 function Settings() {
   const [s, setS] = useState(null);
   const [types, setTypes] = useState([]);
@@ -541,11 +566,13 @@ function Settings() {
   const userName = useMemo(() => Object.fromEntries(users.map((u) => [u.id, u.username])), [users]);
   if (!s) return <PageLoader />;
   const rule = (k, field, v) => setS((p) => ({ ...p, comp_off: { ...p.comp_off, rules: { ...p.comp_off.rules, [k]: { ...p.comp_off.rules[k], [field]: v } } } }));
+  const att = (field, v) => setS((p) => ({ ...p, attendance: { ...p.attendance, [field]: v } }));
+  const office = (field, v) => setS((p) => ({ ...p, office: { ...p.office, [field]: v } }));
   const save = async () => {
     setSaving(true);
     const r = await hrCall({ url: L.SETTINGS, method: "PUT", data: {
       week_off_days: s.week_off_days, approver_user_ids: s.approver_user_ids, email_notify: s.email_notify,
-      comp_off: s.comp_off, attendance: s.attendance,
+      comp_off: s.comp_off, attendance: s.attendance, office: s.office,
     } }, { success: "Settings saved" });
     setSaving(false);
     if (r) setS(r.data);
@@ -634,11 +661,22 @@ function Settings() {
               ))}
             </div>
           </Field>
-          <Field label="Full day hours"><TextInput type="number" value={s.attendance.full_day_hours} onChange={(v) => setS({ ...s, attendance: { ...s.attendance, full_day_hours: v } })} /></Field>
-          <Field label="Half day hours"><TextInput type="number" value={s.attendance.half_day_hours} onChange={(v) => setS({ ...s, attendance: { ...s.attendance, half_day_hours: v } })} /></Field>
           <Field label="Count absent from" hint="Unmarked working days before this date are not absent (blank = first attendance marked)">
-            <TextInput type="date" value={s.attendance.tracking_from || ""} onChange={(v) => setS({ ...s, attendance: { ...s.attendance, tracking_from: v } })} />
+            <TextInput type="date" value={s.attendance.tracking_from || ""} onChange={(v) => att("tracking_from", v)} />
           </Field>
+        </Section>
+
+        <Section title="Office timing and working hours" bodyClass="p-2 space-y-1.5">
+          <p className="text-gray-600">One timing for the whole company. The task clock uses it straight away; attendance uses it from the date below.</p>
+          <Field label="Office time" required><TimePair a={s.office.start} b={s.office.end} onA={(v) => office("start", v)} onB={(v) => office("end", v)} /></Field>
+          <Field label="Lunch" hint="Not counted in the hours. Leave both empty for no lunch break."><TimePair a={s.office.breakStart} b={s.office.breakEnd} onA={(v) => office("breakStart", v)} onB={(v) => office("breakEnd", v)} /></Field>
+          <Field label="Attendance from" hint="From this date lunch is taken off and late, early and Absent are marked. Blank = attendance does not follow the office timing. Days already marked do not change.">
+            <TextInput type="date" value={s.attendance.timing_from || ""} onChange={(v) => att("timing_from", v)} />
+          </Field>
+          <Field label="Allowed minutes" hint="Late or early is marked only when it is more than this"><TextInput type="number" min="0" max="120" value={s.attendance.grace_minutes} onChange={(v) => att("grace_minutes", v)} /></Field>
+          <Field label="Full day hours"><TextInput type="number" step="0.25" value={s.attendance.full_day_hours} onChange={(v) => att("full_day_hours", v)} /></Field>
+          <Field label="Half day hours"><TextInput type="number" step="0.25" value={s.attendance.half_day_hours} onChange={(v) => att("half_day_hours", v)} /></Field>
+          <TimingNote office={s.office} rules={s.attendance} />
         </Section>
       </div>
 

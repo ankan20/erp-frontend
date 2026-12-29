@@ -194,6 +194,8 @@ function DayDialog({ date, filter, onClose }) {
               { key: "state", header: "Status", width: 130, render: (p) => <>
                 {p.state ? <span className={`px-1.5 rounded-sm ${TONE[p.state]}`}>{STATE[p.state]}</span> : "-"}
                 {p.leave && <div className="text-[11px]">{p.leave}{p.half_day ? ` (${p.half_day})` : ""}</div>}
+                {p.late > 0 && <div className="text-[11px] text-[#b45f06]">Late {p.late} min</div>}
+                {p.early > 0 && <div className="text-[11px] text-[#b45f06]">Left {p.early} min early</div>}
                 {p.pending_leave && <div className="text-[11px] text-[#7a5b00]">{p.pending_leave}: waiting</div>}
               </> },
               { key: "selfie", header: "Selfie", width: 58, render: (p) => (p.selfie ? (
