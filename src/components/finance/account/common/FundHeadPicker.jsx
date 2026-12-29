@@ -234,14 +234,14 @@ const TD = "border border-[var(--erp-panel-border)] px-2 py-[3px]";
 const COLS = 5;
 
 /** The two "Current" cells of a head: % and ₹ in split mode, plain figures otherwise. */
-function CurrentCells({ headId, name, path, available, usable, ctx }) {
+function CurrentCells({ headId, name, path, available, usable, ctx, tint }) {
   const part = ctx.partOf(headId);
   if (!ctx.splitMode) {
     const on = ctx.selectedId === headId && ctx.total > 0;
     return (
       <>
-        <td className={`${TD} text-right tabular-nums`}>{on ? "100" : ""}</td>
-        <td className={`${TD} text-right font-semibold tabular-nums`}>{on ? rs(ctx.total) : ""}</td>
+        <td style={tint} className={`${TD} text-right tabular-nums`}>{on ? "100" : ""}</td>
+        <td style={tint} className={`${TD} text-right font-semibold tabular-nums`}>{on ? rs(ctx.total) : ""}</td>
       </>
     );
   }
@@ -249,11 +249,11 @@ function CurrentCells({ headId, name, path, available, usable, ctx }) {
   const over = ctx.isOut && available != null && Number(part?.amount) > Number(available);
   return (
     <>
-      <td className={`${TD} !px-1`}>
+      <td style={tint} className={`${TD} !px-1`}>
         <PercentInput amount={part?.amount} total={ctx.total} disabled={off} label={`${name} percent`}
           onAmount={(a) => ctx.setPart(headId, path, a, true)} />
       </td>
-      <td className={`${TD} !px-1`}>
+      <td style={tint} className={`${TD} !px-1`}>
         <input value={part?.amount ?? ""} inputMode="decimal" disabled={off} aria-label={`${name} amount`}
           title={over ? "More than this head has available" : undefined}
           onChange={(e) => ctx.setPart(headId, path, e.target.value.replace(/[^0-9.]/g, ""))}
@@ -263,17 +263,20 @@ function CurrentCells({ headId, name, path, available, usable, ctx }) {
   );
 }
 
-function HeadNode({ node, depth, ctx }) {
+function HeadNode({ node, depth, ctx, colour }) {
   const { expanded, toggle, addingUnder, setAddingUnder, loanFor, setLoanFor, splitMode, isOut } = ctx;
   const open = expanded.has(node.id);
   const hasKids = node.children?.length > 0;
   const usable = node.status === "Active" && (!isOut || splitMode || node.canUse !== false);
   const isSel = splitMode ? Number(ctx.partOf(node.id)?.amount) > 0 : ctx.selectedId === node.id;
+  // soft shade of the head's own colour: stronger when it is in use, lightest on sub-heads.
+  // Inline (not !important) so the theme's focus / selected-cell marks still show on top.
+  const tint = { backgroundColor: `${colour}${isSel ? "42" : depth === 0 ? "1c" : "0f"}` };
 
   return (
     <>
-      <tr className={isSel ? "[&>td]:!bg-[#fff3c4]" : "bg-white hover:bg-[#f3f7fb]"}>
-        <td className={TD}>
+      <tr className="bg-white">
+        <td className={TD} style={{ ...tint, boxShadow: `inset 4px 0 0 ${colour}${isSel ? "" : "80"}` }}>
           <div className="flex items-center gap-1" style={{ paddingLeft: depth * 16 }}>
             <button type="button" onClick={() => toggle(node.id)} disabled={!hasKids} className="w-4 shrink-0 text-gray-600"
               aria-label={hasKids ? `${open ? "Close" : "Open"} ${node.headName}` : undefined}>
@@ -312,14 +315,14 @@ function HeadNode({ node, depth, ctx }) {
             )}
           </div>
         </td>
-        <td className={`${TD} text-right tabular-nums ${amtCls(node.own.available)}`}
+        <td style={tint} className={`${TD} text-right tabular-nums ${amtCls(node.own.available)}`}
             title={`Balance ${rs(node.own.balance)} · Reserved ${rs(node.own.reserved)}`}>
           {rs(node.own.available)}
         </td>
-        <td className={`${TD} text-right tabular-nums ${hasKids ? amtCls(node.total.available) : ""}`}>
+        <td style={tint} className={`${TD} text-right tabular-nums ${hasKids ? amtCls(node.total.available) : ""}`}>
           {hasKids ? rs(node.total.available) : ""}
         </td>
-        <CurrentCells headId={node.id} name={node.headName} path={node.path} available={node.own.available} usable={usable} ctx={ctx} />
+        <CurrentCells headId={node.id} name={node.headName} path={node.path} available={node.own.available} usable={usable} ctx={ctx} tint={tint} />
       </tr>
       {loanFor === node.id && (
         <tr><td colSpan={COLS} className={TD}>
@@ -327,7 +330,7 @@ function HeadNode({ node, depth, ctx }) {
             onDone={() => { setLoanFor(null); ctx.reload(); }} onCancel={() => setLoanFor(null)} />
         </td></tr>
       )}
-      {open && node.children?.map((c) => <HeadNode key={c.id} node={c} depth={depth + 1} ctx={ctx} />)}
+      {open && node.children?.map((c) => <HeadNode key={c.id} node={c} depth={depth + 1} ctx={ctx} colour={colour} />)}
       {open && addingUnder === node.id && (
         <tr><td colSpan={COLS} className={TD}>
           <NewHeadRow parent={node} projectCode={ctx.projectCode}
@@ -615,7 +618,7 @@ export default function FundHeadPicker({
                       No heads for this account.{!allowManage && " Create or share heads on Finance › Fund Heads."}
                     </td></tr>
                   )}
-                  {tree.map((n) => <HeadNode key={n.id} node={n} depth={0} ctx={ctx} />)}
+                  {tree.map((n, i) => <HeadNode key={n.id} node={n} depth={0} ctx={ctx} colour={colourOf(i)} />)}
                   {mode === "split" && strays.map((r) => (
                     <tr key={r.headId} className="[&>td]:!bg-[#fff3c4]">
                       <td className={`${TD} truncate`} title={r.path}>{r.path} <span className="text-[11px] text-red-600">(not in this account)</span></td>

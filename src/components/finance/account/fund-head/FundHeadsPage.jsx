@@ -6,6 +6,8 @@
  *   Heads      the head tree of one Bank / Cash account (+ shared heads) with
  *              balance / reserved / available, add · rename · deactivate ·
  *              delete, and the statement of the selected head.
+ *              On top: every head's money bank-wise and project-wise, with loans (FundBreakdown).
+ *   Charts     where the money sits / available vs reserved, for the chosen account.
  *   Transfers  Loan / Repayment / Transfer between heads — create, submit,
  *              approve · reback · reject (level-wise approval, module fund_head).
  *              A loan can come from another project; the lending project approves.
@@ -32,6 +34,7 @@ import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
 import {
   AdjustDialog, Adjustments, AllocationDonut, ChangeAfterSubmitSwitch, HeadBars, NewHeadDialog, SummaryCards, colourOf,
 } from "./FundHeadParts";
+import FundBreakdown from "./FundBreakdown";
 import FundPercentages from "./FundPercentages";
 import StepTabs from "@/components/common/StepTabs";
 import { canPutFundMoney, fetchFundHeadSettings } from "@/components/finance/account/common/FundHeadPicker";
@@ -737,11 +740,13 @@ export default function FundHeadsPage({ canEdit = false }) {
         <ChangeAfterSubmitSwitch projectCode={projectCode} fetchSettings={fetchFundHeadSettings} />
       </div>
       <StepTabs label="Fund head views" value={tab} onChange={setTab}
-        tabs={[["heads", "Heads"], ["percent", "Percentage Split"], ["transfers", "Transfers & Loans"], ["adjustments", "Adjustments"], ["loans", "Outstanding Loans"]].map(([value, label]) => ({ value, label }))} />
+        tabs={[["heads", "Heads"], ["percent", "Percentage Split"], ["transfers", "Transfers & Loans"], ["adjustments", "Adjustments"], ["loans", "Outstanding Loans"], ["charts", "Charts"]].map(([value, label]) => ({ value, label }))} />
 
       <SummaryCards totals={totals} headCount={flat.length} loansOutstanding={loansOut} />
 
-      {tab === "heads" && (
+      {tab === "heads" && <FundBreakdown scope={scope} refreshKey={refreshKey} />}
+
+      {tab === "charts" && (
         <div className="grid gap-2 lg:grid-cols-2">
           <div className="rounded-sm border border-[#b5b5b5] bg-white p-2.5">
             <p className="-mx-2.5 -mt-2.5 mb-2 border-b border-[#b5b5b5] bg-[#eef3f7] px-2.5 py-1 text-[12px] font-semibold text-gray-700">Where the money sits</p>
@@ -749,7 +754,7 @@ export default function FundHeadsPage({ canEdit = false }) {
           </div>
           <div className="rounded-sm border border-[#b5b5b5] bg-white p-2.5">
             <p className="-mx-2.5 -mt-2.5 mb-2 border-b border-[#b5b5b5] bg-[#eef3f7] px-2.5 py-1 text-[12px] font-semibold text-gray-700">Available vs reserved — top heads</p>
-            <HeadBars flat={flat} rootColour={(h) => rootOf[h.id]} onSelect={setSelected} />
+            <HeadBars flat={flat} rootColour={(h) => rootOf[h.id]} onSelect={(h) => { setSelected(h); setTab("heads"); }} />
           </div>
         </div>
       )}

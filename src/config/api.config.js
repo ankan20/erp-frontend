@@ -797,6 +797,7 @@ export const API_ENDPOINTS = {
       EDIT:      "/finance/fund-head/edit/",         // /:id PUT { projectCode, headName, status, remarks }
       DELETE:    "/finance/fund-head/delete/",       // /:id DELETE ?projectCode (heads no receipt / payment / transfer used)
       REORDER:   "/finance/fund-head/reorder",       // POST { projectCode, ids: [sibling ids in new order] }
+      BREAKDOWN: "/finance/fund-head/breakdown",     // GET ?projectCode (blank = all) — head × account × project money + open loans
       STATEMENT: "/finance/fund-head/",              // /:id/statement GET ?fromDate&toDate
       LOANS:     "/finance/fund-head/loans",         // GET ?headId&projectCode — outstanding loans between heads / projects
       LENDERS:   "/finance/fund-head/lenders",       // GET ?projectCode&headId — heads with money: own project first, then others
