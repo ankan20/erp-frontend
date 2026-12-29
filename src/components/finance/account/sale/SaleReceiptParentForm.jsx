@@ -399,6 +399,7 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
             <FundHeadPicker
               direction="in"
               bankCashId={receiptAcId}
+              bankLabel={[...bankFiltered, ...cashFiltered].find((a) => String(a.id) === String(receiptAcId))?.displayLabel}
               amount={toDivide}
               value={field.value}
               valueLabel={fundHeadLabel}

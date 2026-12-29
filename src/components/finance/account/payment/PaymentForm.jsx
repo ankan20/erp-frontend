@@ -1756,6 +1756,7 @@ export default function PaymentForm({
                 <FundHeadPicker
                   direction="out"
                   bankCashId={paymentMode === "Cash" ? watch("cashAcId") : watch("bankAcId")}
+                  bankLabel={(paymentMode === "Cash" ? cashOpts : bankOpts).find((a) => String(a.id) === String(paymentMode === "Cash" ? watch("cashAcId") : watch("bankAcId")))?.displayLabel}
                   amount={totalInvoice}
                   value={field.value}
                   valueLabel={fundHeadLabel}
