@@ -199,9 +199,9 @@ function declarations(text) {
 function mapDeclarations(style) {
   let out = "";
   for (const [prop, value] of declarations(style.cssText)) {
-    // line drawings kept as data images (the line of the tabs) turn gold
+    // drawings kept as data images (the line of the tabs)
     if (value.includes("data:image/svg") && value.includes("%237c8bab")) {
-      out += `${prop}:${value.replaceAll("%237c8bab", "%23e6cf95")};`;
+      out += `${prop}:${value.replaceAll("%237c8bab", painter === darken ? "%23cdb981" : convert("#7c8bab", "line").replace("#", "%23"))};`;
       continue;
     }
     const role = roleOf(prop);

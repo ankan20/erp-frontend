@@ -431,17 +431,21 @@ table.erp-skin > tfoot > tr > td { background-color: #d6e4f5 !important; }
 
 /*
  * ── TABS (components/common/StepTabs, ui/tabs and hand-made tab rows) ──
- * One thin line along the bottom of the whole row that rises in a soft S-curve over the open tab
- * ([aria-selected="true"]) and comes down again after it. No fill: the shape alone shows the open tab.
+ * One thin line along the bottom of the whole row that swells up over the open tab ([aria-selected="true"]),
+ * as in the Myntra app: no fill and no colour, the shape alone shows the open tab. The other tabs turn violet on hover.
  *
- * The curve is measured from the Myntra app: as wide as it is high, its middle 4px outside the tab.
- * The open tab draws the whole rise as ONE picture, reaching --step-foot under both neighbours, which leave
- * that part of the line out. The pictures are made for tabs exactly 36px high.
+ * Each side of the swell is ONE curve: its direction turns 0 -> 69deg -> 0 as a sine wave, so its bend is nil at
+ * both ends and in the middle and never jumps. (Two joined arcs look like two pieces, however well they meet.)
+ *
+ * Every tab has its swell ready (::after), pressed flat into the line; opening a tab lets it rise. Only transform and
+ * opacity move, once per click, so the frames in between need no layout and no painting. It reaches --step-foot under both neighbours, which leave
+ * that part of the line (::before) out. The pictures are made for tabs exactly 36px high.
+ * lib/christmasSheet.js recolours these pictures: a new colour here needs one there.
  */
 .step-tabs {
-  --step-foot: 22px;
-  --step-base: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%237c8bab'%3E%3Cpath d='M0 35.5H9999'/%3E%3C/svg%3E");
-  --step-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%237c8bab'%3E%3Cpath d='M0 35.5C7 35.5 16.6 28.1 17.8 18S28.6 .5 35.6 .5'/%3E%3Csvg x='-35' width='100%' overflow='visible'%3E%3Cline x1='70' x2='100%' y1='.5' y2='.5'/%3E%3C/svg%3E%3Csvg x='100%' overflow='visible'%3E%3Cpath d='M0 35.5C-7 35.5 -16.6 28.1 -17.8 18S-28.6 .5 -35.6 .5'/%3E%3C/svg%3E%3C/svg%3E");
+  --step-foot: 29px;
+  --step-base: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect y='35' width='9999' height='1' fill='%237c8bab' shape-rendering='crispEdges'/%3E%3C/svg%3E");
+  --step-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%237c8bab'%3E%3Cpath d='M0 35.5C3.87 35.5 7.48 35.48 11.18 34.33 14.91 33.18 17.94 31.1 20.36 28.03 22.77 24.97 24.06 21.64 25.46 18 26.87 14.33 28.13 11.07 30.56 7.98 32.95 4.94 36.03 2.82 39.73 1.67 43.43 .52 47.05 .5 50.93 .5'/%3E%3Csvg x='-50.43' width='100%' overflow='visible'%3E%3Cline x1='100.86' x2='100%' y1='.5' y2='.5'/%3E%3C/svg%3E%3Csvg x='100%' overflow='visible'%3E%3Cpath d='M0 35.5C-3.87 35.5 -7.48 35.48 -11.18 34.33 -14.91 33.18 -17.94 31.1 -20.36 28.03 -22.77 24.97 -24.06 21.64 -25.46 18 -26.87 14.33 -28.13 11.07 -30.56 7.98 -32.95 4.94 -36.03 2.82 -39.73 1.67 -43.43 .52 -47.05 .5 -50.93 .5'/%3E%3C/svg%3E%3C/svg%3E");
   display: flex;
   align-items: flex-end;
   max-width: 100%;
@@ -476,16 +480,30 @@ table.erp-skin > tfoot > tr > td { background-color: #d6e4f5 !important; }
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 0 -1px 0 0; /* the pieces overlap by 1px and never leave a gap, at any screen scaling */
+  inset: 0 -1px 0 0; /* the pieces overlap by 1px, so no gap at any screen scaling; crispEdges, so no darker dot either */
   background: var(--step-base) no-repeat 0 0 / 100% 100%;
+  pointer-events: none;
+}
+.step-tab::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(-1 * var(--step-foot));
+  background: var(--step-open) no-repeat 0 0 / 100% 100%;
+  opacity: 0;
+  transform: scaleY(0.03);
+  transform-origin: 50% 35.5px;
+  transition: transform 0.26s ease-out, opacity 0.26s ease-out; /* as long as the rise: ending together saves a repaint */
   pointer-events: none;
 }
 .step-tab:first-child::before { left: calc(-1 * var(--step-foot)); }
 .step-tab:has(+ .step-tab[aria-selected="true"])::before { right: calc(var(--step-foot) - 1px); }
 .step-tab[aria-selected="true"] + .step-tab::before { left: calc(var(--step-foot) - 1px); }
-.step-tab[aria-selected="true"]::before {
-  inset: 0 calc(-1 * var(--step-foot));
-  background-image: var(--step-open);
+.step-tab[aria-selected="true"]::before { content: none; }
+.step-tab[aria-selected="true"]::after {
+  opacity: 1;
+  transform: none;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 /* the line goes on to the end of the row */
 .step-tabs::after {
@@ -499,6 +517,9 @@ table.erp-skin > tfoot > tr > td { background-color: #d6e4f5 !important; }
 .step-tabs:has(> .step-tab[aria-selected="true"]:last-child, > .step-tab[aria-selected="true"] + .step-rest)::after {
   clip-path: inset(0 0 0 calc(var(--step-foot) - 1px));
 }
+/* a row too long for its place breaks into two: tabs fill the upper one, so its line is whole */
+.step-tabs.flex-wrap > .step-tab { flex-grow: 1; }
+.step-tabs.flex-wrap::after { flex-grow: 9999; }
 /* buttons or a legend at the right end of a tab row; the line runs on below them */
 .step-rest {
   order: 1;
@@ -509,11 +530,16 @@ table.erp-skin > tfoot > tr > td { background-color: #d6e4f5 !important; }
   padding: 0 12px 4px 0;
   background: var(--step-base) no-repeat 0 100% / 100% 36px;
 }
-.step-tab:hover { color: #5b21b6; }
-.step-tab:focus-visible { outline: 2px solid #7c3aed; outline-offset: -5px; }
+/* violet only on a tab you could open: never on the open one (the mouse is still on it after the click), nor on
+   touch screens, where a tap would leave it on */
+@media (hover: hover) { .step-tab:not([aria-selected="true"]):hover { color: #5b21b6; } }
+.step-tab:focus-visible { outline: 2px solid #7c8bab; outline-offset: -5px; }
 /* paler text, not opacity: the line must stay whole */
 .step-tab.step-dim { color: #6b7280; }
 .step-tab:disabled { color: #9ca3af; cursor: not-allowed; }
+/* weak devices: the same drawing, without the movement */
+html[data-season-lite] .step-tab::after { transition: none; }
+@media (prefers-reduced-motion: reduce) { .step-tab::after, .step-tab[aria-selected="true"]::after { transition: none; } }
 /* phones: one row that slides sideways, never two */
 @media (max-width: 767px) {
   .step-tabs { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; }
