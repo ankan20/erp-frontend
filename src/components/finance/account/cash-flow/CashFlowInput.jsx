@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * Cash Flow › Manual Input tab: the chosen month and the next one, in the same weeks as the System tab.
+ * Cash Flow › Budgeted Cash Flow tab. A dashboard on top adds up its two input tabs:
+ *   Liabilities = the chosen month, Investment = the month after it, in the same weeks as the System tab.
  * Every figure starts as the system's own. Typing over it saves only that figure; clearing it goes back
  * to the system's. The System tab never changes from here.
  */
@@ -10,22 +11,26 @@ import { toast } from "sonner";
 import { Loader2, RotateCcw } from "lucide-react";
 
 import SaveButton from "@/components/common/SaveButton";
+import StepTabs from "@/components/common/StepTabs";
+import { LEGACY } from "@/components/profile/DashboardOverview";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { formatAmount, sanitizeDecimalInput } from "@/helper/numberFormatter";
 import { apiRequest } from "@/lib/apiClient";
-import { C_IN, C_NET, C_OUT, rs } from "./CashFlowCharts";
+import { rs } from "./CashFlowCharts";
 
 const EP = API_ENDPOINTS.FINANCE.CASH_FLOW;
 const ROWS = [
-  { label: "Sale bills", sub: "booked · received", color: C_IN, fields: [["inflow", "booked"], ["received", "received"]] },
-  { label: "Purchase bills", sub: "booked · paid", color: C_OUT, fields: [["outflow", "booked"], ["paid", "paid"]] },
+  { label: "Sale bills", fields: [["inflow", "booked"], ["received", "received"]] },
+  { label: "Purchase bills", fields: [["outflow", "booked"], ["paid", "paid"]] },
 ];
-const BG = ["#ffffff", "#f2f8fd"];          // Booked, Got / Paid: as on the System tab
 const TYPED_BG = "#fdeeb5";                  // on the cell: the app's table styles clear the box inside it
-const MONTH_BG = ["#f6f7f8", "#ebf2f9"];
+const { th: TH, td: TD } = LEGACY;
+const SUM = "bg-[#ececec] font-bold";      // net row, total row and month column
 const shortDate = (s) => new Date(`${s}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
 const monthLabel = (m) => new Date(`${m}-01T00:00:00`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 const keyOf = (month, weekNo, field) => `${month}|${weekNo}|${field}`;
+const PARTS = [{ value: "liabilities", label: "Liabilities" }, { value: "investment", label: "Investment" }];
+const FIELDS = ["inflow", "received", "outflow", "paid"];
 const paise = (v) => Math.round(Number(v || 0) * 100);
 const isFigure = (text) => text !== undefined && text !== "" && text !== ".";   // "." = ".5" being typed
 const negative = (v) => (v < 0 ? "text-rose-700" : "text-gray-900");
@@ -42,7 +47,7 @@ function Cell({ label, system, text, disabled, onChange }) {
         onFocus={(e) => { const el = e.target; setFocused(true); requestAnimationFrame(() => el.select()); }}
         onBlur={() => setFocused(false)}
         onChange={(e) => onChange(sanitizeDecimalInput(e.target.value, 2))}
-        className={`h-7 w-full min-w-[104px] rounded border px-1.5 text-right text-xs tabular-nums outline-none focus:border-indigo-500 disabled:cursor-default ${
+        className={`h-7 w-full min-w-[104px] border px-1.5 text-right text-xs tabular-nums outline-none focus:border-indigo-500 disabled:cursor-default ${
           typed ? "border-amber-400 bg-transparent font-semibold text-gray-900" : "border-gray-200 bg-transparent text-gray-700"}`}
       />
       <div className="mt-0.5 flex h-4 items-center justify-end gap-1 text-[10px] text-gray-500">
@@ -60,71 +65,106 @@ function Cell({ label, system, text, disabled, onChange }) {
   );
 }
 
+const net = (get) => [get("inflow") - get("outflow"), get("received") - get("paid")];
+/** The figure in use, in paise: the typed one, else the system's. */
+const figure = (data, textOf, w, field) => {
+  const t = textOf(data, w.weekNo, field);
+  return paise(isFigure(t) ? t : w[field]);
+};
+const monthTotal = (data, textOf, field) => data.weeks.reduce((s, w) => s + figure(data, textOf, w, field), 0);
+
+/** Liabilities + Investment = Total, from the figures on the screen (also those not saved yet). */
+function Dashboard({ tables, textOf }) {
+  const parts = tables.map((d, i) => ({
+    name: PARTS[i].label, month: monthLabel(d.month),
+    sums: Object.fromEntries(FIELDS.map((f) => [f, monthTotal(d, textOf, f)])),
+  }));
+  const all = { name: "Total", month: "Liabilities + Investment",
+    sums: Object.fromEntries(FIELDS.map((f) => [f, parts[0].sums[f] + parts[1].sums[f]])) };
+  return (
+    <section className={LEGACY.panel}>
+      <h2 className={`${LEGACY.bar} px-2.5 py-1 text-[12px] font-bold`}>Budget dashboard</h2>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[860px] border-collapse text-[12px]">
+          <thead className={LEGACY.thead}>
+            <tr>
+              <th rowSpan={2} className={`${TH} text-left`}>Budget</th>
+              <th rowSpan={2} className={`${TH} text-left`}>Month</th>
+              {["Booked", "Got / Paid"].map((h) => <th key={h} colSpan={3} className={`${TH} text-center`}>{h}</th>)}
+            </tr>
+            <tr>
+              {["Sale bills", "Purchase bills", "Net", "Received", "Paid", "Net "].map((h) => (
+                <th key={h} className={`${TH} whitespace-nowrap text-right`}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {[...parts, all].map((p, n) => {
+              const [booked, actual] = net((f) => p.sums[f]);
+              return (
+                <tr key={p.name} className={p === all ? SUM : LEGACY.zebra(n)}>
+                  <td className={`${TD} whitespace-nowrap font-bold`}>{p.name}</td>
+                  <td className={`${TD} whitespace-nowrap`}>{p.month}</td>
+                  {[p.sums.inflow, p.sums.outflow, booked, p.sums.received, p.sums.paid, actual].map((v, i) => (
+                    <td key={i} className={`${TD} whitespace-nowrap text-right tabular-nums ${i % 3 === 2 ? "font-bold" : ""} ${negative(v)}`}>
+                      {rs(v / 100)}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 function MonthTable({ title, data, textOf, onType, disabled }) {
   const { weeks, month } = data;
-  const value = (w, field) => {
-    const t = textOf(data, w.weekNo, field);
-    return paise(isFigure(t) ? t : w[field]);
-  };
-  const total = (field) => weeks.reduce((s, w) => s + value(w, field), 0);
-  const net = (get) => [get("inflow") - get("outflow"), get("received") - get("paid")];
+  const value = (w, field) => figure(data, textOf, w, field);
+  const total = (field) => monthTotal(data, textOf, field);
+  const columns = [...weeks, null];          // null = the month
   return (
-    <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-      <h2 className="border-b border-gray-200 px-3 py-2 text-sm font-semibold text-gray-900">
-        {monthLabel(month)} <span className="font-normal text-gray-500">({title})</span>
-      </h2>
+    <section className={LEGACY.panel}>
+      <h2 className={`${LEGACY.bar} px-2.5 py-1 text-[12px] font-bold`}>{title}: {monthLabel(month)}</h2>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1480px] border-collapse text-sm">
-          <thead className="bg-gray-50">
+        <table className="w-full min-w-[1480px] border-collapse text-[12px]">
+          <thead className={LEGACY.thead}>
             <tr>
-              <th rowSpan={2} className="sticky left-0 z-10 w-[140px] border-b border-gray-200 bg-gray-50 px-2 text-left text-xs font-semibold text-gray-600">Week</th>
-              {[...weeks, null].map((w) => (
-                <th key={w ? w.weekNo : "month"} colSpan={2} className="border-l-2 border-slate-200 px-2 pt-2 text-center">
-                  <p className="font-semibold text-gray-800">{w ? w.label : "Month"}</p>
-                  <p className="text-[10px] font-normal text-gray-500">{w ? `${shortDate(w.start)} – ${shortDate(w.end)}` : monthLabel(month)}</p>
+              <th rowSpan={2} className={`${TH} sticky left-0 z-10 w-[120px] bg-[#e6e6e6] text-left`}>Particulars</th>
+              {columns.map((w) => (
+                <th key={w ? w.weekNo : "month"} colSpan={2} className={`${TH} whitespace-nowrap text-center`}>
+                  {w ? <>{w.label} <span className="font-normal">({shortDate(w.start)} – {shortDate(w.end)})</span></> : "Month total"}
                 </th>
               ))}
             </tr>
-            <tr className="border-b border-gray-200 text-xs font-semibold">
-              {[...weeks, null].map((w) => ["Booked", "Got / Paid"].map((h, i) => (
-                <th key={`${w ? w.weekNo : "m"}-${h}`} className={`whitespace-nowrap px-2 py-1 text-right ${i ? "text-sky-800" : "border-l-2 border-slate-200 text-gray-600"}`}>{h}</th>
+            <tr>
+              {columns.map((w) => ["Booked", "Got / Paid"].map((h) => (
+                <th key={`${w ? w.weekNo : "m"}-${h}`} className={`${TH} whitespace-nowrap text-right`}>{h}</th>
               )))}
             </tr>
           </thead>
           <tbody>
-            {ROWS.map((row) => (
-              <tr key={row.label} className="border-b border-gray-100">
-                <td className="sticky left-0 z-10 bg-white px-2 py-2">
-                  <p className="inline-flex items-center gap-2 whitespace-nowrap text-gray-700">
-                    <span className="h-2.5 w-2.5 rounded-sm" style={{ background: row.color }} />{row.label}
-                  </p>
-                  <p className="pl-[18px] text-[10px] text-gray-500">{row.sub}</p>
-                </td>
-                {weeks.map((w) => row.fields.map(([field, name], i) => (
-                  <td key={w.weekNo + field} style={{ background: isFigure(textOf(data, w.weekNo, field)) ? TYPED_BG : BG[i] }} className={`px-1.5 pt-2 align-top ${i ? "" : "border-l-2 border-slate-200"}`}>
+            {ROWS.map((row, n) => (
+              <tr key={row.label} className={LEGACY.zebra(n)}>
+                <td className={`${TD} sticky left-0 z-10 whitespace-nowrap font-semibold ${LEGACY.zebra(n)}`}>{row.label}</td>
+                {weeks.map((w) => row.fields.map(([field, name]) => (
+                  <td key={w.weekNo + field} style={isFigure(textOf(data, w.weekNo, field)) ? { background: TYPED_BG } : undefined}
+                    className="border border-[#d4d4d4] p-0.5 align-top">
                     <Cell label={`${row.label} ${name}, ${w.label} ${monthLabel(month)}`} system={w[field]} disabled={disabled}
                       text={textOf(data, w.weekNo, field)} onChange={(v) => onType(keyOf(month, w.weekNo, field), v)} />
                   </td>
                 )))}
-                {row.fields.map(([field], i) => (
-                  <td key={field} style={{ background: MONTH_BG[i] }}
-                    className={`whitespace-nowrap px-2 pt-3 text-right align-top font-semibold tabular-nums text-gray-900 ${i ? "" : "border-l-2 border-slate-200"}`}>
-                    {rs(total(field) / 100)}
-                  </td>
+                {row.fields.map(([field]) => (
+                  <td key={field} className={`${TD} ${SUM} whitespace-nowrap text-right tabular-nums`}>{rs(total(field) / 100)}</td>
                 ))}
               </tr>
             ))}
-            <tr className="font-semibold">
-              <td className="sticky left-0 z-10 bg-gray-50 px-2 py-2">
-                <p className="inline-flex items-center gap-2 whitespace-nowrap text-gray-900">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: C_NET }} />Net
-                </p>
-              </td>
-              {[...weeks, null].map((w) => net(w ? (f) => value(w, f) : total).map((v, i) => (
-                <td key={`${w ? w.weekNo : "m"}-${i}`} style={{ background: w && !i ? "#fafafa" : (w ? BG : MONTH_BG)[i] }}
-                  className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${i ? "" : "border-l-2 border-slate-200"} ${negative(v)}`}>
-                  {rs(v / 100)}
-                </td>
+            <tr className={SUM}>
+              <td className={`${TD} sticky left-0 z-10 bg-[#ececec]`}>Net</td>
+              {columns.map((w) => net(w ? (f) => value(w, f) : total).map((v, i) => (
+                <td key={`${w ? w.weekNo : "m"}-${i}`} className={`${TD} whitespace-nowrap text-right tabular-nums ${negative(v)}`}>{rs(v / 100)}</td>
               )))}
             </tr>
           </tbody>
@@ -141,6 +181,7 @@ export default function CashFlowInput({ months, projectCode, statuses, reload, o
   const [typed, setTyped] = useState({});       // unsaved: { "month|week|field": text }, "" = back to the system
   const [saving, setSaving] = useState(false);
   const [saves, setSaves] = useState(0);
+  const [part, setPart] = useState("liabilities");
   const [first, second] = months;
 
   useEffect(() => {
@@ -190,7 +231,7 @@ export default function CashFlowInput({ months, projectCode, statuses, reload, o
       }));
       setTyped({});
       setSaves((n) => n + 1);
-      toast.success("Cash flow figures saved");
+      toast.success("Budgeted cash flow saved");
     } catch (e) {
       toast.error(e?.message || "Could not save");
     } finally {
@@ -202,6 +243,8 @@ export default function CashFlowInput({ months, projectCode, statuses, reload, o
   if (!tables) return <div className="flex items-center justify-center gap-2 py-16 text-gray-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading cash flow…</div>;
 
   const canEdit = tables[0].canEditWeeks;
+  const at = PARTS.findIndex((p) => p.value === part);
+  const shown = tables[at];
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 text-xs text-gray-600">
@@ -217,10 +260,11 @@ export default function CashFlowInput({ months, projectCode, statuses, reload, o
           </>
         )}
       </div>
-      {tables.map((d, i) => (
-        <MonthTable key={d.month} data={d} title={i ? "next month" : "selected month"} textOf={textOf} disabled={!canEdit || saving}
-          onType={(k, v) => setTyped((t) => ({ ...t, [k]: v }))} />
-      ))}
+      <Dashboard tables={tables} textOf={textOf} />
+      <StepTabs label="Budget input" value={part} onChange={setPart}
+        tabs={PARTS.map((p, i) => ({ ...p, label: `${p.label} · ${monthLabel(tables[i].month)}` }))} />
+      <MonthTable key={shown.month} data={shown} title={PARTS[at].label} textOf={textOf} disabled={!canEdit || saving}
+        onType={(k, v) => setTyped((t) => ({ ...t, [k]: v }))} />
     </div>
   );
 }

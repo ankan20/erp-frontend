@@ -8,8 +8,8 @@
  *   − outflow   purchase bills billed in the week (bill / processing date)
  *   = net
  *
- * Two tabs: System (all of the above, read only) and Manual Input (CashFlowInput: the same figures to type over,
- * for this month and the next).
+ * Two tabs: System Generated (all of the above, read only) and Budgeted Cash Flow (CashFlowInput: the same
+ * figures to type over, as Liabilities for this month and Investment for the next).
  *
  * Scope: the selected project, or All projects (admins only).
  */
@@ -379,8 +379,8 @@ export default function CashFlowPage({ isAdmin }) {
       </div>
 
       <StepTabs label="Cash flow views" value={tab} onChange={(t) => leave(() => setTab(t))} tabs={[
-        { value: "system", label: "System" },
-        { value: "input", label: "Manual Input" },
+        { value: "system", label: "System Generated" },
+        { value: "input", label: "Budgeted Cash Flow" },
       ]} />
 
       {tab === "input" && (
