@@ -26,6 +26,7 @@ import HideZeroToggle from "@/components/finance/report/accounting/HideZeroToggl
 import ReportSearchBar from "@/components/finance/report/accounting/ReportSearchBar";
 
 import { pruneZeroGroups } from "@/components/finance/report/accounting/pruneZeroRows";
+import { flattenGroups } from "@/components/finance/report/accounting/flattenGroups";
 import { pdfReport } from "@/lib/printPreview";
 
 export default function AccountingProfitLossPage() {
@@ -111,28 +112,7 @@ export default function AccountingProfitLossPage() {
     const flattenSection = (label, groups, total) => {
       const sLetter = LETTERS[sectionIdx++] || String(sectionIdx);
       bodyRows.push([`${sLetter}. ${label}`, "", "", ""]);
-      let grpIdx = 0;
-      (groups || []).forEach((grp) => {
-        grpIdx++;
-        const grpNum = `${sLetter}.${grpIdx}`;
-        bodyRows.push([`  ${grpNum}  ${grp.groupName}`, "", "", formatAmount(grp.total || 0)]);
-        let accIdx = 0;
-        (grp.accounts || []).forEach((acc) => {
-          accIdx++;
-          bodyRows.push([`      ${grpNum}.${accIdx}  ${acc.ccCode} - ${acc.ccName}`, formatAmount(acc.debit || 0), formatAmount(acc.credit || 0), formatAmount(acc.net || 0)]);
-        });
-        let sgIdx = 0;
-        (grp.subGroups || []).forEach((sg) => {
-          sgIdx++;
-          const sgNum = `${grpNum}.${accIdx + sgIdx}`;
-          bodyRows.push([`    ${sgNum}  ${sg.subGroupName}`, "", "", formatAmount(sg.total || 0)]);
-          let sgAccIdx = 0;
-          (sg.accounts || []).forEach((acc) => {
-            sgAccIdx++;
-            bodyRows.push([`        ${sgNum}.${sgAccIdx}  ${acc.ccCode} - ${acc.ccName}`, formatAmount(acc.debit || 0), formatAmount(acc.credit || 0), formatAmount(acc.net || 0)]);
-          });
-        });
-      });
+      bodyRows.push(...flattenGroups(sLetter, groups, formatAmount));
       bodyRows.push([`  Total ${label}`, "", "", formatAmount(total)]);
     };
     flattenSection("Income / Revenue", data.income, data.totalIncome || 0);
@@ -161,28 +141,7 @@ export default function AccountingProfitLossPage() {
     const flattenSection = (label, groups, total) => {
       const sLetter = LETTERS[sectionIdx++] || String(sectionIdx);
       excelRows.push([`${sLetter}. ${label}`, "", "", ""]);
-      let grpIdx = 0;
-      (groups || []).forEach((grp) => {
-        grpIdx++;
-        const grpNum = `${sLetter}.${grpIdx}`;
-        excelRows.push([`  ${grpNum}  ${grp.groupName}`, "", "", grp.total || 0]);
-        let accIdx = 0;
-        (grp.accounts || []).forEach((acc) => {
-          accIdx++;
-          excelRows.push([`    ${grpNum}.${accIdx}  ${acc.ccCode} - ${acc.ccName}`, acc.debit || 0, acc.credit || 0, acc.net || 0]);
-        });
-        let sgIdx = 0;
-        (grp.subGroups || []).forEach((sg) => {
-          sgIdx++;
-          const sgNum = `${grpNum}.${accIdx + sgIdx}`;
-          excelRows.push([`    ${sgNum}  ${sg.subGroupName}`, "", "", sg.total || 0]);
-          let sgAccIdx = 0;
-          (sg.accounts || []).forEach((acc) => {
-            sgAccIdx++;
-            excelRows.push([`      ${sgNum}.${sgAccIdx}  ${acc.ccCode} - ${acc.ccName}`, acc.debit || 0, acc.credit || 0, acc.net || 0]);
-          });
-        });
-      });
+      excelRows.push(...flattenGroups(sLetter, groups, (v) => v || 0));
       excelRows.push([`  Total ${label}`, "", "", total]);
     };
     flattenSection("Income / Revenue", data.income, data.totalIncome || 0);

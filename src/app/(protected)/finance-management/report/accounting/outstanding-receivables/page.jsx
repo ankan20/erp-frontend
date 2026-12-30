@@ -22,8 +22,9 @@ import ReportSearchBar from "@/components/finance/report/accounting/ReportSearch
 import { pdfReport } from "@/lib/printPreview";
 
 const COLUMNS = [
-  { key: "customerCode", label: "Customer Code" },
-  { key: "customerName", label: "Customer Name", className: "min-w-[200px]" },
+  { key: "customerCode", label: "Party Code" },
+  { key: "customerName", label: "Party Name", className: "min-w-[200px]" },
+  { key: "note", label: "Note" },
   { key: "balance", label: "Outstanding", type: "amount", align: "right" },
   { key: "recon", label: "", className: "w-[40px] text-center" },
 ];
@@ -46,34 +47,34 @@ export default function OutstandingReceivablesPage() {
   const onPDF = useCallback(() => {
     if (!data?.rows) return;
     const bodyRows = data.rows.map((c) => [
-      c.ledgerCode || "", c.ledgerName || "", formatAmount(c.outstanding || 0),
+      c.ledgerCode || "", c.ledgerName || "", c.note || "", formatAmount(c.outstanding || 0),
     ]);
-    bodyRows.push(["", "GRAND TOTAL", formatAmount(data.total || 0)]);
+    bodyRows.push(["", "GRAND TOTAL", "", formatAmount(data.total || 0)]);
     exportPDF({
       title: "Outstanding Receivables",
       period, project: projectCode || "All",
       filename: "outstanding_receivables",
-      head: [["Customer Code", "Customer Name", "Outstanding"]],
+      head: [["Party Code", "Party Name", "Note", "Outstanding"]],
       body: bodyRows,
-      columnStyles: { 2: { halign: "right" } },
-      amountColumns: [2],
+      columnStyles: { 3: { halign: "right" } },
+      amountColumns: [3],
     });
   }, [data, period, projectCode]);
 
   const onExcel = useCallback(() => {
     if (!data?.rows) return;
     const excelRows = data.rows.map((c) => [
-      c.ledgerCode || "", c.ledgerName || "", c.outstanding || 0,
+      c.ledgerCode || "", c.ledgerName || "", c.note || "", c.outstanding || 0,
     ]);
-    excelRows.push(["", "GRAND TOTAL", data.total || 0]);
+    excelRows.push(["", "GRAND TOTAL", "", data.total || 0]);
     exportExcel({
       title: "Outstanding Receivables",
       period, project: projectCode || "All",
       filename: "outstanding_receivables",
       sheetName: "Receivables",
-      headers: ["Customer Code", "Customer Name", "Outstanding"],
+      headers: ["Party Code", "Party Name", "Note", "Outstanding"],
       rows: excelRows,
-      colWidths: [15, 35, 18],
+      colWidths: [15, 35, 30, 18],
     });
   }, [data, period, projectCode]);
 
@@ -85,6 +86,7 @@ export default function OutstandingReceivablesPage() {
         _key: i,
         customerCode: c.ledgerCode || "",
         customerName: c.ledgerName || "",
+        note: c.note || "",
         balance: c.outstanding,
         _onClick: open,
         _title: "Click to reconcile — every posting behind this balance",

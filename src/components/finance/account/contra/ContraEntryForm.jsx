@@ -18,9 +18,11 @@ import AmountInput      from "@/components/common/AmountInput";
 import PMSection        from "@/components/project-management/common/PMSection";
 import PMFormRow        from "@/components/project-management/common/PMFormRow";
 import PMInput          from "@/components/project-management/common/PMInput";
+import PMDateInput      from "@/components/project-management/common/PMDateInput";
 import PMTextarea       from "@/components/project-management/common/PMTextarea";
 import { ACC }          from "@/components/finance/account/common/accountTheme";
 
+import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
 import { apiRequest }      from "@/lib/apiClient";
 import { API_ENDPOINTS }   from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
@@ -87,8 +89,9 @@ export default function ContraEntryForm({ mode = "create", contraId, onAfterSubm
   const line0 = watch("lines.0") || {};
   const line1 = watch("lines.1") || {};
 
-  const closing0 = Number(line0.openingBalance || 0) - Number(line0.debitAmount || 0) + Number(line0.creditAmount || 0);
-  const closing1 = Number(line1.openingBalance || 0) - Number(line1.debitAmount || 0) + Number(line1.creditAmount || 0);
+  // money in (Dr) raises the account, money out (Cr) lowers it
+  const closing0 = Number(line0.openingBalance || 0) + Number(line0.debitAmount || 0) - Number(line0.creditAmount || 0);
+  const closing1 = Number(line1.openingBalance || 0) + Number(line1.debitAmount || 0) - Number(line1.creditAmount || 0);
 
   const totalDebit  = Number(line0.debitAmount  || 0) + Number(line1.debitAmount  || 0);
   const totalCredit = Number(line0.creditAmount || 0) + Number(line1.creditAmount || 0);
@@ -209,6 +212,7 @@ export default function ContraEntryForm({ mode = "create", contraId, onAfterSubm
 
     const payload = {
       projectCode,
+      entryDate: entryDate || null,
       remarks: v.remarks || "",
       lines: [
         {
@@ -307,7 +311,11 @@ export default function ContraEntryForm({ mode = "create", contraId, onAfterSubm
               <PMInput value={erpVoucherNo || "[Auto]"} disabled readOnly />
             </PMFormRow>
             <PMFormRow label="Entry Date" labelWidth="sm:w-[130px] sm:min-w-[130px]">
-              <PMInput value={entryDate || "[Auto - Today / bank line date]"} disabled readOnly title="Taken from the linked bank statement line; today when none is linked" />
+              {txns.some(Boolean) ? (
+                <PMInput value={entryDate ? getfmtDisplaydate(entryDate) : "[Auto - bank line date]"} disabled readOnly title="Taken from the linked bank statement line" />
+              ) : (
+                <PMDateInput value={entryDate} onChange={(e) => setEntryDate(e.target.value)} disabled={disabled} title="Leave blank for today" />
+              )}
             </PMFormRow>
           </PMSection>
 

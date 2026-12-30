@@ -54,6 +54,7 @@ const REF_BILL_LABELS = {
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
+// "Customer" is only for showing old entries: new lines are a CC code or a vendor.
 const drLineSchema = z.object({
   type:        z.enum(["CC", "Vendor", "Customer"]),
   accountId:   z.coerce.number().nullable().optional(),
@@ -63,22 +64,22 @@ const drLineSchema = z.object({
 });
 
 const crLineSchema = z.object({
-  type:        z.enum(["CC", "Vendor", "Customer"]),
-  accountId:   z.coerce.number().nullable().optional(),
-  customerRef: z.string().optional().default(""),
+  type:         z.enum(["CC", "Vendor", "Customer"]),
+  accountId:    z.coerce.number().nullable().optional(),
+  customerRef:  z.string().optional().default(""),
+  creditAmount: z.coerce.number().min(0).default(0),
 });
 
 const schema = z.object({
   entryDate: zodDate(z, "entryDate"),
   remarks:   z.string().optional().default(""),
   drLines:   z.array(drLineSchema).min(1),
-  crLine:    crLineSchema.nullable().optional(),
+  crLines:   z.array(crLineSchema).min(1),
 });
 
 const BLANK_DR    = { type: "CC",     accountId: null, customerRef: "", description: "", debitAmount: 0 };
-const BLANK_CR    = { type: "CC",     accountId: null, customerRef: "" };
-const BLANK_CR_JE = { type: "Vendor", accountId: null, customerRef: "" };
-const DEFAULT_VALUES = { entryDate: "", remarks: "", drLines: [{ ...BLANK_DR }], crLine: { ...BLANK_CR } };
+const BLANK_CR    = { type: "Vendor", accountId: null, customerRef: "", creditAmount: 0 };
+const DEFAULT_VALUES = { entryDate: "", remarks: "", drLines: [{ ...BLANK_DR }], crLines: [{ ...BLANK_CR }] };
 
 const _periodLabel = (p) => {
   if (!p) return "";
@@ -96,7 +97,6 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
   const router      = useRouter();
   const isViewMode   = mode === "view" || mode === "approver";
   const projectCode  = getLocalStorage("projectInfo")?.projectCode || "";
-  const clientName   = getLocalStorage("projectInfo")?.clientName  || "";
 
   const [isEditing,       setIsEditing]       = useState(mode === "create");
   const [isSubmitted,     setIsSubmitted]     = useState(false);
@@ -136,10 +136,11 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
   } = useForm({ resolver: zodResolver(schema), defaultValues: DEFAULT_VALUES });
 
   const { fields: drFields, append: appendDr, remove: removeDr, replace: replaceDr } = useFieldArray({ control, name: "drLines" });
+  const { fields: crFields, append: appendCr, remove: removeCr } = useFieldArray({ control, name: "crLines" });
   const { tableRef } = useColumnResize();
 
   const watchedDrLines = watch("drLines") || [];
-  const watchedCrLine  = watch("crLine")  || {};
+  const watchedCrLines = watch("crLines") || [];
   const disabled       = isViewMode || !isEditing || isSubmitting || isSubmitted;
   const isBulkDocket   = entryMode === "bulk_docket";
   const drDisabled     = disabled || (isBulkDocket && isEditing && !isSubmitted);
@@ -149,31 +150,30 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
   const watchedDate = watch("entryDate");
 
   const totalDebit  = watchedDrLines.reduce((s, l) => s + Number(l.debitAmount || 0), 0);
-  const totalCredit = totalDebit;
+  // One Cr line always takes the whole debit; with more, each has its own amount
+  const autoCredit  = crFields.length <= 1;
+  const totalCredit = autoCredit ? totalDebit : watchedCrLines.reduce((s, l) => s + Number(l.creditAmount || 0), 0);
+  const difference  = Math.round((totalDebit - totalCredit) * 100) / 100;
 
   // Single/Double applies only to new_voucher and bulk_docket
   const isJournalMode  = entryMode === "new_voucher" || entryMode === "bulk_docket";
   const isSingleEntry  = isJournalMode && entryType === "single";
-  const isDoubleJE     = isJournalMode && entryType === "double";
 
-  const handleEntryTypeChange = (type) => {
-    setEntryType(type);
-    if (type === "double") {
-      const curCrType = watchedCrLine?.type;
-      if (!curCrType || curCrType === "CC") {
-        setValue("crLine.type", "Vendor");
-        setValue("crLine.accountId", null);
-      }
-    }
+  const handleEntryTypeChange = (type) => setEntryType(type);
+
+  const addCrLine = () => {
+    // the first line stops being automatic: start from what it showed
+    if (autoCredit) setValue("crLines.0.creditAmount", totalDebit, { shouldDirty: true });
+    appendCr({ ...BLANK_CR });
   };
 
-  // Ensure crLine.type is never "CC" in double-entry / bulk_docket (CC is Dr-only)
+  // A bulk docket is owed to the person who spent it, so its Cr side is a vendor
   useEffect(() => {
-    if ((isDoubleJE || isBulkDocket) && (!watchedCrLine?.type || watchedCrLine.type === "CC")) {
-      setValue("crLine.type", "Vendor");
-      setValue("crLine.accountId", null);
-    }
-  }, [isDoubleJE, isBulkDocket]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!isBulkDocket) return;
+    watchedCrLines.forEach((l, i) => {
+      if (l.type === "CC") { setValue(`crLines.${i}.type`, "Vendor"); setValue(`crLines.${i}.accountId`, null); }
+    });
+  }, [isBulkDocket]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Load CC codes and vendors
   useEffect(() => {
@@ -215,16 +215,16 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
         const d       = res.data || {};
         const sorted  = [...(d.lines || [])].sort((a, b) => a.slNo - b.slNo);
         const drLines = sorted.filter((l) => l.drCr === "Dr");
-        const crLine  = sorted.find((l) => l.drCr === "Cr") || null;
+        const crLines = sorted.filter((l) => l.drCr === "Cr");
         const _lineType = (l) => l.ccId ? "CC" : l.vendorId ? "Vendor" : l.customerRef ? "Customer" : "CC";
         const mapDr   = (l) => ({ type: _lineType(l), accountId: l.ccId || l.vendorId || null, customerRef: l.customerRef || "", description: l.description || "", debitAmount: Number(l.debitAmount || 0) });
-        const mapCr   = (l) => ({ type: _lineType(l), accountId: l.ccId || l.vendorId || null, customerRef: l.customerRef || "" });
+        const mapCr   = (l) => ({ type: _lineType(l), accountId: l.ccId || l.vendorId || null, customerRef: l.customerRef || "", creditAmount: Number(l.creditAmount || 0) });
         const loadedMode = d.entryMode || "new_voucher";
-        const isSingleMode = !crLine && loadedMode !== "adjustment";
+        const isSingleMode = !crLines.length && loadedMode !== "adjustment";
         reset({
           entryDate: d.entryDate || "", remarks: d.remarks || "",
           drLines: drLines.length ? drLines.map(mapDr) : [{ ...BLANK_DR }],
-          crLine: crLine ? mapCr(crLine) : { ...BLANK_CR_JE },
+          crLines: crLines.length ? crLines.map(mapCr) : [{ ...BLANK_CR }],
         });
         setEntryMode(loadedMode);
         setEntryType(isSingleMode ? "single" : "double");
@@ -290,14 +290,22 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
     }
     for (let i = 0; i < v.drLines.length; i++) {
       const l = v.drLines[i];
-      if (l.type !== "Customer" && !l.accountId) { toast.error(`Select account for Dr line ${i + 1}`); return; }
+      if (l.type === "Customer") { toast.error(`Dr line ${i + 1}: choose a CC code or a vendor (client lines are no longer used)`); return; }
+      if (!l.accountId) { toast.error(`Select account for Dr line ${i + 1}`); return; }
       if (Number(l.debitAmount || 0) <= 0) { toast.error(`Dr line ${i + 1}: amount must be > 0`); return; }
     }
     const needsCr = !isSingleEntry;
-    if (needsCr && v.crLine?.type !== "Customer" && !v.crLine?.accountId) {
-      toast.error("Select account for Cr line"); return;
+    const drTotal = Math.round(v.drLines.reduce((s, l) => s + Number(l.debitAmount || 0), 0) * 100) / 100;
+    const crRows  = needsCr ? v.crLines.map((l) => ({ ...l, creditAmount: v.crLines.length === 1 ? drTotal : Number(l.creditAmount || 0) })) : [];
+    for (let i = 0; i < crRows.length; i++) {
+      const l = crRows[i];
+      if (l.type === "Customer") { toast.error(`Cr line ${i + 1}: choose a CC code or a vendor (client lines are no longer used)`); return; }
+      if (!l.accountId) { toast.error(`Select account for Cr line ${i + 1}`); return; }
+      if (l.creditAmount <= 0) { toast.error(`Cr line ${i + 1}: amount must be > 0`); return; }
     }
-    const drTotal = v.drLines.reduce((s, l) => s + Number(l.debitAmount || 0), 0);
+    if (needsCr && Math.abs(crRows.reduce((s, l) => s + l.creditAmount, 0) - drTotal) > 0.005) {
+      toast.error("Total credit must equal total debit"); return;
+    }
     const url    = mode === "create" ? API_ENDPOINTS.FINANCE.JOURNAL_ENTRY.CREATE : `${API_ENDPOINTS.FINANCE.JOURNAL_ENTRY.EDIT}${journalId}`;
     const method = mode === "create" ? "POST" : "PUT";
     const _linePayload = (l, slNo, drCr, debitAmt, creditAmt) => ({
@@ -305,14 +313,11 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
       drCr,
       ccId:        l.type === "CC"       ? Number(l.accountId) : null,
       vendorId:    l.type === "Vendor"   ? Number(l.accountId) : null,
-      customerRef: l.type === "Customer" ? (clientName || l.customerRef || "") : null,
       description: l.description || null,
       debitAmount:  debitAmt,
       creditAmount: creditAmt,
     });
-    const crLines = needsCr
-      ? [_linePayload(v.crLine, v.drLines.length + 1, "Cr", 0, drTotal)]
-      : [];
+    const crLines = crRows.map((l, i) => _linePayload(l, v.drLines.length + 1 + i, "Cr", 0, l.creditAmount));
     const payload = {
       projectCode,
       entryMode,
@@ -356,11 +361,11 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
   const readonlyAmt = "h-[30px] flex items-center justify-end px-2 text-[12.5px] tabular-nums text-gray-600";
   const typeSel     = `h-[30px] w-full text-[12px] px-1.5 border-0 outline-none bg-transparent ${!disabled ? "focus:bg-white focus:ring-1 focus:ring-blue-300 rounded cursor-pointer" : "text-gray-600"}`;
 
-  const AccountSelect = ({ name, lineType, customerRefName, isDisabled }) => {
-    if (lineType === "Customer") {
+  const AccountSelect = ({ name, lineType, customerRef, isDisabled }) => {
+    if (lineType === "Customer") {   // old entries only
       return (
         <div className="px-2 h-[30px] flex items-center text-[12.5px] text-gray-700 bg-gray-50 border border-gray-200 rounded">
-          {clientName || "—"}
+          {customerRef || "Client"}
         </div>
       );
     }
@@ -459,6 +464,11 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
                     </div>
                   ) : (
                     <span className="text-[12.5px] text-gray-700 font-medium capitalize">{entryType}</span>
+                  )}
+                  {isSingleEntry && (
+                    <span className="text-[11.5px] text-gray-500">
+                      Booked in accounts when it is paid (Payment → Journal voucher), not on approval.
+                    </span>
                   )}
                 </div>
               )}
@@ -626,7 +636,7 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
                           >
                             <option value="CC">CC Code</option>
                             <option value="Vendor">Vendor</option>
-                            <option value="Customer">Customer</option>
+                            {f.value === "Customer" && <option value="Customer" disabled>Client (old)</option>}
                           </select>
                         )} />
                       )}
@@ -634,7 +644,7 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
                     <td className="py-1 pr-1">
                       <div className="flex items-center gap-1">
                         <div className="flex-1 min-w-0">
-                          <AccountSelect name={`drLines.${idx}.accountId`} lineType={line.type} isDisabled={rowDisabled} />
+                          <AccountSelect name={`drLines.${idx}.accountId`} lineType={line.type} customerRef={line.customerRef} isDisabled={rowDisabled} />
                         </div>
                         {line.type === "Vendor" ? (
                           <HistorySuggestButton
@@ -682,50 +692,53 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
                 );
               })}
 
-              {/* ── CR ROW — hidden in single entry mode ──────────────── */}
-              {!isSingleEntry && (
-              <tr className="bg-green-50/40 hover:bg-green-50/70 transition-colors border-b border-gray-100">
-                <td className="px-3 py-1 text-center text-[11px] text-gray-400">{drFields.length + 1}</td>
+              {/* ── CR ROWS — hidden in single entry mode ─────────────── */}
+              {!isSingleEntry && crFields.map((field, idx) => {
+                const line = watchedCrLines[idx] || {};
+                return (
+              <tr key={field.id} className="bg-green-50/40 hover:bg-green-50/70 transition-colors border-b border-gray-100">
+                <td className="px-3 py-1 text-center text-[11px] text-gray-400">{drFields.length + 1 + idx}</td>
                 <td className="px-2 py-1 text-center">
                   <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-green-50 text-green-600 border border-green-100">Cr</span>
                 </td>
                 <td className="py-1 pr-1">
-                  {(isDoubleJE || isBulkDocket) ? (
-                    <Controller name="crLine.type" control={control} render={({ field: f }) => (
-                      <select value={f.value === "CC" ? "Vendor" : f.value} disabled={disabled}
-                        onChange={(e) => { f.onChange(e.target.value); setValue("crLine.accountId", null); setValue("crLine.customerRef", ""); }}
-                        className={typeSel}
-                      >
-                        <option value="Vendor">Vendor</option>
-                        <option value="Customer">Customer</option>
-                      </select>
-                    )} />
-                  ) : (
-                    <Controller name="crLine.type" control={control} render={({ field: f }) => (
-                      <select value={f.value} disabled={disabled}
-                        onChange={(e) => { f.onChange(e.target.value); setValue("crLine.accountId", null); setValue("crLine.customerRef", ""); }}
-                        className={typeSel}
-                      >
-                        <option value="CC">CC Code</option>
-                        <option value="Vendor">Vendor</option>
-                        <option value="Customer">Customer</option>
-                      </select>
-                    )} />
-                  )}
+                  <Controller name={`crLines.${idx}.type`} control={control} render={({ field: f }) => (
+                    <select value={f.value} disabled={disabled}
+                      onChange={(e) => { f.onChange(e.target.value); setValue(`crLines.${idx}.accountId`, null); setValue(`crLines.${idx}.customerRef`, ""); }}
+                      className={typeSel}
+                    >
+                      <option value="Vendor">Vendor</option>
+                      {!isBulkDocket && <option value="CC">CC Code</option>}
+                      {f.value === "Customer" && <option value="Customer" disabled>Client (old)</option>}
+                    </select>
+                  )} />
                 </td>
                 <td className="py-1 pr-1">
-                  <AccountSelect name="crLine.accountId" lineType={watchedCrLine?.type} />
+                  <AccountSelect name={`crLines.${idx}.accountId`} lineType={line.type} customerRef={line.customerRef} />
                 </td>
                 <td className="py-1 pr-1">
                   <div className={`${readonlyAmt} text-gray-300`}>—</div>
                 </td>
                 <td className="py-1 pr-1">
-                  <div className={`${readonlyAmt} font-semibold text-green-700`} title="Auto — equals total debit">
-                    {formatAmount(totalCredit)}
-                  </div>
+                  {autoCredit ? (
+                    <div className={`${readonlyAmt} font-semibold text-green-700`} title="Auto — equals total debit">
+                      {formatAmount(totalCredit)}
+                    </div>
+                  ) : (
+                    <AmountInput {...register(`crLines.${idx}.creditAmount`)} value={line.creditAmount}
+                      disabled={disabled} placeholder="0.00"
+                      className={`${amountBase} font-semibold text-green-700 ${!disabled ? "hover:bg-green-50" : ""}`}
+                    />
+                  )}
                 </td>
                 <td className="px-1 text-center">
-                  {entryMode === "adjustment" && (
+                  {!disabled && crFields.length > 1 && (
+                    <button type="button" onClick={() => removeCr(idx)} title="Remove this credit line"
+                      className="p-1 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 transition">
+                      <Trash2 size={13} />
+                    </button>
+                  )}
+                  {idx === 0 && entryMode === "adjustment" && (
                     refBillId ? (
                       <div className="flex items-center justify-center gap-0.5">
                         <span className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-[#e8f0fa] border border-[#b8d0e8] text-[#25507a] font-medium whitespace-nowrap max-w-[110px] truncate"
@@ -750,11 +763,15 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
                   )}
                 </td>
               </tr>
-              )}
+                );
+              })}
 
               {/* ── GRAND TOTAL ───────────────────────────────────────── */}
               <tr className="bg-[#dce8f5] border-t-2 border-[#b8d0e8]">
                 <td colSpan={4} className="px-3 py-2 text-right text-[11px] font-bold text-[#2d5a8a] uppercase tracking-wider">
+                  {!isSingleEntry && difference !== 0 && (
+                    <span className="mr-4 normal-case text-red-600">Difference {formatAmount(Math.abs(difference))}</span>
+                  )}
                   Grand Total
                 </td>
                 <td className="px-3 py-2 text-right text-[13px] font-bold text-gray-800 tabular-nums">
@@ -766,7 +783,14 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
                   </td>
                 )}
                 {isSingleEntry && <td />}
-                <td />
+                <td className="px-1 text-right">
+                  {!isSingleEntry && !disabled && (
+                    <button type="button" onClick={addCrLine} title="Split the credit over more accounts"
+                      className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 bg-green-700 text-white rounded hover:bg-green-800 transition whitespace-nowrap">
+                      <Plus size={12} /> Add Cr
+                    </button>
+                  )}
+                </td>
               </tr>
 
             </tbody>

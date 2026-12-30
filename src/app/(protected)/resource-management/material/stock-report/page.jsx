@@ -45,6 +45,7 @@ export default function StockReportPage() {
   const [showInfo, setShowInfo] = useState(false);
 
   const [receiptSearch, setReceiptSearch] = useState("");
+  const [asOfDate, setAsOfDate] = useState("");      // blank = stock today
 
   useEffect(() => {
     const projectInfo = getLocalStorage("projectInfo") || {};
@@ -59,7 +60,7 @@ export default function StockReportPage() {
       try {
         // all CC groups at once, so search covers everything (paged in the table)
         const res = await apiRequest({
-          url: `${API_ENDPOINTS.RESOURCE.MATERIAL_MANAGEMENT.STOCK.LIST}?project_code=${projectCode}&item_category=MAT_001&page=1&limit=${ALL_GROUPS}`,
+          url: `${API_ENDPOINTS.RESOURCE.MATERIAL_MANAGEMENT.STOCK.LIST}?project_code=${projectCode}&item_category=MAT_001&page=1&limit=${ALL_GROUPS}${asOfDate ? `&as_of_date=${asOfDate}` : ""}`,
           method: "GET",
         });
         setRawData(res.data?.data || []);
@@ -71,7 +72,7 @@ export default function StockReportPage() {
       }
     };
     fetchStock();
-  }, [projectCode, activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [projectCode, activeTab, asOfDate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Live search: item code / name / unit or CC — only matching items stay,
   // group totals follow them (a CC match keeps the whole group)
@@ -212,13 +213,19 @@ export default function StockReportPage() {
                   </button>
                 )}
               </div>
+              <label className="flex items-center gap-1.5 text-xs text-gray-600">
+                As on
+                <input type="date" value={asOfDate} onChange={(e) => setAsOfDate(e.target.value)}
+                  title="Stock as on this date — leave blank for today"
+                  className="border border-[#8f8f8f] rounded-sm px-2 py-0.5 text-xs outline-none bg-white" />
+              </label>
               {receiptTerm && (
                 <span className="text-[11px] text-gray-500">
                   {receiptMatches} item{receiptMatches === 1 ? "" : "s"} in {filteredData.length} group{filteredData.length === 1 ? "" : "s"}
                 </span>
               )}
               <button
-                onClick={() => downloadReceiptIssueExcel(filteredData, [`Project: ${projectCode}`])}
+                onClick={() => downloadReceiptIssueExcel(filteredData, [`Project: ${projectCode}`, ...(asOfDate ? [`As on: ${asOfDate}`] : [])])}
                 className="flex items-center gap-1 px-2 py-0.5 border border-[#4d8ea3] rounded-sm bg-white hover:bg-[#eef6fa] text-[#4d8ea3] transition text-xs cursor-pointer"
               >
                 <FileDown size={13} /> Excel

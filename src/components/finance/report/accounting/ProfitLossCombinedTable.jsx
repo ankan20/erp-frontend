@@ -23,7 +23,8 @@ function toAlpha(n) {
 function AmountCell({ value, zeroDisplay = "dash" }) {
   if (value == null || value === 0)
     return <span className="text-[#9ca3af]">{zeroDisplay === "zero" ? "0.00" : "—"}</span>;
-  return <span className="tabular-nums">{formatAmount(Math.abs(value))}</span>;
+  // a figure against the side (closing stock, credit notes …) is shown in brackets
+  return <span className={`tabular-nums ${value < 0 ? "text-[#991b1b]" : ""}`}>{value < 0 ? `(${formatAmount(-value)})` : formatAmount(value)}</span>;
 }
 
 function PercentCell({ value, grandTotal }) {

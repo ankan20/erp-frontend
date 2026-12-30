@@ -49,7 +49,7 @@ export default function TrialBalancePage() {
       headUnder: a.headUnder || "",
       debit: a.closingDebit,
       credit: a.closingCredit,
-      action: (
+      action: a.accountId == null ? null : (
         <button
           onClick={() => setReconcile({
             accountType: a.accountType,
