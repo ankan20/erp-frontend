@@ -76,7 +76,7 @@ export function TabbedSection({ id, tabs = [], value, onChange, className = "" }
             </button>
           );
         })}
-        {cur.actions && <div className="ml-auto pb-1">{cur.actions}</div>}
+        {cur.actions && <div className="step-rest">{cur.actions}</div>}
       </div>
       <div className="p-3">
         {cur.hint && <p className="text-[11px] text-gray-500 mb-2">{cur.hint}</p>}

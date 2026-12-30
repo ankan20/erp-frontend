@@ -176,7 +176,7 @@ export default function DeepSearchView({ kind, id, initialTab }) {
                   aria-selected={selected}
                   title={i < 9 ? `Shortcut: ${i + 1}` : undefined}
                   onClick={() => setChosenTab(tab.key)}
-                  className={`step-tab ${!selected && tab.kind !== "ledger" && !tab.count ? "opacity-60" : ""}`}
+                  className={`step-tab ${!selected && tab.kind !== "ledger" && !tab.count ? "step-dim" : ""}`}
                 >
                   {i < 9 && <span className={`font-mono text-[10px] ${selected ? "" : "text-gray-400"}`}>{i + 1}</span>}
                   {tab.label}

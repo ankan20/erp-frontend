@@ -167,7 +167,7 @@ function mapValue(value, role) {
 }
 
 function roleOf(prop) {
-  if (/^(background|background-color|background-image|--tw-gradient-(from|via|to)|--step-tint)$/.test(prop)) return "bg";
+  if (/^(background|background-color|background-image|--tw-gradient-(from|via|to))$/.test(prop)) return "bg";
   if (/^(color|fill|stroke|caret-color|-webkit-text-fill-color)$/.test(prop)) return "text";
   if (/^(box-shadow|--tw-shadow)$/.test(prop)) return "shadow";
   if (/^(border|outline|column-rule|text-decoration)(-(top|right|bottom|left|block|inline)(-(start|end))?)?(-color)?$/.test(prop)) return "line";
@@ -199,9 +199,9 @@ function declarations(text) {
 function mapDeclarations(style) {
   let out = "";
   for (const [prop, value] of declarations(style.cssText)) {
-    // line drawings kept as data images (the stepped tabs) are dark ink on light
-    if (value.includes("data:image/svg") && value.includes("%231f2937")) {
-      out += `${prop}:${value.replaceAll("%231f2937", "%23e6cf95")};`;
+    // drawings kept as data images (the line of the tabs)
+    if (value.includes("data:image/svg") && value.includes("%237c8bab")) {
+      out += `${prop}:${value.replaceAll("%237c8bab", painter === darken ? "%23cdb981" : convert("#7c8bab", "line").replace("#", "%23"))};`;
       continue;
     }
     const role = roleOf(prop);
