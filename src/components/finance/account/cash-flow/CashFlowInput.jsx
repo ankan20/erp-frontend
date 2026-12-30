@@ -1,0 +1,226 @@
+"use client";
+
+/**
+ * Cash Flow › Manual Input tab: the chosen month and the next one, in the same weeks as the System tab.
+ * Every figure starts as the system's own. Typing over it saves only that figure; clearing it goes back
+ * to the system's. The System tab never changes from here.
+ */
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Loader2, RotateCcw } from "lucide-react";
+
+import SaveButton from "@/components/common/SaveButton";
+import { API_ENDPOINTS } from "@/config/api.config";
+import { formatAmount, sanitizeDecimalInput } from "@/helper/numberFormatter";
+import { apiRequest } from "@/lib/apiClient";
+import { C_IN, C_NET, C_OUT, rs } from "./CashFlowCharts";
+
+const EP = API_ENDPOINTS.FINANCE.CASH_FLOW;
+const ROWS = [
+  { label: "Sale bills", sub: "booked · received", color: C_IN, fields: [["inflow", "booked"], ["received", "received"]] },
+  { label: "Purchase bills", sub: "booked · paid", color: C_OUT, fields: [["outflow", "booked"], ["paid", "paid"]] },
+];
+const BG = ["#ffffff", "#f2f8fd"];          // Booked, Got / Paid: as on the System tab
+const TYPED_BG = "#fdeeb5";                  // on the cell: the app's table styles clear the box inside it
+const MONTH_BG = ["#f6f7f8", "#ebf2f9"];
+const shortDate = (s) => new Date(`${s}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+const monthLabel = (m) => new Date(`${m}-01T00:00:00`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+const keyOf = (month, weekNo, field) => `${month}|${weekNo}|${field}`;
+const paise = (v) => Math.round(Number(v || 0) * 100);
+const isFigure = (text) => text !== undefined && text !== "" && text !== ".";   // "." = ".5" being typed
+const negative = (v) => (v < 0 ? "text-rose-700" : "text-gray-900");
+
+/** One figure. `text` is what was typed; undefined = the system's figure. */
+function Cell({ label, system, text, disabled, onChange }) {
+  const [focused, setFocused] = useState(false);
+  const typed = isFigure(text);
+  return (
+    <>
+      <input
+        aria-label={label} inputMode="decimal" disabled={disabled}
+        value={focused ? (text ?? String(system)) : formatAmount(typed ? text : system)}
+        onFocus={(e) => { const el = e.target; setFocused(true); requestAnimationFrame(() => el.select()); }}
+        onBlur={() => setFocused(false)}
+        onChange={(e) => onChange(sanitizeDecimalInput(e.target.value, 2))}
+        className={`h-7 w-full min-w-[104px] rounded border px-1.5 text-right text-xs tabular-nums outline-none focus:border-indigo-500 disabled:cursor-default ${
+          typed ? "border-amber-400 bg-transparent font-semibold text-gray-900" : "border-gray-200 bg-transparent text-gray-700"}`}
+      />
+      <div className="mt-0.5 flex h-4 items-center justify-end gap-1 text-[10px] text-gray-500">
+        {typed && (
+          <>
+            <span className="tabular-nums">System {formatAmount(system)}</span>
+            {!disabled && (
+              <button type="button" onClick={() => onChange("")} aria-label={`${label}: use the system figure`} title="Use the system figure"
+                className="text-gray-500 hover:text-indigo-700"><RotateCcw className="h-3 w-3" /></button>
+            )}
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+function MonthTable({ title, data, textOf, onType, disabled }) {
+  const { weeks, month } = data;
+  const value = (w, field) => {
+    const t = textOf(data, w.weekNo, field);
+    return paise(isFigure(t) ? t : w[field]);
+  };
+  const total = (field) => weeks.reduce((s, w) => s + value(w, field), 0);
+  const net = (get) => [get("inflow") - get("outflow"), get("received") - get("paid")];
+  return (
+    <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+      <h2 className="border-b border-gray-200 px-3 py-2 text-sm font-semibold text-gray-900">
+        {monthLabel(month)} <span className="font-normal text-gray-500">({title})</span>
+      </h2>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[1480px] border-collapse text-sm">
+          <thead className="bg-gray-50">
+            <tr>
+              <th rowSpan={2} className="sticky left-0 z-10 w-[140px] border-b border-gray-200 bg-gray-50 px-2 text-left text-xs font-semibold text-gray-600">Week</th>
+              {[...weeks, null].map((w) => (
+                <th key={w ? w.weekNo : "month"} colSpan={2} className="border-l-2 border-slate-200 px-2 pt-2 text-center">
+                  <p className="font-semibold text-gray-800">{w ? w.label : "Month"}</p>
+                  <p className="text-[10px] font-normal text-gray-500">{w ? `${shortDate(w.start)} – ${shortDate(w.end)}` : monthLabel(month)}</p>
+                </th>
+              ))}
+            </tr>
+            <tr className="border-b border-gray-200 text-xs font-semibold">
+              {[...weeks, null].map((w) => ["Booked", "Got / Paid"].map((h, i) => (
+                <th key={`${w ? w.weekNo : "m"}-${h}`} className={`whitespace-nowrap px-2 py-1 text-right ${i ? "text-sky-800" : "border-l-2 border-slate-200 text-gray-600"}`}>{h}</th>
+              )))}
+            </tr>
+          </thead>
+          <tbody>
+            {ROWS.map((row) => (
+              <tr key={row.label} className="border-b border-gray-100">
+                <td className="sticky left-0 z-10 bg-white px-2 py-2">
+                  <p className="inline-flex items-center gap-2 whitespace-nowrap text-gray-700">
+                    <span className="h-2.5 w-2.5 rounded-sm" style={{ background: row.color }} />{row.label}
+                  </p>
+                  <p className="pl-[18px] text-[10px] text-gray-500">{row.sub}</p>
+                </td>
+                {weeks.map((w) => row.fields.map(([field, name], i) => (
+                  <td key={w.weekNo + field} style={{ background: isFigure(textOf(data, w.weekNo, field)) ? TYPED_BG : BG[i] }} className={`px-1.5 pt-2 align-top ${i ? "" : "border-l-2 border-slate-200"}`}>
+                    <Cell label={`${row.label} ${name}, ${w.label} ${monthLabel(month)}`} system={w[field]} disabled={disabled}
+                      text={textOf(data, w.weekNo, field)} onChange={(v) => onType(keyOf(month, w.weekNo, field), v)} />
+                  </td>
+                )))}
+                {row.fields.map(([field], i) => (
+                  <td key={field} style={{ background: MONTH_BG[i] }}
+                    className={`whitespace-nowrap px-2 pt-3 text-right align-top font-semibold tabular-nums text-gray-900 ${i ? "" : "border-l-2 border-slate-200"}`}>
+                    {rs(total(field) / 100)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            <tr className="font-semibold">
+              <td className="sticky left-0 z-10 bg-gray-50 px-2 py-2">
+                <p className="inline-flex items-center gap-2 whitespace-nowrap text-gray-900">
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: C_NET }} />Net
+                </p>
+              </td>
+              {[...weeks, null].map((w) => net(w ? (f) => value(w, f) : total).map((v, i) => (
+                <td key={`${w ? w.weekNo : "m"}-${i}`} style={{ background: w && !i ? "#fafafa" : (w ? BG : MONTH_BG)[i] }}
+                  className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${i ? "" : "border-l-2 border-slate-200"} ${negative(v)}`}>
+                  {rs(v / 100)}
+                </td>
+              )))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+/** Mount with a key per month + scope: typed figures belong to what is on the screen. */
+export default function CashFlowInput({ months, projectCode, statuses, reload, onDirty }) {
+  const [tables, setTables] = useState(null);
+  const [error, setError] = useState("");
+  const [typed, setTyped] = useState({});       // unsaved: { "month|week|field": text }, "" = back to the system
+  const [saving, setSaving] = useState(false);
+  const [saves, setSaves] = useState(0);
+  const [first, second] = months;
+
+  useEffect(() => {
+    let live = true;
+    Promise.all([first, second].map((month) =>
+      apiRequest({ url: `${EP.GET}?${new URLSearchParams({ month, statuses, projectCode })}`, method: "GET" })))
+      .then((r) => { if (live) { setTables(r.map((x) => x.data)); setError(""); } })
+      .catch((e) => { if (live) setError(e?.message || "Could not load the cash flow"); });
+    return () => { live = false; };
+  }, [first, second, projectCode, statuses, reload, saves]);
+
+  const savedText = (data, weekNo, field) => {
+    const v = data.inputs?.[weekNo]?.[field];
+    return v === undefined ? undefined : String(v);
+  };
+  const textOf = (data, weekNo, field) => typed[keyOf(data.month, weekNo, field)] ?? savedText(data, weekNo, field);
+
+  const changes = useMemo(() => (tables || []).flatMap((d) => d.weeks.flatMap((w) =>
+    ROWS.flatMap((r) => r.fields.map(([field]) => {
+      const text = typed[keyOf(d.month, w.weekNo, field)];
+      const was = d.inputs?.[w.weekNo]?.[field];
+      if (text === undefined || (!isFigure(text) ? was === undefined : was !== undefined && paise(text) === paise(was))) return null;
+      return { month: d.month, weekNo: w.weekNo, field, amount: isFigure(text) ? text : null };
+    })))).filter(Boolean), [tables, typed]);
+  const dirty = changes.length > 0;
+
+  useEffect(() => { onDirty(dirty); return () => onDirty(false); }, [dirty, onDirty]);
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const warn = (e) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await apiRequest({ url: EP.SAVE_INPUTS, method: "POST", data: { projectCode, changes } });
+      // show what was saved at once, then read it again
+      setTables((all) => all.map((d) => {
+        const inputs = Object.fromEntries(Object.entries(d.inputs || {}).map(([k, v]) => [k, { ...v }]));
+        changes.filter((c) => c.month === d.month).forEach((c) => {
+          inputs[c.weekNo] ??= {};
+          if (c.amount === null) delete inputs[c.weekNo][c.field]; else inputs[c.weekNo][c.field] = Number(c.amount);
+        });
+        return { ...d, inputs };
+      }));
+      setTyped({});
+      setSaves((n) => n + 1);
+      toast.success("Cash flow figures saved");
+    } catch (e) {
+      toast.error(e?.message || "Could not save");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (error) return <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-700">{error}</div>;
+  if (!tables) return <div className="flex items-center justify-center gap-2 py-16 text-gray-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading cash flow…</div>;
+
+  const canEdit = tables[0].canEditWeeks;
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-3 text-xs text-gray-600">
+        <p className="mr-auto max-w-[75ch]">
+          {canEdit
+            ? "Figures come from the system. Type over any of them; yellow means typed by hand. Clear a figure to use the system's again."
+            : "Figures come from the system. Yellow means typed by hand. You can view them but not change them."}
+        </p>
+        {canEdit && (
+          <>
+            {dirty && <span className="text-amber-700">{changes.length} not saved</span>}
+            <SaveButton onClick={save} loading={saving} disabled={!dirty || saving} />
+          </>
+        )}
+      </div>
+      {tables.map((d, i) => (
+        <MonthTable key={d.month} data={d} title={i ? "next month" : "selected month"} textOf={textOf} disabled={!canEdit || saving}
+          onType={(k, v) => setTyped((t) => ({ ...t, [k]: v }))} />
+      ))}
+    </div>
+  );
+}

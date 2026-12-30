@@ -792,6 +792,7 @@ export const API_ENDPOINTS = {
       GET:         "/finance/cash-flow",               // GET ?month=YYYY-MM&projectCode(blank = all projects, admin)&statuses=submitted|approved|all
       SAVE_WEEKS:  "/finance/cash-flow/weeks",         // POST { month, projectCode, weeks: [{ start, end }] }
       RESET_WEEKS: "/finance/cash-flow/weeks/reset",   // POST { month, projectCode }
+      SAVE_INPUTS: "/finance/cash-flow/inputs",        // POST { projectCode, changes: [{ month, weekNo, field, amount|null }] }
     },
     FUND_HEAD: {
       TREE:      "/finance/fund-head/tree",          // GET ?projectCode&bankCashId&includeShared&amount — heads + own / total available, canUse

@@ -8,6 +8,9 @@
  *   − outflow   purchase bills billed in the week (bill / processing date)
  *   = net
  *
+ * Two tabs: System (all of the above, read only) and Manual Input (CashFlowInput: the same figures to type over,
+ * for this month and the next).
+ *
  * Scope: the selected project, or All projects (admins only).
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -19,11 +22,14 @@ import {
 } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import ConfirmDialog from "@/components/common/ConfirmDialog";
+import StepTabs from "@/components/common/StepTabs";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
 import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
 import { C_IN, C_NET, C_OUT, FlowKpi, PartyBars, WeeklyFlowChart, byParty, rs, rsShort } from "./CashFlowCharts";
+import CashFlowInput from "./CashFlowInput";
 
 const EP = API_ENDPOINTS.FINANCE.CASH_FLOW;
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -245,6 +251,10 @@ export default function CashFlowPage({ isAdmin }) {
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(null);       // weekNo
   const [editing, setEditing] = useState(false);
+  const [tab, setTab] = useState("system");
+  const [dirty, setDirty] = useState(false);            // typed figures not saved yet
+  const [confirm, setConfirm] = useState(null);
+  const [reload, setReload] = useState(0);
 
   const scopeCode = scope === "project" ? projectCode : "";
 
@@ -265,6 +275,19 @@ export default function CashFlowPage({ isAdmin }) {
   }, [month, statuses, scopeCode]);
 
   useEffect(() => { load(); }, [load]);
+
+  const refresh = () => { load(); setReload((n) => n + 1); };
+  // anything that takes the typed figures off the screen asks first
+  const leave = (go) => {
+    if (!dirty) { go(); return; }
+    setConfirm({
+      title: "Discard typed figures?",
+      description: "The figures you typed have not been saved.",
+      confirmLabel: "Discard",
+      variant: "destructive",
+      onConfirm: go,
+    });
+  };
 
   const weeks = data?.weeks || [];
   const week = weeks.find((w) => w.weekNo === selected);
@@ -316,25 +339,25 @@ export default function CashFlowPage({ isAdmin }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className={`flex items-center ${ctrl}`}>
-            <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} className="h-full rounded-l-lg px-2 hover:bg-gray-50" title="Previous month">
+            <button type="button" onClick={() => leave(() => setMonth((m) => shiftMonth(m, -1)))} className="h-full rounded-l-lg px-2 hover:bg-gray-50" title="Previous month">
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)}
+            <input type="month" value={month} onChange={(e) => { const m = e.target.value; if (m) leave(() => setMonth(m)); }}
               className="h-full border-x border-gray-200 px-2 text-xs outline-none" />
-            <button type="button" onClick={() => setMonth((m) => shiftMonth(m, 1))} className="h-full rounded-r-lg px-2 hover:bg-gray-50" title="Next month">
+            <button type="button" onClick={() => leave(() => setMonth((m) => shiftMonth(m, 1)))} className="h-full rounded-r-lg px-2 hover:bg-gray-50" title="Next month">
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
           {month !== thisMonth() && (
-            <button type="button" onClick={() => setMonth(thisMonth())} className="text-xs font-medium text-indigo-600 hover:underline">Today</button>
+            <button type="button" onClick={() => leave(() => setMonth(thisMonth()))} className="text-xs font-medium text-indigo-600 hover:underline">Today</button>
           )}
           <div className={`flex p-0.5 ${ctrl}`}>
-            <button type="button" disabled={!projectCode} onClick={() => setScope("project")}
+            <button type="button" disabled={!projectCode} onClick={() => leave(() => setScope("project"))}
               className={`rounded-md px-2.5 ${scope === "project" ? "bg-indigo-600 text-white shadow-sm" : "text-gray-600 hover:bg-gray-50"} disabled:opacity-40`}>
               {projectCode ? `Project ${projectCode}` : "No project"}
             </button>
             {isAdmin && (
-              <button type="button" onClick={() => setScope("all")}
+              <button type="button" onClick={() => leave(() => setScope("all"))}
                 className={`rounded-md px-2.5 ${scope === "all" ? "bg-indigo-600 text-white shadow-sm" : "text-gray-600 hover:bg-gray-50"}`}>
                 All projects
               </button>
@@ -348,21 +371,31 @@ export default function CashFlowPage({ isAdmin }) {
               <CalendarRange className="h-3.5 w-3.5" /> Week ranges
             </button>
           )}
-          <button type="button" onClick={load} disabled={loading} title="Refresh"
+          <button type="button" onClick={refresh} disabled={loading} title="Refresh"
             className={`inline-flex w-8 items-center justify-center hover:bg-gray-50 disabled:opacity-50 ${ctrl}`}>
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
         </div>
       </div>
 
-      {error && !loading && (
+      <StepTabs label="Cash flow views" value={tab} onChange={(t) => leave(() => setTab(t))} tabs={[
+        { value: "system", label: "System" },
+        { value: "input", label: "Manual Input" },
+      ]} />
+
+      {tab === "input" && (
+        <CashFlowInput key={`${scopeCode}|${month}`} months={[month, shiftMonth(month, 1)]} projectCode={scopeCode}
+          statuses={statuses} reload={reload} onDirty={setDirty} />
+      )}
+
+      {tab === "system" && error && !loading && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-700">{error}</div>
       )}
-      {loading && !data && (
+      {tab === "system" && loading && !data && (
         <div className="flex items-center justify-center gap-2 py-16 text-gray-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading cash flow…</div>
       )}
 
-      {data && (
+      {tab === "system" && data && (
         <>
           {/* weekly table — every week split into Booked | Got / Paid */}
           <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
@@ -534,8 +567,9 @@ export default function CashFlowPage({ isAdmin }) {
       {editing && data && (
         <WeeksDialog month={data.month} projectCode={data.projectCode} scopeLabel={data.scopeLabel}
           current={weeks} source={data.weeksSource}
-          onClose={() => setEditing(false)} onSaved={() => { setEditing(false); load(); }} />
+          onClose={() => setEditing(false)} onSaved={() => { setEditing(false); refresh(); }} />
       )}
+      <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
     </div>
   );
 }
