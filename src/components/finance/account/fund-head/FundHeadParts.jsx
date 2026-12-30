@@ -143,6 +143,12 @@ export function NewHeadDialog({ open, onClose, accounts, defaultBankId, parent, 
   const [saving, setSaving] = useState(false);
   const options = useMemo(() => [{ id: "SHARED", label: "◆ Shared — usable from every bank / cash account" }, ...accounts], [accounts]);
   const others = accounts.filter((a) => String(a.id) !== String(account));
+  // the opening balance belongs to one account: a shared head has separate money in each
+  const [openingBank, setOpeningBank] = useState(defaultBankId ? String(defaultBankId) : "");
+  const holders = parent
+    ? accounts.filter((a) => parent.isShared || Number(a.id) === parent.bankCashId || (parent.sharedAccountIds || []).includes(Number(a.id)))
+    : account === "SHARED" ? accounts : accounts.filter((a) => String(a.id) === String(account) || shareIds.includes(Number(a.id)));
+  const openingIn = holders.some((a) => String(a.id) === openingBank) ? openingBank : String(holders[0]?.id || "");
 
   const save = async () => {
     if (!name.trim()) return toast.error("Enter a head name");
@@ -154,7 +160,8 @@ export function NewHeadDialog({ open, onClose, accounts, defaultBankId, parent, 
         projectCode, headName: name.trim(), parentId: parent?.id || null,
         bankCashId: parent || shared ? null : Number(account), isShared: parent ? undefined : shared,
         sharedWith: !parent && !shared && shareIds.length ? shareIds.filter((x) => String(x) !== String(account)) : undefined,
-        openingBalance: Number(opening) > 0 ? Number(opening) : undefined } });
+        openingBalance: Number(opening) > 0 ? Number(opening) : undefined,
+        openingBankCashId: Number(opening) > 0 && openingIn ? Number(openingIn) : undefined } });
       toast.success(`Head '${res.data?.path}' created${Number(opening) > 0 ? ` with ${rs(opening)}` : ""}`);
       onSaved(res.data);
     } catch (e) {
@@ -207,6 +214,13 @@ export function NewHeadDialog({ open, onClose, accounts, defaultBankId, parent, 
               <span className="ml-2 text-gray-500">recorded as a manual adjustment</span>
             </label>
           )}
+          {canPutMoney && Number(opening) > 0 && holders.length > 1 && (
+            <label className="block"><span className="text-gray-600">Opening balance is in</span>
+              <select value={openingIn} onChange={(e) => setOpeningBank(e.target.value)} className="mt-0.5 h-[32px] w-full rounded-sm border bg-white px-2 text-[13px]">
+                {holders.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+              </select>
+            </label>
+          )}
         </div>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="h-[30px] rounded-sm border px-3 text-[12px]">Cancel</button>
@@ -222,7 +236,8 @@ export function NewHeadDialog({ open, onClose, accounts, defaultBankId, parent, 
 
 // ── manual balance adjustment ───────────────────────────────────────────────
 
-export function AdjustDialog({ head, projectCode, onClose, onSaved }) {
+/** The balance of one head in ONE account (a shared head has separate money in each). */
+export function AdjustDialog({ head, projectCode, bankId, bankLabel, onClose, onSaved }) {
   const [mode, setMode] = useState("IN");      // IN | OUT | SET
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -235,7 +250,7 @@ export function AdjustDialog({ head, projectCode, onClose, onSaved }) {
     if (!reason.trim()) return toast.error("Enter a reason");
     setSaving(true);
     try {
-      const data = { projectCode, headId: head.id, reason: reason.trim(),
+      const data = { projectCode, headId: head.id, bankCashId: Number(bankId), reason: reason.trim(),
         ...(mode === "SET" ? { setAvailable: Number(amount) } : { direction: mode, amount: Number(amount) }) };
       const res = await apiRequest({ url: EP.ADJUSTMENT.CREATE, method: "POST", data });
       toast.success(`${res.data.adjustmentNo}: ${res.data.direction === "IN" ? "added" : "reduced"} ${rs(res.data.amount)}`);
@@ -252,6 +267,7 @@ export function AdjustDialog({ head, projectCode, onClose, onSaved }) {
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="w-[95vw] max-w-[640px] sm:max-w-[640px]">
         <DialogHeader><DialogTitle className="flex items-center gap-2 text-[15px]"><Scale className="h-4 w-4 text-gray-600" />Adjust balance — {head.path} <span className="font-normal text-gray-500">· project {projectCode}</span></DialogTitle></DialogHeader>
+        <p className="text-[12px] text-gray-600">Account: <b>{bankLabel}</b></p>
         <div className="grid grid-cols-3 gap-1 rounded-sm bg-gray-100 p-1 text-[12px]">
           {[["IN", "Add money"], ["OUT", "Reduce"], ["SET", "Set available to"]].map(([k, l]) => (
             <button key={k} type="button" onClick={() => setMode(k)}

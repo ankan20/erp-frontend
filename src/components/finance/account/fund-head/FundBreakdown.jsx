@@ -6,6 +6,7 @@
  *   Bank-wise     head × bank / cash account   (this project, or all projects together)
  *   Project-wise  head × project               (only when "All projects" is chosen)
  *
+ * A shared head has separate money in each account: a payment uses only the account it is paid from.
  * Each figure is the head's OWN available money; rows and columns are totalled.
  * Money lent and not yet repaid is not in "available": it is shown as a loan under
  * the account / project that gave it. Hover it to see who has it, click for the full list.
@@ -21,7 +22,7 @@ import { colourOf, rs } from "./FundHeadParts";
 
 const TD = "border border-[var(--erp-panel-border)] px-2 py-1";
 const NUM = `${TD} whitespace-nowrap text-right tabular-nums`;
-const NO_BANK = "none";                       // money on a head that belongs to no single account
+const NO_BANK = "none";                       // old entries saved without an account
 const sum = (list, f) => Math.round(list.reduce((t, x) => t + Number(f(x) || 0), 0) * 100) / 100;
 const amtCls = (v) => (v < 0 ? "text-red-600 font-semibold" : v > 0 ? "text-emerald-700 font-semibold" : "text-gray-400");
 
@@ -51,7 +52,7 @@ function LoanFigure({ loans, side, title, onOpen, prefix = "" }) {
 }
 
 function LoanDialog({ detail, onClose }) {
-  const who = (s) => <><b>{s.projectCode}</b> · {s.head}<div className="text-[11px] text-gray-500">{s.bank || "Shared with every account"}</div></>;
+  const who = (s) => <><b>{s.projectCode}</b> · {s.head}<div className="text-[11px] text-gray-500">{s.bank || "No account"}</div></>;
   const total = (k) => rs(sum(detail.loans, (l) => l[k]));
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -170,7 +171,7 @@ function CrossTable({ title, columns, data, colours, cellKey, loanKey, given, ta
       </div>
       {negative && (
         <p className="px-2.5 py-1 text-[11px] text-gray-600">
-          Red = more was paid from this account than came into it for that head. The head is shared, so its money came through another account; its total is still right.
+          Red = more was paid from this account than came into it for that head, from before each account had its own money. Correct it with Adjust balance.
         </p>
       )}
     </div>
@@ -213,7 +214,7 @@ export default function FundBreakdown({ scope, refreshKey }) {
   const noBank = data.cells.some((c) => c.bankId == null) || given.some((l) => l.lender.bankId == null);
   const bankCols = [
     ...data.banks.map((b) => ({ key: b.id, label: b.label })),
-    ...(noBank ? [{ key: NO_BANK, label: "No single account", hint: "Opening balances, loans and transfers on heads shared with every account" }] : []),
+    ...(noBank ? [{ key: NO_BANK, label: "No account", hint: "Old entries saved without a bank / cash account" }] : []),
   ];
   const common = { data, colours, given, taken, onOpen: setDetail };
 

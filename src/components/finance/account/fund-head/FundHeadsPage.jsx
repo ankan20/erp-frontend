@@ -14,7 +14,8 @@
  *   Percent    how this project's receipts are divided into heads.
  *   Loans      what is still owed; receipts repay it automatically, before the split.
  *
- * Heads are common to all projects, balances are per project ("All projects" = view only).
+ * Heads are common to all projects, balances are per project ("All projects" = view only) AND per
+ * bank / cash account: a shared head shows in each account with that account's own money.
  */
 import { shortcutForLabel } from "@/lib/shortcuts";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -94,7 +95,7 @@ function ShareDialog({ node, accounts, projectCode, onClose, onSaved }) {
           <label className="flex items-center gap-2"><input type="radio" checked={!all} onChange={() => setAll(false)} className="accent-[#3b6ea5]" /> Share with these bank / cash accounts</label>
           {!all && <AccountChecklist accounts={accounts} value={ids} onChange={setIds} exclude={node.bankCashId} />}
           <label className="flex items-center gap-2"><input type="radio" checked={all} onChange={() => setAll(true)} className="accent-[#3b6ea5]" /> Share with every bank / cash account</label>
-          <p className="text-gray-500">Receipts and payments of a shared account can use this head, and loans / transfers between them are allowed.</p>
+          <p className="text-gray-500">The head shows in each of these accounts with its own separate balance. Money received in one account cannot be paid out from another.</p>
         </div>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="h-[30px] rounded-sm border px-3 text-[12px]">Cancel</button>
@@ -199,7 +200,7 @@ function TreeRow({ node, depth, expanded, toggle, selectedId, onSelect, onAddChi
   );
 }
 
-function Statement({ head, scope }) {
+function Statement({ head, scope, bankId, bankLabel }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [data, setData] = useState(null);
@@ -211,6 +212,7 @@ function Statement({ head, scope }) {
     try {
       const qs = new URLSearchParams();
       if (scope) qs.set("projectCode", scope);
+      if (bankId) qs.set("bankCashId", bankId);
       if (from) qs.set("fromDate", from);
       if (to) qs.set("toDate", to);
       const res = await apiRequest({ url: `${EP.STATEMENT}${head.id}/statement?${qs}`, method: "GET" });
@@ -220,7 +222,7 @@ function Statement({ head, scope }) {
     } finally {
       setLoading(false);
     }
-  }, [head, scope, from, to]);
+  }, [head, scope, bankId, from, to]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -228,7 +230,7 @@ function Statement({ head, scope }) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2 text-[12px]">
-        <b className="text-[13px]">{head.path}</b><span className="text-gray-500">{scope ? `project ${scope}` : "all projects"}</span>
+        <b className="text-[13px]">{head.path}</b><span className="text-gray-500">{scope ? `project ${scope}` : "all projects"}{bankLabel ? ` · ${bankLabel}` : ""}</span>
         <span className="ml-auto">From</span>
         <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-[26px] rounded-sm border px-1" />
         <span>To</span>
@@ -270,14 +272,15 @@ function Statement({ head, scope }) {
 
 // ── Transfers tab ────────────────────────────────────────────────────────────
 
-function TransferForm({ projectCode, onDone }) {
+function TransferForm({ projectCode, accounts, defaultBankId, onDone }) {
+  const [bankId, setBankId] = useState(String(defaultBankId || ""));   // a loan / transfer stays inside one account
   const [type, setType] = useState("LOAN");
   const [fromId, setFromId] = useState("");
   const [toId, setToId] = useState("");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
-  // this project's heads of every account, who can lend to the chosen head, and this project's open loans
+  // this project's heads in that account, who can lend to the chosen head, and this project's open loans
   const [allHeads, setAllHeads] = useState([]);
   const [lenders, setLenders] = useState([]);
   const [loans, setLoans] = useState([]);
@@ -285,9 +288,10 @@ function TransferForm({ projectCode, onDone }) {
   const [reloadKey, setReloadKey] = useState(0);
   const pc = encodeURIComponent(projectCode);
   useEffect(() => {
+    if (!bankId) return;
     let live = true;
     Promise.all([
-      apiRequest({ url: `${EP.TREE}?includeShared=true&projectCode=${pc}`, method: "GET" }),
+      apiRequest({ url: `${EP.TREE}?includeShared=true&projectCode=${pc}&bankCashId=${bankId}`, method: "GET" }),
       apiRequest({ url: `${EP.LOANS}?projectCode=${pc}`, method: "GET" }),
     ]).then(([t, l]) => {
       if (!live) return;
@@ -295,27 +299,27 @@ function TransferForm({ projectCode, onDone }) {
       setLoans((l.data || []).filter((x) => Number(x.outstanding) > 0 && x.borrowerProjectCode === projectCode));
     }).catch((e) => toast.error(e?.message || "Could not load heads"));
     return () => { live = false; };
-  }, [reloadKey, pc, projectCode]);
+  }, [reloadKey, pc, projectCode, bankId]);
   useEffect(() => {
     setLenders([]);
     if (type !== "LOAN" || !toId) return;
     let live = true;
-    apiRequest({ url: `${EP.LENDERS}?projectCode=${pc}&headId=${toId}`, method: "GET" })
+    apiRequest({ url: `${EP.LENDERS}?projectCode=${pc}&headId=${toId}&bankCashId=${bankId}`, method: "GET" })
       .then((r) => { if (live) setLenders(r.data || []); })
       .catch((e) => toast.error(e?.message || "Could not load who can lend"));
     return () => { live = false; };
-  }, [type, toId, pc, reloadKey]);
+  }, [type, toId, pc, reloadKey, bankId]);
   const opts = allHeads.map((h) => ({
     id: h.id,
-    label: `${h.path} · ${h.isShared ? "Shared" : h.bankCash || "—"} — ${rs(h.own.available)} available` }));
+    label: `${h.path} — ${rs(h.own.available)} available` }));
   const lenderOpts = lenders.map((l) => ({
     id: `${l.projectCode}|${l.headId}`,
     label: `${l.isOwnProject ? "This project" : `Project ${l.projectCode}`} · ${l.path} — ${rs(l.available)} available`, ...l }));
   const lender = lenderOpts.find((l) => l.id === fromId);       // LOAN: fromId = "project|head"
   const who = (project, head) => (project === projectCode ? head : `${project} · ${head}`);
   const loanOpts = loans.map((l) => ({
-    id: `${l.borrowerHeadId}-${l.lenderProjectCode}-${l.lenderHeadId}`,
-    label: `${l.borrowerHead} owes ${who(l.lenderProjectCode, l.lenderHead)} — ${rs(l.outstanding)}`, ...l }));
+    id: `${l.borrowerHeadId}-${l.lenderProjectCode}-${l.lenderHeadId}-${l.bankCashId}`,
+    label: `${l.borrowerHead} owes ${who(l.lenderProjectCode, l.lenderHead)}${l.bankCash ? ` · ${l.bankCash}` : ""} — ${rs(l.outstanding)}`, ...l }));
   const loan = loanOpts.find((x) => x.id === loanKey);
   const pickLoan = (key) => {
     setLoanKey(key || "");
@@ -334,6 +338,7 @@ function TransferForm({ projectCode, onDone }) {
     try {
       const res = await apiRequest({ url: EP.TRANSFER.CREATE, method: "POST", data: {
         projectCode, transferType: type, toHeadId: Number(toId),
+        bankCashId: type === "REPAYMENT" ? loan?.bankCashId : Number(bankId),
         fromHeadId: type === "LOAN" ? lender?.headId : Number(fromId),
         otherProjectCode: type === "LOAN" ? lender?.projectCode : type === "REPAYMENT" ? loan?.lenderProjectCode : projectCode,
         amount: Number(amount), reason: reason.trim() } });
@@ -361,6 +366,11 @@ function TransferForm({ projectCode, onDone }) {
           <label key={v} className="flex items-center gap-1"><input type="radio" checked={type === v} onChange={() => switchType(v)} className="accent-[#3b6ea5]" />{l}</label>
         ))}
       </div>
+      {type !== "REPAYMENT" && (
+        <div><div className="mb-0.5 text-gray-600">Bank / cash account <span className="text-gray-500">(the money stays in this account)</span></div>
+          <SearchableSelect options={accounts} value={bankId} onChange={(v) => { setBankId(v ? String(v) : ""); setFromId(""); setToId(""); }}
+            labelKey="label" valueKey="id" placeholder="Choose bank / cash account" searchKeys={["label"]} /></div>
+      )}
       {type === "REPAYMENT" ? (
         <div className="space-y-1.5">
           <div><div className="mb-0.5 text-gray-600">Loan to repay</div>
@@ -437,7 +447,7 @@ function ActionDialog({ action, onClose, onDone }) {
         <DialogHeader><DialogTitle className="text-[15px] capitalize">{kind} {row.transferNo}</DialogTitle></DialogHeader>
         <div className="text-[13px] text-gray-700">
           {row.transferType} of <b>{rs(row.amount)}</b> from <b>{row.isInterProject ? `${row.fromProjectCode} · ` : ""}{row.fromHead}</b> to{" "}
-          <b>{row.isInterProject ? `${row.toProjectCode} · ` : ""}{row.toHead}</b>
+          <b>{row.isInterProject ? `${row.toProjectCode} · ` : ""}{row.toHead}</b>{row.bankCash ? ` in ${row.bankCash}` : ""}
         </div>
         <textarea value={comments} onChange={(e) => setComments(e.target.value)} rows={3} placeholder="Comments"
           className="w-full rounded-sm border p-2 text-[13px]" />
@@ -452,7 +462,7 @@ function ActionDialog({ action, onClose, onDone }) {
   );
 }
 
-function Transfers({ heads, projectCode, canEdit, onChanged }) {
+function Transfers({ accounts, bankId, projectCode, canEdit, onChanged }) {
   const [rows, setRows] = useState([]);
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
@@ -499,7 +509,7 @@ function Transfers({ heads, projectCode, canEdit, onChanged }) {
 
   return (
     <div className="space-y-2">
-      {canEdit && <TransferForm projectCode={projectCode} onDone={refresh} />}
+      {canEdit && <TransferForm key={bankId} projectCode={projectCode} accounts={accounts} defaultBankId={bankId} onDone={refresh} />}
       <div className="flex items-center gap-2 text-[12px]">
         <span>Status</span>
         <select value={status} onChange={(e) => setStatus(e.target.value)} className="h-[26px] rounded-sm border px-1">
@@ -512,19 +522,20 @@ function Transfers({ heads, projectCode, canEdit, onChanged }) {
         <table className="w-full text-[12px]">
           <thead className="bg-[#eef3f7] text-gray-600">
             <tr><th className="px-2 py-1 text-left">No</th><th className="px-2 text-left">Date</th><th className="px-2 text-left">Type</th>
-              <th className="px-2 text-left">From</th><th className="px-2 text-left">To</th><th className="px-2 text-right">Amount</th>
+              <th className="px-2 text-left">Account</th><th className="px-2 text-left">From</th><th className="px-2 text-left">To</th><th className="px-2 text-right">Amount</th>
               <th className="px-2 text-left">Reason</th><th className="px-2 text-left">Status</th><th className="px-2" /></tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={9} className="py-6 text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin" /></td></tr>
+              <tr><td colSpan={10} className="py-6 text-center"><Loader2 className="mx-auto h-4 w-4 animate-spin" /></td></tr>
             ) : !rows.length ? (
-              <tr><td colSpan={9} className="py-6 text-center text-gray-500">No transfers</td></tr>
+              <tr><td colSpan={10} className="py-6 text-center text-gray-500">No transfers</td></tr>
             ) : rows.map((r) => (
               <tr key={r.id} className="border-t">
                 <td className="px-2 py-1 font-medium">{r.transferNo}</td>
                 <td className="px-2">{getfmtDisplaydate(r.transferDate)}</td>
                 <td className="px-2">{r.transferType}{r.isAuto && <span className="ml-1 rounded-sm border border-[#c8c8c8] px-1 text-[10px] text-gray-600" title={r.reason}>auto</span>}</td>
+                <td className="px-2">{r.bankCash || "—"}</td>
                 <td className="px-2">{r.isInterProject && <b>{r.fromProjectCode} · </b>}{r.fromHead}</td>
                 <td className="px-2">{r.isInterProject && <b>{r.toProjectCode} · </b>}{r.toHead}</td>
                 <td className="px-2 text-right tabular-nums">{rs(r.amount)}</td>
@@ -566,14 +577,15 @@ function Loans({ refreshKey, projectCode }) {
       <label className="flex items-center gap-1 text-[12px]"><input type="checkbox" checked={settled} onChange={(e) => setSettled(e.target.checked)} /> Show settled</label>
       <table className="w-full rounded-sm border text-[12px]">
         <thead className="bg-[#eef3f7] text-gray-600">
-          <tr><th className="px-2 py-1 text-left">Borrower (owes)</th><th className="px-2 text-left">Lender</th>
+          <tr><th className="px-2 py-1 text-left">Borrower (owes)</th><th className="px-2 text-left">Lender</th><th className="px-2 text-left">Account</th>
             <th className="px-2 text-right">Lent</th><th className="px-2 text-right">Repaid</th><th className="px-2 text-right">Outstanding</th></tr>
         </thead>
         <tbody>
-          {!rows.length ? <tr><td colSpan={5} className="py-6 text-center text-gray-500">No loans</td></tr>
+          {!rows.length ? <tr><td colSpan={6} className="py-6 text-center text-gray-500">No loans</td></tr>
             : rows.map((r) => (
-              <tr key={`${r.lenderProjectCode}-${r.lenderHeadId}-${r.borrowerProjectCode}-${r.borrowerHeadId}`} className="border-t">
+              <tr key={`${r.lenderProjectCode}-${r.lenderHeadId}-${r.borrowerProjectCode}-${r.borrowerHeadId}-${r.bankCashId}`} className="border-t">
                 <td className="px-2 py-1"><b>{r.borrowerProjectCode}</b> · {r.borrowerHead}</td><td className="px-2"><b>{r.lenderProjectCode}</b> · {r.lenderHead}</td>
+                <td className="px-2">{r.bankCash || "—"}</td>
                 <td className="px-2 text-right tabular-nums">{rs(r.lent)}</td>
                 <td className="px-2 text-right tabular-nums">{rs(r.repaid)}</td>
                 <td className="px-2 text-right font-medium tabular-nums">{rs(r.outstanding)}</td>
@@ -594,6 +606,7 @@ export default function FundHeadsPage({ canEdit = false }) {
   const scope = allProjects ? "" : projectCode;
   const [accounts, setAccounts] = useState([]);
   const [bankId, setBankId] = useState("");
+  const bankLabel = accounts.find((a) => String(a.id) === bankId)?.label || "";
   const [tree, setTree] = useState([]);
   const [totals, setTotals] = useState(null);
   const [showInactive, setShowInactive] = useState(false);
@@ -780,7 +793,7 @@ export default function FundHeadsPage({ canEdit = false }) {
                   <tr><td colSpan={6} className="py-6 text-center text-[13px] text-gray-500">{bankId ? "No heads yet for this account." : "Select a bank / cash account."}</td></tr>
                 ) : tree.map((n) => (
                   <TreeRow key={n.id} node={n} depth={0} expanded={expanded} toggle={toggle} selectedId={selected?.id} onSelect={setSelected}
-                    onAddChild={(node) => setNewHead({ parent: node })} onAdjust={setAdjusting} colour={rootOf[n.id]}
+                    onAddChild={(node) => setNewHead({ parent: { ...node, sharedAccountIds: (n.sharedWith || []).map((x) => x.id) } })} onAdjust={setAdjusting} colour={rootOf[n.id]}
                     onRename={(node) => setEditor({ mode: "rename", node, name: node.headName })}
                     onStatus={setStatus} onDelete={remove} onShare={setSharing} canEdit={canEdit} canAdjust={!allProjects}
                     siblings={tree.map((x) => x.id)} drag={drag} bankId={bankId} />
@@ -789,7 +802,7 @@ export default function FundHeadsPage({ canEdit = false }) {
             </table>
             </div>
           </div>
-          <div className="rounded-sm border border-[#b5b5b5] bg-white p-2"><Statement head={selected} scope={scope} key={`${selected?.id}-${refreshKey}`} /></div>
+          <div className="rounded-sm border border-[#b5b5b5] bg-white p-2"><Statement head={selected} scope={scope} bankId={bankId} bankLabel={bankLabel} key={`${selected?.id}-${refreshKey}`} /></div>
         </div>
       )}
 
@@ -803,7 +816,7 @@ export default function FundHeadsPage({ canEdit = false }) {
 
       {tab === "transfers" && (
         <div className="rounded-sm border border-[#b5b5b5] bg-white p-2">
-          <Transfers heads={flat} projectCode={projectCode} canEdit={canEdit} onChanged={changed} />
+          <Transfers accounts={accounts} bankId={bankId} projectCode={projectCode} canEdit={canEdit} onChanged={changed} />
         </div>
       )}
 
@@ -833,7 +846,7 @@ export default function FundHeadsPage({ canEdit = false }) {
       )}
 
       {adjusting && (
-        <AdjustDialog head={adjusting} projectCode={projectCode} onClose={() => setAdjusting(null)}
+        <AdjustDialog head={adjusting} projectCode={projectCode} bankId={bankId} bankLabel={bankLabel} onClose={() => setAdjusting(null)}
           onSaved={() => { setAdjusting(null); changed(); }} />
       )}
 

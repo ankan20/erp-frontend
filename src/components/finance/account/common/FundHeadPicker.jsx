@@ -112,7 +112,7 @@ function NewHeadRow({ parent, bankCashId, projectCode, onCreated, onCancel }) {
   );
 }
 
-function LoanForm({ borrower, need, projectCode, onDone, onCancel }) {
+function LoanForm({ borrower, need, projectCode, bankCashId, onDone, onCancel }) {
   // who can lend: this project's other heads first, then other projects (their approvers decide)
   const [lenders, setLenders] = useState(null);
   const [fromKey, setFromKey] = useState("");
@@ -125,7 +125,7 @@ function LoanForm({ borrower, need, projectCode, onDone, onCancel }) {
 
   useEffect(() => {
     let live = true;
-    const qs = new URLSearchParams({ projectCode, headId: String(borrower.id) });
+    const qs = new URLSearchParams({ projectCode, headId: String(borrower.id), bankCashId: String(bankCashId) });
     apiRequest({ url: `${EP.LENDERS}?${qs}`, method: "GET" })
       .then((r) => {
         if (!live) return;
@@ -136,7 +136,7 @@ function LoanForm({ borrower, need, projectCode, onDone, onCancel }) {
       })
       .catch((e) => { if (live) { setLenders([]); toast.error(e?.message || "Could not load who can lend"); } });
     return () => { live = false; };
-  }, [projectCode, borrower.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [projectCode, borrower.id, bankCashId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const send = async () => {
     if (!from) return toast.error("Choose the head to borrow from");
@@ -146,7 +146,7 @@ function LoanForm({ borrower, need, projectCode, onDone, onCancel }) {
     try {
       const res = await apiRequest({
         url: EP.TRANSFER.CREATE, method: "POST",
-        data: { projectCode, otherProjectCode: from.projectCode, transferType: "LOAN", fromHeadId: from.headId, toHeadId: borrower.id,
+        data: { projectCode, otherProjectCode: from.projectCode, transferType: "LOAN", fromHeadId: from.headId, toHeadId: borrower.id, bankCashId: Number(bankCashId),
                 amount: Number(amount), reason: reason.trim() },
       });
       const sub = await apiRequest({ url: `${EP.TRANSFER.SUBMIT}${res.data.id}`, method: "POST" });
@@ -172,7 +172,7 @@ function LoanForm({ borrower, need, projectCode, onDone, onCancel }) {
         <>
           <div className="flex gap-2">
             <select value={fromKey} onChange={(e) => setFromKey(e.target.value)} aria-label="Borrow from"
-              className="h-[28px] flex-1 rounded-sm border border-gray-300 bg-white px-1 text-[12px]">
+              className="h-[28px] !w-0 min-w-0 flex-1 rounded-sm border border-gray-300 bg-white px-1 text-[12px]">
               {[["This project", true], ["Other projects", false]].map(([label, own]) => {
                 const list = lenders.filter((l) => l.isOwnProject === own);
                 return list.length > 0 && (
@@ -187,7 +187,7 @@ function LoanForm({ borrower, need, projectCode, onDone, onCancel }) {
               })}
             </select>
             <input value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount" inputMode="decimal"
-              className="h-[28px] w-[110px] rounded-sm border border-gray-300 px-2 text-right" />
+              className="h-[28px] !w-[110px] shrink-0 rounded-sm border border-gray-300 px-2 text-right" />
           </div>
           <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for the loan"
             className="h-[28px] w-full rounded-sm border border-gray-300 px-2" />
@@ -326,7 +326,7 @@ function HeadNode({ node, depth, ctx, colour }) {
       </tr>
       {loanFor === node.id && (
         <tr><td colSpan={COLS} className={TD}>
-          <LoanForm borrower={node} need={ctx.total} projectCode={ctx.projectCode}
+          <LoanForm borrower={node} need={ctx.total} projectCode={ctx.projectCode} bankCashId={ctx.bankCashId}
             onDone={() => { setLoanFor(null); ctx.reload(); }} onCancel={() => setLoanFor(null)} />
         </td></tr>
       )}
@@ -504,7 +504,7 @@ export default function FundHeadPicker({
   const oneOn = mode === "one" && total > 0 && !!value && !isSplit;
   const currentTotal = mode === "split" ? splitSum : oneOn ? total : 0;
 
-  const ctx = { projectCode, allowManage, reload: load, confirm: setConfirm,
+  const ctx = { projectCode, bankCashId, allowManage, reload: load, confirm: setConfirm,
     isOut: direction === "out", total, readOnly, selectedId: isSplit ? null : value, onPick: mode === "split" ? addRow : pick,
     partOf: (id) => rows.find((r) => r.headId === id), setPart,
     expanded, toggle, addingUnder, setAddingUnder, loanFor, setLoanFor,
