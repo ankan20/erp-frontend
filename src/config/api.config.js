@@ -566,6 +566,7 @@ export const API_ENDPOINTS = {
     },
     SALE_CLAIM_BILL: {
       LIST:               "/project-mgmt/billing/list",                             // GET ?projectCode&mode=sale_order_bill
+      MONTHLY_SUMMARY:    "/project-mgmt/billing/monthly-summary",                  // GET ?projectCode — month-wise claim, certified, uncertified
       CREATE:             "/project-mgmt/billing/create",                           // POST
       GET_BY_ID:          "/project-mgmt/billing/",                                 // /:id GET
       GET_BY_UUID:        "/project-mgmt/billing/uuid/",                            // /:uuid GET no-auth

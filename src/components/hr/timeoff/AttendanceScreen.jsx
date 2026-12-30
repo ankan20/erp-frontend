@@ -537,7 +537,7 @@ function WarningDialog({ r, canSettle, onClose, onDone }) {
 function EditDay({ edit, onClose, onDone }) {
   const c = edit.cell;
   const statusFromCode = { P: "Present", OT: "Present", HD: "Half Day", A: "Absent" }[c.code] || (c.code && !["WO", "H"].includes(c.code) ? "On Leave" : "Present");
-  const [f, setF] = useState({ status: statusFromCode, check_in: c.in || "", check_out: c.out || "", remarks: "" });
+  const [f, setF] = useState({ status: c.status || statusFromCode, check_in: c.in || "", check_out: c.out || "", remarks: "" });
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
@@ -551,7 +551,7 @@ function EditDay({ edit, onClose, onDone }) {
       <Selfies inUrl={c.in_selfie} outUrl={c.out_selfie} />
       {c.src === "GPS" && <Notice tone="info">Marked by the employee with GPS. Your change is saved as an HR entry.</Notice>}
       {c.warning === "Open" && <Notice tone="warn">⚠ Marked outside every site. Saving here also settles the warning, with your remarks as the reason. To settle it without changing the day, use Location Warnings.</Notice>}
-      <Field label="Status" required><SelectInput value={f.status} onChange={(v) => setF({ ...f, status: v })} options={["Present", "Half Day", "Absent", "On Leave", "Holiday", "Week Off"]} /></Field>
+      <Field label="Status" required hint="Saved exactly as you choose, whatever the hours are"><SelectInput value={f.status} onChange={(v) => setF({ ...f, status: v })} options={["Present", "Half Day", "Absent", "On Leave", "Holiday", "Week Off"]} /></Field>
       <Field label="In time"><TextInput type="time" value={f.check_in} onChange={(v) => setF({ ...f, check_in: v })} /></Field>
       <Field label="Out time" hint="On a weekly off / holiday the hours decide the comp-off"><TextInput type="time" value={f.check_out} onChange={(v) => setF({ ...f, check_out: v })} /></Field>
       <Field label="Remarks" required><TextArea value={f.remarks} onChange={(v) => setF({ ...f, remarks: v })} placeholder="Why HR is entering / changing this day" /></Field>

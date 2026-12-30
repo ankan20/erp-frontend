@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { toast } from "sonner";
 
@@ -11,12 +11,20 @@ import { useDeletePendingIds } from "@/hooks/useDeletePendingIds";
 import PageHeader       from "@/components/layout/PageHeader";
 import HeaderWrapper    from "@/components/layout/HeaderWrapper";
 import PageNotAvailable from "@/components/common/PageNotAvailable";
+import StepTabs         from "@/components/common/StepTabs";
+import SaleClaimMonthly from "@/components/project-management/customer-billing/sale-claim-bill/SaleClaimMonthly";
 import { getPageActions }  from "@/components/common/PageActionButtons";
 import { getPageAccess }   from "@/helper/getPageAccess";
 import { apiRequest }      from "@/lib/apiClient";
 import { API_ENDPOINTS }   from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
 import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
+
+const LIST_PATH = "/project-management/customer-billing/sale-bill-claim";
+const TABS = [
+  { value: "bills",   label: "Bills" },
+  { value: "monthly", label: "Month-wise" },
+];
 
 const fmtNum = (val) => {
   const n = Number(val);
@@ -26,6 +34,7 @@ const fmtNum = (val) => {
 
 export default function Page() {
   const router  = useRouter();
+  const tab     = useSearchParams().get("tab") === "monthly" ? "monthly" : "bills";
   const access  = getPageAccess({ pageCode: "sale_claim_bill", pageType: "LIST" });
 
   const [data,         setData]         = useState([]);
@@ -117,7 +126,7 @@ export default function Page() {
 
   if (!access.allowed) return <PageNotAvailable />;
 
-  if (loading) {
+  if (loading && tab === "bills") {
     return (
       <div className="flex justify-center items-center h-[300px]">
         <EdoxMark size={32} />
@@ -128,26 +137,32 @@ export default function Page() {
   return (
     <HeaderWrapper header={<PageHeader actions={actions} />}>
       <div className="p-3">
-        <SearchSection
-          onSearch={handleSearch}
-          showDateRange
-          actions={
-            access.canAdd
-              ? [
-                { label: "+ New Sale Bill", onClick: () => router.push("/project-management/customer-billing/sale-bill-claim/new") },
-                { label: "Bulk Upload",     onClick: () => router.push("/project-management/customer-billing/sale-bill-claim/bulk-upload") },
-              ]
-              : []
-          }
-        />
-        <BulkWorkflowTable module="project_billing" canAct={access.canApprove} rowId="id" statusKey="workflowStatus"
-          columns={columns}
-          data={filteredData}
-          onRowClick={(row) => {
-            if (access.canOpenDetails) router.push(`/project-management/customer-billing/sale-bill-claim/${row.id}`);
-          }}
-          pendingDeleteIds={pendingDeleteIds}
-        />
+        <StepTabs label="Sale claim views" value={tab} tabs={TABS} className="mb-3"
+          onChange={(v) => router.replace(v === "monthly" ? `${LIST_PATH}?tab=monthly` : LIST_PATH, { scroll: false })} />
+        {tab === "monthly" ? <SaleClaimMonthly projectCode={projectCode} /> : (
+          <>
+            <SearchSection
+              onSearch={handleSearch}
+              showDateRange
+              actions={
+                access.canAdd
+                  ? [
+                    { label: "+ New Sale Bill", onClick: () => router.push("/project-management/customer-billing/sale-bill-claim/new") },
+                    { label: "Bulk Upload",     onClick: () => router.push("/project-management/customer-billing/sale-bill-claim/bulk-upload") },
+                  ]
+                  : []
+              }
+            />
+            <BulkWorkflowTable module="project_billing" canAct={access.canApprove} rowId="id" statusKey="workflowStatus"
+              columns={columns}
+              data={filteredData}
+              onRowClick={(row) => {
+                if (access.canOpenDetails) router.push(`/project-management/customer-billing/sale-bill-claim/${row.id}`);
+              }}
+              pendingDeleteIds={pendingDeleteIds}
+            />
+          </>
+        )}
       </div>
     </HeaderWrapper>
   );
