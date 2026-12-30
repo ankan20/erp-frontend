@@ -659,7 +659,7 @@ export default function FundHeadsPage({ canEdit = false }) {
   const flat = useMemo(() => flatten(tree), [tree]);
   const rootOf = useMemo(() => {
     const m = {};
-    tree.forEach((root, i) => flatten([root]).forEach((n) => { m[n.id] = colourOf(i); }));
+    tree.forEach((root, i) => flatten([root]).forEach((n) => { m[n.id] = colourOf(root.headName, i); }));
     return m;
   }, [tree]);
 

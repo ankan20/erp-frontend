@@ -24,9 +24,20 @@ import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
 const EP = API_ENDPOINTS.FINANCE.FUND_HEAD;
 export const rs = (n) => `₹${formatAmount(Number(n || 0))}`;
 
-// one colour per top-level head (children use the same hue)
-export const PALETTE = ["#6366f1", "#10b981", "#f59e0b", "#ec4899", "#06b6d4", "#8b5cf6", "#ef4444", "#84cc16", "#f97316", "#14b8a6"];
-export const colourOf = (rootIndex) => PALETTE[rootIndex % PALETTE.length];
+// Heads of one kind share one colour, told by the top-level head's name: DIR_… / Direct …,
+// IND_… / Indirect …, and taxes. Every other head gets its own from OTHERS (none looks like a group colour).
+const DIRECT = "#6366f1", INDIRECT = "#f59e0b", TAX = "#ef4444";
+const OTHERS = ["#10b981", "#06b6d4", "#84cc16", "#d946ef", "#64748b"];
+const TAX_WORDS = new Set(["gst", "cgst", "sgst", "igst", "utgst", "tds", "tcs", "cess", "vat", "tax", "taxes"]);
+
+/** Colour of a top-level head (its sub-heads use the same one). */
+export function colourOf(rootName, rootIndex) {
+  const words = String(rootName || "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  if (words[0] === "dir" || words[0] === "direct") return DIRECT;
+  if (words[0] === "ind" || words[0] === "indirect") return INDIRECT;
+  if (words.some((w) => TAX_WORDS.has(w))) return TAX;
+  return OTHERS[rootIndex % OTHERS.length];
+}
 
 // ── KPI tiles ────────────────────────────────────────────────────────────────
 
@@ -57,7 +68,7 @@ export function SummaryCards({ totals, headCount, loansOutstanding }) {
 
 export function AllocationDonut({ tree }) {
   const slices = tree.map((n, i) => ({ id: n.id, label: n.headName, value: Math.max(0, Number(n.total.balance || 0)),
-    available: Number(n.total.available || 0), color: colourOf(i) })).filter((s) => s.value > 0);
+    available: Number(n.total.available || 0), color: colourOf(n.headName, i) })).filter((s) => s.value > 0);
   const total = slices.reduce((s, x) => s + x.value, 0);
   const [hover, setHover] = useState(null);
   const R = 52, C = 2 * Math.PI * R;
@@ -74,7 +85,7 @@ export function AllocationDonut({ tree }) {
         <circle cx="70" cy="70" r={R} fill="none" stroke="#eef2f7" strokeWidth="20" />
         {arcs.map((s) => (
           <circle key={s.id} cx="70" cy="70" r={R} fill="none" stroke={s.color} strokeWidth={hover === s.id ? 24 : 20}
-            strokeDasharray={`${s.len} ${C - s.len}`} strokeDashoffset={-s.start} className="cursor-pointer transition-all"
+            strokeDasharray={`${Math.max(s.len * 0.5, s.len - 1.5)} ${C}`} strokeDashoffset={-s.start} className="cursor-pointer transition-all"
             onMouseEnter={() => setHover(s.id)} onMouseLeave={() => setHover(null)}>
             <title>{`${s.label}: ${rs(s.value)} (${((s.value / total) * 100).toFixed(1)}%)`}</title>
           </circle>

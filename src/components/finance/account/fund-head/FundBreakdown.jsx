@@ -199,8 +199,8 @@ export default function FundBreakdown({ scope, refreshKey }) {
   const { data, error } = state;
   const colours = useMemo(() => {             // sub-heads take the colour of their top-level head
     const m = {};
-    let root = -1;
-    (data?.heads || []).forEach((h) => { if (h.depth === 0) root += 1; m[h.id] = colourOf(root); });
+    let root = -1, colour;
+    (data?.heads || []).forEach((h) => { if (h.depth === 0) colour = colourOf(h.headName, ++root); m[h.id] = colour; });
     return m;
   }, [data]);
 
