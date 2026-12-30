@@ -19,7 +19,7 @@ function Tabs({
   );
 }
 
-// All tab rows share the stepped line drawn by .step-tabs / .step-tab (globals.css)
+// All tab rows share the curved line drawn by .step-tabs / .step-tab (globals.css)
 function TabsList({
   className,
   ...props
