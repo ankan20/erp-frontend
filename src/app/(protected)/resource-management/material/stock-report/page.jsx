@@ -25,7 +25,7 @@ const PAGE_LIMIT = 10;
 const ALL_GROUPS = 1000;   // CC groups per project are few — load them all
 
 const TABS = [
-  { key: "ledger",  label: "Stock Ledger (WAC)" },
+  { key: "ledger",  label: "Stock Ledger" },
   { key: "closing", label: "Closing Stock" },
   { key: "receipt", label: "Material Receipt vs Issue" },
 ];
@@ -146,9 +146,9 @@ export default function StockReportPage() {
             <h3 className="font-semibold text-sm text-[#2c6e80] mb-2">Inventory Module Guide</h3>
             <div className="space-y-2">
               <div>
-                <span className="font-semibold text-[#2c6e80]">1. Stock Ledger (WAC)</span> — The financially accurate stock position using the{" "}
-                <span className="font-semibold">Weighted Average Cost (WAC)</span> method. Each material is tracked per storage location.
-                WAC Rate = Total Stock Value / Total Stock Quantity, recalculated on every GRN receipt.
+                <span className="font-semibold text-[#2c6e80]">1. Stock Ledger</span> — The financially accurate stock position, kept{" "}
+                <span className="font-semibold">batch by batch</span>: every GRN receipt keeps its own rate, per storage location.
+                An issue takes the batch chosen on the GIN, else the oldest first. Stock from before batches began is one lot at its average rate. The rate shown = Total Stock Value / Total Stock Quantity.
                 This is exactly the <span className="font-semibold">Closing Stock</span> shown in the Balance Sheet (and deducted from material cost in the P&amp;L) for the same project and date.
                 Fixed-asset items (tools, plant &amp; machinery, electrical) are not stock — they are fixed assets, see P&amp;M Inventory. <em>Similar to SAP MM — MB5B / MR21.</em>
               </div>
@@ -158,7 +158,7 @@ export default function StockReportPage() {
               </div>
               <div>
                 <span className="font-semibold text-[#2c6e80]">3. Material Receipt vs Issue</span> — Procurement view per item: GRN receipts at their Purchase Order rates
-                (customer-supplied material at 0) and GIN issues at the value they actually took out of stock (WAC on the issue date).
+                (customer-supplied material at 0) and GIN issues at the value they actually took out of stock (the rate of the batches issued).
                 The <span className="font-semibold">WAP Rate (Weighted Average Purchase Rate)</span> column is the average PO rate received
                 (Total PO Amount / Total Received Qty). Stock Amount therefore equals the Stock Ledger value of the same item; the tab totals can still differ
                 because this tab lists material-category receipts only, while the Stock Ledger covers every stock item except fixed assets.
@@ -168,7 +168,7 @@ export default function StockReportPage() {
                 <span className="font-semibold">Key terms:</span>{" "}
                 <span className="font-semibold">GRN</span> = Goods Received Note (material in) ·{" "}
                 <span className="font-semibold">GIN</span> = Goods Issue Note (material out) ·{" "}
-                <span className="font-semibold">WAC</span> = Weighted Average Cost ·{" "}
+                
                 <span className="font-semibold">WAP</span> = Weighted Average Purchase Rate ·{" "}
                 <span className="font-semibold">CC</span> = Cost Centre
               </div>
@@ -176,7 +176,7 @@ export default function StockReportPage() {
           </div>
         )}
 
-        {/* Stock Ledger (WAC) Tab — primary */}
+        {/* Stock Ledger Tab — primary */}
         {activeTab === "ledger" && (
           <StockLedgerSummary projectCode={projectCode} />
         )}

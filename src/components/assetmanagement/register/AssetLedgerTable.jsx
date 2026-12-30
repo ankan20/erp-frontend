@@ -4,7 +4,7 @@
 // shown struck-through-ish so the audit trail stays complete but readable.
 
 import Link from "next/link";
-import { AM_PATHS, Pill, qty, slotText, tdCls, thCls } from "@/lib/assetMgmt";
+import { AM_PATHS, Pill, ledgerDocHref, qty, slotText, tdCls, thCls } from "@/lib/assetMgmt";
 
 export default function AssetLedgerTable({ rows = [], showBatch = true, showUnit = true, empty = "No movements" }) {
   return (
@@ -33,7 +33,11 @@ export default function AssetLedgerTable({ rows = [], showBatch = true, showUnit
                 {r.isReversal && <span className="ml-1"><Pill text="Reversal" cls="bg-red-50 text-red-600" /></span>}
                 {r.isReversed && <span className="ml-1"><Pill text="Reversed" /></span>}
               </td>
-              <td className={`${tdCls} whitespace-nowrap`}>{r.refNo || "—"}</td>
+              <td className={`${tdCls} whitespace-nowrap`}>
+                {ledgerDocHref(r)
+                  ? <Link className="text-blue-700 hover:underline" href={ledgerDocHref(r)}>{r.refNo || r.refType}</Link>
+                  : r.refNo || "—"}
+              </td>
               {showBatch && (
                 <td className={`${tdCls} whitespace-nowrap`}>
                   {r.batchId ? <Link className="text-blue-700 hover:underline" href={`${AM_PATHS.BATCH}/${r.batchId}`}>{r.batchNo}</Link> : "—"}

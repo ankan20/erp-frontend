@@ -102,7 +102,7 @@ function ClosingStockDetailModal({ closingStockId, onClose }) {
                   <thead className="bg-[#7fc3d4] sticky top-0 z-10">
                     <tr>
                       {["#", "Item Code", "Item Name", "Unit", "Location",
-                        "Closing Qty", "WAC Rate (₹)", "Closing Value (₹)"].map((h) => (
+                        "Closing Qty", "Average Rate (₹)", "Closing Value (₹)"].map((h) => (
                         <th key={h} className="border border-[#5aafc2] px-2 py-1.5 text-left font-semibold whitespace-nowrap">{h}</th>
                       ))}
                     </tr>

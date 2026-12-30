@@ -379,6 +379,7 @@ export const API_ENDPOINTS = {
         LIST:              "/resource/stock/list",              // GET ?project_code&item_category
         ITEM_DETAIL:       "/resource/stock/item-detail",      // GET ?project_code&item_code
         LEDGER_SUMMARY:    "/resource/stock/ledger-summary",   // GET ?project_code&as_of_date
+        BATCHES: "/resource/stock/batches", // GET ?project_code&(item_code|item_id|order_item_id)&location_id — stock left per batch, in issue order
         LEDGER_MOVEMENTS:  "/resource/stock/ledger-movements", // GET ?project_code&item_code&location_id&from_date&to_date&page&limit
         CLOSING_STOCK_LIST:   "/resource/stock/closing-stock/list",   // GET ?project_code
         CLOSING_STOCK_DETAIL: "/resource/stock/closing-stock",        // GET /:id

@@ -24,6 +24,7 @@ import GINItemsTable from "./GINItemsTable";
 import GINAssetLines, { assetLineProblem } from "./GINAssetLines";
 import { zodDate } from "@/lib/dateUtils";
 import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
+import { AM, lineRate } from "@/lib/assetMgmt";
 
 // ── ZOD SCHEMA ────────────────────────────────────────────────────────────────
 // vendorId and orderId are required only for PO-based categories
@@ -71,6 +72,30 @@ const defaultValues = {
   expectedReturnDate: "",
 };
 
+// Asset Code on a PO line (vendor return / site transfer): what the register has
+// free. A vendor return can only take what came on that same PO line.
+const isPoAsset = (it) => !!(it.isAsset && it.orderItemId && it.assetCode);
+const availKey = (it, category) => `${it.assetCode}|${category === "Site_Transfer_Order" ? "" : it.orderItemId}`;
+
+// Stock item lines: batches of the item at the line's store, read once a quantity is
+// entered. A vendor return puts that PO line's own receipts first.
+const isStockLine = (it) => !it.isAsset && !!(it.itemId || it.orderItemId);
+const isVendorReturn = (category) => ["Return_to_Vendor", "Chargeable_to_Vendor"].includes(category);
+const stockKey = (it, category) =>
+  ["", it.itemId || "", isVendorReturn(category) ? it.orderItemId || "" : "", it.stockLocation || ""].join("|");
+
+const poAssetFields = (it) => ({
+  isAsset:        !!it.isAsset,
+  assetCode:      it.assetCode    || "",
+  trackingMode:   it.trackingMode || null,
+  assetBatchId:   it.assetBatchId ? String(it.assetBatchId) : "",
+  unitIds:        it.unitIds      || [],
+  units:          it.units        || [],
+  batches:        it.batches      || [],
+  batchesPlanned: !!it.batchesPlanned,
+  stockBatchId:   it.stockBatchId ? String(it.stockBatchId) : "",
+});
+
 // ── COMPONENT ─────────────────────────────────────────────────────────────────
 export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit }) {
   // Copy: /new?copy=<id> pre-fills this create form from that record.
@@ -98,6 +123,8 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
   const [sidebarOpen,    setSidebarOpen]    = useState(true);
   const [storeLocations, setStoreLocations] = useState([]);
   const [availMap,       setAvailMap]       = useState({});   // asset loan: free stock per Asset Code
+  const [poAvail,        setPoAvail]        = useState({});   // PO asset lines: free batches / units (availKey)
+  const [reloadKey,      setReloadKey]      = useState(0);
   const [loanInfo,       setLoanInfo]       = useState(null); // asset loan made by this GIN
 
   // ── FORM ───────────────────────────────────────────────────────────────────
@@ -110,6 +137,63 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
   const { reset, getValues, handleSubmit, formState: { isSubmitting } } = form;
 
   const disabled = isViewMode || !isEditing || isSubmitting || isSubmitted;
+
+  const issueCategory = form.watch("issueCategory");
+  const wantedAvail = disabled
+    ? ""
+    : [...new Set([
+        ...(isAssetLoan(issueCategory) ? [] : items.filter(isPoAsset).map((it) => availKey(it, issueCategory))),
+        ...items.filter((it) => isStockLine(it) && Number(it.issueQty) > 0 && it.stockLocation)
+          .map((it) => stockKey(it, issueCategory)),
+      ])].join("\n");
+
+  useEffect(() => {
+    if (!projectCode || !wantedAvail) return;
+    let stale = false;
+    wantedAvail.split("\n").forEach((key) => {
+      const [code, second, orderItemId, ...location] = key.split("|");
+      const url = code
+        ? `${AM.AVAILABLE}?projectCode=${projectCode}&assetCode=${encodeURIComponent(code)}`
+          + (second ? `&orderItemId=${second}` : "")
+        : `${API_ENDPOINTS.RESOURCE.MATERIAL_MANAGEMENT.STOCK.BATCHES}?project_code=${projectCode}`
+          + (second ? `&item_id=${second}` : "") + (orderItemId ? `&order_item_id=${orderItemId}` : "")
+          + `&location_id=${encodeURIComponent(location.join("|"))}`;
+      apiRequest({ url })
+        .then((r) => !stale && setPoAvail((m) => ({ ...m, [key]: r.data })))
+        .catch((e) => !stale && toast.error(e.message || "Could not read the batches"));
+    });
+    return () => { stale = true; };
+  }, [projectCode, wantedAvail]);
+
+  const availOf = (it) => {
+    if (isPoAsset(it)) return poAvail[availKey(it, issueCategory)];
+    return isStockLine(it) ? poAvail[stockKey(it, issueCategory)] : undefined;
+  };
+  const batchOf = (it) => (it.isAsset ? it.assetBatchId : it.stockBatchId);
+
+  /** Rate and amount of a line follow the batches it takes. */
+  const priced = (it) => {
+    const avail = it.isAsset && !it.orderItemId ? undefined : availOf(it);
+    const rate = avail?.batches?.length && Number(it.issueQty) > 0
+      ? lineRate(avail, { ...it, assetBatchId: batchOf(it) })
+      : Number(it.rate) || 0;
+    return { ...it, rate: +rate.toFixed(2), amount: +((Number(it.issueQty) || 0) * rate).toFixed(2) };
+  };
+
+  // batches arrive a moment after the quantity is typed
+  useEffect(() => {
+    if (!disabled) setItems((prev) => prev.map((it) => (isStockLine(it) ? priced(it) : it)));
+  }, [poAvail, disabled]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Quantity a line can issue: the chosen batch, the register's free quantity for assets it knows, else the stock. */
+  const stockOf = (it) => {
+    const avail = availOf(it);
+    const chosen = batchOf(it);
+    if (!avail?.batches?.length || (!it.isAsset && !chosen)) return Number(it.stockQty ?? 0);
+    return chosen
+      ? avail.batches.find((b) => String(b.batchId) === String(chosen))?.free ?? 0
+      : avail.totalFree;
+  };
 
   // ── LOAD GIN DETAILS (edit / view / approver) ──────────────────────────────
   useEffect(() => {
@@ -174,6 +258,8 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
           assetBatchNo: it.assetBatchNo || "",
           unitIds:      it.unitIds      || [],
           units:        it.units        || [],
+          batches:      it.batches      || [],
+          batchesPlanned: !!it.batchesPlanned,
           issueQty:     it.issueQty     ?? "",
         }) : ({
           orderItemId:      it.orderItemId,
@@ -188,6 +274,7 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
           amount:           it.amount        ?? 0,
           stockLocation:    it.stockLocation    || "",
           itemUsedLocation: it.itemUsedLocation || "",
+          ...poAssetFields(it),
         }));
         if (isAssetLoan(d.issueCategory)) {
           // asset lines first, then item loan lines (the two tables index into one list)
@@ -198,7 +285,12 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
 
         if (isCopy) {
           reset({ ...formData, ginNo: "" });
-          const fresh = mappedItems.map((it) => ({ ...it, ginl: "" }));
+          // the old GIN's batch / units are gone; pick again for PO asset lines
+          const fresh = mappedItems.map((it) => ({ ...it, ginl: "",
+            ...(it.orderItemId && it.isAsset
+              ? { assetBatchId: "", unitIds: [], units: [], batches: [],
+                  issueQty: it.trackingMode === "INDIVIDUAL" ? 0 : it.issueQty }
+              : { stockBatchId: "", ...(it.isAsset ? {} : { batches: [] }) }) }));
           setItems(fresh);
           setInitialItems(fresh);
           copyLoadedToast(d.ginNo);
@@ -234,7 +326,7 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
     };
 
     fetchGIN();
-  }, [copyFromId, ginId, mode]);
+  }, [copyFromId, ginId, mode, reloadKey]);
 
   // ── ORDER ITEMS CALLBACK (PO-based, from GINLeftPanel) ─────────────────────
   const handleOrderItemsFetched = (orderData) => {
@@ -256,6 +348,7 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
       amount:           0,
       stockLocation:    "",
       itemUsedLocation: "",
+      ...poAssetFields(it),
     }));
     setItems(mapped);
     setInitialItems(mapped);
@@ -276,6 +369,7 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
       amount:           0,
       stockLocation:    it.locationId || "",
       itemUsedLocation: "",
+      ...poAssetFields(it),
     }));
     if (isAssetLoan(getValues("issueCategory"))) {
       // loan GIN: asset lines stay, the stock rows are refreshed (item loans)
@@ -291,6 +385,7 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
     setItems((prev) => {
       const next = [...prev];
       const updated = { ...next[index], [field]: value };
+      if (field === "stockLocation") updated.stockBatchId = "";      // batches belong to one store
       if (field === "issueQty") {
         const qty = Number(value) || 0;
         const rate = Number(updated.rate) || 0;
@@ -299,6 +394,14 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
       next[index] = updated;
       return next;
     });
+  };
+
+  // ── QUANTITY / BATCH / UNITS OF A LINE (rate follows the batch) ────────────
+  const handleAssetPick = (index, patch) => {
+    setItems((prev) => prev.map((it, i) => {
+      if (i !== index) return it;
+      return priced({ ...it, ...patch });
+    }));
   };
 
   // ── VALIDATE ITEMS ─────────────────────────────────────────────────────────
@@ -326,7 +429,7 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
         toast.error(`Line ${bad[0] + 1}: ${bad[1]}`);
         return false;
       }
-      if (stockRows.some((it) => Number(it.issueQty) > Number(it.stockQty))) {
+      if (stockRows.some((it) => Number(it.issueQty) > stockOf(it))) {
         toast.error("One or more items exceed the available stock quantity");
         return false;
       }
@@ -358,9 +461,7 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
       toast.error("Please enter an issue quantity for at least one item");
       return false;
     }
-    const exceeded = items.some(
-      (it) => Number(it.issueQty) > Number(it.stockQty),
-    );
+    const exceeded = items.some((it) => Number(it.issueQty) > stockOf(it));
     if (exceeded) {
       toast.error("One or more items exceed the available stock quantity");
       return false;
@@ -410,6 +511,7 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
           itemId:        it.itemId,
           issueQty:      Number(it.issueQty),
           stockLocation: it.stockLocation || "",
+          stockBatchId:  it.stockBatchId ? Number(it.stockBatchId) : null,
         })),
       ]));
       if (attachedFile) fd.append("attachedDoc", attachedFile);
@@ -425,6 +527,9 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
         issueQty:         Number(it.issueQty),
         stockLocation:    it.stockLocation    || "",
         itemUsedLocation: it.itemUsedLocation || "",
+        ...(isPoAsset(it)
+          ? { assetBatchId: it.assetBatchId ? Number(it.assetBatchId) : null, unitIds: it.unitIds || [] }
+          : { stockBatchId: it.stockBatchId ? Number(it.stockBatchId) : null }),
       }));
     fd.append("items", JSON.stringify(itemsPayload));
 
@@ -480,6 +585,9 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
         mode === "create" ? "GIN created successfully" : "GIN updated successfully",
         { id: toastId },
       );
+
+      // show the batches the saved lines will take
+      if (mode === "edit") setReloadKey((k) => k + 1);
 
       // First-time create → navigate to edit/detail page
       if (mode === "create") {
@@ -630,6 +738,9 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
                   const offset = items.filter((it) => it.isAsset).length;
                   handleItemChange(offset + i, field, value);
                 }}
+                availOf={availOf}
+                stockOf={stockOf}
+                onAssetPick={(i, patch) => handleAssetPick(items.filter((it) => it.isAsset).length + i, patch)}
                 disabled={disabled}
                 storeLocations={storeLocations}
                 isPoRequired={false}
@@ -644,6 +755,9 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
               storeLocations={storeLocations}
               isPoRequired={isPoRequired(form.watch("issueCategory"))}
               projectCode={projectCode}
+              availOf={availOf}
+              stockOf={stockOf}
+              onAssetPick={handleAssetPick}
             />
           )}
         </div>

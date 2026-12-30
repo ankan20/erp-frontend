@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import SearchableSelect from "@/components/common/SearchableSelect";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
-import { AM, AM_PATHS, TRACKING_LABEL, inputCls, qty, tdCls, thCls } from "@/lib/assetMgmt";
+import { AM, AM_PATHS, TRACKING_LABEL, TrackingInfo, inputCls, qty, tdCls, thCls } from "@/lib/assetMgmt";
 
 export const blankAssetLine = () => ({
   key: Math.random().toString(36).slice(2),
@@ -151,7 +151,9 @@ export default function GINAssetLines({ lines, onChange, disabled, projectCode, 
                     {disabled ? (
                       l.assetBatchId
                         ? <Link className="text-blue-700 hover:underline" href={`${AM_PATHS.BATCH}/${l.assetBatchId}`}>{l.assetBatchNo || `#${l.assetBatchId}`}</Link>
-                        : <span className="text-[12px] text-gray-500">{individual ? "by units" : "oldest first"}</span>
+                        : l.batches?.length
+                          ? <TrackingInfo item={{ ...l, units: [] }} />
+                          : <span className="text-[12px] text-gray-500">{individual ? "by units" : "oldest first"}</span>
                     ) : (
                       <select className={inputCls} value={l.assetBatchId} disabled={!l.assetCode}
                         aria-label="Batch"
@@ -160,7 +162,8 @@ export default function GINAssetLines({ lines, onChange, disabled, projectCode, 
                         <option value="">{individual ? "Any batch" : "Any batch (oldest first)"}</option>
                         {batches.map((b) => (
                           <option key={b.batchId} value={b.batchId}>
-                            {b.batchNo} · {qty(b.free)} free · {b.receiptDate}
+                            {b.batchNo}{b.supplierBatchNo ? ` · Lot ${b.supplierBatchNo}` : ""} · {qty(b.free)} free
+                            {b.unitCost != null ? ` @ ${qty(b.unitCost)}` : ""} · {b.receiptDate}
                           </option>
                         ))}
                       </select>
@@ -173,7 +176,7 @@ export default function GINAssetLines({ lines, onChange, disabled, projectCode, 
                       <div className="flex flex-wrap gap-1">
                         {(l.units || []).map((u) => (
                           <Link key={u.id} href={`${AM_PATHS.UNIT}/${u.id}`}
-                            className="rounded bg-gray-100 px-1.5 py-0.5 text-[12px] text-blue-700 hover:underline">{u.unitTag}</Link>
+                            className="rounded bg-gray-100 px-1.5 py-0.5 text-[12px] text-blue-700 hover:underline">{u.unitTag}{u.serialNo ? ` · ${u.serialNo}` : ""}</Link>
                         ))}
                       </div>
                     ) : (

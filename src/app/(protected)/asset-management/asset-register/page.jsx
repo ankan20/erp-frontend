@@ -30,16 +30,17 @@ export default function Page() {
 
   useEffect(() => {
     if (!projectCode || !access.allowed) return;
-    apiRequest({ url: `${AM.REGISTER}?projectCode=${projectCode}` })
-      .then((r) => setRows(r.data || []))
-      .catch((e) => toast.error(e.message || "Failed to load the register"))
-      .finally(() => setLoading(false));
-  }, [projectCode]); // eslint-disable-line react-hooks/exhaustive-deps
+    let stale = false;
+    // the server also searches batch, vendor lot, tag and serial numbers
+    apiRequest({ url: `${AM.REGISTER}?projectCode=${projectCode}&search=${encodeURIComponent(search.trim())}` })
+      .then((r) => !stale && setRows(r.data || []))
+      .catch((e) => !stale && toast.error(e.message || "Failed to load the register"))
+      .finally(() => !stale && setLoading(false));
+    return () => { stale = true; };
+  }, [projectCode, search]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const data = useMemo(() => {
-    const q = search.toLowerCase();
     return rows
-      .filter((r) => !q || `${r.assetDisplayCode} ${r.assetName} ${r.categoryName}`.toLowerCase().includes(q))
       .map((r, i) => ({
         ...r,
         sl: i + 1,
@@ -56,7 +57,7 @@ export default function Page() {
           .map(([b, v]) => `${BUCKET_LABEL[b] || b} ${qty(v)}`)
           .join(" · "),
       }));
-  }, [rows, search]);
+  }, [rows]);
 
   if (!access.allowed) return <PageNotAvailable />;
 
@@ -95,7 +96,8 @@ export default function Page() {
         />
         <p className="text-[12px] text-gray-500">
           Assets come in through an approved GRN (Asset Code lines) or an Opening Registration. Owned = this
-          project&apos;s assets wherever they are; At Site = what is physically here, borrowed included.
+          project&apos;s assets wherever they are; At Site = what is physically here, borrowed included. You can search by
+          batch, vendor lot, tag or serial number too.
         </p>
         {loading && projectCode ? (
           <div className="flex h-[240px] items-center justify-center"><EdoxMark size={32} /></div>

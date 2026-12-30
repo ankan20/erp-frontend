@@ -30,7 +30,17 @@ function MovementsModal({ projectCode, itemCode, locationId, onClose }) {
   const [page, setPage] = useState(1);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [batches, setBatches] = useState([]);
   const { tableRef } = useColumnResize();
+
+  useEffect(() => {
+    apiRequest({
+      url: `${API_ENDPOINTS.RESOURCE.MATERIAL_MANAGEMENT.STOCK.BATCHES}?project_code=${projectCode}&item_code=${encodeURIComponent(itemCode)}`
+        + (locationId ? `&location_id=${encodeURIComponent(locationId)}` : ""),
+    })
+      .then((r) => setBatches(r.data?.batches || []))
+      .catch((e) => toast.error(e?.message || "Failed to fetch batches"));
+  }, [projectCode, itemCode, locationId]);
 
   const doFetch = async (pg = 1) => {
     setLoading(true);
@@ -82,6 +92,41 @@ function MovementsModal({ projectCode, itemCode, locationId, onClose }) {
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+          {batches.length > 0 && (
+            <div>
+              <div className="mb-1 text-xs font-semibold text-gray-700">Batches in stock now (issued in this order)</div>
+              <div className="max-h-[190px] overflow-auto border border-[#9e9e9e]">
+                <table className="w-full min-w-max border-collapse text-xs">
+                  <thead className="bg-[#b7cfa5] sticky top-0 z-10">
+                    <tr>
+                      {["Batch", "Vendor Batch / Lot", "Received", "Location", "Qty Received", "Qty Left", "Rate (₹)", "Value (₹)"].map((h, i) => (
+                        <th key={h} className={`border border-[#9e9e9e] px-2 py-1.5 font-semibold whitespace-nowrap ${i > 3 ? "text-right" : "text-left"}`}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {batches.map((b) => (
+                      <tr key={`${b.batchId}-${b.locationId}`} className="bg-white">
+                        <td className="border border-[#e6e4e4] px-2 py-1.5 font-medium whitespace-nowrap">
+                          {b.grnId ? (
+                            <button onClick={() => router.push(`/resource-management/material/grn/${b.grnId}`)}
+                              title="Open its GRN" className="text-blue-600 underline hover:text-blue-800 cursor-pointer">{b.batchNo}</button>
+                          ) : b.batchNo}
+                        </td>
+                        <td className="border border-[#e6e4e4] px-2 py-1.5">{b.supplierBatchNo || "-"}</td>
+                        <td className="border border-[#e6e4e4] px-2 py-1.5 whitespace-nowrap">{fmtDate(b.receiptDate)}</td>
+                        <td className="border border-[#e6e4e4] px-2 py-1.5">{b.locationId || "-"}</td>
+                        <td className="border border-[#e6e4e4] px-2 py-1.5 text-right">{fmtNum(b.qtyReceived)}</td>
+                        <td className="border border-[#e6e4e4] px-2 py-1.5 text-right font-semibold text-blue-700">{fmtNum(b.free)}</td>
+                        <td className="border border-[#e6e4e4] px-2 py-1.5 text-right">{fmtNum(b.unitCost)}</td>
+                        <td className="border border-[#e6e4e4] px-2 py-1.5 text-right">{fmtNum(b.value)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1.5">
               <span className="px-2.5 py-0.5 bg-[#b4b4d9] border border-[#6a6aa8] text-xs rounded-sm">From</span>
@@ -113,8 +158,8 @@ function MovementsModal({ projectCode, itemCode, locationId, onClose }) {
               <table ref={tableRef} className="w-full min-w-max border-collapse text-xs">
                 <thead className="bg-[#b7cfa5] sticky top-0 z-10">
                   <tr>
-                    {["#", "Date", "Type", "Source", "Qty", "Rate (₹)", "Amount (₹)",
-                      "Running Qty", "Running Value (₹)", "WAC Rate (₹)", "Location"].map((h) => (
+                    {["#", "Date", "Type", "Source", "Batch", "Qty", "Rate (₹)", "Amount (₹)",
+                      "Running Qty", "Running Value (₹)", "Average Rate (₹)", "Location"].map((h) => (
                       <th key={h} className="border border-[#9e9e9e] px-2 py-1.5 text-left font-semibold whitespace-nowrap">{h}</th>
                     ))}
                   </tr>
@@ -122,7 +167,7 @@ function MovementsModal({ projectCode, itemCode, locationId, onClose }) {
                 <tbody>
                   {(data?.opening || []).map((o) => (
                     <tr key={`open-${o.locationId}`} className="bg-[#f8fafc] italic text-gray-600">
-                      <td className="border border-[#e6e4e4] px-2 py-1.5" colSpan={7}>
+                      <td className="border border-[#e6e4e4] px-2 py-1.5" colSpan={8}>
                         Opening balance (before From date){o.locationId ? ` — ${o.locationId}` : ""}
                       </td>
                       <td className="border border-[#e6e4e4] px-2 py-1.5 text-right font-semibold">{fmtNum(o.qty)}</td>
@@ -132,7 +177,7 @@ function MovementsModal({ projectCode, itemCode, locationId, onClose }) {
                     </tr>
                   ))}
                   {movements.length === 0 && (
-                    <tr><td colSpan={11} className="text-center py-6 text-xs text-gray-400">No movements found</td></tr>
+                    <tr><td colSpan={12} className="text-center py-6 text-xs text-gray-400">No movements found</td></tr>
                   )}
                   {movements.map((m, i) => {
                     const isIn = m.type === "GRN";
@@ -158,6 +203,14 @@ function MovementsModal({ projectCode, itemCode, locationId, onClose }) {
                           ) : (
                             <span className="text-gray-700">{m.sourceType} #{m.sourceId}</span>
                           )}
+                        </td>
+                        <td className="border border-[#e6e4e4] px-2 py-1.5 whitespace-nowrap">
+                          {(m.batches || []).map((b) => (
+                            <div key={b.batchId ?? b.batchNo}>
+                              {b.batchNo}{b.supplierBatchNo ? ` (${b.supplierBatchNo})` : ""}{m.batches.length > 1 ? ` × ${b.qty}` : ""}
+                            </div>
+                          ))}
+                          {!m.batches?.length && "-"}
                         </td>
                         <td className={`border border-[#e6e4e4] px-2 py-1.5 text-right font-medium ${isIn ? "text-green-700" : "text-red-600"}`}>
                           {isIn ? "+" : "−"}{fmtNum(m.qty)}
@@ -201,7 +254,7 @@ const CHILD_COLS = [
   { key: "unit",        label: "Unit",            cls: "text-center", cellCls: "text-center text-gray-600", numeric: false },
   { key: "locationId",  label: "Location",        cls: "text-left",   cellCls: "text-gray-600",             numeric: false },
   { key: "closingQty",  label: "Closing Qty",     cls: "text-right",  cellCls: "text-right",                numeric: true  },
-  { key: "wacRate",     label: "WAC Rate (₹)",    cls: "text-right",  cellCls: "text-right",                numeric: true  },
+  { key: "wacRate",     label: "Average Rate (₹)",    cls: "text-right",  cellCls: "text-right",                numeric: true  },
   { key: "closingValue",label: "Closing Value (₹)", cls: "text-right", cellCls: "text-right font-medium",   numeric: true  },
 ];
 
@@ -729,7 +782,7 @@ export default function StockLedgerSummary({ projectCode }) {
             {matchCount} item{matchCount === 1 ? "" : "s"} in {searchFiltered.length} group{searchFiltered.length === 1 ? "" : "s"}
           </span>
         )}
-        <button onClick={() => downloadClosingExcel({ groups: sorted, title: "STOCK LEDGER SUMMARY (WAC)", file: "Stock_Ledger_Summary", lines: [[`Project: ${projectCode}`, `As of: ${asOfDate || "today"}`].join("   |   ")] })}
+        <button onClick={() => downloadClosingExcel({ groups: sorted, title: "STOCK LEDGER SUMMARY", file: "Stock_Ledger_Summary", lines: [[`Project: ${projectCode}`, `As of: ${asOfDate || "today"}`].join("   |   ")] })}
           className="flex items-center gap-1 px-2 py-0.5 border border-[#4d8ea3] rounded-sm bg-white hover:bg-[#eef6fa] text-[#4d8ea3] transition text-xs cursor-pointer">
           <FileDown size={13} /> Excel
         </button>
