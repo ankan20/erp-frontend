@@ -12,6 +12,7 @@
  * net is neutral slate. Text stays in gray inks — the coloured mark carries identity.
  */
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { LEGACY } from "@/components/profile/DashboardOverview";
 import { formatAmount } from "@/helper/numberFormatter";
 
 export const C_IN = "#0d9488";
@@ -34,50 +35,12 @@ export const rsShort = (n) => {
 const shortDate = (s) => (s ? new Date(`${s}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "");
 
 // ─── KPI tile ──────────────────────────────────────────────────────────────
-export function FlowKpi({ icon: Icon, label, value, sub, accent = "#64748b", meter, valueClass = "text-gray-900", compact = false }) {
-  if (compact) {
-    return (
-      <div className="flex min-w-0 items-center gap-2.5 rounded-lg border border-gray-200 bg-white px-3 py-2" title={sub}>
-        {Icon && (
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md" style={{ background: `${accent}14`, color: accent }}>
-            <Icon className="h-3.5 w-3.5" />
-          </span>
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-gray-500">{label}</p>
-          <div className="flex items-center gap-2">
-            <p className={`text-sm font-bold tabular-nums ${valueClass}`}>{value}</p>
-            {meter != null && (
-              <div className="h-1 w-12 overflow-hidden rounded-full bg-gray-100">
-                <div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, meter))}%`, background: accent }} />
-              </div>
-            )}
-          </div>
-          {sub && <p className="truncate text-[10px] text-gray-400">{sub}</p>}
-        </div>
-      </div>
-    );
-  }
+export function FlowKpi({ label, value, sub, valueClass = "text-gray-900" }) {
   return (
-    <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-      <span className="absolute inset-x-0 top-0 h-0.5" style={{ background: accent }} aria-hidden />
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{label}</p>
-          <p className={`mt-1 text-[22px] font-bold leading-7 tabular-nums ${valueClass}`}>{value}</p>
-        </div>
-        {Icon && (
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg" style={{ background: `${accent}14`, color: accent }}>
-            <Icon className="h-[18px] w-[18px]" />
-          </span>
-        )}
-      </div>
-      {meter != null && (
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(meter)}>
-          <div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, meter))}%`, background: accent }} />
-        </div>
-      )}
-      {sub && <p className="mt-1.5 truncate text-[11px] text-gray-500">{sub}</p>}
+    <div className={`${LEGACY.panel} min-w-0`} title={sub}>
+      <p className={`${LEGACY.bar} truncate px-2 py-0.5 text-[11px] font-bold`}>{label}</p>
+      <p className={`px-2 pt-1 text-base font-bold tabular-nums ${valueClass}`}>{value}</p>
+      {sub && <p className="truncate px-2 pb-1 text-[11px] text-gray-600">{sub}</p>}
     </div>
   );
 }

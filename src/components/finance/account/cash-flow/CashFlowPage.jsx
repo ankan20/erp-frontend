@@ -17,13 +17,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
-  AlertTriangle, ArrowDownLeft, ArrowUpRight, CalendarRange, ChevronLeft, ChevronRight, Gauge, Loader2, Plus, RefreshCw,
-  RotateCcw, Scale, Trash2,
+  AlertTriangle, CalendarRange, ChevronLeft, ChevronRight, Loader2, Plus, RefreshCw,
+  RotateCcw, Trash2,
 } from "lucide-react";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import StepTabs from "@/components/common/StepTabs";
+import { LEGACY } from "@/components/profile/DashboardOverview";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
@@ -170,71 +171,79 @@ function WeeksDialog({ month, projectCode, scopeLabel, current, source, onClose,
   );
 }
 
-function BillTable({ title, color, rows, kind, onOpen }) {
-  const total = rows.reduce((a, r) => a + Number(r.amount || 0), 0);
-  const settled = rows.reduce((a, r) => a + Number((kind === "sale" ? r.received : r.paid) || 0), 0);
+const { th: TH, td: TD } = LEGACY;
+const SUM = "bg-[#ececec] font-bold";     // net row and month column
+const PICKED = "bg-[#fff2cc]";            // the week whose bills are listed below
+
+function Panel({ title, right, className = "", bodyClass = "", children }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-      <div className="flex items-center justify-between border-b border-gray-100 px-3 py-2">
-        <p className="inline-flex items-center gap-2 text-sm font-semibold text-gray-800">
-          <span className="h-2.5 w-2.5 rounded-sm" style={{ background: color }} />{title}
-          <span className="rounded-full bg-gray-100 px-1.5 text-[10px] font-medium text-gray-600">{rows.length}</span>
-        </p>
-        <p className="text-right text-sm font-semibold tabular-nums text-gray-900">
-          {rs(total)}
-          <span className="block text-[10px] font-normal text-gray-500">{kind === "sale" ? "received" : "paid"} {rs(settled)}</span>
-        </p>
-      </div>
+    <section className={`${LEGACY.panel} min-w-0 ${className}`}>
+      <h2 className={`${LEGACY.bar} flex items-center justify-between gap-2 px-2.5 py-1 text-[12px] font-bold`}>{title}{right}</h2>
+      <div className={bodyClass}>{children}</div>
+    </section>
+  );
+}
+
+function BillTable({ title, rows, kind, onOpen }) {
+  const sale = kind === "sale";
+  const settledOf = (r) => Number((sale ? r.received : r.paid) || 0);
+  const sum = (get) => rows.reduce((a, r) => a + get(r), 0);
+  return (
+    <Panel title={`${title} (${rows.length})`}>
       {!rows.length ? (
-        <p className="px-3 py-6 text-center text-xs text-gray-500">No {kind === "sale" ? "sale bills fall due" : "purchase bills"} in this week.</p>
+        <p className="px-3 py-6 text-center text-xs text-gray-600">No {sale ? "sale bills fall due" : "purchase bills"} in this week.</p>
       ) : (
         <div className="max-h-[360px] overflow-auto">
-          <table className="w-full text-xs">
-            <thead className="sticky top-0 bg-gray-50 text-left text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+          <table className="w-full border-collapse text-[12px]">
+            <thead className={`${LEGACY.thead} sticky top-0`}>
               <tr>
-                <th className="px-4 py-2">Bill</th>
-                <th className="px-4 py-2">{kind === "sale" ? "Customer" : "Vendor"}</th>
-                <th className="px-4 py-2">{kind === "sale" ? "Invoice → Due" : "Bill date"}</th>
-                <th className="px-4 py-2 text-right">Booked</th>
-                <th className="px-4 py-2 text-right">{kind === "sale" ? "Received" : "Paid"}</th>
+                <th className={`${TH} text-left`}>Bill</th>
+                <th className={`${TH} text-left`}>Status</th>
+                <th className={`${TH} text-left`}>{sale ? "Customer" : "Vendor"}</th>
+                <th className={`${TH} text-left`}>{sale ? "Invoice date" : "Bill date"}</th>
+                {sale && <th className={`${TH} text-left`}>Due date</th>}
+                <th className={`${TH} text-right`}>Booked</th>
+                <th className={`${TH} text-right`}>{sale ? "Received" : "Paid"}</th>
+                <th className={`${TH} text-right`}>{sale ? "To get" : "To pay"}</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="cursor-pointer border-t border-gray-100 hover:bg-indigo-50/40" onClick={() => onOpen(kind, r)}>
-                  <td className="px-4 py-2">
-                    <p className="font-medium text-indigo-700">{r.billNo || `#${r.id}`}</p>
-                    <div className="mt-0.5 flex items-center gap-1">
-                      <StatusChip s={r.workflowStatus} />
-                      <span className="text-[10px] text-gray-400">{r.projectCode}</span>
-                    </div>
+              {rows.map((r, i) => (
+                <tr key={r.id} className={`cursor-pointer hover:bg-[#dbe5f1] ${LEGACY.zebra(i)}`} onClick={() => onOpen(kind, r)}>
+                  <td className={TD}>
+                    <span className="font-medium text-blue-700">{r.billNo || `#${r.id}`}</span>
+                    <p className="text-[11px] text-gray-600">{r.projectCode}</p>
                   </td>
-                  <td className="px-4 py-2 text-gray-700">
-                    {r.partyName || "—"}
-                    {kind === "purchase" && r.vendorBillNo && <p className="text-[10px] text-gray-400">Vendor bill {r.vendorBillNo}</p>}
+                  <td className={`${TD} whitespace-nowrap`}><StatusChip s={r.workflowStatus} /></td>
+                  <td className={TD}>
+                    {r.partyName || "-"}
+                    {!sale && r.vendorBillNo && <p className="text-[11px] text-gray-600">Vendor bill {r.vendorBillNo}</p>}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-2 text-gray-700">
-                    {kind === "sale" ? (
-                      <>
-                        {getfmtDisplaydate(r.invoiceDate)} → <span className="font-medium">{getfmtDisplaydate(r.dueDate)}</span>
-                        <p className="text-[10px] text-gray-400">{r.termsDays ? `${r.termsDays} days` : "Due on invoice date"}{r.paymentTerms ? ` · ${r.paymentTerms}` : ""}</p>
-                      </>
-                    ) : getfmtDisplaydate(r.billDate)}
-                  </td>
-                  <td className="px-4 py-2 text-right font-medium tabular-nums">{rs(r.amount)}</td>
-                  <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
-                    <p className="font-medium text-gray-900">{rs(kind === "sale" ? r.received : r.paid)}</p>
-                    {Number(r.balance) > 0
-                      ? <p className="text-[10px] text-gray-400">{rs(r.balance)} {kind === "sale" ? "to get" : "to pay"}</p>
-                      : <p className="text-[10px] font-medium text-emerald-700">{kind === "sale" ? "Fully received" : "Fully paid"}</p>}
-                  </td>
+                  <td className={`${TD} whitespace-nowrap`}>{getfmtDisplaydate(sale ? r.invoiceDate : r.billDate)}</td>
+                  {sale && (
+                    <td className={`${TD} whitespace-nowrap`}>
+                      {getfmtDisplaydate(r.dueDate)}
+                      <p className="text-[11px] text-gray-600">{r.termsDays ? `${r.termsDays} days` : "On invoice date"}</p>
+                    </td>
+                  )}
+                  <td className={`${TD} whitespace-nowrap text-right tabular-nums`}>{rs(r.amount)}</td>
+                  <td className={`${TD} whitespace-nowrap text-right tabular-nums`}>{rs(settledOf(r))}</td>
+                  <td className={`${TD} whitespace-nowrap text-right tabular-nums`}>{rs(r.balance)}</td>
                 </tr>
               ))}
             </tbody>
+            <tfoot className="sticky bottom-0">
+              <tr className={SUM}>
+                <td colSpan={sale ? 5 : 4} className={`${TD} text-right`}>Total</td>
+                {[(r) => Number(r.amount || 0), settledOf, (r) => Number(r.balance || 0)].map((get, i) => (
+                  <td key={i} className={`${TD} whitespace-nowrap text-right tabular-nums`}>{rs(sum(get))}</td>
+                ))}
+              </tr>
+            </tfoot>
           </table>
         </div>
       )}
-    </div>
+    </Panel>
   );
 }
 
@@ -301,23 +310,11 @@ export default function CashFlowPage({ isAdmin }) {
 
   // booked = bill amount; actual = money received (receipts) / paid (bill payments + advance adjusted)
   const ROWS = [
-    { key: "inflow",  actual: "received",  actualLabel: "Received", label: "Sale bills",       sub: "booked · received", color: C_IN,  count: "saleBills" },
-    { key: "outflow", actual: "paid",      actualLabel: "Paid",     label: "Purchase bills",   sub: "booked · paid", color: C_OUT, count: "purchaseBills" },
-    { key: "net",     actual: "actualNet", actualLabel: "Actual",   label: "Net for the week", sub: "booked · received − paid", color: C_NET, strong: true },
+    { key: "inflow",  actual: "received",  label: "Sale bills",     count: "saleBills" },
+    { key: "outflow", actual: "paid",      label: "Purchase bills", count: "purchaseBills" },
+    { key: "net",     actual: "actualNet", label: "Net", strong: true },
   ];
   const pctOf = (part, whole) => (Number(whole) > 0 ? Math.round((Number(part) / Number(whole)) * 100) : null);
-  // table colours: Booked = white, Got / Paid = pale blue; selected week = soft indigo wash; Month = grey
-  const TINTS = {
-    normal:   { head: "#f9fafb", booked: "#ffffff", actual: "#f2f8fd" },
-    selected: { head: "#eef0fb", booked: "#f4f5fc", actual: "#e9eef9" },
-    month:    { head: "#f1f3f5", booked: "#f6f7f8", actual: "#ebf2f9" },
-  };
-  const tint = (part, w, strong = false) => {
-    const set = !w ? TINTS.month : selected === w.weekNo ? TINTS.selected : TINTS.normal;
-    if (strong && part === "booked" && set === TINTS.normal) return "#fafafa";
-    return set[part];
-  };
-
   const allSales = useMemo(() => weeks.flatMap((w) => w.saleBills || []), [weeks]);
   const allPurchases = useMemo(() => weeks.flatMap((w) => w.purchaseBills || []), [weeks]);
   const customers = useMemo(() => byParty(allSales, "Customer not set"), [allSales]);
@@ -398,70 +395,48 @@ export default function CashFlowPage({ isAdmin }) {
       {tab === "system" && data && (
         <>
           {/* weekly table — every week split into Booked | Got / Paid */}
-          <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+          <Panel title={`Weekly cash flow: ${monthLabel(data.month)}`}>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[980px] border-collapse text-sm">
-                <thead>
+              <table className="w-full min-w-[980px] border-collapse text-[12px]">
+                <thead className={LEGACY.thead}>
                   <tr>
-                    <th rowSpan={2} className="w-[150px] border-b border-gray-200 bg-gray-50 px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">Week</th>
-                    {[...weeks, null].map((w) => {
-                      const sel = w && selected === w.weekNo;
-                      return (
-                        <th key={w ? w.weekNo : "month"} colSpan={2} onClick={() => w && setSelected(w.weekNo)}
-                          style={{ background: tint("head", w), boxShadow: sel ? "inset 0 2px 0 #6366f1" : undefined }}
-                          className={`border-l-2 border-slate-200 px-2 pt-2 pb-1 text-center transition-colors ${w ? "cursor-pointer hover:brightness-[0.98]" : ""}`}>
-                          <p className={`text-sm font-semibold ${sel ? "text-indigo-700" : "text-gray-800"}`}>{w ? w.label : "Month"}</p>
-                          <p className="text-[10px] font-normal text-gray-500">{w ? `${shortDate(w.start)} – ${shortDate(w.end)} · ${w.days}d` : monthLabel(data.month)}</p>
-                        </th>
-                      );
-                    })}
+                    <th rowSpan={2} className={`${TH} w-[130px] text-left`}>Particulars</th>
+                    {[...weeks, null].map((w) => (
+                      <th key={w ? w.weekNo : "month"} colSpan={2} onClick={() => w && setSelected(w.weekNo)}
+                        className={`${TH} whitespace-nowrap text-center ${w ? "cursor-pointer" : ""} ${w && selected === w.weekNo ? PICKED : ""}`}>
+                        {w ? <>{w.label} <span className="font-normal">({shortDate(w.start)} – {shortDate(w.end)})</span></> : "Month total"}
+                      </th>
+                    ))}
                   </tr>
-                  <tr className="border-b border-gray-200 text-[10px] font-semibold uppercase tracking-wide">
-                    {[...weeks, null].map((w) => [
-                      <th key={`${w ? w.weekNo : "m"}-b`} style={{ background: tint("booked", w) }}
-                        className="border-l-2 border-slate-200 px-2 pb-1.5 pt-1 text-right text-gray-500">Booked</th>,
-                      <th key={`${w ? w.weekNo : "m"}-a`} style={{ background: tint("actual", w) }}
-                        className="px-2 pb-1.5 pt-1 text-right text-sky-800">Got / Paid</th>,
-                    ])}
+                  <tr>
+                    {[...weeks, null].map((w) => ["Booked", "Got / Paid"].map((h) => (
+                      <th key={`${w ? w.weekNo : "m"}-${h}`} className={`${TH} whitespace-nowrap text-right`}>{h}</th>
+                    )))}
                   </tr>
                 </thead>
                 <tbody>
-                  {ROWS.map((row) => (
-                    <tr key={row.key} className={`border-b border-gray-100 last:border-0 ${row.strong ? "font-semibold" : ""}`}>
-                      <td className={`px-2 py-2 ${row.strong ? "bg-gray-50" : "bg-white"}`}>
-                        <p className={`inline-flex items-center gap-2 whitespace-nowrap text-sm ${row.strong ? "font-semibold text-gray-900" : "text-gray-700"}`}>
-                          <span className={`h-2.5 w-2.5 ${row.key === "net" ? "rounded-full" : "rounded-sm"}`} style={{ background: row.color }} />
-                          {row.label}
-                        </p>
-                        <p className="whitespace-nowrap pl-[18px] text-[10px] font-normal text-gray-400">{row.sub}</p>
-                      </td>
+                  {ROWS.map((row, at) => (
+                    <tr key={row.key} className={row.strong ? SUM : LEGACY.zebra(at)}>
+                      <td className={`${TD} whitespace-nowrap font-semibold`}>{row.label}</td>
                       {[...weeks, null].map((w) => {
                         const src = w || data.totals;
                         const booked = Number(src[row.key] || 0);
                         const actual = Number(src[row.actual] || 0);
-                        const click = w ? () => setSelected(w.weekNo) : undefined;
                         const pct = row.key === "net" ? null : pctOf(actual, booked);
-                        const n = w && row.count ? (w[row.count]?.length || 0) : null;
-                        const emptyCell = booked === 0 && actual === 0 && row.key !== "net";
+                        const n = w && row.count ? (w[row.count]?.length || 0) : 0;
+                        const cell = `${TD} whitespace-nowrap text-right align-top tabular-nums ${!w ? SUM : selected === w.weekNo ? PICKED : ""} ${w ? "cursor-pointer" : ""}`;
+                        const click = w ? () => setSelected(w.weekNo) : undefined;
                         return [
-                          <td key={`${w ? w.weekNo : "m"}-b`} onClick={click} style={{ background: tint("booked", w, row.strong) }}
-                            className={`whitespace-nowrap border-l-2 border-slate-200 px-2 py-2 text-right tabular-nums ${w ? "cursor-pointer" : ""} ${!w ? "font-semibold" : ""} ${booked < 0 ? "text-rose-700" : "text-gray-900"}`}>
-                            {emptyCell ? <span className="text-gray-300">—</span> : rs(booked)}
-                            {n > 0 && <p className="text-[10px] font-normal text-gray-400">{n} bill{n > 1 ? "s" : ""}</p>}
+                          <td key={`${w ? w.weekNo : "m"}-b`} onClick={click} className={`${cell} ${booked < 0 ? "text-red-700" : ""}`}>
+                            {rs(booked)}
+                            {n > 0 && <p className="text-[11px] font-normal text-gray-600">{n} bill{n > 1 ? "s" : ""}</p>}
                           </td>,
-                          <td key={`${w ? w.weekNo : "m"}-a`} onClick={click} style={{ background: tint("actual", w, row.strong) }}
-                            className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${w ? "cursor-pointer" : ""} ${!w ? "font-semibold" : ""} ${actual < 0 ? "text-rose-700" : "text-gray-900"}`}>
-                            {emptyCell ? <span className="text-gray-300">—</span> : rs(actual)}
+                          <td key={`${w ? w.weekNo : "m"}-a`} onClick={click} className={`${cell} ${actual < 0 ? "text-red-700" : ""}`}>
+                            {rs(actual)}
                             {pct != null && (
-                              <div className="mt-1 flex items-center justify-end gap-1.5">
-                                <div className="h-1 w-10 overflow-hidden rounded-full bg-white/80 ring-1 ring-sky-100">
-                                  <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct)}%`, background: row.color }} />
-                                </div>
-                                <span className="text-[10px] font-normal text-gray-500">{pct}%</span>
-                              </div>
-                            )}
-                            {pct != null && booked - actual > 0 && (
-                              <p className="text-[10px] font-normal text-gray-500">{rsShort(booked - actual)} {row.key === "inflow" ? "to get" : "to pay"}</p>
+                              <p className="text-[11px] font-normal text-gray-600">
+                                {pct}%{booked - actual > 0 && <>, {rsShort(booked - actual)} {row.key === "inflow" ? "to get" : "to pay"}</>}
+                              </p>
                             )}
                           </td>,
                         ];
@@ -471,30 +446,28 @@ export default function CashFlowPage({ isAdmin }) {
                 </tbody>
               </table>
             </div>
-          </section>
+          </Panel>
 
           {/* KPIs */}
           <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
-            <FlowKpi compact icon={ArrowDownLeft} accent={C_IN} label="Sale bills due" value={rs(data.totals.inflow)}
+            <FlowKpi label="Sale bills due" value={rs(data.totals.inflow)}
               sub={`Received ${rs(data.totals.received)}${pctOf(data.totals.received, data.totals.inflow) != null ? ` (${pctOf(data.totals.received, data.totals.inflow)}%)` : ""} · ${data.totals.saleBillCount} bill(s)`} />
-            <FlowKpi compact icon={ArrowUpRight} accent={C_OUT} label="Purchase bills" value={rs(data.totals.outflow)}
+            <FlowKpi label="Purchase bills" value={rs(data.totals.outflow)}
               sub={`Paid ${rs(data.totals.paid)}${pctOf(data.totals.paid, data.totals.outflow) != null ? ` (${pctOf(data.totals.paid, data.totals.outflow)}%)` : ""} · ${data.totals.purchaseBillCount} bill(s)`} />
-            <FlowKpi compact icon={Scale} accent={C_NET} label="Net for the month" value={rs(data.totals.net)}
+            <FlowKpi label="Net for the month" value={rs(data.totals.net)}
               valueClass={Number(data.totals.net) < 0 ? "text-rose-700" : "text-gray-900"}
               sub={`Actual so far ${rs(data.totals.actualNet)} (received − paid)`} />
-            <FlowKpi compact icon={Gauge} accent="#6366f1" label="Inflow covers outflow"
+            <FlowKpi label="Inflow covers outflow"
               value={coverage == null ? "—" : `${Math.round(coverage)}%`}
-              meter={coverage == null ? null : coverage}
               sub={coverage == null ? "No purchase bills this month" : coverage >= 100 ? "Sales cover all purchases" : `Short by ${rs(Number(data.totals.outflow) - Number(data.totals.inflow))}`} />
           </div>
 
           {/* chart + parties */}
           <div className="grid gap-3 xl:grid-cols-3">
-            <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] xl:col-span-2">
+            <Panel title="Weekly chart" className="xl:col-span-2" bodyClass="p-3">
               <header className="mb-2 flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-semibold text-gray-800">Weekly cash flow</h2>
-                  <p className="text-[11px] text-gray-500">Sale bills by due date above the line, purchase bills by bill date below. Click a week for its bills.</p>
+                  <p className="text-[11px] text-gray-600">Sale bills by due date above the line, purchase bills by bill date below. Click a week for its bills.</p>
                 </div>
                 <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-600">
                   <li className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: C_IN }} />Sale bills due</li>
@@ -503,17 +476,15 @@ export default function CashFlowPage({ isAdmin }) {
                 </ul>
               </header>
               <WeeklyFlowChart weeks={weeks} selected={selected} onSelect={setSelected} />
-            </section>
+            </Panel>
 
             <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-              <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                <h2 className="mb-3 text-sm font-semibold text-gray-800">Top customers to collect from</h2>
+              <Panel title="Top customers to collect from" bodyClass="p-3">
                 <PartyBars rows={customers} color={C_IN} limit={3} empty="No sale bills fall due this month" />
-              </div>
-              <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                <h2 className="mb-3 text-sm font-semibold text-gray-800">Top vendors billed</h2>
+              </Panel>
+              <Panel title="Top vendors billed" bodyClass="p-3">
                 <PartyBars rows={vendors} color={C_OUT} limit={3} empty="No purchase bills this month" />
-              </div>
+              </Panel>
             </section>
           </div>
 
@@ -556,8 +527,8 @@ export default function CashFlowPage({ isAdmin }) {
                 </div>
               </div>
               <div className="grid gap-3 lg:grid-cols-2">
-                <BillTable title="Sale bills falling due" color={C_IN} rows={week.saleBills || []} kind="sale" onOpen={openBill} />
-                <BillTable title="Purchase bills billed" color={C_OUT} rows={week.purchaseBills || []} kind="purchase" onOpen={openBill} />
+                <BillTable title="Sale bills falling due" rows={week.saleBills || []} kind="sale" onOpen={openBill} />
+                <BillTable title="Purchase bills billed" rows={week.purchaseBills || []} kind="purchase" onOpen={openBill} />
               </div>
             </section>
           )}

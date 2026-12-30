@@ -30,7 +30,6 @@ const shortDate = (s) => new Date(`${s}T00:00:00`).toLocaleDateString("en-IN", {
 const monthLabel = (m) => new Date(`${m}-01T00:00:00`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 const keyOf = (month, weekNo, field) => `${month}|${weekNo}|${field}`;
 const PARTS = [{ value: "liabilities", label: "Liabilities" }, { value: "investment", label: "Investment" }];
-const FIELDS = ["inflow", "received", "outflow", "paid"];
 const paise = (v) => Math.round(Number(v || 0) * 100);
 const isFigure = (text) => text !== undefined && text !== "" && text !== ".";   // "." = ".5" being typed
 const negative = (v) => (v < 0 ? "text-rose-700" : "text-gray-900");
@@ -73,45 +72,57 @@ const figure = (data, textOf, w, field) => {
 };
 const monthTotal = (data, textOf, field) => data.weeks.reduce((s, w) => s + figure(data, textOf, w, field), 0);
 
-/** Liabilities + Investment = Total, from the figures on the screen (also those not saved yet). */
+/** Liabilities + Investment = Total, week by week, from the figures on the screen (also those not saved yet). */
 function Dashboard({ tables, textOf }) {
-  const parts = tables.map((d, i) => ({
-    name: PARTS[i].label, month: monthLabel(d.month),
-    sums: Object.fromEntries(FIELDS.map((f) => [f, monthTotal(d, textOf, f)])),
-  }));
-  const all = { name: "Total", month: "Liabilities + Investment",
-    sums: Object.fromEntries(FIELDS.map((f) => [f, parts[0].sums[f] + parts[1].sums[f]])) };
+  // a month can have its own number of weeks: a week it does not have counts as zero
+  const count = Math.max(...tables.flatMap((d) => d.weeks.map((w) => w.weekNo)));
+  const columns = [...Array.from({ length: count }, (_, i) => i + 1), null];       // null = all weeks
+  const partSum = (d) => (weekNo, field) => {
+    if (weekNo === null) return monthTotal(d, textOf, field);
+    const w = d.weeks.find((x) => x.weekNo === weekNo);
+    return w ? figure(d, textOf, w, field) : 0;
+  };
+  const sums = tables.map(partSum);
+  const groups = [
+    ...tables.map((d, i) => ({ name: PARTS[i].label, note: monthLabel(d.month), get: sums[i] })),
+    { name: "Total", note: "Liabilities + Investment", get: (weekNo, field) => sums.reduce((s, get) => s + get(weekNo, field), 0) },
+  ];
   return (
     <section className={LEGACY.panel}>
       <h2 className={`${LEGACY.bar} px-2.5 py-1 text-[12px] font-bold`}>Budget dashboard</h2>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[860px] border-collapse text-[12px]">
+        <table className="w-full min-w-[1480px] border-collapse text-[12px]">
           <thead className={LEGACY.thead}>
             <tr>
               <th rowSpan={2} className={`${TH} text-left`}>Budget</th>
-              <th rowSpan={2} className={`${TH} text-left`}>Month</th>
-              {["Booked", "Got / Paid"].map((h) => <th key={h} colSpan={3} className={`${TH} text-center`}>{h}</th>)}
+              <th rowSpan={2} className={`${TH} text-left`}>Particulars</th>
+              {columns.map((n) => <th key={n ?? "all"} colSpan={2} className={`${TH} text-center`}>{n ? `W${n}` : "Total"}</th>)}
             </tr>
             <tr>
-              {["Sale bills", "Purchase bills", "Net", "Received", "Paid", "Net "].map((h) => (
-                <th key={h} className={`${TH} whitespace-nowrap text-right`}>{h}</th>
-              ))}
+              {columns.map((n) => ["Booked", "Got / Paid"].map((h) => (
+                <th key={`${n}-${h}`} className={`${TH} whitespace-nowrap text-right`}>{h}</th>
+              )))}
             </tr>
           </thead>
           <tbody>
-            {[...parts, all].map((p, n) => {
-              const [booked, actual] = net((f) => p.sums[f]);
-              return (
-                <tr key={p.name} className={p === all ? SUM : LEGACY.zebra(n)}>
-                  <td className={`${TD} whitespace-nowrap font-bold`}>{p.name}</td>
-                  <td className={`${TD} whitespace-nowrap`}>{p.month}</td>
-                  {[p.sums.inflow, p.sums.outflow, booked, p.sums.received, p.sums.paid, actual].map((v, i) => (
-                    <td key={i} className={`${TD} whitespace-nowrap text-right tabular-nums ${i % 3 === 2 ? "font-bold" : ""} ${negative(v)}`}>
-                      {rs(v / 100)}
+            {groups.map((g, at) => {
+              const last = at === groups.length - 1;
+              return [...ROWS, { label: "Net" }].map((row, n) => (
+                <tr key={g.name + row.label} className={last || !row.fields ? SUM : LEGACY.zebra(n)}>
+                  {n === 0 && (
+                    <td rowSpan={ROWS.length + 1} className={`${TD} whitespace-nowrap align-top font-bold ${last ? "" : "bg-white"}`}>
+                      {g.name}<span className="block text-[11px] font-normal text-gray-600">{g.note}</span>
                     </td>
-                  ))}
+                  )}
+                  <td className={`${TD} whitespace-nowrap`}>{row.label}</td>
+                  {columns.map((w) => {
+                    const pair = row.fields ? row.fields.map(([f]) => g.get(w, f)) : net((f) => g.get(w, f));
+                    return pair.map((v, i) => (
+                      <td key={`${w}-${i}`} className={`${TD} whitespace-nowrap text-right tabular-nums ${w === null ? SUM : ""} ${negative(v)}`}>{rs(v / 100)}</td>
+                    ));
+                  })}
                 </tr>
-              );
+              ));
             })}
           </tbody>
         </table>
