@@ -34,7 +34,7 @@ const errorFields = (errs = []) => {
     if (s.startsWith("debit") || s.includes("debit amount") || s.includes("debit column") || s.includes("either debit")) f.add("debit");
     if (s.startsWith("credit") || s.includes("credit amount") || s.includes("credit column") || s.includes("either debit")) f.add("credit");
     if (s.includes("dr/cr")) f.add("drCr");
-    if (s.includes("account type") || s.includes("customer")) f.add("accountType");
+    if (s.includes("account type")) f.add("accountType");
     if (s.includes("code") || s.includes("ledger") || s.includes("account '") || s.includes("not found") || s.includes("account code")) f.add("accountCode");
   });
   return f;
@@ -46,7 +46,6 @@ const withKeys = (vs) => (vs || []).map((v) => ({ ...v, _key: newKey(), _dirty: 
 
 export default function JournalBulkUpload() {
   const projectCode = getLocalStorage("projectInfo")?.projectCode || "";
-  const clientName  = getLocalStorage("projectInfo")?.clientName  || "";
 
   const [step,       setStep]       = useState("upload");   // upload | review
   const [fileName,   setFileName]   = useState("");
@@ -328,8 +327,8 @@ export default function JournalBulkUpload() {
                   ["1", "15-11-2026", "Dr", "CC",       "CC0012",  "5,000",  "",       "Site expenses"],
                   ["1", "15-11-2026", "Dr", "CC",       "CC0015",  "3,000",  "",       ""],
                   ["1", "15-11-2026", "Cr", "Vendor",   "LED0045", "",       "8,000",  ""],
-                  ["2", "16-11-2026", "Dr", "Vendor",   "LED0101", "12,000", "",       "Client adjustment"],
-                  ["2", "16-11-2026", "Cr", "Customer", "(blank)", "",       "12,000", ""],
+                  ["2", "16-11-2026", "Dr", "Vendor",   "LED0101", "12,000", "",       "Vendor adjustment"],
+                  ["2", "16-11-2026", "Cr", "CC",       "CC0020",  "",       "12,000", ""],
                 ].map((r, i) => (
                   <tr key={i} className={`border-t ${r[0] === "2" ? "bg-amber-50/40" : ""}`}>
                     {r.map((c, j) => <td key={j} className={`px-2 py-1 whitespace-nowrap ${j >= 5 && j <= 6 ? "text-right" : ""} ${c === "(blank)" ? "text-gray-400 italic" : ""}`}>{c}</td>)}
@@ -339,7 +338,7 @@ export default function JournalBulkUpload() {
             </table>
           </div>
           <div className="px-3 py-2 border-t text-[11.5px] text-gray-500 space-y-0.5">
-            <div>• <b>Account Type</b>: CC, Vendor (any ledger) or Customer. For Customer, leave the code blank and the project client{clientName ? ` (${clientName})` : ""} is used.</div>
+            <div>• <b>Account Type</b>: CC (code from CC master) or Vendor (any ledger).</div>
             <div>• Dr and Cr lines can use any account type, and a voucher may have several Cr lines.</div>
           </div>
         </div>
@@ -429,7 +428,6 @@ export default function JournalBulkUpload() {
             {list.map((v) => (
               <VoucherCard
                 key={v._key} v={v} expanded={!!open[v._key]} busy={busyKey === v._key} disabled={!!busy || (busyKey && busyKey !== v._key)}
-                clientName={clientName}
                 onToggle={() => setOpen((p) => ({ ...p, [v._key]: !p[v._key] }))}
                 onCell={(i, f, val) => setCell(v._key, i, f, val)}
                 onAll={(f, val) => setAll(v._key, f, val)}
@@ -527,7 +525,7 @@ function Empty({ tab, hasCreated, onGo }) {
   );
 }
 
-function VoucherCard({ v, expanded, busy, disabled, clientName, onToggle, onCell, onAll, onAddRow, onDelRow, onRecheck, onImport, onDiscard }) {
+function VoucherCard({ v, expanded, busy, disabled, onToggle, onCell, onAll, onAddRow, onDelRow, onRecheck, onImport, onDiscard }) {
   const rowErrCount = v.rows.filter((r) => r.errors?.length).length;
   const errCount = rowErrCount + (v.errors?.length || 0);
   const drSum = v.rows.reduce((s, r) => s + (String(r.drCr).toLowerCase().startsWith("d") ? Number(String(r.debit).replace(/,/g, "")) || 0 : 0), 0);
@@ -623,8 +621,6 @@ function VoucherCard({ v, expanded, busy, disabled, clientName, onToggle, onCell
               <tbody>
                 {v.rows.map((r, i) => {
                   const ef = errorFields(r.errors);
-                  const t = String(r.accountType || "").toLowerCase();
-                  const isCust = t.startsWith("cust") || t === "client";
                   const isDr = String(r.drCr).toLowerCase().startsWith("d");
                   const isCr = String(r.drCr).toLowerCase().startsWith("c");
                   return [
@@ -639,20 +635,20 @@ function VoucherCard({ v, expanded, busy, disabled, clientName, onToggle, onCell
                       </td>
                       <td className="px-1 py-0.5">
                         <select className={`${cell} ${ef.has("accountType") ? bad : ok}`}
-                          value={["CC", "Vendor", "Customer"].includes(r.accountType) ? r.accountType : r.accountType || ""}
+                          value={r.accountType || ""}
                           onChange={(e) => onCell(i, "accountType", e.target.value)}>
-                          {!["CC", "Vendor", "Customer"].includes(r.accountType) && <option value={r.accountType || ""}>{r.accountType || "Auto-detect"}</option>}
-                          <option value="CC">CC</option><option value="Vendor">Vendor</option><option value="Customer">Customer</option>
+                          {!["CC", "Vendor"].includes(r.accountType) && <option value={r.accountType || ""}>{r.accountType || "Auto-detect"}</option>}
+                          <option value="CC">CC</option><option value="Vendor">Vendor</option>
                         </select>
                       </td>
                       <td className="px-1 py-0.5">
-                        <input className={`${cell} ${ef.has("accountCode") ? bad : ok} ${isCust ? "bg-gray-50 text-gray-400" : ""}`}
-                          value={isCust ? "" : r.accountCode ?? ""} disabled={isCust} placeholder={isCust ? "client" : "code"}
+                        <input className={`${cell} ${ef.has("accountCode") ? bad : ok}`}
+                          value={r.accountCode ?? ""} placeholder="code"
                           list={r.accountType === "CC" ? "jb-cc" : r.accountType === "Vendor" ? "jb-led" : undefined}
                           onChange={(e) => onCell(i, "accountCode", e.target.value)} />
                       </td>
                       <td className="px-1 py-0.5 text-gray-600 truncate max-w-[220px]" title={r.accountName || ""}>
-                        {isCust ? (clientName || r.accountName || "") : r.accountName ||<span className="text-gray-300">—</span>}
+                        {r.accountName || <span className="text-gray-300">—</span>}
                       </td>
                       <td className="px-1 py-0.5">
                         <input className={`${cell} text-right tabular-nums ${ef.has("debit") ? bad : ok} ${isCr ? "bg-gray-50" : ""}`}

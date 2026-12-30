@@ -23,6 +23,7 @@ import HideZeroToggle from "@/components/finance/report/accounting/HideZeroToggl
 import ReportSearchBar from "@/components/finance/report/accounting/ReportSearchBar";
 
 import { pruneZeroGroups } from "@/components/finance/report/accounting/pruneZeroRows";
+import { flattenGroups, flattenExtras } from "@/components/finance/report/accounting/flattenGroups";
 import { pdfReport } from "@/lib/printPreview";
 
 function buildExtraRows(data, side, onReconcile) {
@@ -144,41 +145,19 @@ export default function AccountingBalanceSheetPage() {
 
   const period = fromDate && toDate ? `${fromDate} to ${toDate}` : "";
 
-  const flattenBSSection = (sectionLetter, label, groups, total, fmtFn) => {
-    const rows = [];
-    rows.push([`${sectionLetter}. ${label}`, "", "", ""]);
-    let grpIdx = 0;
-    (groups || []).forEach((grp) => {
-      grpIdx++;
-      const grpNum = `${sectionLetter}.${grpIdx}`;
-      rows.push([`  ${grpNum}  ${grp.groupName}`, "", "", fmtFn(grp.total || 0)]);
-      let accIdx = 0;
-      (grp.accounts || []).forEach((acc) => {
-        accIdx++;
-        rows.push([`      ${grpNum}.${accIdx}  ${acc.ccCode} - ${acc.ccName}`, fmtFn(acc.debit || 0), fmtFn(acc.credit || 0), fmtFn(acc.net || 0)]);
-      });
-      let sgIdx = 0;
-      (grp.subGroups || []).forEach((sg) => {
-        sgIdx++;
-        const sgNum = `${grpNum}.${accIdx + sgIdx}`;
-        rows.push([`    ${sgNum}  ${sg.subGroupName}`, "", "", fmtFn(sg.total || 0)]);
-        let sgAccIdx = 0;
-        (sg.accounts || []).forEach((acc) => {
-          sgAccIdx++;
-          rows.push([`        ${sgNum}.${sgAccIdx}  ${acc.ccCode} - ${acc.ccName}`, fmtFn(acc.debit || 0), fmtFn(acc.credit || 0), fmtFn(acc.net || 0)]);
-        });
-      });
-    });
-    rows.push([`  Total ${label}`, "", "", fmtFn(total || 0)]);
-    return rows;
-  };
+  const flattenBSSection = (sectionLetter, label, groups, extras, total, fmtFn) => [
+    [`${sectionLetter}. ${label}`, "", "", ""],
+    ...flattenGroups(sectionLetter, groups, fmtFn),
+    ...flattenExtras(extras, fmtFn),
+    [`  Total ${label}`, "", "", fmtFn(total || 0)],
+  ];
 
   const onPDF = useCallback(() => {
     if (!data) return;
     const bodyRows = [
-      ...flattenBSSection("A", "Assets", data.assetGroups, data.totalAssets, formatAmount),
+      ...flattenBSSection("A", "Assets", data.assetGroups, buildExtraRows(data, "asset"), data.totalAssets, formatAmount),
       ["", "", "", ""],
-      ...flattenBSSection("B", "Equity & Liabilities", data.liabilityGroups, data.totalLiabilities, formatAmount),
+      ...flattenBSSection("B", "Equity & Liabilities", data.liabilityGroups, buildExtraRows(data, "liability"), data.totalLiabilities, formatAmount),
     ];
     if (data.difference != null && Math.abs(data.difference) > 0.01) {
       bodyRows.push(["", "", "", ""]);
@@ -203,9 +182,9 @@ export default function AccountingBalanceSheetPage() {
     if (!data) return;
     const raw = (v) => v || 0;
     const excelRows = [
-      ...flattenBSSection("A", "Assets", data.assetGroups, data.totalAssets, raw),
+      ...flattenBSSection("A", "Assets", data.assetGroups, buildExtraRows(data, "asset"), data.totalAssets, raw),
       ["", "", "", ""],
-      ...flattenBSSection("B", "Equity & Liabilities", data.liabilityGroups, data.totalLiabilities, raw),
+      ...flattenBSSection("B", "Equity & Liabilities", data.liabilityGroups, buildExtraRows(data, "liability"), data.totalLiabilities, raw),
     ];
     if (data.difference != null && Math.abs(data.difference) > 0.01) {
       excelRows.push(["", "", "", ""]);

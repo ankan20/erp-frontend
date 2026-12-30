@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus } from "lucide-react";
+import { Loader2, Lock, LockOpen, Plus } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { toast } from "sonner";
 
@@ -11,6 +11,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import PageNotAvailable from "@/components/common/PageNotAvailable";
 import { getPageAccess } from "@/helper/getPageAccess";
 import { usePageActions } from "@/components/common/PageActionButtons";
+import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { fmtDate } from "@/components/finance/report/accounting/shared";
@@ -22,6 +23,7 @@ export default function FinancialYearPage() {
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [newYear, setNewYear] = useState("");
+  const [confirm, setConfirm] = useState(null);
 
   const fetchYears = useCallback(async () => {
     setLoading(true);
@@ -59,6 +61,30 @@ export default function FinancialYearPage() {
       toast.error(err?.message || "Failed to create financial year");
     } finally {
       setCreating(false);
+    }
+  };
+
+  const askLock = (fy) => setConfirm({
+    title: `${fy.isLocked ? "Unlock" : "Lock"} financial year ${fy.fyCode}?`,
+    description: fy.isLocked
+      ? "Entries of this year can be posted, cancelled and sent back again, so its reports may change."
+      : "Nothing dated in this year can be posted, cancelled or sent back while it is locked. You can unlock it later.",
+    confirmLabel: fy.isLocked ? "Unlock" : "Lock",
+    variant: fy.isLocked ? "destructive" : "default",
+    onConfirm: () => setLock(fy),
+  });
+
+  const setLock = async (fy) => {
+    try {
+      const res = await apiRequest({
+        url: `${API_ENDPOINTS.FINANCE.ACCOUNTING.FINANCIAL_YEAR}/${fy.id}/lock`,
+        method: "PUT",
+        data: { locked: !fy.isLocked },
+      });
+      toast.success(res?.message || "Saved");
+      fetchYears();
+    } catch (err) {
+      toast.error(err?.message || "Failed to change the lock");
     }
   };
 
@@ -102,7 +128,8 @@ export default function FinancialYearPage() {
                   <th className="px-2 py-[6px] text-left font-medium text-white text-[11px] border-r border-[#2a4a5a]">Label</th>
                   <th className="px-2 py-[6px] text-left font-medium text-white text-[11px] border-r border-[#2a4a5a]">Start Date</th>
                   <th className="px-2 py-[6px] text-left font-medium text-white text-[11px] border-r border-[#2a4a5a]">End Date</th>
-                  <th className="px-2 py-[6px] text-center font-medium text-white text-[11px]">Status</th>
+                  <th className="px-2 py-[6px] text-center font-medium text-white text-[11px] border-r border-[#2a4a5a]">Status</th>
+                  <th className="px-2 py-[6px] text-center font-medium text-white text-[11px]">Lock</th>
                 </tr>
               </thead>
               <tbody>
@@ -118,6 +145,16 @@ export default function FinancialYearPage() {
                         <span className="text-[#9ca3af]">—</span>
                       )}
                     </td>
+                    <td className="px-2 py-[4px] text-center">
+                      <button onClick={() => askLock(fy)}
+                        title={fy.isLocked ? "Locked: nothing can be posted, cancelled or sent back in this year. Click to unlock" : "Click to lock this year"}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10.5px] font-semibold border transition-colors ${
+                          fy.isLocked ? "bg-[#fee2e2] text-[#991b1b] border-[#fecaca]" : "bg-white text-[#374151] border-[#d1d5db] hover:bg-[#f3f4f6]"
+                        }`}>
+                        {fy.isLocked ? <Lock size={11} /> : <LockOpen size={11} />}
+                        {fy.isLocked ? "Locked" : "Lock"}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -125,6 +162,7 @@ export default function FinancialYearPage() {
           </div>
         )}
       </div>
+      <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
     </HeaderWrapper>
   );
 }

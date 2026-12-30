@@ -72,7 +72,7 @@ function SummaryBox({ totalDebit, totalCredit, closingBalance, balanceType }) {
   );
 }
 
-function LedgerTable({ entries, showVendor = false }) {
+function LedgerTable({ entries, showAmount = false }) {
   const { tableRef } = useColumnResize();
   if (!entries || entries.length === 0) {
     return (
@@ -91,12 +91,12 @@ function LedgerTable({ entries, showVendor = false }) {
             <th className="border border-[#9e9e9e] px-2 py-1.5 font-semibold text-left whitespace-nowrap w-[95px]">Date</th>
             <th className="border border-[#9e9e9e] px-2 py-1.5 font-semibold text-left whitespace-nowrap w-[130px]">Doc Type</th>
             <th className="border border-[#9e9e9e] px-2 py-1.5 font-semibold text-left whitespace-nowrap w-[165px]">Doc No</th>
-            {showVendor && (
-              <th className="border border-[#9e9e9e] px-2 py-1.5 font-semibold text-left whitespace-nowrap w-[165px]">Vendor</th>
-            )}
             <th className="border border-[#9e9e9e] px-2 py-1.5 font-semibold text-left">Particular</th>
-            <th className="border border-[#9e9e9e] px-2 py-1.5 font-semibold text-right whitespace-nowrap w-[110px]">Debit (Dr)</th>
-            <th className="border border-[#9e9e9e] px-2 py-1.5 font-semibold text-right whitespace-nowrap w-[110px]">Credit (Cr)</th>
+            {showAmount && (
+              <th className="border border-[#9e9e9e] px-2 py-1.5 font-semibold text-right whitespace-nowrap w-[120px]">Voucher Amount</th>
+            )}
+            <th className="border border-[#9e9e9e] px-2 py-1.5 font-semibold text-right whitespace-nowrap w-[110px]">{showAmount ? "Bank/Cash In (Dr)" : "Debit (Dr)"}</th>
+            <th className="border border-[#9e9e9e] px-2 py-1.5 font-semibold text-right whitespace-nowrap w-[110px]">{showAmount ? "Bank/Cash Out (Cr)" : "Credit (Cr)"}</th>
             <th className="border border-[#9e9e9e] px-2 py-1.5 font-semibold text-right whitespace-nowrap w-[120px]">Balance</th>
           </tr>
         </thead>
@@ -118,10 +118,10 @@ function LedgerTable({ entries, showVendor = false }) {
                   </span>
                 </td>
                 <td className="border border-[#e6e4e4] px-2 py-1 text-blue-700 font-medium whitespace-nowrap">{row.docNo || "—"}</td>
-                {showVendor && (
-                  <td className="border border-[#e6e4e4] px-2 py-1 text-[11px]">{row.vendorName || "—"}</td>
-                )}
                 <td className="border border-[#e6e4e4] px-2 py-1 max-w-[280px] truncate" title={row.particular}>{row.particular || "—"}</td>
+                {showAmount && (
+                  <td className="border border-[#e6e4e4] px-2 py-1 text-right font-mono">{row.amount > 0 ? fmt(row.amount) : "—"}</td>
+                )}
                 <td className="border border-[#e6e4e4] px-2 py-1 text-right font-mono">
                   {row.debit > 0 ? <span className="text-[#a32020]">{fmt(row.debit)}</span> : <span className="text-gray-300">—</span>}
                 </td>
@@ -212,7 +212,7 @@ async function downloadLedgerPDF({ ledgerType, ledgerData, filters, vendorMap })
   }
 
   // Helper: render one ledger block
-  const renderBlock = (entries, summary, showVendor) => {
+  const renderBlock = (entries, summary, showAmount) => {
     // Summary line
     doc.setFontSize(8);
     doc.setFont("helvetica", "bold");
@@ -220,31 +220,31 @@ async function downloadLedgerPDF({ ledgerType, ledgerData, filters, vendorMap })
     doc.text(sumLine, 14, y);
     y += 5;
 
-    const head = [["Sl.", "Date", "Doc Type", "Doc No", showVendor ? "Vendor" : null, "Particular", "Debit (Dr)", "Credit (Cr)", "Balance"].filter(Boolean)];
+    const head = [["Sl.", "Date", "Doc Type", "Doc No", "Particular", ...(showAmount ? ["Voucher Amount", "Bank/Cash In (Dr)", "Bank/Cash Out (Cr)"] : ["Debit (Dr)", "Credit (Cr)"]), "Balance"]];
     const body = entries.map((r, i) => [
       i + 1,
       fmtDate(r.date),
       r.docType,
       r.docNo || "—",
-      ...(showVendor ? [r.vendorName || "—"] : []),
       r.particular || "—",
+      ...(showAmount ? [r.amount > 0 ? fmt(r.amount) : "—"] : []),
       r.debit > 0 ? fmt(r.debit) : "—",
       r.credit > 0 ? fmt(r.credit) : "—",
       `${fmt(r.balance)} ${r.balanceType}`,
     ]);
 
-    const colOff = showVendor ? 1 : 0;
+    const colOff = showAmount ? 1 : 0;
     const colStyles = {
       0: { cellWidth: 8,  halign: "center" },
       1: { cellWidth: 22 },
       2: { cellWidth: 30 },
       3: { cellWidth: 32 },
-      [4 + colOff]: { cellWidth: "auto" },
+      4: { cellWidth: "auto" },
       [5 + colOff]: { cellWidth: 22, halign: "right" },
       [6 + colOff]: { cellWidth: 22, halign: "right" },
       [7 + colOff]: { cellWidth: 26, halign: "right" },
     };
-    if (showVendor) colStyles[4] = { cellWidth: 32 };
+    if (showAmount) colStyles[5] = { cellWidth: 24, halign: "right" };
 
     autoTable(doc, {
       startY: y,
@@ -525,12 +525,19 @@ export default function LedgerViewPage() {
                           <span><span className="font-semibold text-gray-500">Code:</span> <span className="font-semibold">{ledgerData.vendor.ledgerCode}</span></span>
                           <span><span className="font-semibold text-gray-500">Name:</span> <span className="font-semibold">{ledgerData.vendor.ledgerName}</span></span>
                           {ledgerData.vendor.gstin && <span><span className="font-semibold text-gray-500">GSTIN:</span> {ledgerData.vendor.gstin}</span>}
+                          {ledgerData.advance?.outstanding > 0 && (
+                            <span title={ledgerData.advance.requests.map((r) => `${r.prNo}: ${fmt(r.outstanding)}`).join("\n")}>
+                              <span className="font-semibold text-gray-500">Advance not adjusted:</span>{" "}
+                              <span className="font-semibold text-purple-700">{fmt(ledgerData.advance.outstanding)}</span>
+                              <span className="text-gray-500"> (not in this balance)</span>
+                            </span>
+                          )}
                         </>
                       )}
                     </>
                   }
                 />
-                <LedgerTable entries={ledgerData.entries} showVendor={false} />
+                <LedgerTable entries={ledgerData.entries} />
               </>
             )}
 
@@ -546,7 +553,7 @@ export default function LedgerViewPage() {
                     </>
                   }
                 />
-                <LedgerTable entries={ledgerData.entries} showVendor />
+                <LedgerTable entries={ledgerData.entries} showAmount />
               </>
             )}
 
@@ -618,7 +625,7 @@ function ProjectBlock({ proj }) {
       {/* Content */}
       {open && (
         <div className="p-3 space-y-3 bg-white">
-          <LedgerTable entries={proj.entries} showVendor />
+          <LedgerTable entries={proj.entries} showAmount />
         </div>
       )}
     </div>

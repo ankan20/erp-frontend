@@ -56,8 +56,8 @@ const exampleRows = (cc, led) => {
     [`${EXAMPLE_PREFIX}-1`, "15-11-2026", "Dr", "CC",       ccA,  5000,  "",    "Site expenses for November"],
     [`${EXAMPLE_PREFIX}-1`, "15-11-2026", "Dr", "CC",       ccB,  3000,  "",    ""],
     [`${EXAMPLE_PREFIX}-1`, "15-11-2026", "Cr", "Vendor",   ledA, "",    8000,  ""],
-    [`${EXAMPLE_PREFIX}-2`, "16-11-2026", "Dr", "Vendor",   ledB, 12000, "",    "Adjustment against client"],
-    [`${EXAMPLE_PREFIX}-2`, "16-11-2026", "Cr", "Customer", "",   "",    12000, ""],
+    [`${EXAMPLE_PREFIX}-2`, "16-11-2026", "Dr", "Vendor",   ledB, 12000, "",    "Vendor adjustment"],
+    [`${EXAMPLE_PREFIX}-2`, "16-11-2026", "Cr", "CC",       ccA,  "",    12000, ""],
   ];
 };
 
@@ -73,8 +73,8 @@ const INSTRUCTIONS = [
   ["Voucher Ref",  "Yes", "Groups lines into one voucher. Not saved — the system gives the real JV number."],
   ["Date",         "Yes", "DD-MM-YYYY (e.g. 15-11-2026). Same date for all lines of a voucher. Excel date cells also work."],
   ["Dr/Cr",        "Yes", "Dr or Cr. (Can be left blank if only one of Debit / Credit is filled.)"],
-  ["Account Type", "Yes", "CC  |  Vendor  |  Customer.   Vendor = any ledger (creditor / debtor / sub-contractor)."],
-  ["Account Code", "Yes*","CC code (see 'CC Codes' sheet) or Ledger code (see 'Ledgers' sheet). *Leave blank for Customer — project client is used."],
+  ["Account Type", "Yes", "CC  |  Vendor.   Vendor = any ledger (creditor / debtor / sub-contractor)."],
+  ["Account Code", "Yes","CC code (see 'CC Codes' sheet) or Ledger code (see 'Ledgers' sheet)."],
   ["Debit",        "Dr rows", "Amount for Dr lines. Numbers only, no minus sign. Commas are fine."],
   ["Credit",       "Cr rows", "Amount for Cr lines. Numbers only, no minus sign."],
   ["Remarks",      "No",  "Voucher remark. Only the first non-empty remark of a voucher is used."],

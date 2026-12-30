@@ -106,34 +106,21 @@ export default function StockItemDetailModal({ item, projectCode, onClose }) {
 
             {/* SUMMARY CARDS */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <SummaryCard label="Unit" value={detail.summary.unit || "-"} icon={<Package size={14} />} />
+              {filterFrom ? (
+                <SummaryCard label="Opening Stock" value={`${fmtNum(detail.summary.openingQty)} ${detail.summary.unit || ""}`} sub={`₹ ${fmtNum(detail.summary.openingAmount)}`} icon={<Package size={14} />} />
+              ) : (
+                <SummaryCard label="Unit" value={detail.summary.unit || "-"} icon={<Package size={14} />} />
+              )}
               <SummaryCard label="Total Received" value={`${fmtNum(detail.summary.totalReceivedQty)} ${detail.summary.unit || ""}`} sub={`₹ ${fmtNum(detail.summary.totalReceivedAmount)}`} color="text-green-700" />
               <SummaryCard label="Total Issued" value={`${fmtNum(detail.summary.totalIssuedQty)} ${detail.summary.unit || ""}`} sub={`₹ ${fmtNum(detail.summary.totalIssuedAmount)}`} color="text-red-600" />
-              <SummaryCard label="Stock" value={`${fmtNum(detail.summary.stockQty)} ${detail.summary.unit || ""}`} sub={`₹ ${fmtNum(detail.summary.stockAmount)}`} color="text-blue-700" highlight />
+              <SummaryCard label={filterTo ? "Stock on To date" : "Stock"} value={`${fmtNum(detail.summary.stockQty)} ${detail.summary.unit || ""}`} sub={`₹ ${fmtNum(detail.summary.stockAmount)}`} color="text-blue-700" highlight />
             </div>
 
             {/* DATE-WISE LEDGER */}
             {(() => {
-              // Merge GRN and GIN into a single chronological ledger
-              const grns = (detail.grnEntries?.entries || []).map((g) => ({
-                date: g.grnDate, no: g.grnNo, docId: g.grnId, type: "GRN",
-                qtyIn: g.receivedQty, qtyOut: 0, rate: g.rate, amount: g.amount,
-                storeLocation: g.storeLocation ?? null, useLocation: null,
-              }));
-              const gins = (detail.ginEntries?.entries || []).map((g) => ({
-                date: g.ginDate, no: g.ginNo, docId: g.ginId, type: "GIN",
-                qtyIn: 0, qtyOut: g.issuedQty, rate: g.rate, amount: g.amount,
-                storeLocation: null, useLocation: g.useLocation ?? null,
-              }));
-              const ledger = [...grns, ...gins].sort((a, b) => new Date(a.date) - new Date(b.date));
-
-              // Compute running balance on the API-returned ledger (date-filtered by server)
-              let runQty = 0, runAmt = 0;
-              const allRows = ledger.map((e) => {
-                runQty += e.qtyIn - e.qtyOut;
-                runAmt += e.type === "GRN" ? e.amount : -e.amount;
-                return { ...e, balQty: runQty, balAmt: runAmt };
-              });
+              // One date-wise ledger from the server; every row carries the stock left after it,
+              // so the balance is right on any page and with any From date
+              const allRows = detail.ledger?.entries || [];
 
               // Apply only type filter client-side (date filter is handled by API)
               const rows = typeFilter === "ALL"
@@ -142,11 +129,8 @@ export default function StockItemDetailModal({ item, projectCode, onClose }) {
 
               const hasActiveFilter = typeFilter !== "ALL" || filterFrom || filterTo;
 
-              // Pagination — use whichever side has more pages
-              const grnTotalPages = detail.grnEntries?.totalPages ?? 1;
-              const ginTotalPages = detail.ginEntries?.totalPages ?? 1;
-              const totalLedgerPages = Math.max(grnTotalPages, ginTotalPages);
-              const totalEntries = (detail.grnEntries?.total ?? 0) + (detail.ginEntries?.total ?? 0);
+              const totalLedgerPages = detail.ledger?.totalPages ?? 1;
+              const totalEntries = detail.ledger?.total ?? 0;
 
               return (
                 <div className="space-y-2">

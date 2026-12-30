@@ -62,6 +62,7 @@ const pvItemSchema = z.object({
   bookedAmount:    z.coerce.number().default(0),
   paidAmount:      z.coerce.number().default(0),
   advanceAmount:   z.coerce.number().default(0),   // linked advance adjusted on this row
+  debitNoteAmount: z.coerce.number().default(0),   // approved debit notes on this row
   balanceAmount:   z.coerce.number().default(0),
   currentAmount:   z.coerce.number().min(0).default(0),
 });
@@ -79,6 +80,7 @@ const pvGstLineSchema = z.object({
   bookedAmount:   z.coerce.number().default(0),
   paidAmount:     z.coerce.number().default(0),
   advanceAmount:  z.coerce.number().default(0),
+  debitNoteAmount: z.coerce.number().default(0),
   balanceAmount:  z.coerce.number().default(0),
   currentAmount:  z.coerce.number().min(0).default(0),
   isSelected:     z.boolean().default(false),
@@ -604,7 +606,7 @@ export default function PaymentForm({
   const skipClearOnVendorChange = useRef(false);
 
   const {
-    register, control, handleSubmit, reset, setValue, watch,
+    register, control, handleSubmit, reset, setValue, watch, getValues,
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema), defaultValues: {
     paymentDate:       new Date().toISOString().split("T")[0],
@@ -854,6 +856,7 @@ export default function PaymentForm({
         bookedAmount:   Number(it.bookedAmount  || 0),
         paidAmount:     Number(it.paidAmount    || 0),
         advanceAmount:  Number(it.advanceAmount || 0),
+        debitNoteAmount: Number(it.debitNoteAmount || 0),
         balanceAmount:  Number(it.balanceAmount || 0),
         currentAmount:  0,
       })));
@@ -871,6 +874,7 @@ export default function PaymentForm({
         bookedAmount:   Number(l.bookedAmount  || 0),
         paidAmount:     Number(l.paidAmount    || 0),
         advanceAmount:  Number(l.advanceAmount || 0),
+        debitNoteAmount: Number(l.debitNoteAmount || 0),
         balanceAmount:  Number(l.balanceAmount || 0),
         currentAmount:  0,
         isSelected:     !!l.isSelected,
@@ -894,8 +898,10 @@ export default function PaymentForm({
     setItemsLoading(true);
     try {
       let d;
+      // a voucher can owe several vendors: ask for the part of the one being paid
+      const payTo = getValues("vendorId");
       if (jeIds.length === 1) {
-        const res = await apiRequest({ url: `${API_ENDPOINTS.FINANCE.BILL_PAYMENT.JOURNAL_VOUCHER_ITEMS}${jeIds[0]}`, method: "GET" });
+        const res = await apiRequest({ url: `${API_ENDPOINTS.FINANCE.BILL_PAYMENT.JOURNAL_VOUCHER_ITEMS}${jeIds[0]}${payTo ? `?vendorId=${payTo}` : ""}`, method: "GET" });
         const single = res.data || {};
         d = {
           entries: [{
@@ -913,7 +919,7 @@ export default function PaymentForm({
           })),
         };
       } else {
-        const params = jeIds.map((id) => `jeIds=${id}`).join("&");
+        const params = [...jeIds.map((id) => `jeIds=${id}`), ...(payTo ? [`vendorId=${payTo}`] : [])].join("&");
         const res = await apiRequest({ url: `${API_ENDPOINTS.FINANCE.BILL_PAYMENT.JOURNAL_VOUCHER_ITEMS_MULTI}?${params}`, method: "GET" });
         d = res.data || {};
       }

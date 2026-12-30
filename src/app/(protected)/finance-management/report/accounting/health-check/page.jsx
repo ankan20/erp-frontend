@@ -163,7 +163,7 @@ export default function AccountingHealthCheckPage() {
             <div>{(data?.checks || []).map((c) => <CheckRow key={c.key} check={c} />)}</div>
             <Pipeline
               title="Sales pipeline (memo)"
-              note="Order, claim and certification are commercial stages — only the Sale Invoice is revenue. revenue_in_ledger should equal invoiced_basic."
+              note="Order and claim are commercial stages. Revenue is booked when the bill is certified; the Sale Invoice then turns it into a receivable. revenue_in_ledger should equal certified."
               rows={data?.salesPipeline}
             />
             <Pipeline

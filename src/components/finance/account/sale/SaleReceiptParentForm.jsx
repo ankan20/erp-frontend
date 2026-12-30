@@ -25,7 +25,6 @@ import BankTxnPicker, { BankTxnChip, txnAvailable, txnOver } from "@/components/
 import { apiRequest }      from "@/lib/apiClient";
 import { API_ENDPOINTS }   from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
-import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
 import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
 
 // ── Schema ────────────────────────────────────────────────────────────────────
@@ -182,6 +181,7 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
     const auto = mode === "create" && !fundTouched && !planNow;
     const payload = {
       projectCode,
+      entryDate:      entryDate || null,
       paymentMode:    v.paymentMode,
       cashAcId:       v.paymentMode === "Cash" ? (v.cashAcId || null) : null,
       bankAcId:       v.paymentMode === "Bank" ? (v.bankAcId || null) : null,
@@ -293,7 +293,7 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
               <PMInput value={receiptNo || "[Auto]"} disabled readOnly />
             </PMFormRow>
             <PMFormRow label="Entry Date" labelWidth="sm:w-[150px] sm:min-w-[150px]">
-              <PMInput value={entryDate ? getfmtDisplaydate(entryDate) : "[Auto - Today]"} disabled readOnly />
+              <PMDateInput value={entryDate} onChange={(e) => setEntryDate(e.target.value)} disabled={disabled} title="Leave blank for today" />
             </PMFormRow>
           </>
         )}

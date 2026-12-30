@@ -22,8 +22,9 @@ import ReportSearchBar from "@/components/finance/report/accounting/ReportSearch
 import { pdfReport } from "@/lib/printPreview";
 
 const COLUMNS = [
-  { key: "vendorCode", label: "Vendor Code" },
-  { key: "vendorName", label: "Vendor Name", className: "min-w-[200px]" },
+  { key: "vendorCode", label: "Party Code" },
+  { key: "vendorName", label: "Party Name", className: "min-w-[200px]" },
+  { key: "note", label: "Note" },
   { key: "balance", label: "Outstanding", type: "amount", align: "right" },
   { key: "recon", label: "", className: "w-[40px] text-center" },
 ];
@@ -46,34 +47,34 @@ export default function OutstandingPayablesPage() {
   const onPDF = useCallback(() => {
     if (!data?.rows) return;
     const bodyRows = data.rows.map((v) => [
-      v.ledgerCode || "", v.ledgerName || "", formatAmount(v.outstanding || 0),
+      v.ledgerCode || "", v.ledgerName || "", v.note || "", formatAmount(v.outstanding || 0),
     ]);
-    bodyRows.push(["", "GRAND TOTAL", formatAmount(data.total || 0)]);
+    bodyRows.push(["", "GRAND TOTAL", "", formatAmount(data.total || 0)]);
     exportPDF({
       title: "Outstanding Payables",
       period, project: projectCode || "All",
       filename: "outstanding_payables",
-      head: [["Vendor Code", "Vendor Name", "Outstanding"]],
+      head: [["Party Code", "Party Name", "Note", "Outstanding"]],
       body: bodyRows,
-      columnStyles: { 2: { halign: "right" } },
-      amountColumns: [2],
+      columnStyles: { 3: { halign: "right" } },
+      amountColumns: [3],
     });
   }, [data, period, projectCode]);
 
   const onExcel = useCallback(() => {
     if (!data?.rows) return;
     const excelRows = data.rows.map((v) => [
-      v.ledgerCode || "", v.ledgerName || "", v.outstanding || 0,
+      v.ledgerCode || "", v.ledgerName || "", v.note || "", v.outstanding || 0,
     ]);
-    excelRows.push(["", "GRAND TOTAL", data.total || 0]);
+    excelRows.push(["", "GRAND TOTAL", "", data.total || 0]);
     exportExcel({
       title: "Outstanding Payables",
       period, project: projectCode || "All",
       filename: "outstanding_payables",
       sheetName: "Payables",
-      headers: ["Vendor Code", "Vendor Name", "Outstanding"],
+      headers: ["Party Code", "Party Name", "Note", "Outstanding"],
       rows: excelRows,
-      colWidths: [15, 35, 18],
+      colWidths: [15, 35, 30, 18],
     });
   }, [data, period, projectCode]);
 
@@ -87,6 +88,7 @@ export default function OutstandingPayablesPage() {
         _title: "Click to reconcile — every posting behind this balance",
         vendorCode: v.ledgerCode || "",
         vendorName: v.ledgerName || "",
+        note: v.note || "",
         balance: v.outstanding,
         recon: (
           <button type="button" title="Reconcile" className="text-[#64748b] hover:text-[#1c3a5e]"
