@@ -13,7 +13,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 
 import { EdoxMark } from "@/components/common/EdoxLoader";
-import { ChartSection, EmptyState, KpiCard, SegmentBars } from "@/components/common/dashboard";
+import { ChartSection, EmptyState, SegmentBars } from "@/components/common/dashboard";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
 import { getPageAccess } from "@/helper/getPageAccess";
@@ -25,6 +25,9 @@ const LEGEND = [
   { key: "uncertified", label: "Uncertified", color: "#e8590c" },
 ];
 const FIGURES = ["saleClaim", "certified", "uncertified"];
+// same look as the ERP list tables (components/common/DataTable)
+const TH = "border border-[#2e5a72] px-2 py-1 font-semibold whitespace-nowrap";
+const TD = "border border-[#e6e4e4] px-2 py-1";
 const RUNNING = ["cumSaleClaim", "cumCertified", "cumUncertified"];
 
 const money = (v) =>
@@ -33,11 +36,10 @@ const monthName = (m) =>
   new Date(`${m}-01T00:00:00`).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
 const share = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 
-function Amount({ value, strong, first }) {
+function Amount({ value, strong }) {
   const n = Number(value || 0);
   return (
-    <td className={`px-3 py-2 text-right tabular-nums whitespace-nowrap ${first ? "border-l border-gray-200" : ""} ${
-      n < 0 ? "text-red-600" : n === 0 ? "text-gray-400" : "text-gray-800"} ${strong ? "font-semibold" : ""}`}>
+    <td className={`${TD} text-right tabular-nums whitespace-nowrap ${n < 0 ? "text-red-600" : ""} ${strong ? "font-semibold" : ""}`}>
       {money(n)}
     </td>
   );
@@ -110,56 +112,57 @@ export default function SaleClaimMonthly({ projectCode }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <KpiCard label="Work Done till date" value={`₹${money(totals.saleClaim)}`} tone="blue" sub="Approved sale claim bills" />
-        <KpiCard label="Certified till date" value={`₹${money(totals.certified)}`} tone="emerald" sub="Approved certified bills" />
-        <KpiCard label="Uncertified till date" value={`₹${money(totals.uncertified)}`} tone="amber"
-          sub={`Work Done − Certified · ${share(totals.uncertified, totals.saleClaim)}% of work done`} />
-      </div>
+      <dl className="flex flex-wrap gap-x-10 gap-y-2 border-b border-gray-300 pb-2">
+        {[["Work Done", totals.saleClaim], ["Certified", totals.certified], ["Uncertified", totals.uncertified]].map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-xs text-gray-500">{label} till date</dt>
+            <dd className="text-lg font-semibold tabular-nums text-gray-900">₹{money(value)}</dd>
+          </div>
+        ))}
+      </dl>
 
-      <div className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-600">
+      <div className="text-xs text-gray-500">
         <p>
-          <b>Work Done</b> = sale claim bills, <b>Certified</b> = certified bills, <b>Uncertified</b> = Work Done − Certified.
-          Month is taken from the bill date. Amounts are before GST. Only approved bills are counted.
+          Uncertified = Work Done − Certified. Approved bills only, by bill date, before GST.
+          A minus means older claims were certified in that month.
         </p>
-        <p>A minus in “This month” means older claims were certified in that month.</p>
-        {waitingText && <p className="mt-1 text-amber-700">Not counted yet (draft, pending or reback): {waitingText}.</p>}
+        {waitingText && <p className="text-amber-700">Not counted yet (draft, pending or reback): {waitingText}.</p>}
       </div>
 
       {!months.length ? <EmptyState text="No approved claim or certified bills in this project yet" /> : (
         <>
-          <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
-            <table className="w-full min-w-[860px] text-xs">
-              <thead className="bg-gray-50 text-gray-600">
+          <div className="overflow-x-auto border border-[#9e9e9e]">
+            <table className="w-full min-w-[860px] border-collapse text-sm">
+              <thead className="bg-[#144664] text-white">
                 <tr>
-                  <th rowSpan={2} className="px-3 py-2 text-left font-semibold">Month</th>
-                  <th colSpan={3} className="border-l border-gray-200 px-3 pt-2 text-center font-semibold">This month (₹)</th>
-                  <th colSpan={3} className="border-l border-gray-200 px-3 pt-2 text-center font-semibold">Cumulative till month end (₹)</th>
+                  <th rowSpan={2} className={`${TH} text-left`}>Month</th>
+                  <th colSpan={3} className={`${TH} text-center`}>This month (₹)</th>
+                  <th colSpan={3} className={`${TH} text-center`}>Cumulative till month end (₹)</th>
                 </tr>
                 <tr>
-                  {["This month", "Cumulative"].map((g) => ["Work Done (Sale Claim)", "Certified", "Uncertified"].map((h, i) => (
-                    <th key={g + h} className={`px-3 pb-2 pt-1 text-right font-medium ${i ? "" : "border-l border-gray-200"}`}>{h}</th>
+                  {["This month", "Cumulative"].map((g) => ["Work Done (Sale Claim)", "Certified", "Uncertified"].map((h) => (
+                    <th key={g + h} className={`${TH} text-right`}>{h}</th>
                   )))}
                 </tr>
               </thead>
               <tbody>
-                {months.map((m) => {
+                {months.map((m, i) => {
                   const on = open === m.month;
                   return (
                     <Fragment key={m.month}>
-                      <tr onClick={() => setOpen(on ? "" : m.month)} className={`cursor-pointer border-t border-gray-100 ${on ? "bg-blue-50" : "hover:bg-gray-50"}`}>
-                        <td className="whitespace-nowrap px-3 py-2">
+                      <tr onClick={() => setOpen(on ? "" : m.month)} className={`cursor-pointer ${on ? "bg-[#dbeafe]" : i % 2 ? "bg-white hover:bg-[#e6e6e6]" : "bg-[#f2f2f2] hover:bg-[#e6e6e6]"}`}>
+                        <td className={`${TD} whitespace-nowrap`}>
                           <button type="button" aria-expanded={on} title="Show the bills of this month"
-                            className="inline-flex cursor-pointer items-center gap-1 font-medium text-gray-800">
+                            className="inline-flex cursor-pointer items-center gap-1 text-blue-600">
                             {on ? <ChevronDown size={14} /> : <ChevronRight size={14} />}{monthName(m.month)}
                           </button>
                         </td>
-                        {FIGURES.map((k, i) => <Amount key={k} value={m[k]} first={!i} />)}
-                        {RUNNING.map((k, i) => <Amount key={k} value={m[k]} first={!i} strong />)}
+                        {FIGURES.map((k) => <Amount key={k} value={m[k]} />)}
+                        {RUNNING.map((k) => <Amount key={k} value={m[k]} strong />)}
                       </tr>
                       {on && (
-                        <tr className="bg-gray-50">
-                          <td colSpan={7} className="px-4 py-3"><MonthBills bills={m.bills} canOpenCertified={canOpenCertified} /></td>
+                        <tr className="bg-white">
+                          <td colSpan={7} className={`${TD} text-xs`}><MonthBills bills={m.bills} canOpenCertified={canOpenCertified} /></td>
                         </tr>
                       )}
                     </Fragment>
