@@ -28,6 +28,11 @@ const FIGURES = ["saleClaim", "certified", "uncertified"];
 // same look as the ERP list tables (components/common/DataTable)
 const TH = "border border-[#2e5a72] px-2 py-1 font-semibold whitespace-nowrap";
 const TD = "border border-[#e6e4e4] px-2 py-1";
+// heading colours, so the two sets of figures are easy to tell apart
+const GROUPS = [
+  { key: "month", title: "This month (₹)", bg: "bg-[#2f6f9f]" },
+  { key: "running", title: "Cumulative till month end (₹)", bg: "bg-[#0f766e]" },
+];
 const RUNNING = ["cumSaleClaim", "cumCertified", "cumUncertified"];
 
 const money = (v) =>
@@ -136,12 +141,11 @@ export default function SaleClaimMonthly({ projectCode }) {
               <thead className="bg-[#144664] text-white">
                 <tr>
                   <th rowSpan={2} className={`${TH} text-left`}>Month</th>
-                  <th colSpan={3} className={`${TH} text-center`}>This month (₹)</th>
-                  <th colSpan={3} className={`${TH} text-center`}>Cumulative till month end (₹)</th>
+                  {GROUPS.map((g) => <th key={g.key} colSpan={3} className={`${TH} ${g.bg} text-center`}>{g.title}</th>)}
                 </tr>
                 <tr>
-                  {["This month", "Cumulative"].map((g) => ["Work Done (Sale Claim)", "Certified", "Uncertified"].map((h) => (
-                    <th key={g + h} className={`${TH} text-right`}>{h}</th>
+                  {GROUPS.map((g) => ["Work Done (Sale Claim)", "Certified", "Uncertified"].map((h) => (
+                    <th key={g.key + h} className={`${TH} ${g.bg} text-right`}>{h}</th>
                   )))}
                 </tr>
               </thead>
