@@ -5,7 +5,7 @@
  * Payment (money OUT) forms.
  *
  * The pop-up shows the head tree of the chosen Bank / Cash account plus shared
- * heads, each with its own available money and the total of its sub-heads.
+ * heads, each with its own available money.
  *   • Receipt: any active head can be chosen.
  *   • Payment: a head can only be chosen when its OWN available money covers
  *     the amount; otherwise "Take loan" raises a Fund Head Transfer (LOAN) from
@@ -17,8 +17,10 @@
  * not from here (receipt / payment users just pick one).
  *
  * The pop-up is one table on the right of the screen: every head with its
- * available money and, under "Current", this document's part in % and ₹ (typing
- * one fills the other). The page behind stays readable.
+ * available money, under "Current" this document's part in % and ₹ (typing one
+ * fills the other), and the two together under "Cumulative" (payment: what is
+ * left). A saved document is already inside the balances, so the server sends
+ * `before` = available without it. The page behind stays readable.
  *
  * Props: bankCashId, bankLabel (shown in the pop-up), amount, value (head id), valueLabel, onChange(id, path),
  *        direction "in" | "out", disabled, projectCode, error
@@ -116,7 +118,7 @@ function LoanForm({ borrower, need, projectCode, bankCashId, onDone, onCancel })
   // who can lend: this project's other heads first, then other projects (their approvers decide)
   const [lenders, setLenders] = useState(null);
   const [fromKey, setFromKey] = useState("");
-  const short = Math.max(0, Number(need || 0) - Number(borrower.own.available || 0));
+  const short = Math.max(0, Number(need || 0) - Number(borrower.before ?? borrower.own.available));
   const [amount, setAmount] = useState(short ? short.toFixed(2) : "");
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
@@ -233,6 +235,13 @@ const amtCls = (v) => (Number(v) < 0 ? "text-red-600 font-semibold" : Number(v) 
 const TD = "border border-[var(--erp-panel-border)] px-2 py-[3px]";
 const COLS = 5;
 
+/** Head's money together with this document's part: receipt adds, payment takes away. */
+function CumulativeCell({ headId, before, ctx, tint }) {
+  const now = ctx.splitMode ? Number(ctx.partOf(headId)?.amount) || 0 : ctx.selectedId === headId ? ctx.total : 0;
+  const sum = Math.round((before + (ctx.isOut ? -now : now)) * 100) / 100;
+  return <td style={tint} className={`${TD} text-right tabular-nums ${amtCls(sum)}`}>{rs(sum)}</td>;
+}
+
 /** The two "Current" cells of a head: % and ₹ in split mode, plain figures otherwise. */
 function CurrentCells({ headId, name, path, available, usable, ctx, tint }) {
   const part = ctx.partOf(headId);
@@ -267,6 +276,7 @@ function HeadNode({ node, depth, ctx, colour }) {
   const { expanded, toggle, addingUnder, setAddingUnder, loanFor, setLoanFor, splitMode, isOut } = ctx;
   const open = expanded.has(node.id);
   const hasKids = node.children?.length > 0;
+  const before = Number(node.before ?? node.own.available);
   const usable = node.status === "Active" && (!isOut || splitMode || node.canUse !== false);
   const isSel = splitMode ? Number(ctx.partOf(node.id)?.amount) > 0 : ctx.selectedId === node.id;
   // soft shade of the head's own colour: stronger when it is in use, lightest on sub-heads.
@@ -315,14 +325,12 @@ function HeadNode({ node, depth, ctx, colour }) {
             )}
           </div>
         </td>
-        <td style={tint} className={`${TD} text-right tabular-nums ${amtCls(node.own.available)}`}
-            title={`Balance ${rs(node.own.balance)} · Reserved ${rs(node.own.reserved)}`}>
-          {rs(node.own.available)}
+        <td style={tint} className={`${TD} text-right tabular-nums ${amtCls(before)}`}
+            title={`Now: balance ${rs(node.own.balance)} · reserved ${rs(node.own.reserved)}`}>
+          {rs(before)}
         </td>
-        <td style={tint} className={`${TD} text-right tabular-nums ${hasKids ? amtCls(node.total.available) : ""}`}>
-          {hasKids ? rs(node.total.available) : ""}
-        </td>
-        <CurrentCells headId={node.id} name={node.headName} path={node.path} available={node.own.available} usable={usable} ctx={ctx} tint={tint} />
+        <CurrentCells headId={node.id} name={node.headName} path={node.path} available={before} usable={usable} ctx={ctx} tint={tint} />
+        <CumulativeCell headId={node.id} before={before} ctx={ctx} tint={tint} />
       </tr>
       {loanFor === node.id && (
         <tr><td colSpan={COLS} className={TD}>
@@ -397,6 +405,7 @@ export default function FundHeadPicker({
       const qs = new URLSearchParams({ bankCashId: String(bankCashId), includeShared: "true" });
       if (projectCode) qs.set("projectCode", projectCode);      // balances are per project
       if (direction === "out" && Number(amount) > 0) qs.set("amount", String(amount));
+      if (lockedDoc?.sourceId) { qs.set("sourceType", lockedDoc.sourceType); qs.set("sourceId", String(lockedDoc.sourceId)); }
       const res = await apiRequest({ url: `${EP.TREE}?${qs.toString()}`, method: "GET" });
       const t = res.data?.tree || [];
       setTree(t);
@@ -412,7 +421,7 @@ export default function FundHeadPicker({
     } finally {
       setLoading(false);
     }
-  }, [bankCashId, projectCode, amount, direction, value]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [bankCashId, projectCode, amount, direction, value, lockedDoc?.sourceId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (open) load(); }, [open, load]);
 
@@ -503,6 +512,9 @@ export default function FundHeadPicker({
   const strays = tree.length ? rows.filter((r) => !flat.some((n) => n.id === r.headId)) : [];   // in the split, but no longer in this account
   const oneOn = mode === "one" && total > 0 && !!value && !isSplit;
   const currentTotal = mode === "split" ? splitSum : oneOn ? total : 0;
+  const beforeTotal = Number(totals?.before ?? totals?.available ?? 0);
+  const inTable = currentTotal - (mode === "split" ? sumOf(strays) : 0);
+  const cumulativeTotal = Math.round((beforeTotal + (direction === "out" ? -inTable : inTable)) * 100) / 100;
 
   const ctx = { projectCode, bankCashId, allowManage, reload: load, confirm: setConfirm,
     isOut: direction === "out", total, readOnly, selectedId: isSplit ? null : value, onPick: mode === "split" ? addRow : pick,
@@ -602,13 +614,15 @@ export default function FundHeadPicker({
               <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin" /></div>
             ) : (
               <table className="erp-skin w-full min-w-[620px] table-fixed border-separate border-spacing-0 border-l border-t border-[var(--erp-panel-border)] [&_td]:!border-l-0 [&_td]:!border-t-0 [&_th]:!border-l-0 [&_th]:!border-t-0 text-[12.5px]">
-                <colgroup><col /><col className="w-[120px]" /><col className="w-[120px]" /><col className="w-[84px]" /><col className="w-[130px]" /></colgroup>
+                <colgroup><col /><col className="w-[120px]" /><col className="w-[84px]" /><col className="w-[130px]" /><col className="w-[125px]" /></colgroup>
                 <thead className="sticky top-0 z-10 bg-[var(--erp-head-bg)] text-white">
                   <tr>
                     <th rowSpan={2} className={`${TD} text-left`}>Head</th>
-                    <th rowSpan={2} className={`${TD} text-right`}>Available</th>
-                    <th rowSpan={2} className={`${TD} text-right`}>With sub-heads</th>
+                    <th rowSpan={2} className={`${TD} text-right`}>{lockedDoc?.sourceId ? `Before this ${direction === "in" ? "receipt" : "payment"}` : "Available"}</th>
                     <th colSpan={2} className={`${TD} text-center`}>Current</th>
+                    <th rowSpan={2} className={`${TD} text-right`}
+                      title={direction === "in" ? "Money before + this receipt" : "Money before − this payment"}>
+                      {direction === "in" ? "Cumulative" : "Balance after"}</th>
                   </tr>
                   <tr>
                     <th className={`${TD} text-right`}>%</th>
@@ -625,8 +639,9 @@ export default function FundHeadPicker({
                   {mode === "split" && strays.map((r) => (
                     <tr key={r.headId} className="[&>td]:!bg-[#fff3c4]">
                       <td className={`${TD} truncate`} title={r.path}>{r.path} <span className="text-[11px] text-red-600">(not in this account)</span></td>
-                      <td className={TD} /><td className={TD} />
+                      <td className={TD} />
                       <CurrentCells headId={r.headId} name={r.path} path={r.path} usable={false} ctx={ctx} />
+                      <td className={TD} />
                     </tr>
                   ))}
                   {allowManage && (
@@ -646,10 +661,10 @@ export default function FundHeadPicker({
                 <tfoot className="sticky bottom-0 z-10 bg-[var(--erp-total-bg)] font-bold text-gray-900">
                   <tr>
                     <td className={TD}>Total</td>
-                    <td className={`${TD} text-right tabular-nums`}>{rs(totals?.available)}</td>
-                    <td className={TD} />
+                    <td className={`${TD} text-right tabular-nums`}>{rs(beforeTotal)}</td>
                     <td className={`${TD} text-right tabular-nums`}>{pctOf(currentTotal, total) || "0"}</td>
                     <td className={`${TD} text-right tabular-nums`}>{rs(currentTotal)}</td>
+                    <td className={`${TD} text-right tabular-nums`}>{rs(cumulativeTotal)}</td>
                   </tr>
                 </tfoot>
               </table>
