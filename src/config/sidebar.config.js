@@ -700,9 +700,14 @@ export const sidebarConfig = [
           },
           {
             title: "GST Reconciliation",
-            path: "/finance-management/report/gst",
-            activePaths: ["/finance-management/report/gst"],
-            permissionKey: "gst_reconciliation",
+            children: [
+              {
+                title: "GSTR-1",
+                path: "/finance-management/report/gst/gstr-1",
+                activePaths: ["/finance-management/report/gst/gstr-1"],
+                permissionKey: "gstr_1",
+              },
+            ],
           },
           {
             title: "Vendor Liability",

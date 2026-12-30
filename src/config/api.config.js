@@ -940,6 +940,9 @@ export const API_ENDPOINTS = {
       OUTSTANDING_RECEIVABLES: "/finance/accounting/outstanding-receivables",
       GST_SUMMARY:             "/finance/accounting/gst-summary",
       GST_RECONCILIATION:      "/finance/accounting/gst-reconciliation",
+      GSTR1:                   "/finance/accounting/gstr1",          // GET ?month=YYYY-MM
+      GSTR1_ADD:               "/finance/accounting/gstr1/add",      // POST { month, saleBillIds }
+      GSTR1_REMOVE:            "/finance/accounting/gstr1/remove",   // POST { month, saleBillIds }
       PROJECT_SUMMARY:         "/finance/accounting/project-summary",
       GROUP_LEDGER:            "/finance/accounting/group-ledger",
       GROUP_LEDGER_BREAKDOWN:  "/finance/accounting/group-ledger/breakdown",
