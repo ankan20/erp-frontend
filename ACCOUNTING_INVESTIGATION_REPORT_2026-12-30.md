@@ -1,7 +1,7 @@
 # Accounting Investigation Report (Construction ERP)
 
 **Date:** 30 Dec 2026  **Type:** investigation, then fixes in code the same day.
-**Status:** the backend (`erp_backend`, commit `76c1b18`) and the phone app are pushed to master. A push to backend master deploys to the live server by itself. The web app changes (`erp-frontend`) are **not committed or pushed yet**. Old entries in the database were not changed. Section 0 says what is fixed; the sections after it describe the system **before** the fixes.
+**Status:** the backend (`erp_backend`, commit `76c1b18`) and the phone app are pushed to master. A push to backend master deploys to the live server by itself. The web app (`erp-frontend`) is pushed and live too, merged with the batch and serial screens. Old entries in the database were not changed. Section 0 says what is fixed; the sections after it describe the system **before** the fixes.
 **For:** future reference: posting rules, CC codes, flaws, hardcoded codes, fix order.
 
 How each finding was checked:
@@ -118,7 +118,7 @@ None of these were counted on live data. They need a read-only query first.
 
 ### 0.8 Before you use it
 
-1. Push the **web app** soon: the new forms, year lock button and stock screens are only there. The old web app keeps working with the new backend, but its journal form still shows the client option, which the server now refuses.
+1. Backend, web app and phone app are all pushed (30 Dec 2026). Phones get the new app only after it is built and installed.
 2. Opening balances are left for later (decided 30 Dec 2026). When you start: create CC code **OBE** once (Equity group, "Also in Profit & Loss" off), then enter the old balances. The same note is in `opening_balance_service.py`.
 3. Create the financial year. Lock an old year only after its corrections are done.
 4. Approvals that were silently failing will now show an error. That is intended: fix what it names, then approve.
