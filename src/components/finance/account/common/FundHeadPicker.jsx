@@ -456,7 +456,7 @@ export default function FundHeadPicker({
   // a head's colour = its top-level head's colour in the tree (same as the rows below)
   const headColour = useMemo(() => {
     const m = {};
-    tree.forEach((root, i) => flatten([root]).forEach((n) => { m[n.id] = colourOf(i); }));
+    tree.forEach((root, i) => flatten([root]).forEach((n) => { m[n.id] = colourOf(root.headName, i); }));
     return m;
   }, [tree]);
   const used = rows.filter((r) => Number(r.amount) > 0);      // heads left at 0 are simply not part of the split
@@ -541,7 +541,7 @@ export default function FundHeadPicker({
               <span className="shrink-0 rounded bg-indigo-100 px-1.5 text-[11px] font-semibold text-indigo-700">Split · {split.length} heads</span>
               {split.map((r, i) => (
                 <span key={r.headId} className="inline-flex shrink-0 items-center gap-1 text-[12px]">
-                  <span className="h-2 w-2 rounded-full" style={{ background: headColour[r.headId] || colourOf(i) }} />
+                  <span className="h-2 w-2 rounded-full" style={{ background: headColour[r.headId] || colourOf(String(r.path || "").split(" › ")[0], i) }} />
                   {String(r.path || "").split(" › ").pop()} <span className="tabular-nums text-gray-500">{rs(r.amount)}</span>
                 </span>
               ))}
@@ -635,7 +635,7 @@ export default function FundHeadPicker({
                       No heads for this account.{!allowManage && " Create or share heads on Finance › Fund Heads."}
                     </td></tr>
                   )}
-                  {tree.map((n, i) => <HeadNode key={n.id} node={n} depth={0} ctx={ctx} colour={colourOf(i)} />)}
+                  {tree.map((n, i) => <HeadNode key={n.id} node={n} depth={0} ctx={ctx} colour={colourOf(n.headName, i)} />)}
                   {mode === "split" && strays.map((r) => (
                     <tr key={r.headId} className="[&>td]:!bg-[#fff3c4]">
                       <td className={`${TD} truncate`} title={r.path}>{r.path} <span className="text-[11px] text-red-600">(not in this account)</span></td>
