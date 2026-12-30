@@ -20,7 +20,7 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { downloadClosingExcel, downloadMovementsExcel } from "./stockExcel";
+import { batchLines, downloadClosingExcel, downloadMovementsExcel } from "./stockExcel";
 
 // ── Movements Modal ─────────────────────────────────────────────
 function MovementsModal({ projectCode, itemCode, locationId, onClose }) {
@@ -253,6 +253,7 @@ const CHILD_COLS = [
   { key: "itemName",    label: "Item Name",       cls: "text-left",   cellCls: "truncate",                  numeric: false },
   { key: "unit",        label: "Unit",            cls: "text-center", cellCls: "text-center text-gray-600", numeric: false },
   { key: "locationId",  label: "Location",        cls: "text-left",   cellCls: "text-gray-600",             numeric: false },
+  { key: "batchText",   label: "Batch No / Lot",  cls: "text-left",   cellCls: "text-gray-700 whitespace-pre-line", numeric: false },
   { key: "closingQty",  label: "Closing Qty",     cls: "text-right",  cellCls: "text-right",                numeric: true  },
   { key: "wacRate",     label: "Average Rate (₹)",    cls: "text-right",  cellCls: "text-right",                numeric: true  },
   { key: "closingValue",label: "Closing Value (₹)", cls: "text-right", cellCls: "text-right font-medium",   numeric: true  },
@@ -264,7 +265,7 @@ function ChildTable({ items: rawItems = [], onItemClick, highlight = "" }) {
   const { tableRef } = useColumnResize();
   const items = useMemo(() =>
     rawItems.map((item) => {
-      const cleaned = { ...item };
+      const cleaned = { ...item, batchText: batchLines(item) };
       NON_NUMERIC_CHILD_KEYS.forEach((k) => {
         const v = cleaned[k];
         if (v == null || String(v).trim() === "") cleaned[k] = "-";
@@ -628,7 +629,7 @@ export default function StockLedgerSummary({ projectCode }) {
     for (const g of data) {
       if (hit(g.ccCode) || hit(g.ccName)) { out.push(g); continue; }
       const items = (g.items || []).filter((it) =>
-        hit(it.itemCode) || hit(it.itemName) || hit(it.locationId) || hit(it.unit));
+        hit(it.itemCode) || hit(it.itemName) || hit(it.locationId) || hit(it.unit) || hit(batchLines(it)));
       if (items.length) {
         out.push({ ...g, items, totalValue: items.reduce((t, it) => t + Number(it.closingValue || 0), 0) });
       }
@@ -768,7 +769,7 @@ export default function StockLedgerSummary({ projectCode }) {
           <Search size={12} className="text-gray-400" />
           <input value={search} onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Escape") setSearch(""); }}
-            placeholder="Search item code, name, location or CC..."
+            placeholder="Search item, batch / lot, location or CC..."
             className="text-xs outline-none w-64" />
           {search && (
             <button onClick={() => setSearch("")} title="Clear (Esc)"

@@ -1,6 +1,12 @@
 // Excel files of the stock pages (layout: lib/excel/erpExcel.js)
 import { downloadReport } from "@/lib/excel/erpExcel";
 
+// one line per batch in stock: "SB-000003 (Lot W50) × 40"
+export const batchLines = (item) =>
+  (item.batches || [])
+    .map((b) => `${b.batchNo}${b.supplierBatchNo ? ` (Lot ${b.supplierBatchNo})` : ""}${item.batches.length > 1 ? ` × ${b.qty}` : ""}`)
+    .join("\n");
+
 // the items of every cost centre, its subtotal, and the grand total at the end
 const grouped = (groups, total, valueKey) => [
   ...groups.flatMap((g) => [...(g.items || []).map((item) => ({ ...item, ccCode: g.ccCode, ccName: g.ccName })), { kind: "total", over: (g.items || []).length, itemName: `Sub-total, ${g.ccName || g.ccCode || "group"}`, [valueKey]: Number(total(g) || 0) }]),
@@ -17,6 +23,8 @@ export const downloadClosingExcel = ({ groups, title, file, lines }) => download
     { head: "Item Name", key: "itemName", width: 38 },
     { head: "Unit", key: "unit", type: "code", width: 8 },
     { head: "Location", key: "locationId", width: 18 },
+    ...(groups.some((g) => (g.items || []).some((it) => it.batches?.length))
+      ? [{ head: "Batch No / Lot", get: (it) => batchLines(it).replace(/\n/g, ", "), width: 30 }] : []),
     { head: "Closing Qty", key: "closingQty", type: "qty", width: 14 },
     { head: "Average Rate (INR)", key: "wacRate", type: "money", width: 15 },
     { head: "Closing Value (INR)", key: "closingValue", type: "money", width: 19, sum: true },
