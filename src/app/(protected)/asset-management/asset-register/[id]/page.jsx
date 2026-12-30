@@ -121,6 +121,7 @@ export default function Page() {
                 <thead>
                   <tr>
                     <th className={thCls}>Batch</th>
+                    <th className={thCls}>Vendor Batch / Lot</th>
                     <th className={thCls}>Received</th>
                     <th className={thCls}>From</th>
                     <th className={thCls}>Order</th>
@@ -139,6 +140,7 @@ export default function Page() {
                     return (
                       <tr key={b.id} className="cursor-pointer hover:bg-blue-50" onClick={() => router.push(`${AM_PATHS.BATCH}/${b.id}`)}>
                         <td className={`${tdCls} whitespace-nowrap font-semibold text-blue-700`}>{b.batchNo}</td>
+                        <td className={tdCls}>{b.supplierBatchNo || "—"}</td>
                         <td className={`${tdCls} whitespace-nowrap`}>{b.receiptDate}</td>
                         <td className={`${tdCls} whitespace-nowrap`} onClick={(e) => e.stopPropagation()}>
                           {b.sourceLabel}{" "}
@@ -160,7 +162,7 @@ export default function Page() {
                     );
                   })}
                   {!batches.length && (
-                    <tr><td colSpan={11} className="p-6 text-center text-[13px] text-gray-500">No batches</td></tr>
+                    <tr><td colSpan={12} className="p-6 text-center text-[13px] text-gray-500">No batches</td></tr>
                   )}
                 </tbody>
               </table>

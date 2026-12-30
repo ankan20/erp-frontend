@@ -65,6 +65,7 @@ export default function Page() {
             <Fact k="Received">{b.receiptDate}</Fact>
             <Fact k="Order">{b.orderNo}</Fact>
             <Fact k="Vendor">{b.vendorName}</Fact>
+            <Fact k="Vendor batch / lot">{b.supplierBatchNo}</Fact>
           </div>
           <div className="space-y-1">
             <Fact k="Origin project">{b.originProjectCode}</Fact>

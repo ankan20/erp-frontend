@@ -22,6 +22,7 @@ import GRNLeftPanel from "./GRNLeftPanel";
 import GRNItemsTable from "./GRNItemsTable";
 import { zodDate } from "@/lib/dateUtils";
 import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
+import { isPurchaseGrn } from "@/lib/assetMgmt";
 
 // ── ZOD SCHEMA ───────────────────────────────────────────────────────────────
 const grnSchema = z.object({
@@ -69,6 +70,18 @@ const defaultValues = {
   unloadingDatetime: "",
   physicallyVerifiedBy: "",
 };
+
+// Batch / serial numbers of a line (tracking mode: Asset Code lines only)
+const trackingOf = (it) => ({
+  isAsset: !!it.isAsset,
+  trackingMode: it.trackingMode || null,
+  serialRequired: !!it.serialRequired,
+  supplierBatchNo: it.supplierBatchNo || "",
+  serials: it.serials || [],
+  batches: it.batches || [],
+  units: it.units || [],
+  untagged: it.untagged || 0,
+});
 
 // ── COMPONENT ─────────────────────────────────────────────────────────────────
 export default function GRNForm({ mode = "create", grnId, onUuid, onAfterSubmit }) {
@@ -183,6 +196,7 @@ export default function GRNForm({ mode = "create", grnId, onUuid, onAfterSubmit 
           effectiveMax: Number(it.balanceQty ?? 0) + Number(it.currentReceivedQty ?? 0),
           useLocation: it.useLocation || "",
           storeLocation: it.storeLocation || "",
+          ...trackingOf(it),
         }));
         setItems(mappedItems);
         setInitialItems(mappedItems);
@@ -190,7 +204,9 @@ export default function GRNForm({ mode = "create", grnId, onUuid, onAfterSubmit 
         if (isCopy) {
           // New GRN: number comes on save; received qty can't exceed today's balance.
           reset({ ...formData, grnNo: "" });
-          const fresh = mappedItems.map((it) => ({ ...it, grnl: "", effectiveMax: Number(it.balanceQty ?? 0) }));
+          // batch / serial numbers belong to the goods of the old GRN
+          const fresh = mappedItems.map((it) => ({ ...it, grnl: "", effectiveMax: Number(it.balanceQty ?? 0),
+            supplierBatchNo: "", serials: [], batches: [], units: [], untagged: 0 }));
           setItems(fresh);
           setInitialItems(fresh);
           copyLoadedToast(d.grnNo);
@@ -250,6 +266,7 @@ export default function GRNForm({ mode = "create", grnId, onUuid, onAfterSubmit 
       effectiveMax: Number(it.balanceQty ?? 0),
       useLocation:  it.useLocation  || "",
       storeLocation: it.storeLocation || "",
+      ...trackingOf(it),
     }));
     setItems(mapped);
     setInitialItems(mapped);
@@ -289,6 +306,13 @@ export default function GRNForm({ mode = "create", grnId, onUuid, onAfterSubmit 
       toast.error("Store Location is required for all items with received quantity");
       return false;
     }
+    const tooMany = isPurchaseGrn(getValues("receivedCategory")) && items.find(
+      (it) => it.isAsset && Number(it.currentReceivedQty) > 0 && it.serials?.length > Number(it.currentReceivedQty),
+    );
+    if (tooMany) {
+      toast.error(`${tooMany.itemName || tooMany.itemCode}: ${tooMany.serials.length} serial numbers for ${tooMany.currentReceivedQty} received`);
+      return false;
+    }
     return true;
   };
 
@@ -325,6 +349,9 @@ export default function GRNForm({ mode = "create", grnId, onUuid, onAfterSubmit 
         currentReceivedQty: Number(it.currentReceivedQty),
         useLocation: it.useLocation || "",
         storeLocation: it.storeLocation || "",
+        ...(it.isAsset && isPurchaseGrn(v.receivedCategory)
+          ? { supplierBatchNo: it.supplierBatchNo || "", serials: it.serials || [] }
+          : it.isAsset ? {} : { supplierBatchNo: it.supplierBatchNo || "" }),
       }));
     fd.append("items", JSON.stringify(itemsPayload));
 
@@ -512,6 +539,7 @@ export default function GRNForm({ mode = "create", grnId, onUuid, onAfterSubmit 
               disabled={disabled}
               storeLocations={storeLocations}
               grnId={mode === "create" ? undefined : grnId}
+              canTrack={isPurchaseGrn(form.watch("receivedCategory"))}
             />
           </div>
 

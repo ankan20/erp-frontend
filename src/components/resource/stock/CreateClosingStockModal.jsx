@@ -97,7 +97,7 @@ export default function CreateClosingStockModal({ projectCode, onClose, onCreate
           {/* Info box */}
           <div className="bg-blue-50 border border-blue-200 rounded px-3 py-2 text-xs text-blue-700">
             This will snapshot the current stock position (from Stock Ledger) as of the closing date.
-            Stock values are computed using Weighted Average Cost (WAC) method.
+            Stock is valued batch by batch: what is left of each receipt, at its own rate.
           </div>
 
           {/* Financial Year */}

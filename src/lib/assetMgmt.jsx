@@ -1,6 +1,7 @@
 // Asset Management helpers (backend: erp_backend/app/modules/asset_management,
 // design in erp_backend/ASSET_MANAGEMENT_PLAN.md). UI bits reuse the planning kit.
 
+import Link from "next/link";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { qty } from "@/lib/planning";
 import { downloadReport, toDate } from "@/lib/excel/erpExcel";
@@ -102,6 +103,103 @@ export const BUCKET_STYLE = {
 
 export const TRACKING_LABEL = { BATCH: "By quantity", INDIVIDUAL: "Tagged units" };
 
+/** GRN categories whose Asset Code lines make a new batch in the register. */
+export const isPurchaseGrn = (category) =>
+  ["purchases_order", "with_out_purchases_order"].includes(String(category || "").toLowerCase());
+
+const batchName = (b, many) =>
+  `${b.batchNo}${b.supplierBatchNo ? ` (Lot ${b.supplierBatchNo})` : ""}${many ? ` × ${qty(b.qty)}` : ""}`;
+
+const unitName = (u) => (u.serialNo ? `${u.unitTag} / ${u.serialNo}` : u.unitTag);
+
+/** Batch and serial numbers of a GRN / GIN line as text lines, for prints and downloads. */
+export const trackingLines = (it) => {
+  if (!it) return [];
+  const batches = it.batches || [];
+  const units = it.units || [];
+  const typed = (it.serials || []).map((s) => s.serialNo);
+  return [
+    batches.length
+      ? `Batch${it.batchesPlanned ? " (planned)" : ""}: ${batches.map((b) => batchName(b, batches.length > 1)).join(", ")}`
+      : it.supplierBatchNo ? `Vendor batch / lot: ${it.supplierBatchNo}` : "",
+    units.length
+      ? `Serial: ${units.map(unitName).join(", ")}`
+      : typed.length ? `Serial: ${typed.join(", ")}` : "",
+  ].filter(Boolean);
+};
+
+/** Asset batches have a page of their own; a stock batch opens the GRN it came on. */
+const batchHref = (b) => {
+  if (!b.isStock) return `${AM_PATHS.BATCH}/${b.batchId}`;
+  return b.grnId ? `/resource-management/material/grn/${b.grnId}` : null;
+};
+
+/** The same on screen, each number opening its page in the Asset Register. */
+export function TrackingInfo({ item }) {
+  const batches = item?.batches || [];
+  const units = item?.units || [];
+  const typed = item?.serials || [];
+  const link = "text-blue-700 hover:underline";
+  return (
+    <div className="space-y-0.5 px-1 text-[12px]">
+      {batches.length > 0 ? (
+        <div>
+          {batches.map((b) => (
+            <div key={b.batchId ?? b.batchNo} className="whitespace-nowrap">
+              {batchHref(b)
+                ? <Link className={`font-semibold ${link}`} href={batchHref(b)}>{b.batchNo}</Link>
+                : <span className="font-semibold">{b.batchNo}</span>}
+              {b.supplierBatchNo && <span className="text-gray-600"> · Lot {b.supplierBatchNo}</span>}
+              {batches.length > 1 && <span className="text-gray-600"> × {qty(b.qty)}</span>}
+              {b.unitCost != null && <span className="text-gray-500"> @ {qty(b.unitCost)}</span>}
+            </div>
+          ))}
+          {item.batchesPlanned && !item.assetBatchId && !item.stockBatchId && !units.length && (
+            <div className="text-[11px] text-amber-700">oldest first — fixed on approval</div>
+          )}
+        </div>
+      ) : (
+        item?.supplierBatchNo && <div>Lot {item.supplierBatchNo}</div>
+      )}
+      {units.length > 0 ? (
+        <div className="flex max-h-[90px] flex-wrap gap-x-2 overflow-auto">
+          {units.map((u) => (
+            <Link key={u.id} className={`whitespace-nowrap ${link}`} href={`${AM_PATHS.UNIT}/${u.id}`}>{unitName(u)}</Link>
+          ))}
+        </div>
+      ) : (
+        typed.length > 0 && <div className="max-h-[90px] overflow-auto">{typed.map((s) => s.serialNo).join(", ")}</div>
+      )}
+      {item?.untagged > 0 && batches[0] && (
+        <Link className="text-[11px] text-amber-700 underline" href={`${AM_PATHS.TAG}?batchId=${batches[0].batchId}`}>
+          {item.untagged} unit(s) still to tag
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** Purchase rate (not rounded) of what a GIN line takes: picked units / chosen batch / oldest first. */
+export const lineRate = (avail, line) => {
+  const batches = avail?.batches || [];
+  let parts;
+  if (line.unitIds?.length) {
+    parts = batches.map((b) => [b, b.units.filter((u) => line.unitIds.includes(u.id)).length]);
+  } else if (line.assetBatchId) {
+    parts = batches.filter((b) => String(b.batchId) === String(line.assetBatchId)).map((b) => [b, 1]);
+  } else {
+    let left = Number(line.issueQty) || 0;
+    parts = batches.map((b) => {
+      const take = Math.min(left, b.free);
+      left -= take;
+      return [b, take];
+    });
+  }
+  parts = parts.filter(([b, q]) => q > 0 && b.unitCost != null);
+  const total = parts.reduce((s, [, q]) => s + q, 0);
+  return total ? parts.reduce((s, [b, q]) => s + b.unitCost * q, 0) / total : 0;
+};
+
 /** Where a batch came from → its document page. */
 export const sourceHref = (b) =>
   b?.sourceType === "OPENING"
@@ -109,6 +207,14 @@ export const sourceHref = (b) =>
     : b?.grnId
       ? `/resource-management/material/grn/${b.grnId}`
       : null;
+
+/** The GRN / GIN / opening registration behind an asset ledger row. */
+export const ledgerDocHref = (r) =>
+  ({
+    GRN: `/resource-management/material/grn/${r.refId}`,
+    GIN: `/resource-management/material/gin/${r.refId}`,
+    OPENING: `${AM_PATHS.OPENING}/${r.refId}`,
+  })[r.refType] || null;
 
 /** "PRJ-A → PRJ-B" style from/to for a ledger row. */
 export const slotText = (owner, holder, bucket) => {

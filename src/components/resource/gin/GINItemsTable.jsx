@@ -5,6 +5,7 @@ import SearchableSelect from "@/components/common/SearchableSelect";
 import QtyInput from "@/components/common/QtyInput";
 import { getInputClass } from "@/lib/formStyles";
 import { useColumnResize } from "@/hooks/useColumnResize";
+import { TrackingInfo, inputCls, qty as fmtQty } from "@/lib/assetMgmt";
 import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 
 const fmtNum = (v) => {
@@ -63,8 +64,84 @@ const ReadCell = ({ value, disabled = true, right = false }) => (
   </div>
 );
 
+// ── BATCH / SERIAL ────────────────────────────────────────────────────────────
+// Stock items: one batch, or oldest first. Asset Codes on a PO line:
+// By-quantity codes: one batch, or oldest first. Tagged-unit codes: tick the units.
+function BatchCell({ item, index, avail, disabled, onAssetPick }) {
+  if (disabled) return <TrackingInfo item={item} />;
+  if (!item.isAsset) {
+    if (!(Number(item.issueQty) > 0)) return null;
+    if (!item.stockLocation) return <div className="px-1 text-[11px] text-gray-500">Pick the store to see its batches</div>;
+    if (!avail) return <div className="px-1 text-[11px] text-gray-500">Reading batches…</div>;
+    const old = avail.batches.find((b) => !b.batchId);
+    const batches = avail.batches.filter((b) => b.batchId);
+    if (!batches.length) return <div className="px-1 text-[11px] text-gray-500">Old stock, at its average rate</div>;
+    return (
+      <select
+        className={`${inputCls} w-full`} aria-label={`Batch, line ${index + 1}`} value={item.stockBatchId || ""}
+        onChange={(e) => onAssetPick(index, { stockBatchId: e.target.value })}
+      >
+        <option value="">Any batch (oldest first)</option>
+        {old && <option disabled value="old">Old stock · {fmtQty(old.free)} left @ {fmtQty(old.unitCost)} · goes first</option>}
+        {batches.map((b) => (
+          <option key={b.batchId} value={b.batchId}>
+            {b.batchNo}{b.supplierBatchNo ? ` · Lot ${b.supplierBatchNo}` : ""} · {fmtQty(b.free)} left
+            {" "}@ {fmtQty(b.unitCost)} · {b.receiptDate}{b.sameOrder ? " · this order" : ""}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  if (!avail) return <div className="px-1 text-[11px] text-gray-500">Reading the Asset Register…</div>;
+  if (!avail.batches.length) {
+    return <div className="px-1 text-[11px] text-gray-500">Nothing free in the Asset Register here</div>;
+  }
+  const individual = avail.trackingMode === "INDIVIDUAL";
+  if (!individual) {
+    return (
+      <select
+        className={`${inputCls} w-full`} aria-label={`Batch, line ${index + 1}`} value={item.assetBatchId || ""}
+        onChange={(e) => onAssetPick(index, { assetBatchId: e.target.value })}
+      >
+        <option value="">Any batch (oldest first)</option>
+        {avail.batches.map((b) => (
+          <option key={b.batchId} value={b.batchId}>
+            {b.batchNo}{b.supplierBatchNo ? ` · Lot ${b.supplierBatchNo}` : ""} · {fmtQty(b.free)} free
+            {b.unitCost != null ? ` @ ${fmtQty(b.unitCost)}` : ""} · {b.receiptDate}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  const picked = item.unitIds || [];
+  const units = avail.batches.flatMap((b) => b.units.map((u) => ({ ...u, batchNo: b.batchNo })));
+  const untagged = avail.batches.reduce((s, b) => s + b.untagged, 0);
+  const toggle = (u) => {
+    const unitIds = picked.includes(u.id) ? picked.filter((x) => x !== u.id) : [...picked, u.id];
+    onAssetPick(index, { unitIds, issueQty: unitIds.length });
+  };
+  return (
+    <div className="max-h-[120px] space-y-0.5 overflow-auto px-1">
+      {units.map((u) => (
+        <label key={u.id} className="flex items-center gap-1.5 whitespace-nowrap text-[12px]">
+          <input
+            type="checkbox" className="shrink-0" style={{ width: 14, height: 14, minWidth: 14 }}
+            checked={picked.includes(u.id)} onChange={() => toggle(u)}
+          />
+          {u.unitTag}
+          <span className="text-gray-500">{u.serialNo ? ` · ${u.serialNo}` : ""} · {u.batchNo}</span>
+        </label>
+      ))}
+      {untagged > 0 && (
+        <div className="text-[11px] text-amber-700">{untagged} unit(s) have no tag yet, so they can&apos;t be issued. Tag them first.</div>
+      )}
+    </div>
+  );
+}
+
 // ── COMPONENT ─────────────────────────────────────────────────────────────────
-export default function GINItemsTable({ items, onItemChange, disabled, storeLocations = [], isPoRequired, projectCode }) {
+export default function GINItemsTable({ items, onItemChange, disabled, storeLocations = [], isPoRequired, projectCode,
+  availOf = () => undefined, stockOf = (it) => Number(it.stockQty ?? 0), onAssetPick }) {
   const { tableRef } = useColumnResize();
 
   if (!items?.length) {
@@ -95,7 +172,8 @@ export default function GINItemsTable({ items, onItemChange, disabled, storeLoca
               <TH w="70px"  center>Unit</TH>
               <TH w="100px" center>Stock Qty</TH>
               <TH w="110px" center>Issue Qty</TH>
-              <TH w="110px" center>Rate (WAC)</TH>
+              <TH w="250px">Batch / Serial No</TH>
+              <TH w="110px" center>Rate</TH>
               <TH w="120px" center>Amount</TH>
               <TH w="180px">Store Location</TH>
               <TH w="180px">Item Used Location</TH>
@@ -104,7 +182,10 @@ export default function GINItemsTable({ items, onItemChange, disabled, storeLoca
 
           <tbody>
             {items.map((item, index) => {
-              const stockQty = Number(item.stockQty ?? 0);
+              const avail = availOf(item);
+              // tagged units: the quantity is the number of units ticked
+              const byUnits = avail?.trackingMode === "INDIVIDUAL" && avail.batches.length > 0;
+              const stockQty = stockOf(item);
               const issueQty = item.issueQty;
               const issueNum = issueQty === "" || issueQty == null ? 0 : Number(issueQty);
               const qtyError = issueNum > stockQty && issueNum > 0;
@@ -151,11 +232,17 @@ export default function GINItemsTable({ items, onItemChange, disabled, storeLoca
                   <TD>
                     <QtyInput
                       value={issueQty ?? ""}
-                      disabled={disabled}
-                      onChange={(e) => onItemChange(index, "issueQty", e.target.value)}
-                      title={qtyError ? `Max allowed: ${stockQty}` : undefined}
+                      disabled={disabled || byUnits}
+                      onChange={(e) => (onAssetPick
+                        ? onAssetPick(index, { issueQty: e.target.value })
+                        : onItemChange(index, "issueQty", e.target.value))}
+                      title={qtyError ? `Max allowed: ${stockQty}` : byUnits ? "Tick the units to issue" : undefined}
                       className={`${getInputClass(qtyError, disabled)} h-[28px]`}
                     />
+                  </TD>
+
+                  <TD>
+                    <BatchCell item={item} index={index} avail={avail} disabled={disabled} onAssetPick={onAssetPick} />
                   </TD>
 
                   <TD>
@@ -200,7 +287,7 @@ export default function GINItemsTable({ items, onItemChange, disabled, storeLoca
 
             {/* ── TOTALS ROW ────────────────────────────────────────────── */}
             <tr className="bg-[#e8e8d8] font-semibold">
-              <td colSpan={7} className="border border-[#b7bcc5] px-2 py-1 text-[12px] text-right">
+              <td colSpan={8} className="border border-[#b7bcc5] px-2 py-1 text-[12px] text-right">
                 Total
               </td>
               <td className="border border-[#b7bcc5] px-2 py-1 text-[12px] text-right">

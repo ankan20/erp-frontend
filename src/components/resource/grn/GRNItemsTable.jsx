@@ -1,6 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import QtyInput from "@/components/common/QtyInput";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Btn, TrackingInfo, inputCls, parseSerialPaste } from "@/lib/assetMgmt";
 import { Input } from "@/components/ui/input";
 import ExpandableTextField from "@/components/common/ExpandableTextField";
 import SearchableSelect from "@/components/common/SearchableSelect";
@@ -75,12 +78,114 @@ const ReadCell = ({
   </div>
 );
 
+// ── BATCH / SERIAL ───────────────────────────────────────────────────────────
+// Stock items: the vendor's batch / lot no. (optional); approval makes the stock batch.
+// Asset Code lines:
+// By-quantity codes: the vendor's batch / lot no. Tagged-unit codes: one serial per
+// unit. Both optional; the Asset Register gives its own batch no. on approval.
+
+const serialText = (serials) =>
+  (serials || []).map((s) => [s.serialNo, s.make, s.modelNo].map((x) => x || "").join(", ").replace(/(, )+$/, "")).join("\n");
+
+function SerialDialog({ item, onSave, onClose }) {
+  const [text, setText] = useState(() => serialText(item.serials));
+  const [lot, setLot] = useState(item.supplierBatchNo || "");
+  const max = Number(item.currentReceivedQty) || 0;
+  const rows = parseSerialPaste(text);
+  const seen = new Set();
+  const repeated = rows.filter(({ serialNo }) => {
+    const k = serialNo.toLowerCase();
+    const again = k && seen.has(k);
+    seen.add(k);
+    return again;
+  });
+  const problem = rows.some((r) => !r.serialNo)
+    ? "A line has no serial number"
+    : repeated.length
+      ? `Entered twice: ${repeated.slice(0, 3).map((r) => r.serialNo).join(", ")}`
+      : rows.length > max
+        ? `${rows.length} serial numbers for ${max} received`
+        : "";
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-[520px]">
+        <DialogTitle className="text-[15px] font-semibold">Serial numbers · {item.itemName || item.itemCode}</DialogTitle>
+        <div className="space-y-2">
+          <label className="block text-[12px] text-gray-600" htmlFor="grn-serials">
+            One unit per line: type, paste or scan. You can add make and model: <b>serial, make, model</b>
+          </label>
+          <textarea
+            id="grn-serials" autoFocus value={text} onChange={(e) => setText(e.target.value)}
+            placeholder={"SN-48213\nSN-48214, Dell, Latitude 5440"}
+            className={`${inputCls} h-[200px] w-full py-1 font-mono text-[12px]`}
+          />
+          <div className="flex justify-between text-[12px]">
+            <span className="text-gray-600">{rows.length} of {max} unit(s)</span>
+            {problem && <span className="font-semibold text-red-600">{problem}</span>}
+          </div>
+          <label className="block text-[12px] text-gray-600" htmlFor="grn-lot">Vendor batch / lot no. (optional)</label>
+          <input id="grn-lot" className={`${inputCls} w-full`} maxLength={60} value={lot} onChange={(e) => setLot(e.target.value)} />
+          <p className="text-[12px] text-gray-500">
+            Units left without a serial number arrive in the Asset Register as &quot;to tag&quot; and cannot be issued
+            until they are tagged there.
+          </p>
+        </div>
+        <div className="flex justify-end gap-2">
+          <Btn kind="ghost" onClick={onClose}>Cancel</Btn>
+          <Btn disabled={!!problem} onClick={() => onSave(rows, lot.trim())}>Use {rows.length} serial(s)</Btn>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TrackingCell({ item, index, disabled, canTrack, onItemChange }) {
+  const [open, setOpen] = useState(false);
+  if (disabled || (item.isAsset && !canTrack)) return <TrackingInfo item={item} />;
+  if (!item.isAsset || item.trackingMode !== "INDIVIDUAL") {
+    return (
+      <input
+        className={`${getInputClass(false, false)} h-[28px] w-full px-2 text-[12px]`}
+        aria-label={`Vendor batch / lot no., line ${index + 1}`} placeholder="Vendor batch / lot no."
+        maxLength={60} value={item.supplierBatchNo || ""}
+        onChange={(e) => onItemChange(index, "supplierBatchNo", e.target.value)}
+      />
+    );
+  }
+  const received = Number(item.currentReceivedQty) || 0;
+  const n = item.serials?.length || 0;
+  return (
+    <>
+      <button
+        type="button" disabled={!received} onClick={() => setOpen(true)}
+        title={received ? undefined : "Enter the received quantity first"}
+        className={`h-[28px] w-full rounded border px-2 text-[12px] font-semibold disabled:opacity-50 ${
+          n > received ? "border-red-400 bg-red-50 text-red-700" : "border-blue-300 bg-blue-50 text-blue-800 hover:bg-blue-100"}`}
+      >
+        {n ? `Serials ${n} / ${received}` : "+ Serial numbers"}
+      </button>
+      {item.supplierBatchNo && <div className="px-1 text-[11px] text-gray-600">Lot {item.supplierBatchNo}</div>}
+      {open && (
+        <SerialDialog
+          item={item} onClose={() => setOpen(false)}
+          onSave={(serials, lot) => {
+            onItemChange(index, "serials", serials);
+            onItemChange(index, "supplierBatchNo", lot);
+            setOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
 export default function GRNItemsTable({
   items,
   onItemChange,
   disabled,
   storeLocations = [],
   grnId,
+  canTrack = false,
 }) {
   const { tableRef } = useColumnResize();
   if (!items?.length) {
@@ -158,6 +263,10 @@ export default function GRNItemsTable({
                 Current
                 Received
                 Qty
+              </TH>
+
+              <TH w="190px" center>
+                Batch / Serial No
               </TH>
 
               <TH w="140px" center>
@@ -283,6 +392,14 @@ export default function GRNItemsTable({
                       }
                       title={qtyError ? `Max allowed: ${effectiveMax}` : undefined}
                       className={`${getInputClass(qtyError, disabled)} h-[28px]`}
+                    />
+                  </TD>
+
+                  {/* BATCH / SERIAL */}
+                  <TD>
+                    <TrackingCell
+                      item={item} index={index} disabled={disabled}
+                      canTrack={canTrack} onItemChange={onItemChange}
                     />
                   </TD>
 
