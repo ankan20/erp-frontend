@@ -1,20 +1,22 @@
 "use client";
 
-// Sale Order amendments: extra items on an Approved order.
+// Sale Order amendments: extra items, or a new qty / rate for existing items, on an Approved order.
 // Renders a compact "Amendments" button (placed beside the order's Items
 // header). Hover shows a quick list; click opens a side drawer with the full
 // amendment history (Original → AMD-1 → AMD-2 …), which lets a Sale Order
 // creator raise / edit / submit / delete an amendment, and lets the current
 // approver approve / reback / reject it. On final approval the backend adds the
-// lines to the order (tagged AMD-n) — the order form above is then reloaded.
+// new lines to the order (tagged AMD-n) and changes the changed ones — the order
+// form above is then reloaded. The form itself (also from Excel) is AmendmentEditor.
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
-  FilePlus2, ChevronRight, Pencil, Send, Trash2, Plus, Loader2, History, ShieldCheck, Paperclip, Undo2, Layers, X,
+  FilePlus2, ChevronRight, Pencil, Send, Trash2, Loader2, History, ShieldCheck, Paperclip, Undo2, Layers, X,
 } from "lucide-react";
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import AmendmentEditor from "./AmendmentEditor";
+import { AmdBadge } from "./AmdBadge";
 import ApprovalActionModal  from "@/components/common/ApprovalActionModal";
 import HistoryTimelineSheet from "@/components/common/HistoryTimelineSheet";
 import { apiRequest }       from "@/lib/apiClient";
@@ -24,11 +26,7 @@ import { formatAmount }     from "@/helper/numberFormatter";
 const EP = API_ENDPOINTS.PROJECT.OG_SALE_ORDER;
 
 const dmy = (s) => (/^\d{4}-\d{2}-\d{2}/.test(String(s || "")) ? String(s).slice(0, 10).split("-").reverse().join("-") : s || "");
-const todayIso = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
-const num = (v) => Number(String(v ?? "").replace(/,/g, "")) || 0;
+const signed = (v) => `${Number(v) < 0 ? "−" : "+"} ₹ ${formatAmount(Math.abs(Number(v) || 0))}`;
 const isOpen = (s) => s === "Draft" || s === "Reback" || String(s || "").startsWith("Pending");
 
 const STATUS_CLS = (s) =>
@@ -64,7 +62,7 @@ const clearHighlights = () => highlightLines("[data-so-line]", false);
 const hlAmd = (label, on) => {
   if (!label) return;
   if (typeof document !== "undefined") document.body.dataset.hlAmd = on ? label : "";
-  highlightLines(`[data-amd="${label}"]`, on);
+  highlightLines(`[data-amd~="${label}"]`, on);
 };
 const hlLine = (type, slNo, on) => {
   if (!slNo) return;
@@ -73,20 +71,17 @@ const hlLine = (type, slNo, on) => {
   if (!on) {
     const row = document.querySelector(`[data-so-line="${type}-${slNo}"]`);
     const amd = row?.getAttribute("data-amd");
-    if (amd && row.closest("body")?.dataset.hlAmd === amd) highlightLines(`[data-so-line="${type}-${slNo}"]`, true);
+    const shown = document.body.dataset.hlAmd;
+    if (amd && shown && amd.split(" ").includes(shown)) highlightLines(`[data-so-line="${type}-${slNo}"]`, true);
   }
 };
 
-const EMPTY_LINE = { type: "non-boq", itemCode: "", itemName: "", itemDescription: "", unit: "", orderQty: "", rate: "", gstPercent: "" };
+export { AmdBadge };
 
-export function AmdBadge({ label, className = "" }) {
-  if (!label) return null;
-  return (
-    <span title={`Added by amendment ${label}`}
-      className={`inline-flex items-center whitespace-nowrap rounded px-1 py-[1px] text-[10px] font-semibold leading-none bg-purple-100 text-purple-700 border border-purple-200 align-middle ${className}`}>
-      {label}
-    </span>
-  );
+// qty / rate of a line; for a changed one the old figure is struck through above the new
+function Changed({ was, now, show }) {
+  if (was === null || was === undefined || was === now) return show(now);
+  return <><div className="text-gray-400 line-through">{show(was)}</div><div className="font-semibold text-amber-800">{show(now)}</div></>;
 }
 
 export default function SaleOrderAmendments({ saleOrderId, onOrderChanged }) {
@@ -247,7 +242,7 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged }) {
                     className="w-full flex items-center gap-2 px-3 py-1.5 text-left hover:bg-[#edf4fb]">
                     <AmdBadge label={a.label} />
                     <span className="truncate flex-1 text-gray-700" title={a.reason}>{a.reason}</span>
-                    <span className="tabular-nums text-gray-800">+{formatAmount(a.totalAmount)}</span>
+                    <span className="tabular-nums text-gray-800">{signed(a.totalAmount)}</span>
                     <span className={`text-[10.5px] px-1 rounded border ${STATUS_CLS(a.workflowStatus)}`}>{a.workflowStatus}</span>
                   </button>
                 ))}
@@ -288,7 +283,7 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged }) {
           {data.canAmend && (
             <button type="button" onClick={() => setEditor({ mode: "create" })}
               className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-[#1e3a5f] text-white text-[12.5px] font-medium hover:bg-[#2a5080]">
-              <FilePlus2 className="w-4 h-4" /> Amend (add items)
+              <FilePlus2 className="w-4 h-4" /> Amend (add / change items)
             </button>
           )}
           <button type="button" onClick={() => setDrawer(false)} title="Close (Esc)"
@@ -301,8 +296,9 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged }) {
       <div className="min-h-0 overflow-y-auto overscroll-contain">
       {amds.length === 0 ? (
         <div className="px-3 py-4 text-[12.5px] text-gray-500">
-          No amendments yet. Use <b>Amend</b> to add extra items to this approved order. They go through the same approval, and
-          once approved they are added at the end of the order, marked <AmdBadge label="AMD-1" />, and show up in the next bills.
+          No amendments yet. Use <b>Amend</b> to add extra items to this approved order, or to change the qty / rate of its items, by
+          hand or from Excel. It goes through the same approval. Once approved, the items are marked <AmdBadge label="AMD-1" /> and
+          the next bills use them. Bills already raised stay as they are.
         </div>
       ) : (
         <div className="divide-y">
@@ -321,8 +317,8 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged }) {
                   <span className="text-[12.5px] text-gray-700">{dmy(a.amendmentDate)}</span>
                   <span className="text-[12.5px] text-gray-800 truncate max-w-[320px]" title={a.reason}>{a.reason}</span>
                   {a.customerRef && <span className="text-[12px] text-gray-500">Ref: {a.customerRef}</span>}
-                  <span className="text-[12px] text-gray-500">{a.itemCount} item{a.itemCount === 1 ? "" : "s"}</span>
-                  <span className="text-[12.5px] font-medium tabular-nums">+ ₹ {formatAmount(a.totalAmount)}</span>
+                  <span className="text-[12px] text-gray-500">{a.itemCount} item{a.itemCount === 1 ? "" : "s"}{a.changeCount ? ` (${a.changeCount} changed)` : ""}</span>
+                  <span className="text-[12.5px] font-medium tabular-nums">{signed(a.totalAmount)}</span>
                   <span className={`text-[11px] px-1.5 py-0.5 rounded border ${STATUS_CLS(a.workflowStatus)}`}>{a.workflowStatus}</span>
                   {a.attachment && (
                     <a href={a.attachment} target="_blank" rel="noreferrer" className="text-[12px] text-blue-600 inline-flex items-center gap-0.5 hover:underline">
@@ -403,14 +399,18 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged }) {
                               <td className="px-2 py-1">{i.type === "boq" ? "BOQ" : "Non-BOQ"}</td>
                               <td className="px-2 py-1">{i.itemCode}</td>
                               <td className="px-2 py-1">
-                                <div>{i.itemName}</div>
+                                <div>{i.itemName}{i.changeSlNo && <span className="ml-1.5 rounded border border-amber-200 bg-amber-50 px-1 text-[10.5px] text-amber-800">changed</span>}</div>
                                 {i.itemDescription && <div className="text-gray-500">{i.itemDescription}</div>}
                               </td>
                               <td className="px-2 py-1">{i.unit}</td>
-                              <td className="px-2 py-1 text-right tabular-nums">{i.orderQty}</td>
-                              <td className="px-2 py-1 text-right tabular-nums">{formatAmount(i.rate)}</td>
+                              <td className="px-2 py-1 text-right tabular-nums">
+                                <Changed was={i.oldQty} now={i.orderQty} show={(v) => v} />
+                              </td>
+                              <td className="px-2 py-1 text-right tabular-nums">
+                                <Changed was={i.oldRate} now={i.rate} show={formatAmount} />
+                              </td>
                               <td className="px-2 py-1 text-right tabular-nums">{i.gstPercent}</td>
-                              <td className="px-2 py-1 text-right tabular-nums">{formatAmount(i.amount + i.gstAmount)}</td>
+                              <td className="px-2 py-1 text-right tabular-nums">{formatAmount(i.addsAmount)}</td>
                               <td className="px-2 py-1 text-gray-600">
                                 {i.orderSlNo ? `${i.type === "boq" ? "BOQ" : "Non-BOQ"} Sl. ${i.orderSlNo}` : "—"}
                               </td>
@@ -472,282 +472,3 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged }) {
   );
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-
-function AmendmentEditor({ saleOrderId, editor, onClose, onSaved }) {
-  const amd = editor.amd;
-  const [date,     setDate]     = useState(amd?.amendmentDate?.slice(0, 10) || todayIso());
-  const [reason,   setReason]   = useState(amd?.reason || "");
-  const [ref,      setRef]      = useState(amd?.customerRef || "");
-  const [file,     setFile]     = useState(null);
-  const [lines,    setLines]    = useState(
-    amd?.items?.length
-      ? amd.items.map((i) => ({ type: i.type, itemCode: i.itemCode || "", itemName: i.itemName || "", itemDescription: i.itemDescription || "",
-          unit: i.unit || "", orderQty: String(i.orderQty ?? ""), rate: String(i.rate ?? ""), gstPercent: String(i.gstPercent ?? "") }))
-      : [{ ...EMPTY_LINE }],
-  );
-  const [saving, setSaving] = useState(false);
-  const [current, setCurrent] = useState(null);     // the order's lines as they are now
-  const [hoverRow, setHoverRow] = useState(null);   // current item under the mouse → details strip
-
-  useEffect(() => {
-    apiRequest({ url: `${EP.GET_BY_ID}${saleOrderId}`, method: "GET" })
-      .then((r) => {
-        const d = r.data || {};
-        setCurrent({
-          rows: [
-            ...(d.items || []).map((i) => ({ ...i, type: "non-boq" })),
-            ...(d.boqItems || []).map((i) => ({ ...i, type: "boq" })),
-          ],
-          basic: d.basicAmount, gst: d.gstAmount, total: d.totalAmount,
-        });
-      })
-      .catch(() => setCurrent({ rows: [], error: true }));
-  }, [saleOrderId]);
-
-  // same code / name already on the order → show where
-  const existingKey = (t, v) => `${t}|${String(v || "").trim().toLowerCase()}`;
-  const existing = {};
-  (current?.rows || []).forEach((r) => {
-    if (r.itemCode) existing[existingKey("c", r.itemCode)] = r;
-    if (r.itemName) existing[existingKey("n", r.itemName)] = r;
-  });
-  const dupOf = (l) => (l.itemCode && existing[existingKey("c", l.itemCode)]) || (l.itemName && existing[existingKey("n", l.itemName)]) || null;
-
-  const addFrom = (r) => setLines((p) => {
-    const blank = p.length === 1 && !p[0].itemName.trim() && !p[0].itemCode.trim();
-    const line = { type: r.type, itemCode: r.itemCode || "", itemName: r.itemName || "", itemDescription: r.itemDescription || "",
-                   unit: r.unit || "", orderQty: "", rate: String(r.rate ?? ""), gstPercent: String(r.gstPercent ?? "") };
-    return blank ? [line] : [...p, line];
-  });
-
-  const setLine = (idx, k, v) => setLines((p) => p.map((l, j) => (j === idx ? { ...l, [k]: v } : l)));
-  const basic = lines.reduce((s, l) => s + num(l.orderQty) * num(l.rate), 0);
-  const gst = lines.reduce((s, l) => s + (num(l.orderQty) * num(l.rate) * num(l.gstPercent)) / 100, 0);
-
-  const save = async (andSubmit) => {
-    if (!date) { toast.error("Amendment Date is required"); return; }
-    if (!reason.trim()) { toast.error("Reason is required"); return; }
-    const filled = lines.filter((l) => l.itemName.trim() || l.itemCode.trim());
-    if (!filled.length) { toast.error("Add at least one item"); return; }
-    const bad = filled.findIndex((l) => !l.itemName.trim() || num(l.orderQty) <= 0 || num(l.gstPercent) > 100);
-    if (bad >= 0) { toast.error(`Item ${bad + 1}: name, Qty > 0 and GST % up to 100 are needed`); return; }
-
-    const fd = new FormData();
-    fd.append("amendmentDate", date);
-    fd.append("reason", reason.trim());
-    fd.append("customerRef", ref.trim());
-    fd.append("items", JSON.stringify(filled));
-    if (file) fd.append("attachment", file);
-
-    setSaving(true);
-    try {
-      const r = await apiRequest({
-        url: editor.mode === "create" ? `${EP.AMENDMENT_CREATE}/${saleOrderId}/amendment/create` : `${EP.AMENDMENT_EDIT}/${amd.id}`,
-        method: editor.mode === "create" ? "POST" : "PUT",
-        data: fd,
-      });
-      const id = r?.data?.id || amd?.id;
-      if (andSubmit && id) {
-        const s = await apiRequest({ url: `${EP.AMENDMENT_SUBMIT}/${id}`, method: "POST" });
-        toast.success(s.message || "Submitted for approval");
-      } else {
-        toast.success(r.message || "Saved as Draft");
-      }
-      onSaved();
-    } catch (e) {
-      toast.error(e?.message || "Could not save");
-    } finally { setSaving(false); }
-  };
-
-  const inp = "h-8 w-full border border-gray-300 rounded px-2 text-[12.5px] outline-none focus:ring-1 focus:ring-blue-300 bg-white";
-
-  return (
-    <Dialog open onOpenChange={(o) => { if (!o && !saving) onClose(); }}>
-      <DialogContent className="sm:max-w-[min(1560px,97vw)] max-h-[92vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{editor.mode === "create" ? "Amend Sale Order — add items" : `Edit ${amd.label}`}</DialogTitle>
-        </DialogHeader>
-
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <label className="text-[12px] text-gray-600">Amendment Date *
-            <input type="date" className={`${inp} mt-0.5`} value={date} onChange={(e) => setDate(e.target.value)} />
-          </label>
-          <label className="text-[12px] text-gray-600">Customer Amendment Ref
-            <input className={`${inp} mt-0.5`} value={ref} maxLength={100} placeholder="Letter / revised PO no." onChange={(e) => setRef(e.target.value)} />
-          </label>
-          <label className="text-[12px] text-gray-600 sm:col-span-2">Attachment (client&apos;s letter)
-            <input type="file" className="block mt-1 text-[12px]" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-            {amd?.attachment && !file && <a href={amd.attachment} target="_blank" rel="noreferrer" className="text-[11.5px] text-blue-600 hover:underline">current file</a>}
-          </label>
-          <label className="text-[12px] text-gray-600 sm:col-span-4">Reason *
-            <textarea className="w-full border border-gray-300 rounded px-2 py-1 text-[12.5px] mt-0.5 outline-none focus:ring-1 focus:ring-blue-300" rows={2}
-              value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why are these items being added?" />
-          </label>
-        </div>
-
-        <div className="grid grid-cols-1 xl:grid-cols-[minmax(360px,5fr)_minmax(0,9fr)] gap-3 mt-1">
-          {/* LEFT: what the order has now */}
-          <div className="rounded-lg border border-[#c4d1df] bg-[#fafcfe] flex flex-col min-h-0">
-            <div className="flex items-center gap-2 px-2.5 py-1.5 border-b bg-[#edf4fb] rounded-t-lg">
-              <span className="text-[12.5px] font-semibold text-[#1e3a5f]">Current order items</span>
-              <span className="text-[11.5px] text-gray-500">{current ? `${current.rows.length} lines` : "loading…"}</span>
-              {current && !current.error && <span className="ml-auto text-[11.5px] text-gray-700 tabular-nums">₹ {formatAmount(current.total)}</span>}
-            </div>
-            <div className="overflow-auto max-h-[52vh]">
-              <table className="w-full text-[11.5px]">
-                <thead className="sticky top-0 bg-[#f1f5fa] text-gray-600 z-10">
-                  <tr>
-                    <th className="px-1.5 py-1 text-left font-medium w-10">Sl</th>
-                    <th className="px-1.5 py-1 text-left font-medium">Item</th>
-                    <th className="px-1.5 py-1 text-right font-medium w-16">Qty</th>
-                    <th className="px-1.5 py-1 text-right font-medium w-20">Rate</th>
-                    <th className="px-1.5 py-1 text-right font-medium w-12">GST</th>
-                    <th className="w-7" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {(current?.rows || []).map((r) => (
-                    <tr key={`${r.type}-${r.id}`}
-                      onMouseEnter={() => setHoverRow(r)} onMouseLeave={() => setHoverRow((h) => (h === r ? null : h))}
-                      className={`border-t border-[#e2e8f0] align-top cursor-default ${hoverRow === r ? "bg-blue-50" : "hover:bg-white"}`}>
-                      <td className="px-1.5 py-1 text-gray-500 whitespace-nowrap">
-                        {r.type === "boq" ? "B" : "N"}{r.slNo}
-                        {r.amendmentNo && <div><AmdBadge label={r.amendmentNo} /></div>}
-                      </td>
-                      <td className="px-1.5 py-1">
-                        <div className="text-gray-800">{r.itemCode ? <span className="text-gray-500">{r.itemCode} · </span> : null}{r.itemName}</div>
-                        <div className="text-gray-400">{r.type === "boq" ? "BOQ" : "Non-BOQ"}{r.unit ? ` · ${r.unit}` : ""}</div>
-                      </td>
-                      <td className="px-1.5 py-1 text-right tabular-nums">{r.orderQty}</td>
-                      <td className="px-1.5 py-1 text-right tabular-nums">{formatAmount(r.rate)}</td>
-                      <td className="px-1.5 py-1 text-right tabular-nums">{r.gstPercent}%</td>
-                      <td className="px-1 py-0.5">
-                        <button type="button" onClick={() => addFrom(r)} title="Add a new line like this one (enter the extra qty)"
-                          className="h-6 w-6 inline-flex items-center justify-center rounded text-blue-600 hover:bg-blue-50">
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {current?.error && <tr><td colSpan={6} className="px-2 py-2 text-red-600">Could not load the order items.</td></tr>}
-                </tbody>
-              </table>
-            </div>
-            {/* details of the hovered line (fixed height so the list doesn't jump) */}
-            <div className="px-2.5 py-1.5 border-t text-[11.5px] min-h-[52px] bg-white rounded-b-lg">
-              {hoverRow ? (
-                <div className="space-y-0.5">
-                  <div className="text-gray-800">
-                    <b>{hoverRow.type === "boq" ? "BOQ" : "Non-BOQ"} Sl. {hoverRow.slNo}</b>
-                    {hoverRow.itemCode ? ` · ${hoverRow.itemCode}` : ""} · {hoverRow.itemName}
-                    {hoverRow.amendmentNo && <> <AmdBadge label={hoverRow.amendmentNo} /></>}
-                  </div>
-                  {hoverRow.itemDescription && <div className="text-gray-500 line-clamp-2">{hoverRow.itemDescription}</div>}
-                  <div className="text-gray-600 tabular-nums">
-                    {hoverRow.orderQty} {hoverRow.unit || ""} × ₹ {formatAmount(hoverRow.rate)} = ₹ {formatAmount(hoverRow.amount)}
-                    {" "}+ GST {hoverRow.gstPercent}% ₹ {formatAmount(hoverRow.gstAmount)}
-                    {" "}→ <b>₹ {formatAmount(num(hoverRow.amount) + num(hoverRow.gstAmount))}</b>
-                  </div>
-                </div>
-              ) : (
-                <span className="text-gray-500">
-                  Hover a line for its full details. Use <Plus className="w-3 h-3 inline" /> to start a new line from it. Existing lines are never changed.
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* RIGHT: the new lines */}
-          <div className="min-w-0">
-        <div className="text-[12.5px] font-semibold text-[#1e3a5f] mb-1">New items in this amendment</div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-[12.5px] min-w-[880px]">
-            <thead className="bg-[#1e3a5f] text-white">
-              <tr>
-                <th className="px-1.5 py-1.5 w-8">#</th>
-                <th className="px-1.5 py-1.5 w-28 text-left">Type</th>
-                <th className="px-1.5 py-1.5 w-24 text-left">Item Code</th>
-                <th className="px-1.5 py-1.5 text-left min-w-[180px]">Item Name *</th>
-                <th className="px-1.5 py-1.5 text-left w-48">Description</th>
-                <th className="px-1.5 py-1.5 w-16 text-left">Unit</th>
-                <th className="px-1.5 py-1.5 w-20 text-right">Qty *</th>
-                <th className="px-1.5 py-1.5 w-24 text-right">Rate</th>
-                <th className="px-1.5 py-1.5 w-16 text-right">GST %</th>
-                <th className="px-1.5 py-1.5 w-28 text-right">Amount</th>
-                <th className="w-8" />
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((l, idx) => {
-                const b = num(l.orderQty) * num(l.rate);
-                const dup = dupOf(l);
-                return [
-                  <tr key={idx} className={idx % 2 ? "bg-[#f5f8fc]" : "bg-white"}>
-                    <td className="px-1.5 text-center text-gray-500">{idx + 1}</td>
-                    <td className="px-1 py-0.5">
-                      <select className={inp} value={l.type} onChange={(e) => setLine(idx, "type", e.target.value)}>
-                        <option value="non-boq">Non-BOQ</option>
-                        <option value="boq">BOQ</option>
-                      </select>
-                    </td>
-                    <td className="px-1 py-0.5"><input className={inp} value={l.itemCode} onChange={(e) => setLine(idx, "itemCode", e.target.value)} /></td>
-                    <td className="px-1 py-0.5"><input className={inp} value={l.itemName} onChange={(e) => setLine(idx, "itemName", e.target.value)} /></td>
-                    <td className="px-1 py-0.5"><input className={inp} value={l.itemDescription} onChange={(e) => setLine(idx, "itemDescription", e.target.value)} /></td>
-                    <td className="px-1 py-0.5"><input className={inp} value={l.unit} onChange={(e) => setLine(idx, "unit", e.target.value)} /></td>
-                    <td className="px-1 py-0.5"><input className={`${inp} text-right`} inputMode="decimal" value={l.orderQty} onChange={(e) => setLine(idx, "orderQty", e.target.value)} /></td>
-                    <td className="px-1 py-0.5"><input className={`${inp} text-right`} inputMode="decimal" value={l.rate} onChange={(e) => setLine(idx, "rate", e.target.value)} /></td>
-                    <td className="px-1 py-0.5"><input className={`${inp} text-right`} inputMode="decimal" value={l.gstPercent} onChange={(e) => setLine(idx, "gstPercent", e.target.value)} /></td>
-                    <td className="px-1.5 text-right tabular-nums">{formatAmount(b + (b * num(l.gstPercent)) / 100)}</td>
-                    <td className="px-1">
-                      <button type="button" disabled={lines.length === 1} onClick={() => setLines((p) => p.filter((_, j) => j !== idx))}
-                        className="h-7 w-7 inline-flex items-center justify-center rounded text-gray-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30" title="Remove line">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>,
-                  dup ? (
-                    <tr key={`${idx}d`} className={idx % 2 ? "bg-[#f5f8fc]" : "bg-white"}>
-                      <td />
-                      <td colSpan={10} className="px-1.5 pb-1 text-[11px] text-amber-700">
-                        Already on the order as {dup.type === "boq" ? "BOQ" : "Non-BOQ"} Sl. {dup.slNo}
-                        {dup.amendmentNo ? ` (${dup.amendmentNo})` : ""}: qty {dup.orderQty} @ {formatAmount(dup.rate)}. This adds a separate line.
-                      </td>
-                    </tr>
-                  ) : null,
-                ];
-              })}
-            </tbody>
-          </table>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button data-shortcut="add-row" type="button" onClick={() => setLines((p) => [...p, { ...EMPTY_LINE, type: p[p.length - 1]?.type || "non-boq" }])}
-            className="inline-flex items-center gap-1 text-[12.5px] text-blue-600 hover:underline">
-            <Plus className="w-3.5 h-3.5" /> Add item
-          </button>
-          <span className="ml-auto text-[12.5px] text-gray-700 tabular-nums">
-            Basic ₹ {formatAmount(basic)} · GST ₹ {formatAmount(gst)} · <b>Adds ₹ {formatAmount(basic + gst)}</b>
-          </span>
-        </div>
-        <p className="text-[11.5px] text-gray-500">
-          After final approval these items are added at the end of the order, marked with the amendment number.
-        </p>
-          </div>
-        </div>
-
-        <DialogFooter>
-          <button type="button" onClick={onClose} disabled={saving}
-            className="h-9 px-4 rounded-md border text-[13px] text-gray-700 hover:bg-gray-50 disabled:opacity-50">Cancel</button>
-          <button data-shortcut="draft" type="button" onClick={() => save(false)} disabled={saving}
-            className="h-9 px-4 rounded-md border border-[#1e3a5f] text-[13px] text-[#1e3a5f] hover:bg-[#edf4fb] disabled:opacity-50">
-            Save as Draft
-          </button>
-          <button type="button" onClick={() => save(true)} disabled={saving}
-            className="h-9 px-4 rounded-md bg-[#1e3a5f] text-white text-[13px] hover:bg-[#2a5080] disabled:opacity-50 inline-flex items-center gap-1.5">
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Save &amp; Submit
-          </button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}

@@ -53,6 +53,7 @@ const rowSchema = z.object({
   slNo:            z.any().optional(),   // order line Sl. No. (per table) — used to highlight lines
   amendmentId:     z.any().optional(),   // line added by an amendment (kept through an edit)
   amendmentNo:     z.any().optional(),
+  changedBy:       z.any().optional(),   // amendments that changed its qty / rate
 });
 
 const schema = z.object({
@@ -100,6 +101,7 @@ const mapRow = (it, type) => ({
   slNo:            it.slNo            || null,
   amendmentId:     it.amendmentId     || null,
   amendmentNo:     it.amendmentNo     || null,
+  changedBy:       it.changedBy       || [],
 });
 
 // ── COMPONENT ─────────────────────────────────────────────────────────────────
@@ -216,7 +218,7 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
         const allRows = [
           ...(d.items    || []).map((it) => mapRow(it, "non-boq")),
           ...(d.boqItems || []).map((it) => mapRow(it, "boq")),
-        ].map((r) => (isCopy ? { ...r, amendmentId: null, amendmentNo: null } : r));   // a copy is a fresh order
+        ].map((r) => (isCopy ? { ...r, amendmentId: null, amendmentNo: null, changedBy: [] } : r));   // a copy is a fresh order
 
         const formatted = {
           erpDocNumber:   d.erpDocNumber   || "",
@@ -689,11 +691,12 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
                     return (
                       <tr key={field.id} className={`${index % 2 === 0 ? "bg-white" : "bg-[#f5f8fc]"} transition-colors`}
                         data-so-line={row.slNo ? `${row.type}-${row.slNo}` : undefined}
-                        data-amd={row.amendmentNo || undefined}>
+                        data-amd={[row.amendmentNo, ...(row.changedBy || [])].filter(Boolean).join(" ") || undefined}>
                         {/* SL */}
                         <td className="border border-[#ccc] text-center bg-[#edf4fb] text-[13px] font-medium align-middle">
                           {index + 1}
                           {row.amendmentNo && <div className="mt-0.5"><AmdBadge label={row.amendmentNo} /></div>}
+                          {(row.changedBy || []).map((l) => <div key={l} className="mt-0.5"><AmdBadge label={l} changed /></div>)}
                         </td>
 
                         {/* TYPE */}
