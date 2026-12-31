@@ -405,7 +405,7 @@ export const API_ENDPOINTS = {
       GET_BY_UUID:        "/resource/batching/uuid",                // /<uuid>
     },
     MANPOWER: {
-      VENDOR_DROPDOWN: "/master/ledger/dropdown", // GET — returns id, ledgerCode, ledgerName
+      VENDOR_DROPDOWN: "/master/ledger/dropdown", // GET ?type&projectCode (only parties linked to it) — id, ledgerCode, ledgerName, gstin
       LABOUR_ID: {
         LIST:       "/resource/manpower/list",    // GET
         CREATE:     "/resource/manpower/create",  // POST multipart/form-data

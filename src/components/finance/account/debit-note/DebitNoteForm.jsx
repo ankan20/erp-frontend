@@ -50,6 +50,7 @@ import { amountToWordsIN } from "@/lib/amountToWords";
 import { formatAmount }    from "@/helper/numberFormatter";
 import { apiRequest }      from "@/lib/apiClient";
 import { API_ENDPOINTS }   from "@/config/api.config";
+import useProjectParties from "@/components/finance/account/common/useProjectParties";
 import { getLocalStorage } from "@/lib/localStorage";
 import { DEBIT_NOTE_OPTIONS, DN_CODE_BY_NAME } from "./debitNoteOptions";
 import { useColumnResize } from "@/hooks/useColumnResize";
@@ -155,7 +156,6 @@ export default function DebitNoteForm({ mode = "create", noteId, onAfterSubmit, 
   const [isLoading,   setIsLoading]   = useState(mode !== "create");
 
   // Pickers / dropdowns state
-  const [vendors,       setVendors]       = useState([]);
   const [vendorGstinOverride, setVendorGstinOverride] = useState("");
   const [orderPickerOpen, setOrderPickerOpen] = useState(false);
 
@@ -180,20 +180,9 @@ export default function DebitNoteForm({ mode = "create", noteId, onAfterSubmit, 
   const gstTotal      = (isIGST || isCGSTSGST) ? itemsGstTotal : 0;
   const totalAmt      = basicTotal + gstTotal;
 
-  // Load creditor vendors using existing /master/ledger/list?type=creditor
-  // gstin is now included in the list response
-  useEffect(() => {
-    apiRequest({ url: `${API_ENDPOINTS.MASTER.GET_ALL_LEDGER}?type=creditor`, method: "GET" })
-      .then((r) => {
-        const normalized = (r.data || []).map((v) => ({
-          id:         v.ledgerId,
-          vendorName: v.ledgerName || "",
-          gstin:      v.gstin      || "",
-        }));
-        setVendors(normalized);
-      })
-      .catch(() => {});
-  }, []);
+  // only creditors linked to the selected project
+  const { options: vendors, loading: vendorsLoading, none: noVendors } =
+    useProjectParties("creditor", projectCode, { id: watchVendorId, name: watchVendorName });
 
   const vendorGstin = watchVendorId
     ? (vendors.find((v) => v.id === watchVendorId)?.gstin || vendorGstinOverride || "")
@@ -274,7 +263,7 @@ export default function DebitNoteForm({ mode = "create", noteId, onAfterSubmit, 
   const handleVendorSelect = (vendorId) => {
     const v = vendors.find((x) => x.id === vendorId);
     setValue("vendorId",   vendorId,           { shouldDirty: true });
-    setValue("vendorName", v?.vendorName || "", { shouldDirty: true });
+    setValue("vendorName", v?.name || "", { shouldDirty: true });
     setVendorGstinOverride(v?.gstin || "");
   };
 
@@ -407,10 +396,11 @@ export default function DebitNoteForm({ mode = "create", noteId, onAfterSubmit, 
                     value={field.value}
                     onChange={(v) => handleVendorSelect(v)}
                     disabled={disabled}
-                    placeholder="Select Creditor"
-                    labelKey="vendorName"
+                    loading={vendorsLoading}
+                    placeholder={noVendors ? "No creditor linked to this project" : "Select Creditor"}
+                    labelKey="name"
                     valueKey="id"
-                    searchKeys={["vendorName"]}
+                    searchKeys={["name"]}
                     className="text-[12px]"
                   />
                 )}

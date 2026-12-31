@@ -30,6 +30,7 @@ import { amountToWordsIN } from "@/lib/amountToWords";
 import { formatAmount }    from "@/helper/numberFormatter";
 import { apiRequest }      from "@/lib/apiClient";
 import { API_ENDPOINTS }   from "@/config/api.config";
+import useProjectParties from "@/components/finance/account/common/useProjectParties";
 import { getLocalStorage } from "@/lib/localStorage";
 import { CREDIT_NOTE_OPTIONS } from "./creditNoteOptions";
 import { useColumnResize } from "@/hooks/useColumnResize";
@@ -140,7 +141,6 @@ export default function CreditNoteForm({ mode = "create", noteId, onAfterSubmit,
   const [sidebarOpen,     setSidebarOpen]      = useState(true);
   const [cnNo,            setCnNo]             = useState("");
   const [isLoading,       setIsLoading]        = useState(mode !== "create");
-  const [debtors,         setDebtors]          = useState([]);
   const [invoicePickerOpen, setInvoicePickerOpen] = useState(false);
   const [debtorGstinOverride, setDebtorGstinOverride] = useState("");
 
@@ -157,6 +157,10 @@ export default function CreditNoteForm({ mode = "create", noteId, onAfterSubmit,
   const gstLines       = watch("gstLines") || DEFAULT_GST_LINES;
   const watchVendorId  = watch("vendorId");
   const watchVendorName = watch("vendorName");
+
+  // only debtors linked to the selected project
+  const { options: debtors, loading: debtorsLoading, none: noDebtors } =
+    useProjectParties("debtor", projectCode, { id: watchVendorId, name: watchVendorName });
 
   // Derive GSTIN — vendor list first, fallback to override (from loaded record or invoice)
   const debtorGstin = watchVendorId
@@ -181,23 +185,6 @@ export default function CreditNoteForm({ mode = "create", noteId, onAfterSubmit,
 
   const journalEntries   = [...ccJournalEntries, ...gstJournalEntries];
   const debtorDisplayName = watchVendorName || "— Select Debtor —";
-
-  // ── Load debtor list (sundry debtors) ────────────────────────────────────
-  useEffect(() => {
-    apiRequest({
-      url:    `${API_ENDPOINTS.MASTER.GET_ALL_LEDGER}?type=debtor`,
-      method: "GET",
-    })
-      .then((r) => {
-        const normalized = (r.data || []).map((v) => ({
-          id:         v.ledgerId || v.id,
-          name:       v.ledgerName || v.name || "",
-          gstin:      v.gstin || "",
-        }));
-        setDebtors(normalized);
-      })
-      .catch(() => {});
-  }, []);
 
   // ── Fetch detail (edit / view / copy) ────────────────────────────────────
   useEffect(() => {
@@ -389,7 +376,8 @@ export default function CreditNoteForm({ mode = "create", noteId, onAfterSubmit,
                       value={field.value}
                       onChange={(v) => handleDebtorSelect(Number(v))}
                       disabled={disabled}
-                      placeholder="— Select Debtor —"
+                      loading={debtorsLoading}
+                      placeholder={noDebtors ? "No debtor linked to this project" : "— Select Debtor —"}
                       labelKey="name"
                       valueKey="id"
                       searchKeys={["name"]}
