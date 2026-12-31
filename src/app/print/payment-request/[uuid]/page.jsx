@@ -223,8 +223,8 @@ export default function PaymentRequestPrintPage() {
           {/* ── AUDIT TRAIL + PHYSICAL SIGNATURES ── */}
           <div className="px-6 pt-3 pb-5" style={{ display: "grid", gridTemplateColumns: "auto 1fr 1fr", gridTemplateRows: "auto auto auto", columnGap: "32px", rowGap: 0 }}>
             <div style={{ gridColumn: 1, gridRow: "1 / 3" }}>
-              <SigRow label="Requested By" name={data.createdBy}  dateStr={data.createdAt} />
-              <SigRow label="Approved By"  name={data.approvedBy} dateStr={data.finalApprovedAt} />
+              <SigRow label="Requested By" name={data.createdBy}  dateStr={fmt.dateTime(data.createdAt)} />
+              <SigRow label="Approved By"  name={data.approvedBy} dateStr={fmt.dateTime(data.finalApprovedAt)} />
             </div>
             <div style={{ gridColumn: 2, gridRow: 1 }} />
             <div style={{ gridColumn: 3, gridRow: 1 }} />

@@ -17,6 +17,7 @@ import {
   formatWorkflowStatus,
   statusClass,
 } from "./wbUtils";
+import { serverDay } from "@/lib/serverTime";
 
 const Section = ({ title, children, right, guide }) => (
   <div className="border-t border-[#e3e8ee] px-3 py-2" data-guide={guide}>
@@ -183,8 +184,8 @@ export default function DocumentInspector({ node, edges, nodesByKey, onSelect, o
                   value={f.kind === "amount" ? `₹ ${fmtAmt(f.value)}` : f.kind === "date" ? fmtDate(f.value) : String(f.value)}
                 />
               ))}
-              {detail?.approvedAt && <Fact label="Approved" value={fmtDate(detail.approvedAt)} />}
-              {detail?.rejectedAt && <Fact label="Rejected" value={fmtDate(detail.rejectedAt)} />}
+              {detail?.approvedAt && <Fact label="Approved" value={fmtDate(serverDay(detail.approvedAt))} />}
+              {detail?.rejectedAt && <Fact label="Rejected" value={fmtDate(serverDay(detail.rejectedAt))} />}
             </div>
           </Section>
         )}

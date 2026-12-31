@@ -8,6 +8,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useRecordMeta } from "@/context/RecordMetaContext";
+import { serverDateTime } from "@/lib/serverTime";
 
 function AuditRow({ label, value }) {
   if (!value) return null;
@@ -62,9 +63,9 @@ export default function RecordMeta() {
           <p className="text-zinc-400 text-[9px] font-semibold uppercase tracking-widest mb-2">
             Record info
           </p>
-          <AuditRow label="Created" value={createdAt} />
+          <AuditRow label="Created" value={serverDateTime(createdAt, { empty: "" })} />
           <AuditRow label="By" value={createdBy} />
-          {showUpdated && <AuditRow label="Updated" value={updatedAt} />}
+          {showUpdated && <AuditRow label="Updated" value={serverDateTime(updatedAt, { empty: "" })} />}
           {showUpdated && <AuditRow label="By" value={updatedBy} />}
         </TooltipContent>
       </Tooltip>

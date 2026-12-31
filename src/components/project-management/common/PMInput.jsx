@@ -60,9 +60,8 @@ const PMInput = forwardRef(function PMInput(
       if (typeof ref === "function") ref(el);
       else if (ref) ref.current = el;
     },
-    // ref is stable from react-hook-form register(); empty deps is intentional
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    // the form gives a new ref after it is reset; keeping the first one would cut the field off from it
+    [ref],
   );
 
   // After a disabled field is painted with its value, check if text is clipped.

@@ -17,6 +17,7 @@ import DataTable         from "@/components/common/DataTable";
 import { getLocalStorage } from "@/lib/localStorage";
 import IciciStatementFetch from "@/components/finance/account/bank-payout/IciciStatementFetch";
 import { COLUMNS, downloadStatementTemplate, downloadStatementErrors, parseStatementFile } from "./bankStatementFile";
+import { serverDateTime } from "@/lib/serverTime";
 
 const EP = API_ENDPOINTS.FINANCE.BANK_STATEMENT;
 const DOC_PATH = {
@@ -585,7 +586,7 @@ function TransactionsTab({ account, canEdit }) {
             <div className="text-[12px] text-gray-600 break-all">
               {dmy(hist.transaction.date)} · {hist.transaction.type} {formatAmount(hist.transaction.amount)} · {hist.transaction.desc}
             </div>
-            <div className="text-[12px] text-gray-500">Imported by {hist.importedBy || "—"} on {hist.importedAt}</div>
+            <div className="text-[12px] text-gray-500">Imported by {hist.importedBy || "—"} on {serverDateTime(hist.importedAt)}</div>
             <ul className="text-[12px] space-y-1 max-h-[300px] overflow-auto">
               {hist.history.length === 0 && <li className="text-gray-400">No link activity yet.</li>}
               {hist.history.map((h, i) => (

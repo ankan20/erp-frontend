@@ -8,6 +8,7 @@ import { EdoxMark } from "@/components/common/EdoxLoader";
 import { useColumnResize } from "@/hooks/useColumnResize";
 import { Eye, Trash2, CheckCircle, FileDown, ChevronDown, ChevronRight } from "lucide-react";
 import { downloadClosingExcel } from "./stockExcel";
+import { serverDateTime } from "@/lib/serverTime";
 
 // ── Detail Modal ────────────────────────────────────────────────
 function ClosingStockDetailModal({ closingStockId, onClose }) {
@@ -251,7 +252,7 @@ export default function ClosingStockList({ projectCode }) {
                     r.status === "Finalized" ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"
                   }`}>{r.status}</span>
                 </td>
-                <td className="border border-[#e6e4e4] px-2 py-1.5 text-gray-500 whitespace-nowrap">{r.createdAt}</td>
+                <td className="border border-[#e6e4e4] px-2 py-1.5 text-gray-500 whitespace-nowrap">{serverDateTime(r.createdAt)}</td>
                 <td className="border border-[#e6e4e4] px-2 py-1.5">
                   <div className="flex items-center gap-1.5">
                     <button onClick={() => setViewId(r.id)} title="View"

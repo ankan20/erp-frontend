@@ -13,6 +13,8 @@ import { getPageActions } from "@/components/common/PageActionButtons";
 import HeaderWrapper from "@/components/layout/HeaderWrapper";
 import { getPageAccess } from "@/helper/getPageAccess";
 import PageNotAvailable from "@/components/common/PageNotAvailable";
+import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
+import { serverDay } from "@/lib/serverTime";
 
 export default function Page() {
   const router = useRouter();
@@ -41,7 +43,7 @@ export default function Page() {
           id: p.id,
           sl: index + 1,
           indentNo: p.indentNo,
-          date: p.createdAt,
+          date: getfmtDisplaydate(serverDay(p.createdAt)),
           categoryCode: p.categoryCode,
           priority: p.priority,
           indentStatus: p.indentStatus,

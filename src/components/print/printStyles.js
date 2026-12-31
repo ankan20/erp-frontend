@@ -1,3 +1,5 @@
+import { serverDateTime } from "@/lib/serverTime";
+
 /**
  * Shared print styles — change here to affect ALL PDF/print modules.
  * Font is set at layout level via CSS variable --font-print (Exo 2).
@@ -84,12 +86,8 @@ export const fmt = {
     if (isNaN(dt)) return d;
     return dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   },
-  dateTime: (d) => {
-    if (!d) return "-";
-    const dt = new Date(d);
-    if (isNaN(dt)) return d;
-    return dt.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-  },
+  // created / submitted / approved: a time recorded by the server
+  dateTime: (d) => serverDateTime(d),
   number: (n, decimals = 2) =>
     Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }),
 };
