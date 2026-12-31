@@ -8,6 +8,7 @@ import { getCookie } from "@/lib/cookies";
 import { ROLE } from "@/config/role.config";
 import { isHrLogin } from "@/lib/hrLogin";
 import { useIssueTrackerStatus } from "@/lib/issueTrackerStatus";
+import { useRegisterStatus } from "@/lib/documentRegister";
 import { canOpenRoute } from "@/lib/routeAccess";
 import { activeMenuPath, hasActiveItem, isActiveItem } from "@/lib/menuMatch";
 
@@ -82,6 +83,7 @@ export default function AppSidebar({ collapsed, setCollapsed, onNavigate }) {
   const issueTracker = useIssueTrackerStatus();
   const onMaster = pathname.startsWith("/master");
   const showIssues = !!issueTracker?.showMenu;
+  const showRegister = !!useRegisterStatus()?.showMenu;
   // the permission list as stored: a cheap way to see that it changed (project switch) without decoding it
   const permissionText = typeof window === "undefined" ? "" : localStorage.getItem("permissions");
 
@@ -98,6 +100,7 @@ export default function AppSidebar({ collapsed, setCollapsed, onNavigate }) {
       if (isHrLogin()) return item.key === "hr"; // logged in as HR: HRMS only
       // Issues & Requests: own access list + kill switch, decided by the backend
       if (item.issueTracker) return showIssues;
+      if (item.documentRegister) return showRegister; // own access lists, decided by the backend
       if (role === ROLE.SUPER_ADMIN) {
         if (item.title === "Settings") return true;
         if (item.title === "MIS") return true; // super admin sees / edits everyone's tasks
@@ -129,7 +132,7 @@ export default function AppSidebar({ collapsed, setCollapsed, onNavigate }) {
       .filter((item) => !item.children || item.children.length);
     return { visibleConfig, menuConfig: menu };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- permissionText is what keepAllowed reads
-  }, [role, onMaster, showIssues, permissionText]);
+  }, [role, onMaster, showIssues, showRegister, permissionText]);
 
   const renderItems = (items, level = 0, parentKey = "") => {
     if (!items) return null;

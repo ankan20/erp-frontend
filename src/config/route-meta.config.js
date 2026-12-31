@@ -912,6 +912,15 @@ export const routeMetaConfig = [
     basePath: "/issue-tracker",
     breadcrumbs: ["Issues & Requests", "Issues & Feature Requests"],
   },
+  // Document Register (Edox Drive)
+  {
+    basePath: "/document-register",
+    breadcrumbs: ["Document Register", "Important Documents"],
+  },
+  {
+    basePath: "/document-register/[id]",
+    breadcrumbs: ["Document Register", "Important Documents", "Page"],
+  },
   // Finance Management — Bank Payouts (ICICI Corporate API)
   {
     basePath: "/finance-management/account/bank-payouts",

@@ -8,6 +8,7 @@ import {
   Users,
   ListTodo,
   Bug,
+  FolderLock,
 } from "lucide-react";
 //dummy changes
 export const sidebarConfig = [
@@ -1063,6 +1064,23 @@ export const sidebarConfig = [
         title: "Issues & Feature Requests",
         path: "/issue-tracker",
         activePaths: ["/issue-tracker"],
+      },
+    ],
+  },
+  // Document Register (kept in Edox Drive) — own access lists; AppSidebar shows it only to
+  // super admins and people who were given a page (/document-register/status).
+  {
+    title: "Document Register",
+    key: "document_register",
+    icon: FolderLock,
+    basePath: "/document-register",
+    hideInPermissions: true,
+    documentRegister: true,
+    children: [
+      {
+        title: "Important Documents",
+        path: "/document-register",
+        activePaths: ["/document-register"],
       },
     ],
   },
