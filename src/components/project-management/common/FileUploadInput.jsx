@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Paperclip, Download, X } from "lucide-react";
 import { toast } from "sonner";
+import { holdInMemory } from "@/lib/uploadFiles";
 import { FromDriveButton, SaveToDriveButton } from "@/components/edox-drive/DriveButtons";
 
 const DEFAULT_ALLOWED_TYPES = [
@@ -48,6 +49,7 @@ export default function FileUploadInput({
   const [selectedFile, setSelectedFile] = useState(null);
   const [prevResetKey, setPrevResetKey] = useState(resetKey);
   const fileRef = useRef(null);
+  const pickRef = useRef(0); // number of the latest pick; an older file still being read is ignored
 
   // Derived-state reset: calling setState during render is React's recommended pattern
   // for adjusting state when a prop changes (avoids cascading effect renders).
@@ -57,7 +59,10 @@ export default function FileUploadInput({
     setSelectedFile(null);
   }
 
+  useEffect(() => { pickRef.current += 1; }, [resetKey]);
+
   const handleTrigger = () => {
+    pickRef.current += 1;
     // Clear existing selection before opening dialog.
     // If user cancels the dialog, selectedFile stays null (no onChange fires).
     setSelectedFile(null);
@@ -79,13 +84,27 @@ export default function FileUploadInput({
       return false;
     }
 
+    const pick = ++pickRef.current;
     setSelectedFile(file);
     onFileChange?.(file);
-    onClearExisting?.();
+    // then swap in a copy, so saving the file again in Excel does not break the upload.
+    // The saved attachment is let go only once the new file could be read.
+    holdInMemory(file).then((copy) => {
+      if (pick !== pickRef.current) return;
+      onFileChange?.(copy);
+      onClearExisting?.();
+    }, () => {
+      if (pick !== pickRef.current) return;
+      setSelectedFile(null);
+      onFileChange?.(null);
+      if (fileRef.current) fileRef.current.value = "";
+      toast.error(`"${file.name}" could not be read. Close it if it is open, then attach it again.`);
+    });
     return true;
   };
 
   const handleRemoveSelected = () => {
+    pickRef.current += 1;
     setSelectedFile(null);
     if (fileRef.current) fileRef.current.value = "";
     onFileChange?.(null);

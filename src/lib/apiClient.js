@@ -3,6 +3,7 @@ import { getCookie } from "./cookies";
 import { clearAuthCookies } from "@/lib/cookies";
 import { getLocalStorage } from "./localStorage";
 import { announceAction, notifyDataChanged } from "./dataSync";
+import { noAnswerMessage } from "./uploadFiles";
 
 let signingOut = false; // cleared by the full page load that opens the login page
 
@@ -43,6 +44,9 @@ export const apiRequest = async ({
         ? data //raw FormData
         : JSON.stringify(data)
       : undefined,
+  }).catch(async (err) => {
+    // no answer at all; the browser only says "Failed to fetch"
+    throw err instanceof TypeError ? new Error(await noAnswerMessage(data), { cause: err }) : err;
   });
 
   let result;
