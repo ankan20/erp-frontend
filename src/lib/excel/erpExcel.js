@@ -18,6 +18,7 @@
 // Numbers and dates stay real numbers and dates. Totals are live formulas (SUM), so an edited sheet still adds up.
 import { buildXlsx, cellName, colName } from "./xlsxFile";
 import { saveBytes } from "./saveBytes";
+import { serverWallClock } from "@/lib/serverTime";
 
 const NAVY = "1F3864", LABEL = "EEF3F9", TOTAL = "DCE6F1", GROUP = "F3F6FA", GREY = "5F6B7A";
 const LOGO = "/assets/pdf-images/erp_company_img_pdf.png"; // 435 × 236
@@ -56,7 +57,8 @@ const blank = (v) => v === null || v === undefined || v === "" || v === "-" || v
 /** What goes in the cell for a value of this type; text that is no number or date stays the text it is. */
 function valueOf(v, type) {
   if (blank(v)) return "";
-  if (type === "date" || type === "datetime") return toDate(v) || String(v);
+  if (type === "datetime") return (v instanceof Date ? v : serverWallClock(v)) || String(v);
+  if (type === "date") return toDate(v) || String(v);
   if (type && type !== "text" && type !== "code") { const n = typeof v === "number" ? v : Number(String(v).replace(/,/g, "")); return Number.isFinite(n) ? (type === "percent" ? Math.round(n * 1e4) / 1e6 : n) : String(v); }
   return typeof v === "number" && type !== "code" ? v : String(v);
 }

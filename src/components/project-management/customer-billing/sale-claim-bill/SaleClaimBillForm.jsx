@@ -265,9 +265,10 @@ export default function SaleClaimBillForm({ mode = "create", billId, onAfterSubm
   useEffect(() => {
     const orderNo = getValues("ogSaleOrderNo");
     if (!isEditing || lookupLoading || !orderNo || !projectCode) return;
-    let stale = false;
     const day = usableDate(billingDate);
-    apiRequest({
+    if (billingDate && !day) return;                 // the date is still being typed
+    let stale = false;
+    const ask = () => apiRequest({
       url:    `${API_ENDPOINTS.PROJECT.SALE_CLAIM_BILL.ORDER_LOOKUP}?ogSaleOrderNo=${encodeURIComponent(orderNo)}&projectCode=${projectCode}&mode=${BILL_MODE}`
         + (day ? `&billingDate=${day}` : "") + (mode === "edit" && billId ? `&excludeBillId=${billId}` : ""),
       method: "GET",
@@ -279,7 +280,8 @@ export default function SaleClaimBillForm({ mode = "create", billId, onAfterSubm
         setValue("items", mergePrevious(getValues("items"), res.data, PREVIOUS_KEYS));
       })
       .catch(() => {});       // the figures already shown stay; the server works them out again on save
-    return () => { stale = true; };
+    const timer = setTimeout(ask, 350);              // one request per date, not one per key
+    return () => { stale = true; clearTimeout(timer); };
   }, [billingDate, isEditing, lookupLoading, projectCode, mode, billId, getValues, setValue]);
 
   // ── FETCH DETAIL ──────────────────────────────────────────────────────────────

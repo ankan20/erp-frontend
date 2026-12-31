@@ -7,7 +7,7 @@ import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { PanelLeftClose, PanelLeftOpen, Download } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Download, AlertTriangle } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { useRouter } from "next/navigation";
 
@@ -32,7 +32,7 @@ import { API_ENDPOINTS }   from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
 import { getInputClass }   from "@/lib/formStyles";
 import { useResizableTable } from "@/hooks/useResizableTable";
-import { zodDate } from "@/lib/dateUtils";
+import { formatDisplayDate, zodDate } from "@/lib/dateUtils";
 import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
 import { AmdBadge } from "@/components/project-management/contacts/sale-order/SaleOrderAmendments";
 import FormItemsUpload from "@/components/project-management/customer-billing/bulk/FormItemsUpload";
@@ -336,12 +336,20 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
   // "Previous" is what was certified before this bill, so it depends on the bill date. Read again
   // when the date changes, when a draft is opened for editing, and for a copied bill.
   const billingDate = watch("billingDate");
+  // A client cannot certify before we claim. Only a warning: some clients date both by the billing period.
+  const claimId   = watch("claimBillId");
+  const claimOpt  = claimBillOpts.find((c) => String(c.id) === String(claimId));
+  const claimDate = claimOpt?.billingDate || (String(saved?.claimId) === String(claimId) ? saved?.claimDate : "") || "";
+  const dateWarning = claimId && usableDate(billingDate) && claimDate && billingDate < claimDate.slice(0, 10)
+    ? `This date is before the claim's date (${formatDisplayDate(claimDate.slice(0, 10))}). Please check.`
+    : "";
   useEffect(() => {
     const claimId = getValues("claimBillId");
     if (!isEditing || lookupLoading || !claimId || !projectCode) return;
-    let stale = false;
     const day = usableDate(billingDate);
-    apiRequest({
+    if (billingDate && !day) return;                 // the date is still being typed
+    let stale = false;
+    const ask = () => apiRequest({
       url:    `${API_ENDPOINTS.PROJECT.SALE_CERTIFIED_BILL.ORDER_LOOKUP}?claimBillId=${encodeURIComponent(claimId)}&projectCode=${projectCode}&mode=${BILL_MODE}`
         + (day ? `&billingDate=${day}` : "") + (mode === "edit" && billId ? `&excludeBillId=${billId}` : ""),
       method: "GET",
@@ -352,7 +360,8 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
         setValue("items", mergePrevious(getValues("items"), res.data, PREVIOUS_KEYS));
       })
       .catch(() => {});       // the figures already shown stay; the server works them out again on save
-    return () => { stale = true; };
+    const timer = setTimeout(ask, 350);              // one request per date, not one per key
+    return () => { stale = true; clearTimeout(timer); };
   }, [billingDate, isEditing, lookupLoading, projectCode, mode, billId, getValues, setValue]);
 
   // ── FETCH DETAIL (edit / view mode) ──────────────────────────────────────────
@@ -406,6 +415,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
         setSaved({
           orderLabel: d.orderNo || d.ogSaleOrderNo,
           claimLabel: [d.claimBillingNo || d.billingNo, d.claimErpNo].filter(Boolean).join(" - "),
+          claimId: d.claimBillId, claimDate: d.claimBillingDate,
           basic: Number(d.thisBillClaim || 0), gst: Number(d.gstAmount || 0),
         });
         // what is left on the claims only matters while the bill can still be edited
@@ -811,6 +821,11 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
                 className="max-w-[200px]"
               />
             </PMFormRow>
+            {dateWarning && (
+              <p role="status" className="flex items-start gap-1 text-[12px] leading-snug text-[#8a5a00] bg-[#fff6e5] border border-[#d9a441] rounded-sm px-2 py-1">
+                <AlertTriangle size={13} className="mt-0.5 shrink-0" />{dateWarning}
+              </p>
+            )}
 
             <PMFormRow label="Job Location" required={!disabled} labelWidth="sm:w-[140px] sm:min-w-[140px]">
               <div className="flex-1">
@@ -1346,7 +1361,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
                   disabled={isSubmitting}
                   requireConfirmation
                   confirmationTitle="Save Certified Bill as Draft?"
-                  confirmationMessage="This entry will be saved as a draft and can be edited or submitted later."
+                  confirmationMessage={`${dateWarning ? `Bill Date: ${dateWarning} ` : ""}This entry will be saved as a draft and can be edited or submitted later.`}
                 >
                   Save as Draft
                 </SaveDraftButton>
@@ -1358,7 +1373,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
                 disabled={!allowSubmit || isEditing || isSubmitted || isSubmitting || mode === "create"}
                 requireConfirmation
                 confirmationTitle="Submit Certified Bill?"
-                confirmationMessage="Once submitted, this entry will be sent for approval."
+                confirmationMessage={`${dateWarning ? `Bill Date: ${dateWarning} ` : ""}Once submitted, this entry will be sent for approval.`}
               >
                 Submit
               </SaveButton>

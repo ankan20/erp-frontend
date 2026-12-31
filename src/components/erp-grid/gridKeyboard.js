@@ -20,6 +20,10 @@
 //   F2                  edit the cell: cursor to the end of the text
 //   Esc                 put back the value the cell had when you entered it
 //   Ctrl+A (twice)      first: the cell's text; again: the whole table
+//
+// A cell can hold several fields one under the other (Item Name + Description). Keys on one cell
+// (copy, paste, Ctrl+D, ↑ ↓, Ctrl+A) act on the field you are in: `sel.i` is its number in the cell
+// (gridDom fieldsOf). Keys on a block, and "duplicate line", take all fields of each cell.
 //   PageUp / PageDown   10 lines up / down in the same column
 //   Alt+Shift+D         duplicate the line (copied into a new line at the end)
 //   Shift+F10 / Menu    the table menu (also right-click; Shift+right-click = browser menu)
@@ -29,8 +33,6 @@
 // through "erp:grid-selection" and "erp:grid-notice" events.
 
 import {
-  FIELD_SELECTOR,
-  isField,
   adjacentField,
   focusField,
   formScopeOf,
@@ -49,13 +51,20 @@ import {
   bodyRows,
   cellAt,
   dataRows,
+  fieldIndexOf,
   fieldOf,
+  fieldsOf,
   gridCellOf,
+  isStacked,
   positionOf,
   rowCells,
   rowDeleteButton,
+  stackIndexAtY,
+  stackParts,
   tableFields,
+  usableFieldAt,
   usableFieldOf,
+  valueFieldsOf,
 } from "./gridDom";
 import { recordChanges, undo as historyUndo, redo as historyRedo, canUndo, canRedo } from "@/lib/formHistory";
 
@@ -63,7 +72,7 @@ const SEL_CLASS = "erp-cell-sel";
 
 // ── selection (a block of cells) ────────────────────────────────────────────
 
-let sel = null; // { table, anchor: {r,x}, focus: {r,x} }
+let sel = null; // { table, anchor: {r,x}, focus: {r,x}, i: field of the cell you are in }
 let keepSelection = false; // focus arriving from a right-click in the block / back from the table menu
 let painted = [];
 
@@ -180,11 +189,47 @@ function setActiveCell(td) {
 // a cell holding several fields: light tint on the cell, the field you are in
 // gets the focus mark + an edge bar (app/erp-theme.css)
 let multiTd = null;
+let stackWatch = null;
 function setMultiCell(td) {
-  if (multiTd === td) return;
-  multiTd?.classList.remove("erp-cell-multi");
-  multiTd = td;
-  td?.classList.add("erp-cell-multi");
+  if (multiTd !== td) {
+    stackWatch?.disconnect();
+    stackWatch = null;
+    if (multiTd) {
+      multiTd.classList.remove("erp-cell-multi", "erp-cell-stack", "erp-stack-error");
+      multiTd.style.removeProperty("--erp-part-y");
+      multiTd.style.removeProperty("--erp-part-h");
+    }
+    multiTd = td;
+    td?.classList.add("erp-cell-multi");
+  }
+  if (!td) return;
+  if (!stackWatch && typeof ResizeObserver !== "undefined") {
+    // the text grows while typing, the line gets taller: the mark follows
+    stackWatch = new ResizeObserver(() => markPart(td));
+    stackWatch.observe(td);
+  }
+  fieldsOf(td).forEach((f) => stackWatch?.observe(f));
+  markPart(td);
+}
+
+// fields one under the other: the cell itself paints the focus mark of the part you are in, from
+// edge to edge and up to the other field, so no strip of the cell stays unmarked however tall the
+// line is (app/erp-theme.css, .erp-cell-stack)
+function markPart(td) {
+  if (td !== multiTd || !td.isConnected) return;
+  const fields = fieldsOf(td);
+  const i = fields.findIndex((f) => f === document.activeElement);
+  if (i < 0) return;
+  const stacked = isStacked(fields);
+  td.classList.toggle("erp-cell-stack", stacked);
+  if (!stacked) return;
+  const part = stackParts(td, fields)[i];
+  const top = td.getBoundingClientRect().top + td.clientTop;
+  const y = i === 0 ? Math.max(0, part.top - top) : part.top - top;
+  const end = Math.min(td.clientHeight, part.bottom - top);
+  td.style.setProperty("--erp-part-y", `${Math.round(y)}px`);
+  td.style.setProperty("--erp-part-h", `${Math.max(0, Math.round(end) - Math.round(y))}px`);
+  td.classList.toggle("erp-stack-error", fields[i].matches('.has-error, [aria-invalid="true"]'));
 }
 
 export function clearGridSelection() {
@@ -192,8 +237,8 @@ export function clearGridSelection() {
   paint();
 }
 
-function selectSingle(table, pos) {
-  sel = { table, anchor: pos, focus: pos };
+function selectSingle(table, pos, i = 0) {
+  sel = { table, anchor: pos, focus: pos, i };
   paint();
 }
 
@@ -216,10 +261,67 @@ function blockCells() {
   return out;
 }
 
+/** The one field the keys act on when no block is selected (it may be read-only), else null. */
+function fieldInUse() {
+  if (!sel || isBlock()) return null;
+  const tr = bodyRows(sel.table)[sel.focus.r];
+  const fields = fieldsOf(tr && cellAt(tr, sel.focus.x));
+  return fields[sel.i || 0] || fields[0] || null;
+}
+
+const cellTexts = (td) => valueFieldsOf(td).map(readFieldText);
+
+/** Text of a cell for the clipboard. Several fields = lines of one cell, the way Excel keeps them. */
+function cellOut(td) {
+  const texts = cellTexts(td);
+  if (texts.length < 2) return readCellText(td).replace(/[\t\r\n]+/g, " ");
+  const lines = texts.map((t) => t.replace(/[\t\r\n]+/g, " "));
+  while (lines.length > 1 && !lines[lines.length - 1]) lines.pop();
+  return lines.length > 1 ? `"${lines.join("\n").replace(/"/g, '""')}"` : lines[0];
+}
+
+/**
+ * Writes that put `value` into the cell at r, x. An array has one text per field (copied in this
+ * app); a text with line breaks (a cell copied through Excel) is spread over the fields; any other
+ * text goes to field i.
+ */
+function writesFor(table, r, x, value, i) {
+  const tr = bodyRows(table)[r];
+  const n = valueFieldsOf(tr && cellAt(tr, x)).length;
+  if (Array.isArray(value)) {
+    if (n > 1 && value.length === n) return value.map((text, k) => ({ r, x, i: k, text }));
+    value = value.filter((t) => t !== "").join(n > 1 ? "\n" : " ");
+  }
+  if (n > 1 && value.includes("\n")) {
+    const lines = value.split("\n");
+    return Array.from({ length: Math.min(n, lines.length) }, (_, k) => ({
+      r, x, i: k, text: (k === n - 1 ? lines.slice(k).join("\n") : lines[k]).trim(),
+    }));
+  }
+  return [{ r, x, i, text: value }];
+}
+
+/** The same text for every cell of the block (a block's cells give all their fields when emptied). */
+function blockWrites(text) {
+  const writes = [];
+  blockCells().forEach((row) =>
+    row.forEach((td) => {
+      const at = positionOf(td);
+      if (text === "" && isBlock()) {
+        valueFieldsOf(td).forEach((_, i) => usableFieldAt(td, i) && writes.push({ ...at, i, text }));
+      } else if (fieldsOf(td).length > 1) {
+        const i = usableFieldAt(td, sel.i || 0) ? sel.i || 0 : fieldsOf(td).findIndex((_, k) => usableFieldAt(td, k));
+        if (i >= 0) writes.push({ ...at, i, text });
+      } else if (usableFieldOf(td)) writes.push({ ...at, text });
+    }),
+  );
+  return writes;
+}
+
 // ── writing many cells (one undo step) ────────────────────────────────────
 
 async function writeCells(table, writes) {
-  // writes: [{ r, x, text }]
+  // writes: [{ r, x, text, i }] — i = field of the cell; without it the first one that can be typed in
   const changes = [];
   let lastRow = -1;
   for (const w of writes) {
@@ -227,8 +329,11 @@ async function writeCells(table, writes) {
       if (lastRow >= 0) await nextFrame(); // let the line recalculate before the next one
       lastRow = w.r;
     }
+    // a picked item may fill its own description: let it, then write ours
+    if (w.i > 0 && changes.length) await nextFrame();
     const tr = bodyRows(table)[w.r];
-    const field = usableFieldOf(tr && cellAt(tr, w.x));
+    const td = tr && cellAt(tr, w.x);
+    const field = w.i == null ? usableFieldOf(td) : usableFieldAt(td, w.i);
     if (!field) continue;
     const before = readFieldText(field);
     if (before === w.text) continue;
@@ -243,12 +348,14 @@ const remember = (_table, changes) => recordChanges(changes);
 
 // ── moving ──────────────────────────────────────────────────────────────────
 
-// nearest line above / below that has a usable field in column x
-function vertical(table, from, dir, toEdge) {
+// nearest line above / below that has a usable field in column x: the same field of
+// a cell with several (description → description), else the cell's first
+function vertical(table, from, dir, toEdge, i = 0) {
   const rows = bodyRows(table);
   let found = null;
   for (let r = from.r + dir; r >= 0 && r < rows.length; r += dir) {
-    const f = usableFieldOf(cellAt(rows[r], from.x));
+    const td = cellAt(rows[r], from.x);
+    const f = (i && usableFieldAt(td, i)) || usableFieldOf(td);
     if (f) {
       found = { r, f };
       if (!toEdge) break;
@@ -258,10 +365,7 @@ function vertical(table, from, dir, toEdge) {
 }
 
 const rowHasData = (tr) =>
-  Array.from(tr.cells).some((td) => {
-    const f = fieldOf(td);
-    return f && readFieldText(f).trim() !== "";
-  });
+  Array.from(tr.cells).some((td) => cellTexts(td).some((t) => t.trim() !== ""));
 
 async function enterNext(e, table, field, td) {
   const fields = tableFields(table);
@@ -299,6 +403,14 @@ const caretAtEnd = (el) =>
   !isTextInput(el) || el.selectionStart == null || (el.selectionStart === el.value.length && el.selectionEnd === el.value.length);
 const allSelected = (el) =>
   isTextInput(el) && el.selectionStart === 0 && el.selectionEnd === el.value.length;
+const isNoteBox = (el) => el.hasAttribute("data-kb-field") || el.classList.contains("expandable-field");
+/** Ctrl+A was pressed here before: all of the field's text is marked. */
+const allMarked = (el) => {
+  if (allSelected(el)) return true;
+  if (el.tagName === "TEXTAREA") return el.selectionStart === 0 && el.selectionEnd === el.value.length;
+  const s = window.getSelection();
+  return !!s && !s.isCollapsed && s.containsNode(el, true) && s.toString().trim() === (el.innerText || "").trim();
+};
 
 // ── key handler ─────────────────────────────────────────────────────────────
 
@@ -318,20 +430,28 @@ export function handleGridKeyDown(e) {
   const multiLine = field.tagName === "TEXTAREA";
   const native = multiLine || field.tagName === "SELECT" || isDateInput(field);
 
-  if (!sel || sel.table !== table) selectSingle(table, pos);
+  if (!sel || sel.table !== table) selectSingle(table, pos, fieldIndexOf(td, field));
+  // no block: the keys always mean the field they were pressed in
+  else if (!isBlock() && sel.focus.r === pos.r && sel.focus.x === pos.x) sel.i = fieldIndexOf(td, field);
 
   // block operations (copy is a separate event)
   if (handleBlockKeys(e, table)) return true;
 
   // Ctrl+A: first press = the cell's text (native); again = the whole table
-  if (ctrl && !e.altKey && !e.shiftKey && letter(e, "a") && !multiLine) {
-    const empty = !readFieldText(field);
-    if (empty || allSelected(field)) {
-      e.preventDefault();
-      selectAllLines(table);
-      return true;
+  if (ctrl && !e.altKey && !e.shiftKey && letter(e, "a")) {
+    if (readFieldText(field) && !allMarked(field)) {
+      if (multiLine || isTextInput(field)) return false; // the browser marks the text
+      if (isNoteBox(field)) {
+        e.preventDefault();
+        window.getSelection()?.selectAllChildren(field);
+        if (allMarked(field)) return true;
+      }
     }
-    return false;
+    // empty, already marked, or nothing to mark (list, date): the whole table
+    e.preventDefault();
+    if (isNoteBox(field)) window.getSelection()?.removeAllRanges();
+    selectAllLines(table);
+    return true;
   }
   // Alt+Shift+D: duplicate the line
   if (e.altKey && e.shiftKey && !ctrl && e.code === "KeyD") {
@@ -354,7 +474,7 @@ export function handleGridKeyDown(e) {
       let at = { r: pos.r, x: pos.x };
       let hit = null;
       for (let i = 0; i < 10; i++) {
-        const h = vertical(table, at, dir, false);
+        const h = vertical(table, at, dir, false, sel.i);
         if (!h) break;
         hit = h;
         at = { r: h.r, x: pos.x };
@@ -367,7 +487,7 @@ export function handleGridKeyDown(e) {
     case "ArrowDown": {
       if (e.altKey || native || handlesKeyItself(field, e.key, td)) return false;
       const dir = e.key === "ArrowDown" ? 1 : -1;
-      const hit = vertical(table, sel.focus, dir, ctrl);
+      const hit = vertical(table, sel.focus, dir, ctrl, sel.i);
       e.preventDefault();
       if (!hit) return true;
       if (e.shiftKey) {
@@ -481,7 +601,7 @@ function handleBlockKeys(e, table) {
       // one cell: text marked inside the field → the field copies just that
       // (native); nothing marked → copy the whole cell, as Excel does
       const f = e.target;
-      const marked = isTextInput(f) && f.selectionStart !== f.selectionEnd;
+      const marked = (isTextInput(f) || f.tagName === "TEXTAREA") && f.selectionStart !== f.selectionEnd;
       if (marked || !letter(e, "c") || !sel) return false;
     }
     e.preventDefault();
@@ -497,13 +617,7 @@ function handleBlockKeys(e, table) {
   }
   if ((e.key === "Delete" || e.key === "Backspace") && !ctrl && !e.altKey && isBlock()) {
     e.preventDefault();
-    const writes = [];
-    blockCells().forEach((row) =>
-      row.forEach((td) => {
-        if (usableFieldOf(td)) writes.push({ ...positionOf(td), text: "" });
-      }),
-    );
-    writeCells(table, writes).then((ch) => {
+    writeCells(table, blockWrites("")).then((ch) => {
       remember(table, ch);
       notice(`Cleared ${plural(ch.length, "cell")}${ch.length ? " · Ctrl+Z to undo" : ""}`);
     });
@@ -518,7 +632,7 @@ function handleBlockKeys(e, table) {
     // first Esc drops the block selection
     e.preventDefault();
     const s = sel;
-    selectSingle(s.table, s.focus);
+    selectSingle(s.table, s.focus, fieldIndexOf(cellAt(bodyRows(s.table)[s.focus.r], s.focus.x), document.activeElement));
     return true;
   }
   return false;
@@ -531,15 +645,19 @@ async function fillDown(table) {
     const rows = bodyRows(table);
     for (const c of rowCells(rows[r1])) {
       if (c.x + c.span - 1 < x1 || c.x > x2) continue;
-      const text = readCellText(c.td);
-      for (let r = r1 + 1; r <= r2; r++) if (rows[r]) writes.push({ r, x: c.x, text });
+      const texts = cellTexts(c.td);
+      const value = texts.length > 1 ? texts : readCellText(c.td);
+      for (let r = r1 + 1; r <= r2; r++) if (rows[r]) writes.push(...writesFor(table, r, c.x, value));
     }
   } else {
-    // single cell: take the value of the line above (Excel Ctrl+D)
+    // single cell: take the value of the line above (Excel Ctrl+D), from the same field
     const { r, x } = sel.focus;
-    const above = vertical(table, { r, x }, -1, false);
+    const i = sel.i || 0;
+    const above = vertical(table, { r, x }, -1, false, i);
     if (!above) return;
-    writes.push({ r, x, text: readFieldText(above.f) });
+    const from = i ? usableFieldAt(cellAt(bodyRows(table)[above.r], x), i) : above.f;
+    if (!from) return;
+    writes.push({ r, x, i: i || undefined, text: readFieldText(from) });
   }
   const ch = await writeCells(table, writes);
   remember(table, ch);
@@ -548,9 +666,14 @@ async function fillDown(table) {
 
 // ── mouse: Shift+click, drag, Sl No click ─────────────────────────────────
 
-let dragFrom = null;
+let dragFrom = null; // { table, pos, x, y }: where a drag over cells started
+const DRAG_START = 8; // px: a hand that slips a little while clicking does not mark cells
+
+// a press on one of these opens / closes its list: it is never the start of a drag over cells
+const isSelectField = (el) => !!el.closest?.('select, [role="combobox"]');
 
 export function handleGridMouseDown(e) {
+  dragFrom = null; // a native list swallows the mouse-up of the press that opened it
   // right-click inside the selected block: the click focuses that field, but the
   // block must stay selected for the table menu
   if (e.button === 2) {
@@ -565,7 +688,6 @@ export function handleGridMouseDown(e) {
   if (e.button !== 0) return;
   const grid = gridCellOf(e.target);
   if (!grid) {
-    dragFrom = null;
     // A click outside the selected block's table (empty page, a panel, a heading)
     // moves the focus nowhere, so no focusin clears the block: clear it here.
     if (sel && clickLeavesSelection(e)) {
@@ -603,18 +725,41 @@ export function handleGridMouseDown(e) {
     return;
   }
 
-  dragFrom = { table, pos };
-  selectSingle(table, pos);
+  const inField = fieldsOf(td).some((f) => f.contains(e.target));
+  // The list of a searchable select is drawn inside its cell. A click on it (or on the ▾, or in any
+  // other pop-up of the cell) belongs to that field: moving the focus would close the list before
+  // the entry is taken.
+  if (!inField && inPopup(td, e.target)) {
+    selectSingle(table, pos, fieldIndexOf(td, document.activeElement));
+    return;
+  }
+
+  if (!isSelectField(e.target)) dragFrom = { table, pos, x: e.clientX, y: e.clientY };
+  const part = inField ? fieldIndexOf(td, e.target) : stackIndexAtY(td, e.clientY);
+  selectSingle(table, pos, Math.max(0, part));
   // a cell with no field to type in (plain text, read-only / disabled value):
   // without this the cursor stays outside the table and Ctrl+C, Esc… never reach it.
   // A click on a button / link / field inside the cell keeps its own focus.
   const focusable = e.target.closest?.("button, a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex], [contenteditable=true]");
   if (!focusable || focusable === table || !td.contains(focusable)) {
-    if (!usableFieldOf(td)) {
+    const near = !inField && part >= 0 && !e.target.closest("label") && usableFieldAt(td, part);
+    if (near) {
+      // the empty strip beside a field in a tall line is part of that field
+      e.preventDefault();
+      focusField(near);
+    } else if (!usableFieldOf(td)) {
       if (!table.hasAttribute("tabindex")) table.setAttribute("tabindex", "-1");
       requestAnimationFrame(() => table.focus({ preventScroll: true }));
     }
   }
+}
+
+/** Is `el` in something drawn over the cell (a list, a menu, the ▾ on a field), not in the cell itself? */
+function inPopup(td, el) {
+  for (let n = el; n && n !== td; n = n.parentElement) {
+    if (/^(fixed|absolute)$/.test(getComputedStyle(n).position)) return true;
+  }
+  return false;
 }
 
 /** Should this left-click (not on a grid cell) drop the current block selection? */
@@ -631,7 +776,12 @@ function clickLeavesSelection(e) {
 }
 
 export function handleGridMouseOver(e) {
-  if (!dragFrom || !(e.buttons & 1)) return;
+  if (!dragFrom) return;
+  if (!(e.buttons & 1)) {
+    dragFrom = null; // released outside the window
+    return;
+  }
+  if (!isBlock() && Math.hypot(e.clientX - dragFrom.x, e.clientY - dragFrom.y) < DRAG_START) return;
   const grid = gridCellOf(e.target);
   if (!grid || grid.table !== dragFrom.table) return;
   const pos = positionOf(grid.td);
@@ -665,9 +815,7 @@ export function handleGridFocusIn(e) {
   // one focus mark only: a cell with one field is marked as a whole; in a cell
   // holding several fields (Item Name + Description…) only the field you are in
   // is marked (.erp-focus, removed again on focusout by FormKeyboard)
-  const fieldsHere = Array.from(grid.td.querySelectorAll(FIELD_SELECTOR)).filter(
-    (f) => f.closest("td") === grid.td && isField(f),
-  );
+  const fieldsHere = fieldsOf(grid.td);
   if (fieldsHere.length > 1) {
     setActiveCell(null);
     setMultiCell(grid.td);
@@ -678,7 +826,7 @@ export function handleGridFocusIn(e) {
   }
   // arriving in a cell (arrow keys, Enter, Tab, click) starts a new selection;
   // Shift+arrows and Shift+click extend without moving the focus
-  selectSingle(grid.table, positionOf(grid.td));
+  selectSingle(grid.table, positionOf(grid.td), fieldIndexOf(grid.td, e.target));
 
   // a click into a number cell selects its value, so typing replaces it (Excel):
   // no more "012" when the cell showed 0
@@ -706,6 +854,8 @@ export function handleGridFocusIn(e) {
 // ── clipboard ───────────────────────────────────────────────────────────────
 
 let lastCopied = null; // text this table put on the clipboard (columns map 1:1 when pasted back)
+let lastCells = null; // the same as fields: [line][cell] = [text of each field]; null when one field was copied
+const sameText = (a, b) => a != null && b != null && a.replace(/\r\n?/g, "\n") === b.replace(/\r\n?/g, "\n");
 
 // the block belongs to the table the cursor is in — or the cursor is nowhere
 // (a click on a cell without a field leaves it on the page body)
@@ -741,10 +891,11 @@ async function writeClipboard(text) {
 }
 
 function blockTSV() {
-  return blockCells()
-    .map((row) => row.map((td) => readCellText(td).replace(/[\t\r\n]+/g, " ")).join("\t"))
-    .join("\n");
+  const f = fieldInUse();
+  if (f) return readFieldText(f); // one cell: the field you are in, as it is
+  return blockCells().map((row) => row.map(cellOut).join("\t")).join("\n");
 }
+const copiedCells = () => (isBlock() ? blockCells().map((row) => row.map((td) => (fieldOf(td) ? cellTexts(td) : [readCellText(td)]))) : null);
 
 export function handleGridCopy(e) {
   if (pendingCopy !== null) {
@@ -759,6 +910,7 @@ export function handleGridCopy(e) {
   e.preventDefault();
   e.clipboardData.setData("text/plain", text);
   lastCopied = text;
+  lastCells = copiedCells();
   markCopied();
   const st = selectionStats();
   if (st) notice(`Copied ${plural(st.lines, "line")} × ${plural(st.columns, "column")} · paste here or in Excel`);
@@ -780,52 +932,74 @@ export function handleGridCut(e) {
   if (!isBlock() || !inSelectedTable()) return;
   handleGridCopy(e);
   const table = sel.table;
-  const writes = [];
-  blockCells().forEach((row) =>
-    row.forEach((td) => {
-      if (usableFieldOf(td)) writes.push({ ...positionOf(td), text: "" });
-    }),
-  );
-  writeCells(table, writes).then((ch) => {
+  writeCells(table, blockWrites("")).then((ch) => {
     remember(table, ch);
     notice(`Cut ${plural(ch.length, "cell")} · Ctrl+V to paste · Ctrl+Z to undo`);
   });
 }
 
 const parseTSV = (text) => {
-  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const all = text.replace(/\r\n?/g, "\n");
+  if (/(^|[\t\n])"/.test(all)) {
+    // a cell with line breaks comes in quotes: "Cement<newline>OPC 53" is one cell. A quote that is
+    // not closed at the end of its cell is ordinary text.
+    const rows = [[]];
+    const cell = /"((?:[^"]|"")*)"(?=[\t\n]|$)|([^\t\n]*)/y;
+    for (let at = 0; ; ) {
+      cell.lastIndex = at;
+      const m = cell.exec(all);
+      rows[rows.length - 1].push(m[1] !== undefined && m[1].includes("\n") ? m[1].replace(/""/g, '"') : m[0]);
+      at += m[0].length;
+      if (at >= all.length) break;
+      if (all[at] === "\n") {
+        if (at === all.length - 1) break; // Excel adds a final newline
+        rows.push([]);
+      }
+      at++;
+    }
+    return rows;
+  }
+  const lines = all.split("\n");
   if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop(); // Excel adds a final newline
   return lines.map((l) => l.split("\t"));
 };
+
+/** More than one value: several cells, or one cell with a line for each of its fields. */
+const isTable = (data) =>
+  data.length > 1 || data[0].length > 1 || Array.isArray(data[0][0]) || data[0][0].includes("\n");
 
 export function handleGridPaste(e) {
   const grid = gridCellOf(e.target);
   if (!grid) return;
   const text = e.clipboardData?.getData("text/plain") ?? "";
-  const data = parseTSV(text);
-  const multi = data.length > 1 || data[0].length > 1;
+  // one field copied here is one value, also when it has line breaks of its own
+  const own = sameText(text, lastCopied);
+  const data = own && !lastCells ? [[lastCopied]] : own ? lastCells : parseTSV(text);
+  const multi = !(own && !lastCells) && isTable(data);
 
   // one value into a block of cells: fill every cell of the block
   if (!multi && isBlock() && sel.table === grid.table) {
     e.preventDefault();
-    const writes = [];
-    blockCells().forEach((row) =>
-      row.forEach((td) => {
-        if (usableFieldOf(td)) writes.push({ ...positionOf(td), text: data[0][0] });
-      }),
-    );
-    writeCells(grid.table, writes).then((ch) => {
+    writeCells(grid.table, blockWrites(data[0][0])).then((ch) => {
       remember(grid.table, ch);
       notice(`Pasted into ${plural(ch.length, "cell")} · Ctrl+Z to undo`);
     });
     return;
   }
-  if (!multi) return; // single value: the field pastes it itself (its own rules apply)
+  if (!multi) {
+    // single value: the field pastes it itself (its own rules apply); a note box that is not
+    // being edited cannot, so it is written here
+    if (!isNoteBox(e.target)) return;
+    e.preventDefault();
+    const at = { ...positionOf(grid.td), i: fieldIndexOf(grid.td, e.target), text: data[0][0] };
+    writeCells(grid.table, [at]).then((ch) => remember(grid.table, ch));
+    return;
+  }
   e.preventDefault();
-  pasteBlock(grid.table, positionOf(grid.td), data, text === lastCopied);
+  pasteBlock(grid.table, positionOf(grid.td), data, own, fieldIndexOf(grid.td, e.target));
 }
 
-async function pasteBlock(table, start, data, sameLayout) {
+async function pasteBlock(table, start, data, sameLayout, startField = 0) {
   clearCopyMark();
   const startRow = isBlock() && sel.table === table ? rectOf(sel).r1 : start.r;
   const startX = isBlock() && sel.table === table ? rectOf(sel).x1 : start.x;
@@ -861,7 +1035,8 @@ async function pasteBlock(table, start, data, sameLayout) {
       r = rowsList().indexOf(dataList()[dataList().length - 1]);
     }
     if (r < firstData) continue;
-    const writes = data[i].slice(0, cols.length).map((text, j) => ({ r, x: cols[j], text: text.trim() }));
+    const writes = data[i].slice(0, cols.length).flatMap((value, j) =>
+      writesFor(table, r, cols[j], Array.isArray(value) ? value : value.trim(), j === 0 && startField ? startField : undefined));
     changes.push(...(await writeCells(table, writes)));
     pasted++;
     await nextFrame();
@@ -904,8 +1079,8 @@ async function duplicateLine(table, r) {
   const tr = bodyRows(table)[r];
   if (!tr || !dataRows(table).includes(tr)) return;
   const values = rowCells(tr)
-    .filter((c) => usableFieldOf(c.td))
-    .map((c) => ({ x: c.x, text: readCellText(c.td) }));
+    .flatMap((c) => valueFieldsOf(c.td).map((f, i) => (usableFieldAt(c.td, i) ? { x: c.x, i, text: readFieldText(f) } : null)))
+    .filter(Boolean);
   const add = addRowButtonFor(table);
   if (!add || add.disabled) {
     notice("This table cannot add lines here", "warn");
@@ -916,7 +1091,7 @@ async function duplicateLine(table, r) {
   if (!(await waitFor(() => dataRows(table).length > before))) return;
   const data = dataRows(table);
   const nr = bodyRows(table).indexOf(data[data.length - 1]);
-  const ch = await writeCells(table, values.map((v) => ({ r: nr, x: v.x, text: v.text })));
+  const ch = await writeCells(table, values.map((v) => ({ r: nr, ...v })));
   remember(table, ch);
   const from = dataRows(table).indexOf(tr) + 1;
   notice(`Line ${from} copied to new line ${data.length} · Ctrl+Z to undo the values`);
@@ -947,16 +1122,6 @@ function headerTexts(table, x1, x2) {
     .map((c) => (c.td.innerText || "").replace(/\s+/g, " ").trim());
 }
 
-const usableWrites = (value) => {
-  const writes = [];
-  blockCells().forEach((row) =>
-    row.forEach((td) => {
-      if (usableFieldOf(td)) writes.push({ ...positionOf(td), text: value });
-    }),
-  );
-  return writes;
-};
-
 /**
  * Actions for the table menu (components/shortcuts/GridTools.jsx). They work on
  * the current selection: a block, a line, or the cell you are in.
@@ -969,7 +1134,7 @@ export const gridActions = {
     el.focus({ preventScroll: true });
   },
   /** Right-click: keep the block when you clicked inside it, else select that cell / line. */
-  prepare(td) {
+  prepare(td, y) {
     keepSelection = false; // the right-click's own focus has landed by now
     const table = td.closest("table");
     const pos = positionOf(td);
@@ -978,10 +1143,11 @@ export const gridActions = {
       const { r1, r2, x1, x2 } = rectOf(sel);
       if (pos.r >= r1 && pos.r <= r2 && pos.x >= x1 && pos.x <= x2) return true;
     }
-    const f = usableFieldOf(td);
+    const i = y == null ? 0 : Math.max(0, stackIndexAtY(td, y));
+    const f = usableFieldAt(td, i) || usableFieldOf(td);
     if (f) {
       focusField(f);
-      selectSingle(table, pos);
+      selectSingle(table, pos, fieldIndexOf(td, f));
       return true;
     }
     if (dataRows(table).includes(td.parentElement)) {
@@ -1021,6 +1187,7 @@ export const gridActions = {
       return false;
     }
     lastCopied = withHeaders ? null : text;
+    lastCells = withHeaders ? null : copiedCells();
     if (isBlock()) markCopied();
     const st = selectionStats();
     notice(
@@ -1032,7 +1199,7 @@ export const gridActions = {
     if (!sel) return;
     if (!(await gridActions.copy())) return;
     const table = sel.table;
-    const ch = await writeCells(table, usableWrites(""));
+    const ch = await writeCells(table, blockWrites(""));
     remember(table, ch);
     notice(`Cut ${plural(ch.length, "cell")} · Ctrl+V to paste · Ctrl+Z to undo`);
   },
@@ -1046,16 +1213,16 @@ export const gridActions = {
       return;
     }
     const table = sel.table;
-    const data = parseTSV(text);
-    const multi = data.length > 1 || data[0].length > 1;
-    if (!multi) {
-      const writes = isBlock() ? usableWrites(data[0][0]) : [{ ...sel.focus, text: data[0][0] }];
+    const own = sameText(text, lastCopied);
+    const data = own && !lastCells ? [[lastCopied]] : own ? lastCells : parseTSV(text);
+    if ((own && !lastCells) || !isTable(data)) {
+      const writes = isBlock() ? blockWrites(data[0][0]) : [{ ...sel.focus, i: sel.i || undefined, text: data[0][0] }];
       const ch = await writeCells(table, writes);
       remember(table, ch);
       notice(`Pasted into ${plural(ch.length, "cell")} · Ctrl+Z to undo`);
       return;
     }
-    await pasteBlock(table, sel.focus, data, text === lastCopied);
+    await pasteBlock(table, sel.focus, data, own, sel.i);
   },
   fillDown() {
     if (sel) fillDown(sel.table);
@@ -1063,7 +1230,7 @@ export const gridActions = {
   async clear() {
     if (!sel) return;
     const table = sel.table;
-    const ch = await writeCells(table, usableWrites(""));
+    const ch = await writeCells(table, blockWrites(""));
     remember(table, ch);
     notice(`Cleared ${plural(ch.length, "cell")}${ch.length ? " · Ctrl+Z to undo" : ""}`);
   },

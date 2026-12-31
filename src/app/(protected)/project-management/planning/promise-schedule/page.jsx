@@ -17,6 +17,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import {
   PLAN, useProjectCode, todayIST, STATE_STYLE, Pill, Btn, longDay, qty, inputCls, thCls, tdCls,
 } from "@/lib/planning";
+import { serverDateTime } from "@/lib/serverTime";
 
 const STATES = ["Overdue", "Due soon", "Open", "Achieved late", "Achieved on time"];
 const EMPTY = { title: "", promisedDate: "", clientRef: "", description: "", activityKeys: [] };
@@ -262,7 +263,7 @@ export default function Page() {
                     <div key={r.id} className="border-b py-1">
                       <div><b>{longDay(r.oldDate)}</b> → <b>{longDay(r.newDate)}</b></div>
                       <div className="text-gray-700">{r.reason}</div>
-                      <div className="text-[11px] text-gray-500">{r.revisedBy} · {r.revisedAt}</div>
+                      <div className="text-[11px] text-gray-500">{r.revisedBy} · {serverDateTime(r.revisedAt)}</div>
                     </div>
                   )) : <div className="text-gray-500">Never changed.</div>}
                 </div>

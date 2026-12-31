@@ -22,6 +22,7 @@ import HistoryTimelineSheet from "@/components/common/HistoryTimelineSheet";
 import { apiRequest }       from "@/lib/apiClient";
 import { API_ENDPOINTS }    from "@/config/api.config";
 import { formatAmount }     from "@/helper/numberFormatter";
+import { serverDay } from "@/lib/serverTime";
 
 const EP = API_ENDPOINTS.PROJECT.OG_SALE_ORDER;
 
@@ -365,14 +366,14 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged }) {
                 {open[a.id] && (
                   <div className="mt-2 ml-6 space-y-1.5">
                     <div className="text-[11.5px] text-gray-500 flex flex-wrap gap-x-4">
-                      <span>Raised by {a.createdBy || "—"} on {dmy(a.createdAt)}</span>
-                      {a.submittedAt && <span>Submitted {dmy(a.submittedAt)}</span>}
+                      <span>Raised by {a.createdBy || "—"} on {dmy(serverDay(a.createdAt))}</span>
+                      {a.submittedAt && <span>Submitted {dmy(serverDay(a.submittedAt))}</span>}
                       {a.workflowStatus === "Approved" && (
                         <span className="text-green-700">
-                          Approved by {a.approvedBy || "—"} on {dmy(a.finalApprovedAt)} · order ₹ {formatAmount(a.orderTotalBefore)} → ₹ {formatAmount(a.orderTotalAfter)}
+                          Approved by {a.approvedBy || "—"} on {dmy(serverDay(a.finalApprovedAt))} · order ₹ {formatAmount(a.orderTotalBefore)} → ₹ {formatAmount(a.orderTotalAfter)}
                         </span>
                       )}
-                      {a.workflowStatus === "Rejected" && <span className="text-red-600">Rejected by {a.rejectedBy || "—"} on {dmy(a.rejectedAt)} — nothing was added</span>}
+                      {a.workflowStatus === "Rejected" && <span className="text-red-600">Rejected by {a.rejectedBy || "—"} on {dmy(serverDay(a.rejectedAt))} — nothing was added</span>}
                     </div>
                     <div className="overflow-x-auto">
                       <table className="w-full text-[12px] min-w-[760px] border border-[#e2e8f0]">

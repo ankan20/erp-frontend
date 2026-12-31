@@ -3,7 +3,7 @@
 import { PM } from "./pmTheme";
 import { cn } from "@/lib/utils";
 
-const C = "absolute w-[7px] h-[7px] pointer-events-none z-10";
+const C = "erp-focus-corner absolute w-[7px] h-[7px] pointer-events-none z-10";
 
 export default function FocusCorners() {
   return (

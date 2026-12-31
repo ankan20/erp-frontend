@@ -9,6 +9,7 @@ import { TASK_PRIORITIES, fmtDate, todayISO } from "@/lib/misTasks";
 import { workItemApi, WI_TYPES, POINT_TYPES, STATE_STYLE, typeLabel } from "@/lib/misBoards";
 import { TypeBadge } from "./WorkItemSheet";
 import { listAll } from "@/lib/listAll";
+import { serverDay } from "@/lib/serverTime";
 
 const plusDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const BUILT_IN = [
@@ -46,7 +47,7 @@ function cell(col, r, onOpen) {
     case "parent": return <span className="text-xs text-gray-500">{r.parentId ? `#${r.parentId}` : ""}</span>;
     case "dueDate": return <span className={`text-xs whitespace-nowrap ${r.isOverdue ? "text-red-600 font-semibold" : "text-gray-600"}`}>{fmtDate(r.dueDate)}</span>;
     case "tags": return <span className="flex flex-wrap gap-1">{(r.tags || []).map((t) => <span key={t} className="text-[10px] bg-gray-100 text-gray-600 rounded px-1.5">{t}</span>)}</span>;
-    case "createdAt": return <span className="text-xs text-gray-500 whitespace-nowrap">{fmtDate(r.createdAt)}</span>;
+    case "createdAt": return <span className="text-xs text-gray-500 whitespace-nowrap">{fmtDate(serverDay(r.createdAt))}</span>;
     default: return null;
   }
 }

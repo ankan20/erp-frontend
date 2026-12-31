@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { getPendingApprovalsFor } from "@/lib/commApi";
 import { MODULE_OPTIONS } from "@/lib/moduleRegistry";
+import { serverDay } from "@/lib/serverTime";
 
 // Module dropdown + list of records waiting on `userId`'s approval, with multi-select.
 // <PendingApprovalPicker userId={5} module={mod} onModuleChange={setMod}
@@ -64,7 +65,7 @@ export default function PendingApprovalPicker({ userId, module, onModuleChange, 
                   className={`w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs transition ${on ? "bg-blue-50" : "hover:bg-gray-50"}`}>
                   <Check on={on} />
                   <span className="font-semibold flex-1 truncate">{r.recordNo || `#${r.id}`}</span>
-                  <span className="text-[10px] text-gray-400 shrink-0">{r.createdAt?.slice(0, 10)}</span>
+                  <span className="text-[10px] text-gray-400 shrink-0">{serverDay(r.createdAt)}</span>
                 </button>
               );
             })}

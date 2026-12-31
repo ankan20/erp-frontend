@@ -233,8 +233,8 @@ export default function BRBPrintPage() {
 
             {/* col 1 spans rows 1-2: audit trail */}
             <div style={{ gridColumn: 1, gridRow: "1 / 3" }}>
-              <SigRow label="BRB Created By" name={data.createdBy}  dateStr={data.createdAt} />
-              <SigRow label="Approved By"    name={data.approvedBy} dateStr={data.finalApprovedAt} />
+              <SigRow label="BRB Created By" name={data.createdBy}  dateStr={fmt.dateTime(data.createdAt)} />
+              <SigRow label="Approved By"    name={data.approvedBy} dateStr={fmt.dateTime(data.finalApprovedAt)} />
             </div>
 
             {/* row 1 col 2-3: empty space above line */}

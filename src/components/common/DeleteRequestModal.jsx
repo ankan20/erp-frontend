@@ -15,6 +15,7 @@ import { X, AlertTriangle, Clock, CheckCircle2, Loader2, Trash2 } from "lucide-r
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { toast } from "sonner";
+import { serverDateTime } from "@/lib/serverTime";
 
 const MODULE_LABELS = {
   INDENT:            "Indent",
@@ -286,7 +287,7 @@ export default function DeleteRequestModal({
         <ModalBox title={`Delete Request — ${moduleLabel}`} onClose={onClose}>
           <div className="space-y-4 text-sm">
             <InfoRow label="Document" value={pr.record_no || record_no} />
-            <InfoRow label="Raised at" value={pr.requested_at ? new Date(pr.requested_at).toLocaleString() : "—"} />
+            <InfoRow label="Raised at" value={serverDateTime(pr.requested_at, { empty: "—" })} />
             <InfoRow label="Reason" value={pr.reason || "—"} />
             <div className="flex items-center gap-2">
               <span className="text-gray-500 font-medium w-28">Status</span>
@@ -314,7 +315,7 @@ export default function DeleteRequestModal({
               <p className="text-xs text-green-600 flex items-center gap-1">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 WhatsApp notification sent
-                {pr.wa_sent_at ? ` on ${new Date(pr.wa_sent_at).toLocaleString()}` : ""}
+                {pr.wa_sent_at ? ` on ${serverDateTime(pr.wa_sent_at)}` : ""}
               </p>
             )}
           </div>

@@ -21,6 +21,7 @@ import { todayIST } from "@/lib/planning";
 import {
   AM, AM_PATHS, Btn, CUSTODY_STATUS_STYLE, Pill, inputBase, inputCls, loanStatusText, qty, tdCls, thCls,
 } from "@/lib/assetMgmt";
+import { serverDateTime } from "@/lib/serverTime";
 
 export default function Page() {
   const { id } = useParams();
@@ -224,7 +225,7 @@ export default function Page() {
                       {r.lines.map((x) => `${x.assetCode}${x.unitTag ? ` ${x.unitTag}` : ""} × ${qty(x.qty)}${x.damaged ? " (damaged)" : ""}`).join(", ")}
                     </td>
                     <td className={tdCls}>{[r.remarks, ...r.lines.map((x) => x.remark)].filter(Boolean).join(" · ")}</td>
-                    <td className={tdCls}>{r.by} · {r.createdAt}</td>
+                    <td className={tdCls}>{r.by} · {serverDateTime(r.createdAt)}</td>
                     <td className={`${tdCls} text-right`}>
                       {r.isReversed ? <span className="no-underline">reversed</span> : canEdit && c.status !== "CANCELLED" && (
                         <button type="button" className="text-[12px] font-semibold text-red-600 hover:underline"

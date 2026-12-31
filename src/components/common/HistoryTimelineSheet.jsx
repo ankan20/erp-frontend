@@ -14,17 +14,10 @@ import { EdoxMark } from "@/components/common/EdoxLoader";
 import { toast } from "sonner";
 import { apiRequest } from "@/lib/apiClient";
 import { WORKFLOW_ACTIONS } from "@/config/workflowAction.config";
+import { serverDateTime } from "@/lib/serverTime";
 
 function formatDate(date) {
-  if (!date) return "";
-  return new Date(date).toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
+  return serverDateTime(date, { empty: "", hour12: true });
 }
 
 function isDone(status) {

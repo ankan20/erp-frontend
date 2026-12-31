@@ -173,7 +173,7 @@ export default function GridTools() {
         return td && td.closest("table") ? { td } : null;
       })();
       if (!grid?.td || !grid.td.closest("table")?.querySelector("input, select, textarea, [role=combobox], [data-kb-field]")) return;
-      if (!gridActions.prepare(grid.td)) return;
+      if (!gridActions.prepare(grid.td, e.clientY)) return;
       e.preventDefault();
       setMenu({ x: e.clientX, y: e.clientY });
     };

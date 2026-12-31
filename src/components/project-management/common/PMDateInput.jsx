@@ -34,8 +34,8 @@ const PMDateInput = forwardRef(function PMDateInput(
       if (typeof ref === "function") ref(el);
       else if (ref) ref.current = el;
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    // the form gives a new ref after it is reset; keeping the first one would cut the field off from it
+    [ref],
   );
 
   const handleBlur = useCallback((e) => {

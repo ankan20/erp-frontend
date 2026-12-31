@@ -19,6 +19,7 @@ import AssetLedgerTable from "@/components/assetmanagement/register/AssetLedgerT
 import {
   AM, AM_PATHS, BUCKET_LABEL, BUCKET_STYLE, Pill, TRACKING_LABEL, qty, sourceHref, tdCls, thCls,
 } from "@/lib/assetMgmt";
+import { serverDateTime } from "@/lib/serverTime";
 
 const Fact = ({ k, children }) => (
   <div className="text-[13px]"><span className="text-gray-500">{k}:</span> {children ?? "—"}</div>
@@ -120,7 +121,7 @@ export default function Page() {
                       <td className={tdCls}>
                         {u.isActive ? <Pill text={BUCKET_LABEL[u.bucket] || u.bucket} cls={BUCKET_STYLE[u.bucket]} /> : <Pill text="Inactive" />}
                       </td>
-                      <td className={`${tdCls} text-[12px]`}>{u.taggedAt || ""}</td>
+                      <td className={`${tdCls} text-[12px]`}>{serverDateTime(u.taggedAt, { empty: "" })}</td>
                     </tr>
                   ))}
                 </tbody>

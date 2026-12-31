@@ -9,8 +9,8 @@ export async function holdInMemory(file) {
   return new File([await file.arrayBuffer()], file.name, { type: file.type, lastModified: file.lastModified });
 }
 
-/** Why a request got no answer at all, in words for the user. `data` is what was being sent. */
-export async function noAnswerMessage(data) {
+/** Why a request got no answer at all, in words for the user. `data` is what was being sent, if anything. */
+export async function noAnswerMessage(method, data) {
   const files = data instanceof FormData ? [...data.values()].filter((v) => v instanceof File) : [];
   for (const file of files) {
     try {
@@ -22,5 +22,6 @@ export async function noAnswerMessage(data) {
   const mb = files.reduce((sum, f) => sum + f.size, 0) / (1024 * 1024);
   if (mb >= MAX_UPLOAD_MB) return `The attachment is too large (${mb.toFixed(0)} MB). The limit is ${MAX_UPLOAD_MB} MB.`;
   return "The server did not answer. Check your internet connection and try again."
-    + (data ? " Look in the list first: it may already be saved." : "");
+    // submit, approve and delete send no data, but may have gone through as well
+    + (method !== "GET" ? " Look in the list first: it may already be saved." : "");
 }

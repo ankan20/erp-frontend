@@ -46,7 +46,7 @@ export const apiRequest = async ({
       : undefined,
   }).catch(async (err) => {
     // no answer at all; the browser only says "Failed to fetch"
-    throw err instanceof TypeError ? new Error(await noAnswerMessage(data), { cause: err }) : err;
+    throw err instanceof TypeError ? new Error(await noAnswerMessage(method, data), { cause: err }) : err;
   });
 
   let result;
@@ -105,7 +105,8 @@ export const apiRequest = async ({
 
   // auto-publish audit meta for single-record GET responses
   // handles both array-of-one  (data: [{...}])  and plain-object  (data: {...})
-  if (method === "GET" && typeof window !== "undefined" && result?.data) {
+  // (not for chat: opening a conversation is not opening a record)
+  if (method === "GET" && typeof window !== "undefined" && result?.data && !url.startsWith("/comm/")) {
     const d = result.data;
     const r = Array.isArray(d) && d.length === 1
       ? d[0]

@@ -17,6 +17,7 @@ import { EdoxMark } from "@/components/common/EdoxLoader";
 import { toast } from "sonner";
 import Pagination from "@/components/common/Pagination";
 import { createdOnText } from "@/lib/createdOn";
+import { serverDateTime } from "@/lib/serverTime";
 
 const STATUS_OPTIONS = ["ALL", "PENDING", "COMPLETED", "CANCELLED"];
 
@@ -109,7 +110,7 @@ function NotificationCard({ item }) {
 
       {item.completed_at && (
         <p className="text-xs text-green-600 mt-1">
-          Completed: {new Date(item.completed_at).toLocaleString()}
+          Completed: {serverDateTime(item.completed_at)}
         </p>
       )}
     </div>
