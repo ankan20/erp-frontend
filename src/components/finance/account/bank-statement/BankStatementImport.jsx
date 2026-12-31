@@ -338,6 +338,13 @@ function UploadTab({ account, canImport }) {
 
 // ── TRANSACTIONS ─────────────────────────────────────────────────────────────
 
+// Column filters + sorting of the Transactions table, kept for the browser tab (one account at a time)
+const COLUMN_QUERY_KEY = "bank-statement-column-query";
+const NO_COLUMN_QUERY = { filters: {}, sort: { key: null, direction: null } };
+const readColumnQuery = () => {
+  try { return JSON.parse(sessionStorage.getItem(COLUMN_QUERY_KEY) || "null"); } catch { return null; }
+};
+
 function TransactionsTab({ account, canEdit }) {
   const [f, setF] = useState({ site: "", type: "", status: "", fromDate: "", toDate: "", search: "" });
   const [page, setPage] = useState(1);
@@ -348,15 +355,28 @@ function TransactionsTab({ account, canEdit }) {
   const [edit, setEdit] = useState(null);           // { txn, site, saving }
   const [size, setSize] = useState(50);
   const [mapPick, setMapPick] = useState({});   // txnId → "contra" | "payment" | "receipt" (user override)
+  const [savedCols, setSavedCols] = useState(readColumnQuery);   // { account, filters, sort }
+  const cols = savedCols && savedCols.account === account?.id ? savedCols : NO_COLUMN_QUERY;
   const router = useRouter();
   const currentProject = getLocalStorage("projectInfo")?.projectCode || "";
 
-  const query = useMemo(() => {
+  // the boxes above the table + the column filters: the server applies them to the whole list
+  const filterQuery = useMemo(() => {
     if (!account) return null;
-    const q = new URLSearchParams({ bankAccountId: account.id, page, pageSize: size });
+    const q = new URLSearchParams({ bankAccountId: account.id });
     Object.entries(f).forEach(([k, v]) => { if (v) q.set(k, v); });
+    const ticked = Object.fromEntries(Object.entries(cols.filters).filter(([, v]) => v?.length));
+    if (Object.keys(ticked).length) q.set("colFilters", JSON.stringify(ticked));
     return q.toString();
-  }, [account, f, page, size]);
+  }, [account, f, cols]);
+  const query = useMemo(() => {
+    if (!filterQuery) return null;
+    const q = new URLSearchParams(filterQuery);
+    q.set("page", page);
+    q.set("pageSize", size);
+    if (cols.sort.key) { q.set("sortBy", cols.sort.key); q.set("sortDir", cols.sort.direction); }
+    return q.toString();
+  }, [filterQuery, page, size, cols]);
   const reqKey = query ? `${query}#${reload}` : null;
   const loading = !!reqKey && res.key !== reqKey;
   const data = res.key === reqKey ? res : { list: res.list, total: res.total, totals: res.totals };
@@ -386,6 +406,16 @@ function TransactionsTab({ account, canEdit }) {
       })
       .catch((e) => { toast.error(e?.message || "Could not update site"); setEdit((x) => x && { ...x, saving: false }); });
   };
+  const changeCols = (next) => {
+    const saved = { account: account.id, ...next };
+    try { sessionStorage.setItem(COLUMN_QUERY_KEY, JSON.stringify(saved)); } catch {}
+    setPage(1);
+    setSavedCols(saved);
+  };
+  const loadValues = (column) =>
+    apiRequest({ url: `${EP.TXN_VALUES}?${filterQuery}&column=${column}`, method: "GET" })
+      .then((r) => r.data || [])
+      .catch((e) => { toast.error(e?.message || "Could not load the filter values"); return []; });
   const set = (k, v) => { setPage(1); setF((p) => ({ ...p, [k]: v })); };
   const inp = "h-8 text-[12.5px] px-2 border border-gray-300 rounded bg-white";
   const pages = Math.max(1, Math.ceil((data.total || 0) / size));
@@ -466,7 +496,7 @@ function TransactionsTab({ account, canEdit }) {
       ) : <span className="text-gray-300">—</span>),
     },
     {
-      header: "Map", accessor: "mapTo", width: "116px", align: "center", sortable: false,
+      header: "Map", accessor: "mapTo", width: "116px", align: "center", sortable: false, filterable: false,
       render: (t) => {
         if (!(Number(t.remaining) > 0) || !t.site) return <span className="text-gray-400">-</span>;
         const target = mapTarget(t);
@@ -496,7 +526,7 @@ function TransactionsTab({ account, canEdit }) {
     },
     { header: "Created On", accessor: "createdTs", render: (t) => <span className="whitespace-nowrap">{createdOnText(t)}</span> },
     {
-      header: "", accessor: "_history", width: "36px", sortable: false,
+      header: "", accessor: "_history", width: "36px", sortable: false, filterable: false,
       render: (t) => (
         <button type="button" onClick={(e) => { e.stopPropagation(); openHistory(t.id); }} className="text-gray-400 hover:text-gray-700" title="Audit trail">
           <History className="w-3.5 h-3.5" />
@@ -529,7 +559,7 @@ function TransactionsTab({ account, canEdit }) {
 
       {(() => {
         const tt = data.totals || { dr: 0, cr: 0, net: 0 };
-        const filtered = Object.values(f).some(Boolean);
+        const filtered = Object.values(f).some(Boolean) || Object.values(cols.filters).some((v) => v?.length);
         return (
           <div className={`grid grid-cols-1 sm:grid-cols-3 gap-2 transition-opacity ${loading ? "opacity-50" : ""}`}>
             <Stat label={`Total DR (outgoing)${filtered ? " · filtered" : ""}`} value={formatAmount(tt.dr)} tone="red" small />
@@ -545,6 +575,7 @@ function TransactionsTab({ account, canEdit }) {
         loading={loading}
         showCreatedOn={false}
         storageKey="bank-statement-transactions"
+        serverQuery={{ filters: cols.filters, sort: cols.sort, onChange: changeCols, loadValues }}
         pagination={{ page, limit: size, total: data.total || 0, totalPages: pages }}
         onPageChange={(p, l) => { if (l && l !== size) { setSize(l); setPage(1); } else setPage(p); }}
       />

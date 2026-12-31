@@ -81,6 +81,9 @@ export { AmdBadge };
 
 const text = (v) => (v === null || v === undefined || v === "" ? "(blank)" : v);
 
+const detailsChanged = (i) => i.oldQty !== i.orderQty || i.oldRate !== i.rate || i.oldDetails?.gstPercent !== i.gstPercent
+  || ["itemCode", "itemName", "itemDescription", "unit"].some((k) => (i.oldDetails?.[k] || "") !== (i[k] || ""));
+
 // a value of a line; for a changed one the old value is struck through above the new
 function Changed({ was, now, show }) {
   if (was === undefined || (was ?? "") === (now ?? "") || (was === null && show !== text)) return now === null || now === undefined ? "" : show(now);
@@ -411,11 +414,11 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged, rowAc
                             <tr key={i.id} className={`border-t border-[#e2e8f0] ${i.remove ? "bg-red-50" : "hover:bg-purple-50"}`}
                               onMouseEnter={() => hlLine(i.type, i.orderSlNo, true)}
                               onMouseLeave={() => hlLine(i.type, i.orderSlNo, false)}>
-                              <td className="px-2 py-1 text-gray-500">{i.orderSerial || (i.placeSerial ? `${a.items.some((x) => x.remove && x.type === i.placeType && x.changeSlNo === i.placeSlNo) ? "at" : "under"} ${i.placeSerial}` : "New")}</td>
+                              <td className="px-2 py-1 text-gray-500">{i.moved ? <span title="Moved to another place">{i.oldSerial} → {i.orderSerial}</span> : i.orderSerial || "New"}</td>
                               <td className="px-2 py-1">{i.type === "boq" ? "BOQ" : "Non-BOQ"}</td>
                               <td className="px-2 py-1"><Changed was={i.oldDetails?.itemCode} now={i.itemCode} show={text} /></td>
                               <td className="px-2 py-1">
-                                <div><Changed was={i.oldDetails?.itemName} now={i.itemName} show={text} />{i.remove && <span className="ml-1.5 rounded border border-red-200 bg-red-100 px-1 text-[10.5px] text-red-800">deleted</span>}{i.changeSlNo && !i.remove && <span className="ml-1.5 rounded border border-amber-200 bg-amber-50 px-1 text-[10.5px] text-amber-800">changed</span>}</div>
+                                <div><Changed was={i.oldDetails?.itemName} now={i.itemName} show={text} />{i.remove && <span className="ml-1.5 rounded border border-red-200 bg-red-100 px-1 text-[10.5px] text-red-800">deleted</span>}{i.moved && <span className="ml-1.5 rounded border border-blue-200 bg-blue-50 px-1 text-[10.5px] text-blue-800">moved</span>}{i.changeSlNo && !i.remove && (!i.moved || i.addsAmount !== 0 || detailsChanged(i)) && <span className="ml-1.5 rounded border border-amber-200 bg-amber-50 px-1 text-[10.5px] text-amber-800">changed</span>}</div>
                                 {(i.itemDescription || i.oldDetails?.itemDescription) && <div className="text-gray-500"><Changed was={i.oldDetails?.itemDescription} now={i.itemDescription} show={text} /></div>}
                               </td>
                               <td className="px-2 py-1"><Changed was={i.oldDetails?.unit} now={i.unit} show={text} /></td>

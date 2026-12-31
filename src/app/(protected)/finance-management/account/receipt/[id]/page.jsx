@@ -18,6 +18,7 @@ import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
 import { formatAmount }     from "@/helper/numberFormatter";
 import SaleReceiptParentForm from "@/components/finance/account/sale/SaleReceiptParentForm";
 import ReceiptBillingSummary from "@/components/finance/account/sale/ReceiptBillingSummary";
+import MapInvoicesDialog     from "@/components/finance/account/sale/MapInvoicesDialog";
 
 import { useDeletePending } from "@/hooks/useDeletePending";
 
@@ -29,7 +30,8 @@ export default function Page() {
 
   const { isPendingDeletion, pendingInfo, dismissDeletion } = useDeletePending("SALE_RECEIPT", id, access.allowed);
   const [billings,        setBillings]        = useState([]);
-  const [receiptTotal,    setReceiptTotal]    = useState(0);
+  const [receipt,         setReceipt]         = useState({});     // { total, no, date }
+  const [mapLeft,         setMapLeft]         = useState(null);   // set = the tick window is open
   const [billingsLoading, setBillingsLoading] = useState(true);
   const [loadError,       setLoadError]       = useState("");
   const projectCode = getLocalStorage("projectInfo")?.projectCode || "";
@@ -59,7 +61,7 @@ export default function Page() {
         method: "GET",
       });
       setBillings(mapBillings(res.data?.billings));
-      setReceiptTotal(Number(res.data?.totalAmount || 0));
+      setReceipt({ total: Number(res.data?.totalAmount || 0), no: res.data?.receiptNo || "", date: res.data?.entryDate || "" });
     } catch (err) {
       setLoadError(err?.message || "Failed to load billings");
       toast.error(err?.message || "Failed to load billings");
@@ -117,11 +119,9 @@ export default function Page() {
                 <p className="py-4 text-[13px] text-red-600">{loadError}</p>
               ) : (
                 <ReceiptBillingSummary
-                  total={receiptTotal}
+                  total={receipt.total || 0}
                   billings={billings.map((b) => b._raw)}
-                  onAdd={access.disabled
-                    ? undefined
-                    : () => router.push(`/finance-management/account/receipt-billing/new?receiptId=${id}`)}
+                  onAdd={access.disabled ? undefined : setMapLeft}
                 />
               )}
             </div>
@@ -156,6 +156,19 @@ export default function Page() {
         </div>
 
       </div>
+
+      {mapLeft !== null && (
+        <MapInvoicesDialog
+          receiptId={id}
+          receiptNo={receipt.no}
+          receiptDate={receipt.date}
+          left={mapLeft}
+          projectCode={projectCode}
+          onClose={() => setMapLeft(null)}
+          onSaved={() => { setMapLeft(null); fetchBillings(); }}
+          onSingle={() => router.push(`/finance-management/account/receipt-billing/new?receiptId=${id}`)}
+        />
+      )}
     </HeaderWrapper>
   );
 }

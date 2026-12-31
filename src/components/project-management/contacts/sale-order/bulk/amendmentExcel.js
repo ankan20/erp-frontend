@@ -7,6 +7,7 @@ import { writeStyledFile } from "@/lib/excel/styledWorkbook";
 import { norm, parseItemRowsFile } from "../../../customer-billing/bulk/billingBulkFile";
 
 export const MAX_LINES = 1000;
+export const TOP = "^";          // `under` of a new row above the first item
 
 const COLUMNS = [
   { key: "slNo",            header: "Order SL No",       width: 9,  aliases: ["slno", "sl", "ordersl", "orderslno", "orderlineno", "srno", "serialno"] },
@@ -46,7 +47,7 @@ const HELP = (orderNo) => [
   ["1. The 'Items' sheet lists the items the order has now."],
   ["2. TO CHANGE AN ITEM: keep its Order SL No and type over its Qty, Rate, GST %, Item Code, Item Name, Description or Unit. Type the full new qty, not the extra. The item keeps its serial number."],
   ["3. TO DELETE AN ITEM: type YES in its Delete column. Its number stays on the order, crossed out. A billed item cannot be deleted."],
-  ["4. TO ADD A NEW ITEM: use a new row and leave Order SL No blank. At the bottom = after the last item. Between two items = at that place, and the items below move down by one."],
+  ["4. TO ADD A NEW ITEM: use a new row and leave Order SL No blank. At the bottom = after the last item. Between two items = at that place, and the items below move down by one. Existing items are moved by dragging them in the form, not by changing the order of rows here."],
   ["5. TO PUT ANOTHER ITEM IN PLACE OF A DELETED ONE: type YES on the old item and insert the new item in the row right under it. The new item gets the old number."],
   ["6. Items you do not change can stay in the file or be deleted from it. They are skipped, and nothing is removed from the order."],
   [""],
@@ -71,33 +72,29 @@ const HELP = (orderNo) => [
 ];
 
 /**
- * The order's items, with the form's changes and new lines already in it — so a
+ * The order's items in the arranged sequence, with the form's changes and new lines in it — so a
  * half-filled form can be finished in Excel. `errors` (one list per form line) adds an Errors column.
+ * `sequence`: keys of all rows, `keyOf(line)` the key of a form line.
  */
-export async function downloadAmendmentExcel({ orderNo, orderLines, lines = [], errors = [], ccOptions = [] }) {
+export async function downloadAmendmentExcel({ orderNo, orderLines, sequence, keyOf, lines = [], errors = [], ccOptions = [] }) {
   const XLSX = await import("xlsx");
   const hasErrors = errors.some((e) => e.length);
-  const changes = new Map();
-  lines.forEach((l, i) => { if (l.changeSlNo) changes.set(`${l.type}|${l.changeSlNo}`, i); });
+  const lineAt = new Map(lines.map((l, i) => [keyOf(l), i]));
+  const order = new Map(orderLines.map((o) => [lineKey(o), o]));
+  const errorsOf = (i) => (hasErrors ? [i === undefined ? "" : errors[i].join(" | ")] : []);
 
-  const newRow = (l, i) => [l.fileSl || "", typeLabel(l.type), l.ccCode || "", l.itemCode, l.itemName, l.itemDescription, l.unit,
-    cell(l.orderQty), cell(l.rate), cell(l.gstPercent), "", "", ...(hasErrors ? [errors[i].join(" | ")] : [])];
-  const placed = new Map();                       // order line → new items right under it
-  lines.forEach((l, i) => { if (l.place) placed.set(l.place, [...(placed.get(l.place) || []), newRow(l, i)]); });
-
-  const rows = orderLines.flatMap((o) => {
-    const i = changes.get(`${o.type}|${o.slNo}`);
-    const l = i === undefined ? null : lines[i];
-    const v = l || o;
-    const key = `${o.type}|${o.slNo}`;
-    const under = placed.get(key) || [];
-    placed.delete(key);
-    return [[o.serial, typeLabel(o.type), o.ccCode || "", v.itemCode || "", v.itemName || "", v.itemDescription || "", v.unit || "",
-      cell(v.orderQty), cell(v.rate), cell(v.gstPercent), l?.remove ? "YES" : "", o.billedQty || "",
-      ...(hasErrors ? [i === undefined ? "" : errors[i].join(" | ")] : [])], ...under];
+  const rows = [];
+  sequence.forEach((key) => {
+    const i = lineAt.get(key), l = lines[i], o = order.get(key);
+    if (o) {
+      const v = l || o;
+      rows.push([o.serial, typeLabel(o.type), o.ccCode || "", v.itemCode || "", v.itemName || "", v.itemDescription || "", v.unit || "",
+        cell(v.orderQty), cell(v.rate), cell(v.gstPercent), l?.remove ? "YES" : "", o.billedQty || "", ...errorsOf(i)]);
+    } else if (l) {
+      rows.push([l.fileSl || "", typeLabel(l.type), l.ccCode || "", l.itemCode, l.itemName, l.itemDescription, l.unit,
+        cell(l.orderQty), cell(l.rate), cell(l.gstPercent), "", "", ...errorsOf(i)]);
+    }
   });
-  placed.forEach((under) => rows.push(...under));
-  lines.forEach((l, i) => { if (!l.changeSlNo && !l.place) rows.push(newRow(l, i)); });
 
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.aoa_to_sheet([[...COLUMNS.map((c) => c.header), ...(hasErrors ? ["Errors"] : [])], ...rows]);
@@ -181,8 +178,11 @@ function readRow(r, orderLines, ours) {
   return { line, notes, at: o };
 }
 
-/** → { fileName, lines, unchanged, notes } or throws an Error with a friendly message. */
-export async function readAmendmentExcel(file, orderLines) {
+/**
+ * → { fileName, lines, unchanged, notes } or throws an Error with a friendly message.
+ * `sequence`: keys of the order's items as arranged now. A new line gets `under` = the item it goes below.
+ */
+export async function readAmendmentExcel(file, orderLines, sequence) {
   const { rows, found, unknownHeaders } = await parseItemRowsFile(file, COLUMNS);
   if (!found.includes("qty") && !found.includes("rate")) {
     throw new Error("The file has no Qty or Rate column. Please use the Excel from the Download button.");
@@ -197,12 +197,17 @@ export async function readAmendmentExcel(file, orderLines) {
   const read = rows.map((r) => readRow(r, orderLines, ours));
   // A new row under a deleted item takes its place. One between two items of the order stays between
   // them; after the last item in the file it goes to the end of the order.
+  const at = new Map(sequence.map((k, n) => [k, n]));
   let above = null, deleted = false;
   read.forEach((x, n) => {
     if (x.at) { above = x.at; deleted = !!x.line?.remove; return; }
-    if (!above || x.line?.problem) return;
+    if (x.line?.problem) return;
     const below = read.slice(n + 1).find((y) => y.at)?.at;
-    if (deleted || below?.serial === above.serial + 1) x.line.place = lineKey(above);
+    if (!above) {
+      if (below && lineKey(below) === sequence[0]) x.line.under = TOP;
+      return;
+    }
+    if (deleted || (below && at.get(lineKey(below)) === at.get(lineKey(above)) + 1)) x.line.under = lineKey(above);
   });
   rows.forEach((r, n) => {
     const x = read[n];
