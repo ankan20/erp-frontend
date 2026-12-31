@@ -3,6 +3,7 @@ import { getCookie } from "./cookies";
 import { clearAuthCookies } from "@/lib/cookies";
 import { getLocalStorage } from "./localStorage";
 import { announceAction, notifyDataChanged } from "./dataSync";
+import { noAnswerMessage } from "./uploadFiles";
 
 let signingOut = false; // cleared by the full page load that opens the login page
 
@@ -11,24 +12,6 @@ const getAuth = () => {
   return {
     token: getLocalStorage("token"),
   };
-};
-
-// The browser only says "Failed to fetch" when a request gets no answer. Say what happened instead.
-const noAnswerError = async (method, data) => {
-  if (data instanceof FormData) {
-    for (const v of data.values()) {
-      if (!(v instanceof File) || !v.size) continue;
-      try {
-        await v.slice(0, 1).arrayBuffer();
-      } catch {
-        // the browser refuses to send a file that was saved again, moved or deleted after it was chosen
-        return new Error(`"${v.name}" was changed or moved after you attached it. Attach it again, then save.`);
-      }
-    }
-  }
-  return new Error(method === "GET"
-    ? "Could not reach the server. Check your internet connection and try again."
-    : "No answer from the server. Check your internet connection, and check the list before trying again.");
 };
 
 export const apiRequest = async ({
@@ -62,7 +45,8 @@ export const apiRequest = async ({
         : JSON.stringify(data)
       : undefined,
   }).catch(async (err) => {
-    throw err?.name === "TypeError" ? await noAnswerError(method, data) : err;
+    // no answer at all; the browser only says "Failed to fetch"
+    throw err instanceof TypeError ? new Error(await noAnswerMessage(method, data), { cause: err }) : err;
   });
 
   let result;
