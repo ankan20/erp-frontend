@@ -373,7 +373,7 @@ Posting happens at **final approval**. Reback or cancel after approval adds a re
 | Claim bill | Work claimed | none | none |
 | Certified bill | Work accepted, **revenue here** | UWIP | Revenue CC |
 | Uncertified statement | Work held | UHLD | SAMD, SNBQ, SUSW, SFWN |
-| Hold later certified | Moves the revenue | UWIP + hold CC | Revenue CC + UHLD |
+| Held work claimed again (new claim) | Off the hold; revenue when certified | Hold CC | UHLD |
 | Tax invoice | Bill the client | Client | UWIP (or revenue CC), GST output |
 | Receipt (parent) | Money in | **none (A2)** | none |
 | Receipt Billing | Match to invoice | Bank (DSCA) | Client |
@@ -593,7 +593,7 @@ All are category Material, Asset › Non-Current › Fixed Asset, with no P&L li
 | DCLR | `posting_rules.py:1144` |
 | CAAV | `posting_rules.py:522,623`, `finance/balance_sheet/service.py:80` |
 | UWIP | `posting_rules.py:757,1211,1246,1380,1512` |
-| UHLD, SAMD, SNBQ, SUSW, SFWN | `revenue_policy.py:40-47`, `posting_rules.py:1460`, `hold_certification.py:43`, `profit_loss/service.py:131` |
+| UHLD, SAMD, SNBQ, SUSW, SFWN | `revenue_policy.py:40-47`, `posting_rules.py:1460`, `held_work.py:45`, `profit_loss/service.py:131` |
 | DSCR, DSCA | `posting_rules.py:350,421,538,788,852` |
 | ROFE, ROFI | `posting_rules.py:359,429,545,798,860,866`, `posting_engine.py:94` |
 | CASD (does not exist) | `posting_rules.py:966,973` |

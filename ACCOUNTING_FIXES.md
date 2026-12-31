@@ -81,25 +81,27 @@ system account (see §6).
 | Claim Bill | none | No — a claim is not accepted work |
 | **Certified Bill** | Dr **UWIP** (unbilled revenue, asset) / Cr revenue CC (row CC, else the sale order rows' revenue CC) — certified value excl. GST | **Yes** |
 | **Uncertified Statement** | Dr **UHLD** (uncertified work held, asset) / Cr **SAMD / SNBQ / SUSW / SFWN** — each hold on its own CC (P&L: Revenue › Uncertified Sale), qty × rate per field; over-billing / calculation mistake posts nothing | **Yes** (uncertified sale) |
-| **Certified Bill raised from a statement's holds** | Dr UWIP / Cr revenue CC **and** Dr hold CC / Cr UHLD (release) | Moves: Uncertified → Certified Sale, total unchanged |
+| **Claim Bill made from a statement's holds** | Dr hold CC / Cr UHLD (release) | Uncertified Sale goes down; revenue again when the client certifies it |
 | **Sale Invoice** | Dr Customer / Cr **UWIP** (rows from a certified bill) or Cr revenue CC (rows with no certified bill) + Cr GST output; discount DSCA; round-off ROFI/ROFE | No — converts unbilled to receivable |
 | Sale Invoice — Proforma | none | No |
 | Receipt (SRB) | Dr Bank / Cr Customer | No — settlement |
 | Credit Note | Dr revenue CC + GST output / Cr Customer | Reduces |
 
-- **UWIP = certified but not yet invoiced. UHLD = uncertified holds not yet certified.** Both under Asset → Unbilled Revenue / WIP.
+- **UWIP = certified but not yet invoiced. UHLD = uncertified holds not yet claimed again.** Both under Asset → Unbilled Revenue / WIP.
 - **SAMD / SNBQ / SUSW / SFWN = uncertified sale held on approved statements**, each shown in P&L under Revenue › Uncertified Sale.
-- A certified-bill line can be in **one active uncertified statement only**
+- A statement is made for a **claim bill** (all its approved certified bills are taken off),
+  only once the claim has an **approved certified bill**: before that there is no gap to explain.
+  A claim line can be in **one active uncertified statement only**
   (enforced on save): a second statement would count its holds twice. To change
   holds, reback the statement and edit it.
-- **Held work certified later → Hold Certification** (statement page): enter the
-  certified qty per hold → a DRAFT certified bill is created (same item, rate,
-  GST %, CC as the original certified row) → submit / approve → Sale Invoice as
-  usual. Each certified qty is recorded (`uncertified_hold_release`), so a hold
-  cannot be certified twice; a rejected / cancelled bill frees it again. A
-  statement whose holds are certified cannot be edited or sent back until those
-  bills are rejected / cancelled. **Needs migration `c5e1a9d3b7f2`** (one new
-  table) — run `flask db upgrade` once; until then the panel stays hidden.
+- **Held work comes back on a new claim** (statement page → Claim Held Work, since
+  31-12-2026): enter the qty per hold → a DRAFT claim bill with that qty → approve →
+  certified bill → invoice. A draft / pending claim only reserves the qty; its approval
+  takes it off the hold; reject / delete puts it back. A statement whose held work is
+  on a live bill cannot be edited, sent back or deleted. Rows are kept in
+  `uncertified_hold_release` (`uncertain_allocation/held_work.py`).
+- What a submitted / approved statement explains can **not** be certified on the old
+  claim any more, and held work claimed again counts once in every "claimed" total.
 - Accounting Health checks: UWIP = certified − invoiced + holds; holds = statements;
   revenue = certified value per project; UWIP not P&L-linked; holds are P&L income.
 
@@ -108,10 +110,11 @@ system account (see §6).
 | Rule | Where | Why |
 |---|---|---|
 | Claims are **not** limited by sale-order qty (screen shows the excess) | Claim bill | Executed quantities often exceed BOQ; the client decides at certification |
-| **Certified ≤ claim**, per claim row, across ALL certified bills of the claim (drafts / pending count; rejected / cancelled don't) | Certified bill create / edit, Hold Certification | Otherwise claim − certified goes negative on the Uncertified Statement |
+| **Certified + held on a statement ≤ claim**, per claim row, across ALL certified bills of the claim (drafts / pending count; rejected / cancelled don't) | Certified bill create / edit / submit | Otherwise claim − certified goes negative on the Uncertified Statement |
 | A claim cannot be edited below what is already certified on it | Claim bill edit | Same |
 | Certified form defaults each row to **what is left on the claim**, flags rows above it and blocks the save | Certified bill screen | Previously defaulted to the full claim and only tinted it orange |
 | Uncertified Statement difference = **claim − TOTAL certified on the claim** (all approved certified bills; bills raised from holds excluded) | Statement | A claim certified in two bills showed a false difference on each |
+| A certified bill waiting for approval counts when the statement is submitted / approved | Statement submit | Approved later, its qty would be held and certified |
 | One active statement per **claim line** | Statement save | Two statements on bills of the same claim would explain it twice |
 | Accounting Health → "No claim line certified beyond its claimed qty" | Health | Lists old over-certified lines to correct |
 

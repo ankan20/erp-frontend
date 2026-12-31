@@ -2,7 +2,7 @@
 
 // "Upload item rows" inside the Sale Claim / Sale Certified / Uncertified
 // create form. The grid is already filled from the Sale Order / Claim Bill /
-// Certified Bill, so each Excel row is MATCHED to a grid line and fills only
+// Claim Bill, so each Excel row is MATCHED to a grid line and fills only
 // the columns the user can type in the form. Everything else (rate, unit,
 // amounts, defaults) stays as the form computed it.
 //

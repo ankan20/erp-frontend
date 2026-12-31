@@ -9,6 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { PanelLeftClose, PanelLeftOpen, Download, ClipboardList, TableProperties } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import SaveButton            from "@/components/common/SaveButton";
@@ -37,6 +38,7 @@ import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
 import { AmdBadge } from "@/components/project-management/contacts/sale-order/SaleOrderAmendments";
 import FormItemsUpload from "@/components/project-management/customer-billing/bulk/FormItemsUpload";
 import { BULK_KINDS } from "@/components/project-management/customer-billing/bulk/billingBulkConfig";
+import HeldWorkNote from "../HeldWorkNote";
 import { lineAmount, lineGst, sumOf, mergePrevious, usableDate, withSaved } from "@/components/project-management/customer-billing/billAmounts";
 
 const ITEM_UPLOAD_COLS = BULK_KINDS.claim.itemColumns;
@@ -147,6 +149,8 @@ export default function SaleClaimBillForm({ mode = "create", billId, onAfterSubm
   const [lookupLoading, setLookupLoading] = useState(false);
   const [billUuid,      setBillUuid]      = useState("");
   const [displayErpNo, setDisplayErpNo] = useState("");
+  const [fromHolds, setFromHolds] = useState([]);                  // held work this claim took from a statement
+  const [openHolds, setOpenHolds] = useState([]);                  // statements of the order with work still on hold
   const [uncertifiedBefore, setUncertifiedBefore] = useState(0);   // earlier approved claims the client has not certified
   const [saved, setSaved] = useState(null);                        // { orderLabel, basic, gst, uncertifiedBefore } as stored
 
@@ -216,6 +220,7 @@ export default function SaleClaimBillForm({ mode = "create", billId, onAfterSubm
     setValue("items", [], { shouldDirty: true });              // never keep another order's lines
     setValue("preCertifiedAmount", "", { shouldDirty: true });
     setUncertifiedBefore(0);
+    setOpenHolds([]);
     if (!value || !projectCode) return;
     setLookupLoading(true);
     try {
@@ -227,6 +232,7 @@ export default function SaleClaimBillForm({ mode = "create", billId, onAfterSubm
       if (d.preCertifiedAmount !== undefined)
         setValue("preCertifiedAmount", d.preCertifiedAmount, { shouldDirty: true });
       setUncertifiedBefore(Number(d.uncertifiedClaimsBefore || 0));
+      setOpenHolds(d.openHolds || []);
       const mapOrderItem = (it, type) => ({
         type,
         slNo:              it.slNo,                  // the order's own line number: bills are matched by it
@@ -277,6 +283,7 @@ export default function SaleClaimBillForm({ mode = "create", billId, onAfterSubm
         if (stale || getValues("ogSaleOrderNo") !== orderNo) return;
         setValue("preCertifiedAmount", res.data?.preCertifiedAmount ?? 0);
         setUncertifiedBefore(Number(res.data?.uncertifiedClaimsBefore || 0));
+        setOpenHolds(res.data?.openHolds || []);
         setValue("items", mergePrevious(getValues("items"), res.data, PREVIOUS_KEYS));
       })
       .catch(() => {});       // the figures already shown stay; the server works them out again on save
@@ -340,6 +347,7 @@ export default function SaleClaimBillForm({ mode = "create", billId, onAfterSubm
           copyLoadedToast(d.erpNo);
           return;
         }
+        setFromHolds(d.fromHolds || []);
         setExistingUrl(d.attachment || "");
         setInitialUrl(d.attachment  || "");
         setBillUuid(d.billingUuid || "");
@@ -438,6 +446,7 @@ export default function SaleClaimBillForm({ mode = "create", billId, onAfterSubm
         { id: tid },
       );
       if (res.data?.erpNo) setDisplayErpNo(res.data.erpNo);
+      if (res.data?.fromHolds) setFromHolds(res.data.fromHolds);    // a changed quantity changes what is taken
       if (mode === "create") {
         const newId = res.data?.id;
         if (newId) setTimeout(() => router.push(`/project-management/customer-billing/sale-bill-claim/${newId}`), 400);
@@ -936,6 +945,7 @@ export default function SaleClaimBillForm({ mode = "create", billId, onAfterSubm
   // ── RENDER ────────────────────────────────────────────────────────────────────
   return (
     <div className="p-3">
+      <HeldWorkNote rows={fromHolds} />
       <button
         type="button"
         onClick={() => setSidebarOpen((o) => !o)}
@@ -966,6 +976,20 @@ export default function SaleClaimBillForm({ mode = "create", billId, onAfterSubm
                 />
               </div>
             </PMFormRow>
+
+            {isEditing && openHolds.length > 0 && (
+              <p className="border border-amber-300 bg-amber-50 px-2 py-1 text-[12px] text-amber-900">
+                Work still on hold:{" "}
+                {openHolds.map((o, i) => (
+                  <React.Fragment key={o.uaId}>
+                    {i > 0 && ", "}
+                    <Link href={`/project-management/customer-billing/uncertified-statement/${o.uaId}`} target="_blank"
+                      className="font-semibold underline underline-offset-2">{o.uaNo}</Link> ({formatAmount(o.amount)})
+                  </React.Fragment>
+                ))}
+                . Claim it from the statement, not here, or it is counted twice.
+              </p>
+            )}
 
             <div>
             <PMFormRow label="ERP No" labelWidth="sm:w-[140px] sm:min-w-[140px]">

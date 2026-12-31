@@ -70,7 +70,10 @@ function MonthBills({ bills, canOpenCertified }) {
                       ? <Link href={`${BASE}/${path}/${b.id}`} className="min-w-0 truncate text-blue-700 hover:underline" title={name}>{name}</Link>
                       : <span className="min-w-0 truncate" title={name}>{name}</span>}
                     <span className="shrink-0 text-gray-500">{getfmtDisplaydate(b.date)}</span>
-                    <span className="ml-auto shrink-0 tabular-nums">{money(b.amount)}</span>
+                    <span className="ml-auto shrink-0 tabular-nums">
+                      {b.again > 0 && <span className="mr-2 text-gray-500">held work claimed again: {money(b.again)}, not counted twice</span>}
+                      {money(b.amount)}
+                    </span>
                   </li>
                 );
               })}

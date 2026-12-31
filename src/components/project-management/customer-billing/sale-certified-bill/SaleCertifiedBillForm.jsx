@@ -37,12 +37,16 @@ import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
 import { AmdBadge } from "@/components/project-management/contacts/sale-order/SaleOrderAmendments";
 import FormItemsUpload from "@/components/project-management/customer-billing/bulk/FormItemsUpload";
 import { BULK_KINDS } from "@/components/project-management/customer-billing/bulk/billingBulkConfig";
+import HeldWorkNote from "../HeldWorkNote";
 import { lineAmount, lineGst, qtyLeft, sumOf, mergePrevious, usableDate, withSaved } from "@/components/project-management/customer-billing/billAmounts";
 
 const ITEM_UPLOAD_COLS = BULK_KINDS.certified.itemColumns;
 
 const BILL_MODE = "sale_certified_bill";
-const PREVIOUS_KEYS = ["preCertifiedQty", "preCertifiedAmount", "claimCertifiedQty"];
+// What the client can still certify on the claim line. Held work is out: it comes on a new claim.
+const leftOnClaimOf = (it) => qtyLeft(it?.claimQty, Number(it?.claimCertifiedQty || 0) + Number(it?.claimHeldQty || 0));
+const heldText = (it) => (Number(it?.claimHeldQty || 0) > 0 ? `, ${formatQtyDisplay(Number(it.claimHeldQty))} on an uncertified statement` : "");
+const PREVIOUS_KEYS = ["preCertifiedQty", "preCertifiedAmount", "claimCertifiedQty", "claimHeldQty"];
 
 // ── COLUMN DEFINITIONS ────────────────────────────────────────────────────────
 // Entry table: group-level cols (qtyGrp→5 sub-cols, amtGrp→4, gstGrp→3)
@@ -86,6 +90,7 @@ const itemSchema = z.object({
   claimQty:            z.coerce.number().min(0).optional(),
   preCertifiedQty:     z.coerce.number().min(0).optional(),
   claimCertifiedQty:   z.coerce.number().min(0).optional(),   // already certified on THIS claim (other bills)
+  claimHeldQty:        z.coerce.number().min(0).optional(),   // held on an uncertified statement: comes on a new claim
   certifiedQty:        z.coerce.number().min(0).optional(),
   preCertifiedAmount:  z.coerce.number().min(0).optional(),
   rate:                z.coerce.number().min(0).optional(),
@@ -150,8 +155,9 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
   const [sidebarOpen,     setSidebarOpen]     = useState(true);
   const [saleOrderOpts,   setSaleOrderOpts]   = useState([]);
   const [claimBillOpts,   setClaimBillOpts]   = useState([]);
-  // certified from an Uncertified Statement's holds (Hold Certification)
+  // certified straight from an Uncertified Statement's holds (before 31-12-2026)
   const [fromStatements,  setFromStatements]  = useState([]);
+  const [fromHolds,       setFromHolds]       = useState([]);   // held work its claim took from a statement
   const [claimBillLoading, setClaimBillLoading] = useState(false);
   const [prevCertBillOpts, setPrevCertBillOpts] = useState([]);
   const [useLocations,    setUseLocations]    = useState([]);
@@ -296,9 +302,10 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
         claimQty:           it.claimQty        ?? "",
         preCertifiedQty:    it.preCertifiedQty ?? 0,
         claimCertifiedQty:  it.claimCertifiedQty ?? 0,
+        claimHeldQty:       it.claimHeldQty    ?? 0,
         // default = what is still uncertified on the claim, never the full claim again
         certifiedQty:       it.claimQty != null
-          ? qtyLeft(it.claimQty, it.claimCertifiedQty)
+          ? leftOnClaimOf(it)
           : "",
         preCertifiedAmount: it.preCertifiedAmount ?? 0,
         rate:               it.rate            || "",
@@ -377,6 +384,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
         });
         const d = res.data;
         setFromStatements(d?.fromUncertifiedStatements || []);
+        setFromHolds(d?.fromHolds || []);
         const mapDetailItem = (it, type) => ({
           type,
           slNo:              it.slNo,
@@ -391,6 +399,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
           claimQty:           it.claimQty           || "",
           preCertifiedQty:    it.preCertifiedQty    ?? 0,
           claimCertifiedQty:  it.claimCertifiedQty  ?? 0,
+          claimHeldQty:       it.claimHeldQty       ?? 0,
           certifiedQty:       it.certifiedQty       || "",
           preCertifiedAmount: it.preCertifiedAmount ?? 0,
           rate:               it.rate               || "",
@@ -512,12 +521,12 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
     .map((it, i) => {
       const claim = Number(it?.claimQty || 0);
       const done  = Number(it?.claimCertifiedQty || 0);
-      const left  = qtyLeft(claim, done);
+      const left  = leftOnClaimOf(it);
       const qty   = Number(it?.certifiedQty || 0);
       return qty > left + 1e-9
         ? `Row ${i + 1}${it?.itemDisplayCode || it?.itemCode ? ` (${it.itemDisplayCode || it.itemCode})` : ""}: `
           + `only ${formatQtyDisplay(left)} left on the claim (claimed ${formatQtyDisplay(claim)}, `
-          + `already certified ${formatQtyDisplay(done)}) — you entered ${formatQtyDisplay(qty)}`
+          + `already certified ${formatQtyDisplay(done)}${heldText(it)}) — you entered ${formatQtyDisplay(qty)}`
         : null;
     })
     .filter(Boolean);
@@ -716,6 +725,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
   // ── RENDER ────────────────────────────────────────────────────────────────────
   return (
     <div className="p-3">
+      <HeldWorkNote rows={fromHolds} />
       {fromStatements.length > 0 && (
         <div className="mb-2 flex flex-wrap items-center gap-2 border border-[#bfdbfe] bg-[#eff6ff] px-3 py-1.5 text-[12px] text-[#1e3a8a]">
           <span>
@@ -1013,7 +1023,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
                     const gstAmt             = certAmt * gstPct / 100;
                     // a claim is certified across bills: never more than what is left on it
                     const claimCertifiedQty  = Number(item.claimCertifiedQty  || 0);
-                    const leftOnClaim        = Math.max(claimQty - claimCertifiedQty, 0);
+                    const leftOnClaim        = leftOnClaimOf(item);
                     const overQty            = !disabled && claimQty > 0 && certifiedQty > leftOnClaim + 1e-9;
                     const rowBg              = index % 2 === 0 ? "bg-white" : "bg-[#f5f8fc]";
 
@@ -1093,7 +1103,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
                                   render={({ field: f }) => (
                                     <QtyInput {...f} onChange={(e) => f.onChange(e.target.value)} disabled={disabled} placeholder="0"
                                       title={overQty
-                                        ? `Only ${formatQtyDisplay(leftOnClaim)} left on the claim (claim ${formatQtyDisplay(claimQty)}, already certified ${formatQtyDisplay(claimCertifiedQty)})`
+                                        ? `Only ${formatQtyDisplay(leftOnClaim)} left on the claim (claim ${formatQtyDisplay(claimQty)}, already certified ${formatQtyDisplay(claimCertifiedQty)}${heldText(item)})`
                                         : (claimCertifiedQty > 0 ? `${formatQtyDisplay(leftOnClaim)} left on the claim` : undefined)}
                                       className={`${overQty ? "border-red-500 bg-red-50 text-red-700" : getInputClass(errors?.items?.[index]?.certifiedQty, disabled)} border-0 rounded-none w-full h-[30px] text-right pr-2`} />
                                   )} />
@@ -1250,10 +1260,11 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
                     // a claim can be certified over several bills, never beyond what was claimed
                     const claimQty    = Number(item?.claimQty           || 0);
                     const doneQty     = Number(item?.claimCertifiedQty  || 0);
-                    const leftQty     = qtyLeft(claimQty, doneQty);
+                    const leftQty     = leftOnClaimOf(item);
                     const overClaim   = certQty > leftQty + 1e-9;
                     const claimHint   = `Claimed ${formatQtyDisplay(claimQty)}`
-                      + (doneQty > 0 ? `, ${formatQtyDisplay(doneQty)} on other certified bills, ${formatQtyDisplay(leftQty)} left` : "");
+                      + (doneQty > 0 ? `, ${formatQtyDisplay(doneQty)} on other certified bills` : "") + heldText(item)
+                      + (leftQty < claimQty ? `, ${formatQtyDisplay(leftQty)} left` : "");
                     const gstAmt      = lineGst(certQty, rate, gstPct);
                     const rowBg       = index % 2 === 0 ? "bg-white" : "bg-[#f5f8fc]";
 
