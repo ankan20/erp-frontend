@@ -400,6 +400,37 @@ table tr > td.erp-cell-multi .searchable-select:has(.erp-focus) {
   background-color: var(--erp-focus-bg);
 }
 
+/* Fields one under the other: the cell paints the mark of the part you are in (gridKeyboard.js
+   markPart sets where it starts and how tall it is). The fill reaches every edge of the cell and the
+   other field, so no strip stays unmarked in a tall line; the field itself draws nothing. */
+table tr > td.erp-cell-stack.erp-cell-multi.erp-cell-multi {
+  --y: var(--erp-part-y, 0px);
+  --end: calc(var(--erp-part-y, 0px) + var(--erp-part-h, 100%));
+  --mark: linear-gradient(var(--erp-focus-mark), var(--erp-focus-mark));
+  --fill: linear-gradient(var(--erp-focus-bg), var(--erp-focus-bg));
+  background-image: var(--mark), var(--mark), var(--mark), var(--mark), var(--mark), var(--fill) !important;
+  background-size: 7px 2px, 2px 7px, 7px 2px, 2px 7px, 3px var(--erp-part-h, 100%), 100% var(--erp-part-h, 100%) !important;
+  background-position:
+    right var(--y), right var(--y), right calc(var(--end) - 2px), right calc(var(--end) - 7px),
+    left var(--y), left var(--y) !important;
+  background-repeat: no-repeat !important;
+}
+table tr > td.erp-cell-stack.erp-stack-error.erp-cell-multi {
+  --fill: linear-gradient(rgb(254 226 226), rgb(254 226 226));
+}
+table tr > td.erp-cell-stack.erp-cell-multi.erp-cell-multi .erp-focus,
+table tr > td.erp-cell-stack.erp-cell-multi.erp-cell-multi .erp-inline-edit,
+table tr > td.erp-cell-stack.erp-cell-multi.erp-cell-multi .searchable-select {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+td.erp-cell-stack .erp-focus-corner { display: none; }
+/* in a selected block this cell takes the block's fill like the others */
+table tr > td.erp-cell-sel.erp-cell-multi.erp-cell-multi.erp-cell-multi {
+  background-color: rgb(var(--erp-sel) / 0.13) !important;
+}
+
 /* ── Form label column (.erp-label) ───────────────────────────────────────────
    One fixed label column so every field in a panel starts on the same line
    (the generic w-[220px] slot rule above stretches field slots, not labels).

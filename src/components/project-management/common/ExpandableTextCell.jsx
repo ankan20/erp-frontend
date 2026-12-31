@@ -47,7 +47,7 @@ export default function ExpandableTextCell({
     const ro = new ResizeObserver(check);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [value, lineClamp]);
+  }, [value, lineClamp, inline]);
 
   // Esc closes the big editor (window capture: before any page-level handler)
   useEffect(() => {
@@ -86,7 +86,8 @@ export default function ExpandableTextCell({
     t.style.height = `${Math.min(t.scrollHeight + 2, 200)}px`;
   }, [draft, inline]);
 
-  // paste / fill down / undo from the item table (components/erp-grid)
+  // paste / fill down / undo from the item table (components/erp-grid). The box is a new element after
+  // every in-place edit (`inline`), so it has to listen again
   useEffect(() => {
     const el = textRef.current;
     if (!el) return;
@@ -97,7 +98,7 @@ export default function ExpandableTextCell({
     };
     el.addEventListener("erp:set-text", onSetText);
     return () => el.removeEventListener("erp:set-text", onSetText);
-  }, [disabled, onChange]);
+  }, [disabled, onChange, inline]);
 
   const canOpen = isOverflowing || !disabled;
 

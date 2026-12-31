@@ -129,6 +129,9 @@ export default function SearchCombobox({
   const wrapperRef = useRef(null);
   const inputRef = useRef(null);
   const listRef = useRef(null);
+  const pressed = useRef(false); // the mouse button went down on the list
+  const picked = useRef(false); // …and its release took an entry (the click that follows is the same pick)
+  const byMouse = useRef(false); // the highlight follows the mouse, not the keys
   const clickStamp = useRef(0); // bumped by typing / picking so a late click-open is dropped
   const listId = useId();
 
@@ -229,6 +232,7 @@ export default function SearchCombobox({
 
   const openList = useCallback(() => {
     if (disabled || loading) return;
+    pressed.current = picked.current = byMouse.current = false;
     place();
     setOpen(true);
   }, [disabled, loading, place]);
@@ -270,7 +274,10 @@ export default function SearchCombobox({
       e.preventDefault();
       e.stopPropagation();
       close();
-      requestAnimationFrame(() => inputRef.current?.select());
+      requestAnimationFrame(() => {
+        // not when the user is already in another field
+        if (document.activeElement === inputRef.current) inputRef.current.select();
+      });
     };
     window.addEventListener("keydown", onEsc, true);
     return () => window.removeEventListener("keydown", onEsc, true);
@@ -278,7 +285,8 @@ export default function SearchCombobox({
 
   // highlighted row stays in view
   useEffect(() => {
-    if (!open) return;
+    // not when the mouse did it: the list would move under the pointer and another entry be taken
+    if (!open || byMouse.current) return;
     listRef.current?.querySelector(`[data-row="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active, open]);
 
@@ -299,6 +307,13 @@ export default function SearchCombobox({
     },
     [onChange, onCreate, valueKey, typed, close],
   );
+
+  // clicking away: an entry typed in full is taken, part of a name is not (the old value stays)
+  const leave = () => {
+    const full = open && typed && rows.find((r) => r.kind === "item" && norm(labelOf(r.item)) === norm(typed));
+    if (full && String(full.item[valueKey]) !== String(value)) choose(full);
+    else close();
+  };
 
   // paste / fill down / undo from an item table write text into this field
   useEffect(() => {
@@ -342,6 +357,7 @@ export default function SearchCombobox({
   // ── keys ──────────────────────────────────────────────────────────────────
   const move = (delta) => {
     if (!rows.length) return;
+    byMouse.current = false;
     setActive((i) => Math.max(0, Math.min(rows.length - 1, i + delta)));
   };
 
@@ -451,6 +467,7 @@ export default function SearchCombobox({
         placeholder={open && searchPlaceholder && !selectedLabel ? searchPlaceholder : placeholder}
         onChange={(e) => {
           clickStamp.current++;
+          byMouse.current = false;
           setQuery(e.target.value);
           if (!open) openList();
         }}
@@ -470,7 +487,7 @@ export default function SearchCombobox({
             if (clickStamp.current === stamp && document.activeElement === inputRef.current) openList();
           });
         }}
-        onBlur={() => close()}
+        onBlur={leave}
         onKeyDown={onKeyDown}
         className={cn(
           "w-full h-[30px] border border-[#8f8f8f] rounded-sm bg-white pl-2 pr-6 text-left text-[13px] font-normal outline-none truncate " +
@@ -505,7 +522,11 @@ export default function SearchCombobox({
           id={listId}
           role="listbox"
           // keep the cursor in the field while picking with the mouse
-          onMouseDown={(e) => e.preventDefault()}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            pressed.current = e.button === 0;
+            picked.current = false;
+          }}
           className="erp-listbox border border-[var(--erp-panel-border)] rounded-sm bg-white shadow-[0_6px_18px_rgb(28_58_94/0.18)] flex flex-col overflow-y-auto text-[13px]"
           style={dropdownStyle}
         >
@@ -522,8 +543,22 @@ export default function SearchCombobox({
               "data-row": i,
               role: "option",
               "aria-selected": isActive,
-              onMouseEnter: () => setActive(i),
-              onClick: () => choose(row),
+              onMouseEnter: () => {
+                byMouse.current = true;
+                setActive(i);
+              },
+              // taken when the button is released, like a normal drop-down: a mouse that slips to
+              // the next entry while clicking gives no click event at all
+              onMouseUp: (e) => {
+                if (e.button !== 0 || !pressed.current) return;
+                pressed.current = false;
+                picked.current = true;
+                choose(row);
+              },
+              onClick: () => {
+                if (!picked.current) choose(row);
+                picked.current = false;
+              },
             };
             if (row.kind === "clear")
               return (
