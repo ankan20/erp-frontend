@@ -569,7 +569,7 @@ export default function TraceabilityWorkbench() {
               <div className="min-w-0">
                 <Tabs value={tab} onValueChange={setTab}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="max-w-full overflow-x-auto">
+                    <div className="w-full overflow-x-auto">
                     <TabsList>
                       <TabsTrigger value="flow" data-guide="tab-flow" className="px-3"><ListTree /> Document Flow</TabsTrigger>
                       <TabsTrigger value="map" data-guide="tab-map" className="px-3"><LayoutGrid /> Lifecycle Map</TabsTrigger>

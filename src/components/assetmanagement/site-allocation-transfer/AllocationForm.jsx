@@ -164,7 +164,7 @@ export default function AllocationForm({ mode = "create", docId }) {
     <div className="p-4 space-y-4 pb-10">
       {/* Tabs + actions */}
       {mode !== "create" && (
-        <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="step-row">
           <div className="step-tabs overflow-x-auto" role="tablist">
             {["details", "timeline"].map((t) => (
               <button key={t} onClick={() => setActiveTab(t)}
@@ -173,7 +173,7 @@ export default function AllocationForm({ mode = "create", docId }) {
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="step-side">
             {record && <AmStatusBadge status={record.status} />}
             {activeTab === "details" && statusActions}
             {activeTab === "details" && (record?.status === "pending" || record?.status === "draft") && (

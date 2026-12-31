@@ -277,9 +277,9 @@ export default function CalendarView({ startDate, people = [], myId, onOpenTask,
           <Btn kind="primary" disabled={!mine} onClick={() => setForm({ startDate: date < today && view !== "day" ? today : date, startTime: "" })}>Add to Calendar</Btn>
         </div>
       </div>
-      <div className="flex flex-wrap items-end justify-between gap-2">
+      <div className="step-row step-row-wide">
         <StepTabs label="Calendar view" value={view} onChange={change} tabs={VIEWS} />
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-[12px]" role="group" aria-label="Show on the calendar">
+        <div className="step-side text-[12px]" role="group" aria-label="Show on the calendar">
           {Object.entries(GROUPS).map(([g, s]) => (
             <label key={g} className="inline-flex items-center gap-1 cursor-pointer select-none">
               <input type="checkbox" checked={!hidden.includes(g)} onChange={() => toggle(g)} />

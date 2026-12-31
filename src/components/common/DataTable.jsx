@@ -732,10 +732,10 @@ export default function DataTable({
               {columns.map((col, index) => {
                 const width = col.width || (index === 0 ? "65px" : undefined);
 
-                // index 0 (sl no) — no sort, no filter
+                // index 0 (sl no) — no sort, no filter, unless the column asks for it (sortable / filterable: true)
                 // action columns (opt-in) default to no sort / filter
-                const isSortable = index !== 0 && col.sortable !== false && (!col.action || col.sortable === true);
-                const isFilterable = index !== 0 && col.filterable !== false && (!col.action || col.filterable === true);
+                const isSortable = (index !== 0 || col.sortable === true) && col.sortable !== false && (!col.action || col.sortable === true);
+                const isFilterable = (index !== 0 || col.filterable === true) && col.filterable !== false && (!col.action || col.filterable === true);
                 const filterOn = isFilterActive(col.accessor);
 
                 return (

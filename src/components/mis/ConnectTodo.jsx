@@ -283,7 +283,7 @@ export default function ConnectTodo() {
         )}
       </form>
 
-      <div className="flex items-center gap-2">
+      <div className="step-row">
         <div className="step-tabs overflow-x-auto" role="tablist">
           {TABS.map(([f, label]) => (
             <button
@@ -296,7 +296,7 @@ export default function ConnectTodo() {
             </button>
           ))}
         </div>
-        <span className="text-xs text-gray-500">WhatsApp reminder to you 5 min before and on time.</span>
+        <div className="step-side text-xs text-gray-500">WhatsApp reminder to you 5 min before and on time.</div>
       </div>
 
       <div className="overflow-x-auto">

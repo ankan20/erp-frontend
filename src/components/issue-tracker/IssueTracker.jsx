@@ -61,7 +61,7 @@ export default function IssueTracker({ status }) {
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="step-row">
             <div className="step-tabs overflow-x-auto" role="tablist">
               {["open", "done", "all"].map((f) => (
                 <button
@@ -74,11 +74,12 @@ export default function IssueTracker({ status }) {
                 </button>
               ))}
             </div>
-            <div className="flex-1" />
             {canEdit && !editing && (
-              <button type="button" className={BTN_PRIMARY} onClick={() => setEditing({})}>
-                <Plus size={15} /> Add issue / request
-              </button>
+              <div className="step-side">
+                <button type="button" className={BTN_PRIMARY} onClick={() => setEditing({})}>
+                  <Plus size={15} /> Add issue / request
+                </button>
+              </div>
             )}
           </div>
 

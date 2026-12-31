@@ -334,7 +334,7 @@ export default function FollowupBoardView() {
       )}
 
       {/* ── tabs + search ── */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="step-row">
         <div className="step-tabs overflow-x-auto" role="tablist">
           {TABS.map((t) => (
             <button key={t.id} onClick={() => setTab(t.id)}
@@ -344,10 +344,12 @@ export default function FollowupBoardView() {
           ))}
         </div>
         {tab !== "report" && (
-          <div className="relative pb-2">
-            <Search size={14} className="absolute left-2.5 top-[calc(50%-4px)] -translate-y-1/2 text-gray-400" />
-            <input data-shortcut="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search agenda / code…"
-              className="border border-gray-300 rounded-md pl-8 pr-3 py-2 text-sm w-56 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <div className="step-side">
+            <div className="relative">
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input data-shortcut="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search agenda / code…"
+                className="border border-gray-300 rounded-md pl-8 pr-3 py-2 text-sm w-56 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
           </div>
         )}
       </div>

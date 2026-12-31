@@ -371,7 +371,7 @@ export default function ServiceOrderForm({ mode = "create", serviceOrderId, onUu
         <div className="w-full flex-1 min-w-0 overflow-x-auto">
           <div className="min-w-[900px]">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3 mb-[2px]">
+            <div className="step-row mb-[2px]">
               <TabsList className="flex-wrap">
                 <TabsTrigger value="summary" className="px-6">
                   Summary
@@ -384,7 +384,7 @@ export default function ServiceOrderForm({ mode = "create", serviceOrderId, onUu
                 </TabsTrigger>
               </TabsList>
 
-              <div className="flex items-center gap-2 lg:justify-end">
+              <div className="step-side">
                 {activeTab === "items" && !disabled && (
                   <button type="button" onClick={() => setOpenItemModal(true)} className="h-[34px] min-w-[180px] px-4 bg-[#9F96F2] border border-[#5D58A5] rounded-md text-black text-sm font-medium flex items-center justify-center hover:opacity-90 transition">
                     + Add Service Items

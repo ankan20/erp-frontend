@@ -48,9 +48,9 @@ const Badge = ({ s, label }) => (
 // ══════════════════════════════════════════════════════════════════════════════
 
 export default function BankStatementImport({ canImport = false }) {
-  const [tab,       setTab]       = useState("upload");     // upload | transactions | history
+  const [tab,       setTab]       = useState("transactions");     // transactions | upload | history
   const [accounts,  setAccounts]  = useState([]);
-  const [accountId, setAccountId] = useState("");
+  const [accountId, setAccountId] = useState("");           // "" = all banks
   const [loadingAc, setLoadingAc] = useState(true);
 
   useEffect(() => {
@@ -59,7 +59,7 @@ export default function BankStatementImport({ canImport = false }) {
         const list = Array.isArray(r?.data) ? r.data : [];
         setAccounts(list);
         const fromUrl = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("account") : null;
-        const pick = list.find((a) => String(a.id) === fromUrl || a.bankCode === fromUrl) || (list.length === 1 ? list[0] : null);
+        const pick = list.find((a) => String(a.id) === fromUrl || a.bankCode === fromUrl);
         if (pick) setAccountId(String(pick.id));
       })
       .catch(() => toast.error("Could not load bank accounts"))
@@ -67,6 +67,7 @@ export default function BankStatementImport({ canImport = false }) {
   }, []);
 
   const account = accounts.find((a) => String(a.id) === String(accountId)) || null;
+  const uploadTo = account || (accounts.length === 1 ? accounts[0] : null);   // a file belongs to one account
 
   return (
     <div className="p-3 space-y-3">
@@ -79,7 +80,7 @@ export default function BankStatementImport({ canImport = false }) {
           Bank account
           <select value={accountId} onChange={(e) => setAccountId(e.target.value)} disabled={loadingAc}
             className="block mt-0.5 h-8 min-w-[260px] text-[12.5px] px-2 border border-gray-300 rounded bg-white">
-            <option value="">{loadingAc ? "Loading…" : accounts.length ? "Select bank account…" : "No bank account available"}</option>
+            <option value="">{loadingAc ? "Loading…" : accounts.length ? "All banks" : "No bank account available"}</option>
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>{a.bankCode} — {a.name || a.bankName}{a.accountNo ? ` (${a.accountNo})` : ""}</option>
             ))}
@@ -93,7 +94,7 @@ export default function BankStatementImport({ canImport = false }) {
       )}
 
       <div className="step-tabs overflow-x-auto" role="tablist">
-        {[["upload", "Upload statement"], ["transactions", "Transactions"], ["history", "Import history"]].map(([k, l]) => (
+        {[["transactions", "Transactions"], ["upload", "Upload statement"], ["history", "Import history"]].map(([k, l]) => (
           <button key={k} type="button" onClick={() => setTab(k)}
             role="tab" aria-selected={tab === k} className="step-tab">
             {l}
@@ -101,8 +102,10 @@ export default function BankStatementImport({ canImport = false }) {
         ))}
       </div>
 
-      {tab === "upload" && <UploadTab account={account} canImport={canImport && !!account?.canImport} />}
-      {tab === "transactions" && <TransactionsTab account={account} canEdit={canImport && !!account?.canImport} />}
+      {tab === "transactions" && (loadingAc
+        ? <div className="flex justify-center py-10"><EdoxMark size={40} /></div>
+        : <TransactionsTab account={account} accounts={accounts} canImport={canImport} />)}
+      {tab === "upload" && <UploadTab account={uploadTo} canImport={canImport && !!uploadTo?.canImport} />}
       {tab === "history" && <HistoryTab account={account} canImport={canImport} />}
     </div>
   );
@@ -338,14 +341,21 @@ function UploadTab({ account, canImport }) {
 
 // ── TRANSACTIONS ─────────────────────────────────────────────────────────────
 
-// Column filters + sorting of the Transactions table, kept for the browser tab (one account at a time)
+// Column filters + sorting of the Transactions table, kept for the browser tab (one account, or all banks, at a time)
 const COLUMN_QUERY_KEY = "bank-statement-column-query";
 const NO_COLUMN_QUERY = { filters: {}, sort: { key: null, direction: null } };
 const readColumnQuery = () => {
   try { return JSON.parse(sessionStorage.getItem(COLUMN_QUERY_KEY) || "null"); } catch { return null; }
 };
 
-function TransactionsTab({ account, canEdit }) {
+// account = null → all banks: every account in `accounts`, with a Bank column
+function TransactionsTab({ account, accounts, canImport }) {
+  const scope = account?.id ?? "all";
+  const sites = useMemo(
+    () => account?.sites || [...new Set(accounts.flatMap((a) => a.sites))].sort(),
+    [account, accounts],
+  );
+  const accountOf = (t) => accounts.find((a) => a.id === t.bankAccountId) || null;
   const [f, setF] = useState({ site: "", type: "", status: "", fromDate: "", toDate: "", search: "" });
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
@@ -356,21 +366,29 @@ function TransactionsTab({ account, canEdit }) {
   const [size, setSize] = useState(50);
   const [mapPick, setMapPick] = useState({});   // txnId → "contra" | "payment" | "receipt" (user override)
   const [savedCols, setSavedCols] = useState(readColumnQuery);   // { account, filters, sort }
-  const cols = savedCols && savedCols.account === account?.id ? savedCols : NO_COLUMN_QUERY;
+  const cols = savedCols && savedCols.account === scope ? savedCols : NO_COLUMN_QUERY;
   const router = useRouter();
   const currentProject = getLocalStorage("projectInfo")?.projectCode || "";
 
+  // another account picked: back to page 1, and drop a site it does not have
+  const [shownScope, setShownScope] = useState(scope);
+  if (shownScope !== scope) {
+    setShownScope(scope);
+    setPage(1);
+    if (f.site && !sites.includes(f.site)) setF((p) => ({ ...p, site: "" }));
+  }
+
   // the boxes above the table + the column filters: the server applies them to the whole list
   const filterQuery = useMemo(() => {
-    if (!account) return null;
-    const q = new URLSearchParams({ bankAccountId: account.id });
+    if (!accounts.length) return null;
+    const q = new URLSearchParams(account ? { bankAccountId: account.id } : {});
     Object.entries(f).forEach(([k, v]) => { if (v) q.set(k, v); });
     const ticked = Object.fromEntries(Object.entries(cols.filters).filter(([, v]) => v?.length));
     if (Object.keys(ticked).length) q.set("colFilters", JSON.stringify(ticked));
     return q.toString();
-  }, [account, f, cols]);
+  }, [account, accounts, f, cols]);
   const query = useMemo(() => {
-    if (!filterQuery) return null;
+    if (filterQuery === null) return null;   // "" = all banks, no filter
     const q = new URLSearchParams(filterQuery);
     q.set("page", page);
     q.set("pageSize", size);
@@ -395,7 +413,7 @@ function TransactionsTab({ account, canEdit }) {
     apiRequest({ url: `${EP.TXN_HISTORY}${id}/history`, method: "GET" })
       .then((r) => setHist(r.data)).catch((e) => toast.error(e?.message || "Could not load history"));
 
-  if (!account) return <div className="text-[12.5px] text-gray-500 py-8 text-center">Select a bank account above.</div>;
+  if (!accounts.length) return <div className="text-[12.5px] text-gray-500 py-8 text-center">No bank account available.</div>;
   const saveSite = () => {
     setEdit((e) => ({ ...e, saving: true }));
     apiRequest({ url: `${EP.TXN_HISTORY}${edit.txn.id}/site`, method: "PUT", data: { site: edit.site } })
@@ -407,7 +425,7 @@ function TransactionsTab({ account, canEdit }) {
       .catch((e) => { toast.error(e?.message || "Could not update site"); setEdit((x) => x && { ...x, saving: false }); });
   };
   const changeCols = (next) => {
-    const saved = { account: account.id, ...next };
+    const saved = { account: scope, ...next };
     try { sessionStorage.setItem(COLUMN_QUERY_KEY, JSON.stringify(saved)); } catch {}
     setPage(1);
     setSavedCols(saved);
@@ -437,7 +455,14 @@ function TransactionsTab({ account, canEdit }) {
   };
   const amtCell = (v, cls) => (v ? <span className={`tabular-nums ${cls}`}>{formatAmount(v)}</span> : "");
   const columns = [
-    { header: "Date", accessor: "date", width: "92px", render: (t) => dmy(t.date) },
+    { header: "Date", accessor: "date", width: "112px", sortable: true, filterable: true, render: (t) => <span className="whitespace-nowrap tabular-nums">{dmy(t.date)}</span> },
+    ...(account ? [] : [{
+      header: "Bank", accessor: "bankCode", width: "130px",
+      render: (t) => {
+        const a = accountOf(t);
+        return <span className="block max-w-[114px] truncate" title={[t.bankCode, a?.name || a?.bankName, a?.accountNo].filter(Boolean).join(" · ")}>{t.bankCode}</span>;
+      },
+    }]),
     { header: "BY-DR", accessor: "byDr", width: "140px", render: (t) => <span className="block max-w-[140px] truncate" title={t.byDr || ""}>{t.byDr}</span> },
     { header: "TO-CR", accessor: "toCr", width: "140px", render: (t) => <span className="block max-w-[140px] truncate" title={t.toCr || ""}>{t.toCr}</span> },
     { header: "DR", accessor: "dr", align: "right", render: (t) => amtCell(t.dr, "text-red-700") },
@@ -459,7 +484,7 @@ function TransactionsTab({ account, canEdit }) {
       render: (t) => (
         <span className="whitespace-nowrap">
           {t.site || <span className="text-amber-600" title="No site: this line is not offered to dockets / receipts / payments">—</span>}
-          {canEdit && !(t.links || []).length && (
+          {canImport && accountOf(t)?.canImport && !(t.links || []).length && (
             <button type="button" onClick={(e) => { e.stopPropagation(); setEdit({ txn: t, site: t.site || "", saving: false }); }}
               className="ml-1.5 align-middle text-gray-400 hover:text-blue-600" title="Edit site">
               <Pencil className="w-3.5 h-3.5" />
@@ -540,7 +565,7 @@ function TransactionsTab({ account, canEdit }) {
       <div className="flex flex-wrap items-end gap-2">
         <select className={inp} value={f.site} onChange={(e) => set("site", e.target.value)}>
           <option value="">All sites</option>
-          {account.sites.map((s) => <option key={s} value={s}>{s}</option>)}
+          {sites.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
         <select className={inp} value={f.type} onChange={(e) => set("type", e.target.value)}>
           <option value="">DR + CR</option><option value="DR">DR (outgoing)</option><option value="CR">CR (incoming)</option>
@@ -574,6 +599,7 @@ function TransactionsTab({ account, canEdit }) {
         data={data.list}
         loading={loading}
         showCreatedOn={false}
+        key={account ? "one" : "all"}   // the Bank column comes and goes: dragged widths go by position
         storageKey="bank-statement-transactions"
         serverQuery={{ filters: cols.filters, sort: cols.sort, onChange: changeCols, loadValues }}
         pagination={{ page, limit: size, total: data.total || 0, totalPages: pages }}
@@ -592,10 +618,10 @@ function TransactionsTab({ account, canEdit }) {
               <div className="break-all text-gray-500">{edit.txn.desc}</div>
             </div>
             <label className="block text-[12px] text-gray-700">
-              Site (project linked to {account.bankCode})
+              Site (project linked to {edit.txn.bankCode})
               <select className={`${inp} w-full mt-1`} value={edit.site} onChange={(e) => setEdit((x) => ({ ...x, site: e.target.value }))}>
                 <option value="">(No site: not used for petty cash)</option>
-                {account.sites.map((s) => <option key={s} value={s}>{s}</option>)}
+                {(accountOf(edit.txn)?.sites || []).map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </label>
             <div className="text-[11.5px] text-gray-500">The change is recorded in the audit trail. Only DR lines with a site can be picked in a petty cash docket.</div>

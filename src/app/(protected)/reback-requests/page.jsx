@@ -167,8 +167,8 @@ export default function Page() {
   return (
     <HeaderWrapper header={<PageHeader actions={actions} />}>
       <div className="p-3">
-        <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px]">
-          <span className="font-semibold text-[#144664]">Reback Requests</span>
+        <p className="mb-1 text-[12px] font-semibold text-[#144664]">Reback Requests</p>
+        <div className="step-row mb-2">
           <div className="step-tabs overflow-x-auto" role="tablist">
             {STATUS_TABS.map((t) => (
               <button
@@ -181,14 +181,16 @@ export default function Page() {
               </button>
             ))}
           </div>
-          <select
-            value={module}
-            onChange={(e) => setModule(e.target.value)}
-            className="h-[26px] rounded-sm border border-[#6d9dc5] bg-white px-1 text-[12px]"
-          >
-            <option value="">All modules</option>
-            {modules.map((m) => <option key={m.module} value={m.module}>{m.label}</option>)}
-          </select>
+          <div className="step-side">
+            <select
+              value={module}
+              onChange={(e) => setModule(e.target.value)}
+              className="h-[26px] rounded-sm border border-[#6d9dc5] bg-white px-1 text-[12px]"
+            >
+              <option value="">All modules</option>
+              {modules.map((m) => <option key={m.module} value={m.module}>{m.label}</option>)}
+            </select>
+          </div>
         </div>
 
         <DataTable columns={columns} data={rows} loading={loading} storageKey="reback-requests" />

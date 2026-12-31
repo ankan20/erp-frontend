@@ -130,13 +130,13 @@ export default function MaintenanceForm({ mode = "create", docId }) {
   return (
     <div className="p-4 space-y-4 pb-10">
       {mode !== "create" && (
-        <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="step-row">
           <div className="step-tabs overflow-x-auto" role="tablist">
             {["details", "timeline"].map((t) => (
               <button key={t} onClick={() => setActiveTab(t)} role="tab" aria-selected={activeTab === t} className="step-tab capitalize">{t === "timeline" ? "Activity Timeline" : "Details"}</button>
             ))}
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="step-side">
             {record && <AmStatusBadge status={record.status} />}
             {record && form.priority && <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium capitalize ${PRIORITY_COLORS[form.priority]}`}>{form.priority}</span>}
             {activeTab === "details" && statusActions}

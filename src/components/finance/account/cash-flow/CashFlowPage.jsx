@@ -504,7 +504,7 @@ export default function CashFlowPage({ isAdmin }) {
           {/* drill-down of the selected week */}
           {week && (
             <section className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="step-row step-row-wide">
                 <div className="step-tabs overflow-x-auto" role="tablist">
                   {weeks.map((w) => (
                     <button key={w.weekNo} type="button" onClick={() => setSelected(w.weekNo)}
@@ -513,8 +513,8 @@ export default function CashFlowPage({ isAdmin }) {
                     </button>
                   ))}
                 </div>
-                <p className="text-sm font-semibold text-gray-900">{getfmtDisplaydate(week.start)} – {getfmtDisplaydate(week.end)}</p>
-                <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
+                <div className="step-side text-xs">
+                  <p className="text-sm font-semibold text-gray-900">{getfmtDisplaydate(week.start)} – {getfmtDisplaydate(week.end)}</p>
                   <span className="rounded-full border border-gray-200 bg-white px-2.5 py-1 text-gray-600">
                     <span className="mr-1 inline-block h-2 w-2 rounded-sm" style={{ background: C_IN }} />In <b className="tabular-nums text-gray-900">{rs(week.inflow)}</b>
                   </span>

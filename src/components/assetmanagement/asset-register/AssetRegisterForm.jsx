@@ -275,13 +275,13 @@ export default function AssetRegisterForm({ mode = "create", assetId: routeId, o
 
       {/* ── Edit / Cancel bar ── */}
       {mode !== "create" && (
-        <div className="flex items-center justify-between mb-1">
+        <div className="step-row mb-1">
           <div className="step-tabs overflow-x-auto" role="tablist">
             <TabBtn id="details"  label="Asset Details" />
             <TabBtn id="activity" label="Activity Timeline" />
           </div>
           {activeTab === "details" && (
-            <div className="flex gap-2">
+            <div className="step-side">
               {isEditing ? (
                 <>
                   <EditButton onClick={() => setIsEditing(false)}>Cancel</EditButton>

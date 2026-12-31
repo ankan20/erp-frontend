@@ -432,7 +432,9 @@ table.erp-skin > tfoot > tr > td { background-color: #d6e4f5 !important; }
 /*
  * ── TABS (components/common/StepTabs, ui/tabs and hand-made tab rows) ──
  * One thin line along the bottom of the whole row that swells up over the open tab ([aria-selected="true"]),
- * as in the Myntra app: no fill and no colour, the shape alone shows the open tab. The other tabs turn violet on hover.
+ * as in the Myntra app. Under the swell a light colour runs out from the top to nothing at the bottom, so the open tab
+ * melts into the page, whatever its colour. The line itself fades out at both ends of the row (--step-tail).
+ * The other tabs turn violet on hover.
  *
  * Each side of the swell is ONE curve: its direction turns 0 -> 69deg -> 0 as a sine wave, so its bend is nil at
  * both ends and in the middle and never jumps. (Two joined arcs look like two pieces, however well they meet.)
@@ -440,16 +442,22 @@ table.erp-skin > tfoot > tr > td { background-color: #d6e4f5 !important; }
  * Every tab has its swell ready (::after), pressed flat into the line; opening a tab lets it rise. Only transform and
  * opacity move, once per click, so the frames in between need no layout and no painting. It reaches --step-foot under both neighbours, which leave
  * that part of the line (::before) out. The pictures are made for tabs exactly 36px high.
- * lib/christmasSheet.js recolours these pictures: a new colour here needs one there.
+ * lib/christmasSheet.js recolours these pictures (%237c8bab the line, %2369a7ea the light): a new colour here needs one there.
  */
+.step-tabs, .step-side {
+  --step-base: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect y='35' width='9999' height='1' fill='%237c8bab' shape-rendering='crispEdges'/%3E%3C/svg%3E");
+  --step-fade: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3ClinearGradient id='g'%3E%3Cstop stop-color='%237c8bab'/%3E%3Cstop offset='.4' stop-color='%237c8bab' stop-opacity='.62'/%3E%3Cstop offset='1' stop-color='%237c8bab' stop-opacity='0'/%3E%3C/linearGradient%3E%3Crect y='35' width='100%' height='1' fill='url(%23g)' shape-rendering='crispEdges'/%3E%3C/svg%3E");
+}
 .step-tabs {
   --step-foot: 29px;
-  --step-base: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect y='35' width='9999' height='1' fill='%237c8bab' shape-rendering='crispEdges'/%3E%3C/svg%3E");
-  --step-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%237c8bab'%3E%3Cpath d='M0 35.5C3.87 35.5 7.48 35.48 11.18 34.33 14.91 33.18 17.94 31.1 20.36 28.03 22.77 24.97 24.06 21.64 25.46 18 26.87 14.33 28.13 11.07 30.56 7.98 32.95 4.94 36.03 2.82 39.73 1.67 43.43 .52 47.05 .5 50.93 .5'/%3E%3Csvg x='-50.43' width='100%' overflow='visible'%3E%3Cline x1='100.86' x2='100%' y1='.5' y2='.5'/%3E%3C/svg%3E%3Csvg x='100%' overflow='visible'%3E%3Cpath d='M0 35.5C-3.87 35.5 -7.48 35.48 -11.18 34.33 -14.91 33.18 -17.94 31.1 -20.36 28.03 -22.77 24.97 -24.06 21.64 -25.46 18 -26.87 14.33 -28.13 11.07 -30.56 7.98 -32.95 4.94 -36.03 2.82 -39.73 1.67 -43.43 .52 -47.05 .5 -50.93 .5'/%3E%3C/svg%3E%3C/svg%3E");
+  --step-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%237c8bab'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%2369a7ea' stop-opacity='.42'/%3E%3Cstop offset='.5' stop-color='%2369a7ea' stop-opacity='.16'/%3E%3Cstop offset='1' stop-color='%2369a7ea' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cmask id='m' stroke='none' fill='%23fff'%3E%3Cpath d='M0 35.5C3.87 35.5 7.48 35.48 11.18 34.33 14.91 33.18 17.94 31.1 20.36 28.03 22.77 24.97 24.06 21.64 25.46 18 26.87 14.33 28.13 11.07 30.56 7.98 32.95 4.94 36.03 2.82 39.73 1.67 43.43 .52 47.05 .5 50.93 .5H52V36H0z'/%3E%3Csvg x='-50.43' width='100%' overflow='visible'%3E%3Cline x1='100' x2='100%' y1='18.25' y2='18.25' stroke='%23fff' stroke-width='35.5'/%3E%3C/svg%3E%3Csvg x='100%' overflow='visible'%3E%3Cpath d='M0 35.5C-3.87 35.5 -7.48 35.48 -11.18 34.33 -14.91 33.18 -17.94 31.1 -20.36 28.03 -22.77 24.97 -24.06 21.64 -25.46 18 -26.87 14.33 -28.13 11.07 -30.56 7.98 -32.95 4.94 -36.03 2.82 -39.73 1.67 -43.43 .52 -47.05 .5 -50.93 .5H-52V36H0z'/%3E%3C/svg%3E%3C/mask%3E%3C/defs%3E%3Crect width='100%' height='36' stroke='none' fill='url(%23g)' mask='url(%23m)'/%3E%3Cpath d='M0 35.5C3.87 35.5 7.48 35.48 11.18 34.33 14.91 33.18 17.94 31.1 20.36 28.03 22.77 24.97 24.06 21.64 25.46 18 26.87 14.33 28.13 11.07 30.56 7.98 32.95 4.94 36.03 2.82 39.73 1.67 43.43 .52 47.05 .5 50.93 .5'/%3E%3Csvg x='-50.43' width='100%' overflow='visible'%3E%3Cline x1='100.86' x2='100%' y1='.5' y2='.5'/%3E%3C/svg%3E%3Csvg x='100%' overflow='visible'%3E%3Cpath d='M0 35.5C-3.87 35.5 -7.48 35.48 -11.18 34.33 -14.91 33.18 -17.94 31.1 -20.36 28.03 -22.77 24.97 -24.06 21.64 -25.46 18 -26.87 14.33 -28.13 11.07 -30.56 7.98 -32.95 4.94 -36.03 2.82 -39.73 1.67 -43.43 .52 -47.05 .5 -50.93 .5'/%3E%3C/svg%3E%3C/svg%3E");
+  --step-start: 20px; /* where the line fades in, and … */
+  --step-tail: 52px;  /* … out */
   display: flex;
   align-items: flex-end;
   max-width: 100%;
-  padding-inline: var(--step-foot); /* room for the curve of the first and last tab */
+  /* room for the ends of the line and the curve of the first and last tab */
+  padding-inline: calc(var(--step-foot) + var(--step-start)) calc(var(--step-foot) + var(--step-tail));
   row-gap: 6px;
 }
 .step-tab {
@@ -505,15 +513,28 @@ table.erp-skin > tfoot > tr > td { background-color: #d6e4f5 !important; }
   transform: none;
   transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
-/* the line goes on to the end of the row */
-.step-tabs::after {
+/* the line fades in … */
+.step-tabs::before {
   content: "";
-  flex: 1 0 var(--step-foot);
+  flex: 0 0 calc(var(--step-start) + 1px);
   height: 36px;
-  margin-right: calc(-1 * var(--step-foot));
-  background: var(--step-base) no-repeat 0 0 / 100% 100%;
+  margin: 0 calc(var(--step-foot) - 1px) 0 calc(-1 * (var(--step-foot) + var(--step-start)));
+  background: var(--step-fade) no-repeat 0 0 / 100% 100%;
+  transform: scaleX(-1);
   pointer-events: none;
 }
+/* … and goes on to the end of the row, where it fades out */
+.step-tabs::after {
+  content: "";
+  flex: 1 0 calc(var(--step-foot) + var(--step-tail));
+  height: 36px;
+  margin-right: calc(-1 * (var(--step-foot) + var(--step-tail)));
+  background:
+    var(--step-base) no-repeat 0 0 / calc(100% - var(--step-tail)) 36px,
+    var(--step-fade) no-repeat 100% 0 / var(--step-tail) 36px;
+  pointer-events: none;
+}
+.step-tabs:has(> .step-rest)::after { background: var(--step-base) no-repeat 0 0 / 100% 36px; } /* it fades below .step-rest */
 .step-tabs:has(> .step-tab[aria-selected="true"]:last-child, > .step-tab[aria-selected="true"] + .step-rest)::after {
   clip-path: inset(0 0 0 calc(var(--step-foot) - 1px));
 }
@@ -526,9 +547,64 @@ table.erp-skin > tfoot > tr > td { background-color: #d6e4f5 !important; }
   display: flex;
   align-items: center;
   align-self: stretch;
-  margin: 0 calc(-1 * var(--step-foot)) 0 calc(var(--step-foot) - 1px);
+  margin: 0 calc(-1 * (var(--step-foot) + var(--step-tail))) 0 calc(var(--step-foot) + var(--step-tail) - 1px);
   padding: 0 12px 4px 0;
-  background: var(--step-base) no-repeat 0 100% / 100% 36px;
+  background:
+    var(--step-base) no-repeat 0 100% / calc(100% - var(--step-tail)) 36px,
+    var(--step-fade) no-repeat 100% 100% / var(--step-tail) 36px;
+}
+/* Tabs with buttons or filters beside them:
+ *   <div className="step-row"> <div className="step-tabs …">…</div> <div className="step-side">…</div> </div>
+ * The line always reaches the right edge of what is below. With room enough it runs on under .step-side and fades out
+ * there; without, .step-side goes below the tabs. It looks at the row's own width, so split view works too.
+ * step-row-wide: for a .step-side that needs more room. An empty .step-side takes no place. */
+.step-row {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.step-row > .step-tabs { flex: 1 1 100%; min-width: 0; }
+.step-side {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 8px;
+  min-width: 0;
+  padding: 8px 0 4px;
+}
+.step-side:empty { display: none; }
+@container (min-width: 860px) {
+  .step-row:not(.step-row-wide) > .step-tabs { flex: 1 1 0; margin-top: auto; }
+  .step-row:not(.step-row-wide) > .step-tabs:has(+ .step-side:not(:empty))::after { background: var(--step-base) no-repeat 0 0 / 100% 36px; }
+  .step-row:not(.step-row-wide) > .step-tabs + .step-side {
+    --step-tail: 52px;
+    flex: 0 0 auto;
+    min-width: 72px;
+    max-width: 60%;
+    margin-left: -1px;
+    padding: 0 4px 6px 12px;
+    background:
+      var(--step-base) no-repeat 0 100% / calc(100% - var(--step-tail)) 36px,
+      var(--step-fade) no-repeat 100% 100% / var(--step-tail) 36px;
+  }
+}
+@container (min-width: 1100px) {
+  .step-row-wide > .step-tabs { flex: 1 1 0; margin-top: auto; }
+  .step-row-wide > .step-tabs:has(+ .step-side:not(:empty))::after { background: var(--step-base) no-repeat 0 0 / 100% 36px; }
+  .step-row-wide > .step-tabs + .step-side {
+    --step-tail: 52px;
+    flex: 0 0 auto;
+    min-width: 72px;
+    max-width: 60%;
+    margin-left: -1px;
+    padding: 0 4px 6px 12px;
+    background:
+      var(--step-base) no-repeat 0 100% / calc(100% - var(--step-tail)) 36px,
+      var(--step-fade) no-repeat 100% 100% / var(--step-tail) 36px;
+  }
 }
 /* violet only on a tab you could open: never on the open one (the mouse is still on it after the click), nor on
    touch screens, where a tap would leave it on */
@@ -542,7 +618,7 @@ html[data-season-lite] .step-tab::after { transition: none; }
 @media (prefers-reduced-motion: reduce) { .step-tab::after, .step-tab[aria-selected="true"]::after { transition: none; } }
 /* phones: one row that slides sideways, never two */
 @media (max-width: 767px) {
-  .step-tabs { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .step-tabs { --step-start: 10px; --step-tail: 28px; flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .step-tabs::-webkit-scrollbar { display: none; }
 }
 .step-count {

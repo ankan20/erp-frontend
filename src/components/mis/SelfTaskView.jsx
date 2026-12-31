@@ -328,7 +328,7 @@ export default function SelfTaskView({ lockScope = null, compact = false }) {
       <div>
       <div className="flex flex-wrap-reverse items-end justify-between gap-x-2 gap-y-1">
         {tabs.length > 0 && (
-          <div className="min-w-0 max-w-full">
+          <div className="w-full min-w-0">
             <StepTabs label="Task views" value={tab} tabs={tabs.map((t) => ({ value: t.id, label: t.label, count: waitingFor[t.id] }))}
               onChange={(id) => { const t = TABS.find((x) => x.id === id); setPerson(null); setScope(t.scopes ? t.scopes[0][0] : t.id); }} />
           </div>

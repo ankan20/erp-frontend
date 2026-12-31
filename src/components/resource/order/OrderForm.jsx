@@ -483,7 +483,7 @@ export default function OrderForm({ mode = "create", orderId, onUuid, onAfterSub
         <div className="w-full flex-1 min-w-0 overflow-x-auto">
           <div className="min-w-[900px]">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3 mb-[2px]">
+            <div className="step-row mb-[2px]">
               <TabsList className="flex-wrap">
                 <TabsTrigger
                   value="summary"
@@ -505,7 +505,7 @@ export default function OrderForm({ mode = "create", orderId, onUuid, onAfterSub
                 </TabsTrigger>
               </TabsList>
 
-              <div className="flex items-center gap-2 lg:justify-end">
+              <div className="step-side">
                 {activeTab === "items" && !disabled && withIndent && (
                   <button
                     type="button"

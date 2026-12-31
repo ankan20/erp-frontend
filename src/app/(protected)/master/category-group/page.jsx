@@ -46,7 +46,7 @@ export default function Page() {
         <div className="p-3 sm:p-4 space-y-5 w-full max-w-[1400px] mx-auto">
 
           {/* TABS */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="step-row">
             <div className="step-tabs overflow-x-auto" role="tablist">
               {TABS.map((tab) => (
                 <button
@@ -60,13 +60,15 @@ export default function Page() {
             </div>
 
             {activeTab === "manage" && (
-              <button
-                onClick={() => setUnifiedOpen(true)}
-                className="flex items-center gap-1.5 bg-[#1d4ed8] hover:bg-[#1e40af] text-white px-4 py-1.5 rounded text-sm font-medium transition-colors cursor-pointer shadow-sm"
-              >
-                <span className="text-base leading-none">+</span>
-                Add Group / Sub Group
-              </button>
+              <div className="step-side">
+                <button
+                  onClick={() => setUnifiedOpen(true)}
+                  className="flex items-center gap-1.5 bg-[#1d4ed8] hover:bg-[#1e40af] text-white px-4 py-1.5 rounded text-sm font-medium transition-colors cursor-pointer shadow-sm"
+                >
+                  <span className="text-base leading-none">+</span>
+                  Add Group / Sub Group
+                </button>
+              </div>
             )}
           </div>
 

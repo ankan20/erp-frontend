@@ -211,7 +211,7 @@ export default function BoardsView() {
       </div>
 
       {/* ── tabs ── */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="step-row">
         <div className="step-tabs overflow-x-auto" role="tablist">
           {TABS.map((t) => (
             <button key={t.id} onClick={() => setTab(t.id)}
@@ -221,7 +221,7 @@ export default function BoardsView() {
           ))}
         </div>
         {tab === "backlog" && (
-          <div className="flex items-center gap-3 pb-2">
+          <div className="step-side">
             <label className="inline-flex items-center gap-1.5 text-xs text-gray-600">
               <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} className="accent-blue-600" /> Show done
             </label>
