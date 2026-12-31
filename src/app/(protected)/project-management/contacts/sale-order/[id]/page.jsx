@@ -1,6 +1,6 @@
 "use client";
 
-import { useState }     from "react";
+import { useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 
 import HeaderWrapper    from "@/components/layout/HeaderWrapper";
@@ -25,6 +25,8 @@ export default function Page() {
   const [openTimeline, setOpenTimeline] = useState(false);
   const [uuid,         setUuid]         = useState(null);
   const [formKey,      setFormKey]      = useState(0);   // reload the order after an amendment is approved
+
+  const rowAction = useRef(null);                        // set by SaleOrderAmendments: opens the Amend form from a table row
 
   const access = getPageAccess({ pageCode: "sale_order", pageType: "EDIT" });
   const { isPendingForMe, myLevel, refresh, dismiss } = useMyApprovalStatus(
@@ -60,7 +62,8 @@ export default function Page() {
       <OGSaleOrderForm
         mode={access.mode} saleOrderId={id} onAfterSubmit={refresh} onUuid={setUuid}
         reloadKey={formKey}
-        itemsHeaderExtra={<SaleOrderAmendments saleOrderId={id} onOrderChanged={() => setFormKey((k) => k + 1)} />}
+        onAmendRow={access.mode === "edit" ? (row, action) => rowAction.current?.(row, action) : undefined}
+        itemsHeaderExtra={<SaleOrderAmendments saleOrderId={id} onOrderChanged={() => setFormKey((k) => k + 1)} rowActionRef={rowAction} />}
       />
 
       <ApprovalActionModal

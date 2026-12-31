@@ -1,4 +1,5 @@
 "use client";
+import { linesWithDeleted } from "@/components/project-management/contacts/sale-order/orderSequence";
 import { DOCX_FONT } from "@/config/fonts.config";
 
 import { useEffect, useRef, useState } from "react";
@@ -182,14 +183,7 @@ async function downloadDocx(data, qrCanvasRef) {
     });
 
   const hdrs = ["Sl\nNo", "Type", "CC\nCode", "Item\nCode", "Item Name & Description", "Unit", "Order\nQty", "Rate", "GST\n%", "Amount"];
-  const items    = (data.items    || []).filter(Boolean);
-  const boqItems = (data.boqItems || []).filter(Boolean);
-
-  // Merged list: non-boq first, then boq
-  const allRows = [
-    ...items.map((it)    => ({ ...it, rowType: "Non-BOQ", isBoq: false })),
-    ...boqItems.map((it) => ({ ...it, rowType: "BOQ",     isBoq: true  })),
-  ];
+  const allRows = linesWithDeleted(data).map((it) => ({ ...it, rowType: it.type === "boq" ? "BOQ" : "Non-BOQ", isBoq: it.type === "boq" }));
 
   const makeItemRows = (rowList) =>
     rowList.map((item, idx) =>
@@ -355,7 +349,7 @@ async function downloadDocx(data, qrCanvasRef) {
 /* ─── Main Page ─────────────────────────────────────────────── */
 // ─── Excel ───────────────────────────────────────────────────────────────────
 function downloadExcel(data) {
-  const rows = [...(data.items || []).filter(Boolean).map((it) => ({ ...it, rowType: "Non-BOQ", amount: "" })), ...(data.boqItems || []).filter(Boolean).map((it) => ({ ...it, rowType: "BOQ" }))];
+  const rows = linesWithDeleted(data).map((it) => (it.type === "boq" ? { ...it, rowType: "BOQ" } : { ...it, rowType: "Non-BOQ", amount: "" }));
   return downloadDocument({
     file: `Sale_Order_${data.erpDocNumber}`, sheet: "Sale Order",
     title: "SALE ORDER", number: data.erpDocNumber, status: data.workflowStatus,
@@ -420,12 +414,7 @@ export default function OGSaleOrderPrintPage() {
 
   if (error || !data) return <PrintErrorPage status={error?.status} message={error?.message} />;
 
-  const printItems    = (data.items    || []).filter(Boolean);
-  const printBoqItems = (data.boqItems || []).filter(Boolean);
-  const printAllRows  = [
-    ...printItems.map((it)    => ({ ...it, rowType: "Non-BOQ", isBoq: false })),
-    ...printBoqItems.map((it) => ({ ...it, rowType: "BOQ",     isBoq: true  })),
-  ];
+  const printAllRows  = linesWithDeleted(data).map((it) => ({ ...it, rowType: it.type === "boq" ? "BOQ" : "Non-BOQ", isBoq: it.type === "boq" }));
 
   const COL_SPAN   = 9;
   const borderSide = "1px solid #b0b0b0";

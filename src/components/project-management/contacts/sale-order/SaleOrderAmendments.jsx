@@ -1,6 +1,6 @@
 "use client";
 
-// Sale Order amendments: extra items, or a new qty / rate for existing items, on an Approved order.
+// Sale Order amendments: extra items, or changes to existing items, on an Approved order.
 // Renders a compact "Amendments" button (placed beside the order's Items
 // header). Hover shows a quick list; click opens a side drawer with the full
 // amendment history (Original → AMD-1 → AMD-2 …), which lets a Sale Order
@@ -79,13 +79,16 @@ const hlLine = (type, slNo, on) => {
 
 export { AmdBadge };
 
-// qty / rate of a line; for a changed one the old figure is struck through above the new
+const text = (v) => (v === null || v === undefined || v === "" ? "(blank)" : v);
+
+// a value of a line; for a changed one the old value is struck through above the new
 function Changed({ was, now, show }) {
-  if (was === null || was === undefined || was === now) return show(now);
+  if (was === undefined || (was ?? "") === (now ?? "") || (was === null && show !== text)) return now === null || now === undefined ? "" : show(now);
   return <><div className="text-gray-400 line-through">{show(was)}</div><div className="font-semibold text-amber-800">{show(now)}</div></>;
 }
 
-export default function SaleOrderAmendments({ saleOrderId, onOrderChanged }) {
+// rowActionRef: filled with (row, action) => … for the row buttons of the order's Items table
+export default function SaleOrderAmendments({ saleOrderId, onOrderChanged, rowActionRef }) {
   const [data,     setData]     = useState(null);
   const [loading,  setLoading]  = useState(true);
   const [open,     setOpen]     = useState({});
@@ -146,6 +149,19 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged }) {
   }, [saleOrderId]);
 
   useEffect(() => { load(); }, [load]);
+
+  // a row button of the Items table: open the Amend form with that item already in it
+  useEffect(() => {
+    if (!rowActionRef) return undefined;
+    rowActionRef.current = (row, action) => {
+      const start = { action, type: row.type, slNo: row.slNo };
+      const draft = (data?.amendments || []).find((a) => a.workflowStatus === "Draft" || a.workflowStatus === "Reback");
+      if (data?.canAmend) setEditor({ mode: "create", start });
+      else if (draft && data.isCreator) setEditor({ mode: "edit", amd: draft, start });
+      else toast.error(data?.cannotAmendReason || "This order cannot be amended now");
+    };
+    return () => { rowActionRef.current = null; };
+  }, [rowActionRef, data]);
 
   const refreshAll = () => { load(); onOrderChanged?.(); };
 
@@ -284,7 +300,7 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged }) {
           {data.canAmend && (
             <button type="button" onClick={() => setEditor({ mode: "create" })}
               className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-[#1e3a5f] text-white text-[12.5px] font-medium hover:bg-[#2a5080]">
-              <FilePlus2 className="w-4 h-4" /> Amend (add / change items)
+              <FilePlus2 className="w-4 h-4" /> Amend (add / change / delete)
             </button>
           )}
           <button type="button" onClick={() => setDrawer(false)} title="Close (Esc)"
@@ -297,8 +313,8 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged }) {
       <div className="min-h-0 overflow-y-auto overscroll-contain">
       {amds.length === 0 ? (
         <div className="px-3 py-4 text-[12.5px] text-gray-500">
-          No amendments yet. Use <b>Amend</b> to add extra items to this approved order, or to change the qty / rate of its items, by
-          hand or from Excel. It goes through the same approval. Once approved, the items are marked <AmdBadge label="AMD-1" /> and
+          No amendments yet. Use <b>Amend</b> to add extra items to this approved order, or to change or delete its items, by
+          hand or from Excel. A changed item keeps its serial place. It goes through the same approval. Once approved, the items are marked <AmdBadge label="AMD-1" /> and
           the next bills use them. Bills already raised stay as they are.
         </div>
       ) : (
@@ -318,7 +334,7 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged }) {
                   <span className="text-[12.5px] text-gray-700">{dmy(a.amendmentDate)}</span>
                   <span className="text-[12.5px] text-gray-800 truncate max-w-[320px]" title={a.reason}>{a.reason}</span>
                   {a.customerRef && <span className="text-[12px] text-gray-500">Ref: {a.customerRef}</span>}
-                  <span className="text-[12px] text-gray-500">{a.itemCount} item{a.itemCount === 1 ? "" : "s"}{a.changeCount ? ` (${a.changeCount} changed)` : ""}</span>
+                  <span className="text-[12px] text-gray-500">{a.itemCount} item{a.itemCount === 1 ? "" : "s"}{a.changeCount || a.removeCount ? ` (${[a.changeCount && `${a.changeCount} changed`, a.removeCount && `${a.removeCount} deleted`].filter(Boolean).join(", ")})` : ""}</span>
                   <span className="text-[12.5px] font-medium tabular-nums">{signed(a.totalAmount)}</span>
                   <span className={`text-[11px] px-1.5 py-0.5 rounded border ${STATUS_CLS(a.workflowStatus)}`}>{a.workflowStatus}</span>
                   {a.attachment && (
@@ -379,7 +395,7 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged }) {
                       <table className="w-full text-[12px] min-w-[760px] border border-[#e2e8f0]">
                         <thead className="bg-[#f5f8fc] text-gray-600">
                           <tr>
-                            <th className="px-2 py-1 text-left font-medium w-10">#</th>
+                            <th className="px-2 py-1 text-left font-medium w-10" title="Serial number in the order">SL</th>
                             <th className="px-2 py-1 text-left font-medium w-20">Type</th>
                             <th className="px-2 py-1 text-left font-medium w-20">Code</th>
                             <th className="px-2 py-1 text-left font-medium">Item</th>
@@ -388,33 +404,29 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged }) {
                             <th className="px-2 py-1 text-right font-medium w-24">Rate</th>
                             <th className="px-2 py-1 text-right font-medium w-14">GST %</th>
                             <th className="px-2 py-1 text-right font-medium w-28">Amount</th>
-                            <th className="px-2 py-1 text-left font-medium w-24">In order as</th>
                           </tr>
                         </thead>
                         <tbody>
                           {(a.items || []).map((i) => (
-                            <tr key={i.id} className="border-t border-[#e2e8f0] hover:bg-purple-50"
+                            <tr key={i.id} className={`border-t border-[#e2e8f0] ${i.remove ? "bg-red-50" : "hover:bg-purple-50"}`}
                               onMouseEnter={() => hlLine(i.type, i.orderSlNo, true)}
                               onMouseLeave={() => hlLine(i.type, i.orderSlNo, false)}>
-                              <td className="px-2 py-1 text-gray-500">{i.slNo}</td>
+                              <td className="px-2 py-1 text-gray-500">{i.orderSerial || (i.placeSerial ? `${a.items.some((x) => x.remove && x.type === i.placeType && x.changeSlNo === i.placeSlNo) ? "at" : "under"} ${i.placeSerial}` : "New")}</td>
                               <td className="px-2 py-1">{i.type === "boq" ? "BOQ" : "Non-BOQ"}</td>
-                              <td className="px-2 py-1">{i.itemCode}</td>
+                              <td className="px-2 py-1"><Changed was={i.oldDetails?.itemCode} now={i.itemCode} show={text} /></td>
                               <td className="px-2 py-1">
-                                <div>{i.itemName}{i.changeSlNo && <span className="ml-1.5 rounded border border-amber-200 bg-amber-50 px-1 text-[10.5px] text-amber-800">changed</span>}</div>
-                                {i.itemDescription && <div className="text-gray-500">{i.itemDescription}</div>}
+                                <div><Changed was={i.oldDetails?.itemName} now={i.itemName} show={text} />{i.remove && <span className="ml-1.5 rounded border border-red-200 bg-red-100 px-1 text-[10.5px] text-red-800">deleted</span>}{i.changeSlNo && !i.remove && <span className="ml-1.5 rounded border border-amber-200 bg-amber-50 px-1 text-[10.5px] text-amber-800">changed</span>}</div>
+                                {(i.itemDescription || i.oldDetails?.itemDescription) && <div className="text-gray-500"><Changed was={i.oldDetails?.itemDescription} now={i.itemDescription} show={text} /></div>}
                               </td>
-                              <td className="px-2 py-1">{i.unit}</td>
+                              <td className="px-2 py-1"><Changed was={i.oldDetails?.unit} now={i.unit} show={text} /></td>
                               <td className="px-2 py-1 text-right tabular-nums">
                                 <Changed was={i.oldQty} now={i.orderQty} show={(v) => v} />
                               </td>
                               <td className="px-2 py-1 text-right tabular-nums">
                                 <Changed was={i.oldRate} now={i.rate} show={formatAmount} />
                               </td>
-                              <td className="px-2 py-1 text-right tabular-nums">{i.gstPercent}</td>
+                              <td className="px-2 py-1 text-right tabular-nums"><Changed was={i.oldDetails?.gstPercent} now={i.gstPercent} show={text} /></td>
                               <td className="px-2 py-1 text-right tabular-nums">{formatAmount(i.addsAmount)}</td>
-                              <td className="px-2 py-1 text-gray-600">
-                                {i.orderSlNo ? `${i.type === "boq" ? "BOQ" : "Non-BOQ"} Sl. ${i.orderSlNo}` : "—"}
-                              </td>
                             </tr>
                           ))}
                         </tbody>
@@ -424,7 +436,6 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged }) {
                               Basic ₹ {formatAmount(a.basicAmount)} · GST ₹ {formatAmount(a.gstAmount)} · Total
                             </td>
                             <td className="px-2 py-1 text-right font-semibold tabular-nums">{formatAmount(a.totalAmount)}</td>
-                            <td />
                           </tr>
                         </tfoot>
                       </table>

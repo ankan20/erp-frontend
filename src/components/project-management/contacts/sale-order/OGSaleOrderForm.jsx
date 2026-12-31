@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import { useFieldArray, Controller } from "react-hook-form";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { PanelLeftClose, PanelLeftOpen, Trash2 } from "lucide-react";
+import { CornerDownRight, PanelLeftClose, PanelLeftOpen, Pencil, Trash2 } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { useRouter } from "next/navigation";
 
@@ -27,6 +27,7 @@ import AmountInput        from "@/components/common/AmountInput";
 import GstInput           from "@/components/common/GstInput";
 import { formatAmount }   from "@/helper/numberFormatter";
 import { AmdBadge }       from "./SaleOrderAmendments";
+import { linesInOrder }   from "./orderSequence";
 
 import SearchableSelect    from "@/components/common/SearchableSelect";
 import { apiRequest }      from "@/lib/apiClient";
@@ -53,6 +54,7 @@ const rowSchema = z.object({
   slNo:            z.any().optional(),   // order line Sl. No. (per table) — used to highlight lines
   amendmentId:     z.any().optional(),   // line added by an amendment (kept through an edit)
   amendmentNo:     z.any().optional(),
+  serial:          z.any().optional(),   // number in the approved order (a deleted line keeps its own)
   changedBy:       z.any().optional(),   // amendments that changed its qty / rate
 });
 
@@ -102,12 +104,39 @@ const mapRow = (it, type) => ({
   amendmentId:     it.amendmentId     || null,
   amendmentNo:     it.amendmentNo     || null,
   changedBy:       it.changedBy       || [],
+  serial:          it.serial          || null,
 });
+
+// An item deleted by an amendment: crossed out, it keeps its number until another item is put there.
+function CrossedRow({ r, buttons, onPut }) {
+  const td = "border border-[#ccc] px-2 py-2 align-middle text-[13px] text-gray-500";
+  return (
+    <tr className="bg-gray-100" data-so-line={`${r.type}-${r.slNo}`} data-amd={r.removedBy}>
+      <td className={`${td} text-center`}>
+        {r.serial}
+        <div className="mt-0.5"><span title={`Deleted by amendment ${r.removedBy}`} className="rounded border border-red-200 bg-red-100 px-1 py-[1px] text-[10px] font-semibold leading-none text-red-800">{r.removedBy}</span></div>
+      </td>
+      <td className={`${td} text-center line-through`}>{r.type === "boq" ? "BOQ" : "Non-BOQ"}</td>
+      <td className={td} />
+      <td className={`${td} line-through`}>{r.itemCode}</td>
+      <td className={td}><span className="line-through">{r.itemName}</span> <span className="text-[11px] text-red-700">deleted</span></td>
+      <td className={`${td} text-center line-through`}>{r.unit}</td>
+      <td className={td} colSpan={6} />
+      {buttons && (
+        <td className={`${td} sticky right-0 bg-gray-100 text-center`}>
+          <button type="button" onClick={onPut} title={`Put another item at SL ${r.serial} (opens an amendment)`} aria-label={`Put another item at SL ${r.serial}`}
+            className="h-6 w-6 inline-flex items-center justify-center rounded text-blue-600 hover:bg-white"><CornerDownRight className="w-3.5 h-3.5" /></button>
+        </td>
+      )}
+    </tr>
+  );
+}
 
 // ── COMPONENT ─────────────────────────────────────────────────────────────────
 // itemsHeaderExtra: rendered at the right of the "Items" header (e.g. the Amendments button)
+// onAmendRow: (row, "change" | "delete" | "under") => … row buttons on an Approved order (opens the Amend form)
 // reloadKey: bump it to re-fetch the order in place (e.g. after an amendment is approved)
-export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterSubmit, onUuid, itemsHeaderExtra, reloadKey = 0 }) {
+export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterSubmit, onUuid, itemsHeaderExtra, onAmendRow, reloadKey = 0 }) {
   // Copy: /new?copy=<id> pre-fills this create form from that record.
   const copyFromId = useCopySource();
   const isCopy = mode === "create" && !!copyFromId;
@@ -132,6 +161,8 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
   // Revenue CC: frontend-only field for user convenience (not saved to sale order)
   const [revenueCCs,    setRevenueCCs]    = useState([]);
   const [bulkCcCode,    setBulkCcCode]    = useState("");   // bulk selector value
+  const [removedLines,  setRemovedLines]  = useState([]);   // deleted by amendments, shown crossed out
+  const [canAmendRows,  setCanAmendRows]  = useState(false);
   const [itemCcCodes,   setItemCcCodes]   = useState({});   // { [index]: ccCode }
 
   const [files,        setFiles]        = useState({ att1: null, att2: null, att3: null });
@@ -144,7 +175,7 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema), defaultValues });
 
-  const { fields, append, remove } = useFieldArray({ control, name: "rows" });
+  const { fields, append, remove, insert } = useFieldArray({ control, name: "rows" });
 
   const scrollRef = useRef(null);
 
@@ -160,6 +191,11 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
 
   // ── TOTALS ────────────────────────────────────────────────────────────────────
   const watchedRows = watch("rows") || [];
+  const rowButtons = disabled && canAmendRows && !!onAmendRow;
+  const crossed = disabled ? removedLines : [];     // while editing, the rows are simply numbered 1, 2, 3 …
+  const crossedBefore = (index) => crossed.filter((r) => r.serial < (watchedRows[index]?.serial ?? index + 1)
+    && (index === 0 || r.serial > (watchedRows[index - 1]?.serial ?? index)));
+  const crossedAfterLast = crossed.filter((r) => r.serial > (watchedRows[fields.length - 1]?.serial ?? fields.length));
 
   // BOQ and Non-BOQ rows both count — the order's basic / GST / total cover
   // every line, and `type` only decides which array a row is posted in
@@ -215,10 +251,8 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
         });
         const d = res.data;
 
-        const allRows = [
-          ...(d.items    || []).map((it) => mapRow(it, "non-boq")),
-          ...(d.boqItems || []).map((it) => mapRow(it, "boq")),
-        ].map((r) => (isCopy ? { ...r, amendmentId: null, amendmentNo: null, changedBy: [] } : r));   // a copy is a fresh order
+        const orderLines = linesInOrder(d);
+        const allRows = orderLines.map((it) => mapRow(it, it.type)).map((r) => (isCopy ? { ...r, amendmentId: null, amendmentNo: null, changedBy: [] } : r));   // a copy is a fresh order
 
         const formatted = {
           erpDocNumber:   d.erpDocNumber   || "",
@@ -234,10 +268,9 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
 
         // Populate CC codes from loaded data
         const loadedCc = {};
-        const rawAll = [
-          ...(d.items    || []).map((it) => it.ccCode || ""),
-          ...(d.boqItems || []).map((it) => it.ccCode || ""),
-        ];
+        setRemovedLines(isCopy ? [] : d.removedLines || []);
+        setCanAmendRows(!isCopy && d.workflowStatus === "Approved");
+        const rawAll = orderLines.map((it) => it.ccCode || "");
         rawAll.forEach((cc, i) => { if (cc) loadedCc[i] = cc; });
         setItemCcCodes(loadedCc);
         const vals = Object.values(loadedCc);
@@ -311,6 +344,21 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
     setItemCcCodes(next);
   };
 
+  // rows are kept by index, so their CC codes move with them
+  const deleteRow = (index) => {
+    setItemCcCodes((p) => Object.fromEntries(Object.entries(p).filter(([i]) => Number(i) !== index)
+      .map(([i, cc]) => [Number(i) > index ? Number(i) - 1 : Number(i), cc])));
+    remove(index);
+  };
+  const insertRowUnder = (index) => {
+    setItemCcCodes((p) => {
+      const next = Object.fromEntries(Object.entries(p).map(([i, cc]) => [Number(i) > index ? Number(i) + 1 : Number(i), cc]));
+      if (p[index]) next[index + 1] = p[index];
+      return next;
+    });
+    insert(index + 1, { ...DEFAULT_ROW, type: getValues(`rows.${index}.type`) || DEFAULT_ROW.type });
+  };
+
   const handleItemCcChange = (index, ccCode) => {
     const next = { ...itemCcCodes, [index]: ccCode };
     // Fill any unset items with the current bulk or first revenue CC
@@ -341,11 +389,12 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
     const serializeRows = (rows, originalIndices) =>
       JSON.stringify(
         (rows || [])
-          .filter((it) => (it.itemCode || "").trim() || (it.itemName || "").trim())
-          .map((it, i) => {
-            const origIdx = originalIndices[i];
+          .map((it, i) => [it, originalIndices[i]])
+          .filter(([it]) => (it.itemCode || "").trim() || (it.itemName || "").trim())
+          .map(([it, origIdx], i) => {
             return {
               slNo:            i + 1,
+              position:        origIdx + 1,   // place among all rows, BOQ and Non-BOQ together
               itemCode:        it.itemCode        || "",
               itemName:        it.itemName        || "",
               itemDescription: it.itemDescription || "",
@@ -676,7 +725,10 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
                     <th className="border border-[#2a5080] w-[100px] text-right px-2 text-[13px] py-1.5 min-w-[120px]">GST Amt</th>
                     <th className="border border-[#2a5080] w-[110px] text-right px-2 text-[13px] py-1.5 min-w-[120px]">Amount</th>
                     {!disabled && (
-                      <th className="border border-[#2a5080] w-[40px] text-center text-[13px] py-1.5">Del</th>
+                      <th className="border border-[#2a5080] sticky right-0 bg-[#3b6ea5] w-[64px] text-center text-[13px] py-1.5">Row</th>
+                    )}
+                    {rowButtons && (
+                      <th className="border border-[#2a5080] sticky right-0 bg-[#3b6ea5] w-[84px] text-center text-[13px] py-1.5">Amend</th>
                     )}
                   </tr>
                 </thead>
@@ -689,12 +741,14 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
                     const gstAmt = basic * Number(row.gstPercent || 0) / 100;
                     const amount = basic + gstAmt;   // line total, GST included
                     return (
-                      <tr key={field.id} className={`${index % 2 === 0 ? "bg-white" : "bg-[#f5f8fc]"} transition-colors`}
+                      <Fragment key={field.id}>
+                      {crossedBefore(index).map((r) => <CrossedRow key={`${r.type}-${r.slNo}`} r={r} buttons={rowButtons} onPut={() => onAmendRow(r, "under")} />)}
+                      <tr className={`${index % 2 === 0 ? "bg-white" : "bg-[#f5f8fc]"} transition-colors`}
                         data-so-line={row.slNo ? `${row.type}-${row.slNo}` : undefined}
                         data-amd={[row.amendmentNo, ...(row.changedBy || [])].filter(Boolean).join(" ") || undefined}>
                         {/* SL */}
                         <td className="border border-[#ccc] text-center bg-[#edf4fb] text-[13px] font-medium align-middle">
-                          {index + 1}
+                          {(disabled && row.serial) || index + 1}
                           {row.amendmentNo && <div className="mt-0.5"><AmdBadge label={row.amendmentNo} /></div>}
                           {(row.changedBy || []).map((l) => <div key={l} className="mt-0.5"><AmdBadge label={l} changed /></div>)}
                         </td>
@@ -855,20 +909,37 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
 
                         {/* DELETE */}
                         {!disabled && (
-                          <td className="border border-[#ccc] text-center align-middle">
+                          <td className="sticky right-0 bg-white border border-[#ccc] text-center align-middle whitespace-nowrap">
                             <button
                               type="button"
                               disabled={fields.length === 1}
-                              onClick={() => remove(index)}
+                              onClick={() => deleteRow(index)} title="Delete this item" aria-label="Delete this item"
                               className="inline-flex items-center justify-center disabled:opacity-30"
                             >
                               <Trash2 className="w-4 h-4 text-red-500" />
                             </button>
+                            <button type="button" onClick={() => insertRowUnder(index)} title="Add an item right under this one" aria-label="Add an item under this one"
+                              className="ml-1.5 inline-flex items-center justify-center">
+                              <CornerDownRight className="w-4 h-4 text-blue-600" />
+                            </button>
+                          </td>
+                        )}
+                        {rowButtons && (
+                          <td className="sticky right-0 bg-white border border-[#ccc] text-center align-middle whitespace-nowrap">
+                            {[["change", "Change this item", Pencil, "text-amber-700"], ["delete", "Delete this item", Trash2, "text-red-600"],
+                              ["under", "Put a new item under this one", CornerDownRight, "text-blue-600"]].map(([action, label, Icon, color]) => (
+                                <button key={action} type="button" onClick={() => onAmendRow(row, action)} title={`${label} (opens an amendment)`} aria-label={label}
+                                  className={`h-6 w-6 inline-flex items-center justify-center rounded hover:bg-gray-100 ${color}`}>
+                                  <Icon className="w-3.5 h-3.5" />
+                                </button>
+                            ))}
                           </td>
                         )}
                       </tr>
+                      </Fragment>
                     );
                   })}
+                  {crossedAfterLast.map((r) => <CrossedRow key={`${r.type}-${r.slNo}`} r={r} buttons={rowButtons} onPut={() => onAmendRow(r, "under")} />)}
                 </tbody>
                 <tfoot className="sticky bottom-0 z-10 bg-[#b7d5f0]">
                   <tr className="font-bold">
@@ -884,7 +955,7 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
                     <td className="border border-[#9ec5e0]" />
                     <td className="border border-[#9ec5e0] px-2 text-right text-[13px] whitespace-nowrap">{formatAmount(gstAmount)}</td>
                     <td className="border border-[#9ec5e0] px-2 text-right text-[13px] whitespace-nowrap">{formatAmount(totalAmount)}</td>
-                    {!disabled && <td className="border border-[#9ec5e0]" />}
+                    {(!disabled || rowButtons) && <td className="sticky right-0 bg-[#b7d5f0] border border-[#9ec5e0]" />}
                   </tr>
                 </tfoot>
               </table>
