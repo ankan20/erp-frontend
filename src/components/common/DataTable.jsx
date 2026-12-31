@@ -184,6 +184,12 @@ export default function DataTable({
   // them is reported through onFiltersChange(nextFilters).
   filters,
   onFiltersChange,
+  // ─── SERVER FILTER + SORT (opt-in, with `pagination`): in server mode the table holds one page
+  // only, so the page's API must filter and sort for them to cover the whole list.
+  //   serverQuery: { filters: { [accessor]: string[] }, sort: { key, direction },
+  //                  onChange: ({ filters, sort }) => void,
+  //                  loadValues: (accessor) => Promise<string[]> }   // the filter's choices, in order
+  serverQuery,
 }) {
   // ─── CREATED ON (auto column, before trailing action columns)
   const hasCreated = showCreatedOn
@@ -209,16 +215,22 @@ export default function DataTable({
   const saved = readSession(tableKey);
 
   // ─── SORT
-  const [sortConfig, setSortConfig] = useState(saved?.sortConfig ?? { key: null, direction: null });
+  const [innerSortConfig, setSortConfig] = useState(saved?.sortConfig ?? { key: null, direction: null });
+  const sortConfig = serverQuery ? serverQuery.sort : innerSortConfig;
 
   // 3-state cycle: asc → desc → reset (null)
+  const nextSort = (prev, accessor) => (prev.key !== accessor
+    ? { key: accessor, direction: "asc" }
+    : prev.direction === "asc"
+      ? { key: accessor, direction: "desc" }
+      : { key: null, direction: null });
   const handleSort = (accessor) => {
+    if (serverQuery) {
+      serverQuery.onChange({ filters: serverQuery.filters, sort: nextSort(serverQuery.sort, accessor) });
+      return;
+    }
     setSortConfig((prev) => {
-      const next = prev.key !== accessor
-        ? { key: accessor, direction: "asc" }
-        : prev.direction === "asc"
-          ? { key: accessor, direction: "desc" }
-          : { key: null, direction: null };
+      const next = nextSort(prev, accessor);
       writeSession(tableKey, { ...readSession(tableKey), sortConfig: next });
       return next;
     });
@@ -231,9 +243,10 @@ export default function DataTable({
   // values (e.g. "A, B"): the dropdown lists each value on its own and a row
   // passes when any of its values is ticked.
   const [innerFilterConfig, setFilterConfig] = useState(saved?.filterConfig ?? {});
+  const serverFilters = serverQuery?.filters;
   const filterConfig = useMemo(
-    () => (filters ? { ...innerFilterConfig, ...filters } : innerFilterConfig),
-    [innerFilterConfig, filters],
+    () => serverFilters ?? (filters ? { ...innerFilterConfig, ...filters } : innerFilterConfig),
+    [innerFilterConfig, filters, serverFilters],
   );
   const cellFilterValues = (accessor, row) => {
     const col = columnsProp.find((c) => c.accessor === accessor);
@@ -248,6 +261,10 @@ export default function DataTable({
 
   // Search text inside the open filter dropdown
   const [filterSearch, setFilterSearch] = useState("");
+
+  // Server filter: the choices of the open column, asked for each time it opens (null = loading)
+  const [serverValues, setServerValues] = useState(null);
+  const valuesRequest = useRef(0);
 
   const dropdownRef = useRef(null);
   const { tableRef } = useColumnResize();
@@ -283,6 +300,18 @@ export default function DataTable({
     setDropdownPos({ top: rect.bottom + 2, left });
     setActiveFilterCol(accessor);
     setFilterSearch("");
+    if (serverQuery) {
+      const request = ++valuesRequest.current;
+      setServerValues(null);
+      serverQuery.loadValues(accessor)
+        .catch(() => [])
+        .then((values) => {
+          if (request !== valuesRequest.current) return;
+          // a ticked value the other filters leave out stays in the list, so it can be unticked
+          const missing = (serverQuery.filters[accessor] || []).filter((v) => !values.includes(v));
+          setServerValues([...missing, ...values]);
+        });
+    }
   };
 
   // Unique values for active column — derived from original data (like Excel)
@@ -293,10 +322,17 @@ export default function DataTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, columnsProp]);
 
-  const uniqueValues = useMemo(() => (activeFilterCol ? getUniqueValues(activeFilterCol) : []), [activeFilterCol, getUniqueValues]);
+  const uniqueValues = useMemo(() => {
+    if (!activeFilterCol) return [];
+    return serverFilters ? serverValues || [] : getUniqueValues(activeFilterCol);
+  }, [activeFilterCol, getUniqueValues, serverFilters, serverValues]);
 
   const updateFilterConfig = (updater) => {
     const next = typeof updater === "function" ? updater(filterConfig) : updater;
+    if (serverQuery) {
+      serverQuery.onChange({ filters: next, sort: serverQuery.sort });
+      return;
+    }
     const own = { ...next };
     if (filters) Object.keys(filters).forEach((k) => delete own[k]);
     writeSession(tableKey, { ...readSession(tableKey), filterConfig: own });
@@ -319,6 +355,10 @@ export default function DataTable({
   };
 
   const toggleSelectAll = (accessor) => {
+    if (serverQuery) {   // all ticked = no filter
+      clearFilter(accessor);
+      return;
+    }
     const unique = getUniqueValues(accessor);
     const current = filterConfig[accessor] || [];
     const allSelected = current.length === 0 || current.length === unique.length;
@@ -340,15 +380,19 @@ export default function DataTable({
   // ─── DATA PIPELINE: filter first, then sort. Kept until the rows, a filter or the sorting change, so opening a
   // drop-down or typing in it does not go through the whole list again.
   const filteredData = useMemo(() => {
+    if (serverFilters) return data; // the API did it
     const active = Object.entries(filterConfig)
       .filter(([, selected]) => selected?.length)
       .map(([accessor, selected]) => [accessor, new Set(selected)]);
     if (!active.length) return data;
     return data.filter((row) => active.every(([accessor, selected]) => cellFilterValues(accessor, row).some((v) => selected.has(v))));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cellFilterValues reads only columnsProp
-  }, [data, filterConfig, columnsProp]);
+  }, [data, filterConfig, columnsProp, serverFilters]);
 
-  const sortedData = useMemo(() => sortRows(filteredData, sortConfig), [filteredData, sortConfig]);
+  const sortedData = useMemo(
+    () => (serverFilters ? filteredData : sortRows(filteredData, sortConfig)),
+    [filteredData, sortConfig, serverFilters],
+  );
 
   // ─── PAGE (client mode slices sortedData; server mode shows rows as given)
   const serverMode = !!pagination && !!onPageChange;
@@ -539,12 +583,16 @@ export default function DataTable({
         </div>
 
         {/* Value list — starts from the top again when the search text changes */}
-        <FilterValues
-          key={filterSearch}
-          values={visibleValues}
-          selected={selected}
-          onToggle={(val) => toggleFilterValue(activeFilterCol, val)}
-        />
+        {serverQuery && !serverValues ? (
+          <div className="px-3 py-3 text-xs text-gray-400 text-center">Loading…</div>
+        ) : (
+          <FilterValues
+            key={filterSearch}
+            values={visibleValues}
+            selected={selected}
+            onToggle={(val) => toggleFilterValue(activeFilterCol, val)}
+          />
+        )}
       </div>
     );
   };

@@ -10,7 +10,7 @@ const sum = (rows) => rows.reduce((t, b) => t + Math.round(Number(b.totalInvoice
 
 /**
  * How much of a receipt is matched to invoices, with the button to match more.
- * billings: rows of the receipt details API. onAdd: missing for people who may only look.
+ * billings: rows of the receipt details API. onAdd(left): missing for people who may only look.
  */
 export default function ReceiptBillingSummary({ total, billings, onAdd }) {
   const live     = billings.filter((b) => !DEAD.includes(b.workflowStatus));
@@ -54,9 +54,9 @@ export default function ReceiptBillingSummary({ total, billings, onAdd }) {
       {onAdd && (
         <button
           type="button"
-          onClick={onAdd}
+          onClick={() => onAdd(left)}
           disabled={full}
-          title={full ? "The whole receipt is already mapped to invoices" : "Map this receipt to an invoice"}
+          title={full ? "The whole receipt is already mapped to invoices" : "Tick the invoices this receipt is for"}
           className="inline-flex items-center gap-1.5 rounded-sm border border-[#3b6ea5] px-3 py-1.5 text-[13px] text-[#3b6ea5] transition hover:bg-[#3b6ea5] hover:text-white disabled:pointer-events-none disabled:opacity-50"
         >
           <ArrowRightLeft size={14} />

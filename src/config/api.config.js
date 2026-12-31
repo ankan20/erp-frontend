@@ -735,6 +735,7 @@ export const API_ENDPOINTS = {
       AVAILABLE_INVOICES: "/finance/sale-receipt-billing/available-invoices",  // GET ?projectCode
       INVOICE_LOOKUP:     "/finance/sale-receipt-billing/invoice-lookup",      // GET ?invoiceNo&projectCode
       CREATE:             "/finance/sale-receipt-billing/create",              // POST JSON (needs receiptId)
+      CREATE_MANY:        "/finance/sale-receipt-billing/create-many",         // POST { projectCode, receiptId, srbDate, submit, lines: [{ invoiceNo, basicAmount, gstAmount }] } — all or none
       LIST:               "/finance/sale-receipt-billing/list",                // GET ?receiptId&projectCode&workflowStatus
       LIST_BY_PROJECT:    "/finance/sale-receipt-billing/list-by-project",     // GET ?projectCode&workflowStatus&search
       GET_BY_ID:          "/finance/sale-receipt-billing/",                    // /:id GET
@@ -962,6 +963,7 @@ export const API_ENDPOINTS = {
       BATCHES:       "/finance/bank-statement/batches",              // GET ?bankAccountId — import history
       REVERT:        "/finance/bank-statement/batches/",             // /:id/revert POST
       TRANSACTIONS:  "/finance/bank-statement/transactions",         // GET ?bankAccountId&site&type&status&fromDate&toDate&search&page&pageSize
+      TXN_VALUES:    "/finance/bank-statement/transactions/values",  // GET same filters + column — a column filter's choices
       TXN_HISTORY:   "/finance/bank-statement/transactions/",        // /:id/history GET
       AVAILABLE:     "/finance/bank-statement/available-for-docket", // GET ?projectCode&bankCashId&kind=bank|upi|all&docketId
       AVAILABLE_FOR: "/finance/bank-statement/available/",           // + receipt|payment — GET ?projectCode&bankCashId&kind&docId

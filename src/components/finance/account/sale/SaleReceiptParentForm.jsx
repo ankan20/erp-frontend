@@ -89,6 +89,9 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
   const activeTxn    = linkedTxn && paymentMode === "Bank" &&
     (!watchBankAc || Number(watchBankAc) === Number(linkedTxn.bankAccountId)) ? linkedTxn : null;
 
+  // mapped to a bank line → the receipt carries that line's date (the server sets it the same way)
+  const shownDate    = activeTxn?.date || entryDate;
+
   const bankFiltered = bankCashOpts
     .filter((a) => a.type === "BANK")
     .map((a) => ({ ...a, displayLabel: [a.bankName, a.bankAcNumber].filter(Boolean).join(" — ") || a.bankHolderName || a.bankCode }));
@@ -181,7 +184,7 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
     const auto = mode === "create" && !fundTouched && !planNow;
     const payload = {
       projectCode,
-      entryDate:      entryDate || null,
+      entryDate:      shownDate || null,
       paymentMode:    v.paymentMode,
       cashAcId:       v.paymentMode === "Cash" ? (v.cashAcId || null) : null,
       bankAcId:       v.paymentMode === "Bank" ? (v.bankAcId || null) : null,
@@ -215,6 +218,7 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
         });
         toast.success("Receipt updated");
         setIsEditing(false);
+        setEntryDate(shownDate);
         setInitialData(v);
         setInitialParts(fundSplit.length > 1 ? fundSplit : v.fundHeadId ? [{ headId: v.fundHeadId, path: fundHeadLabel, amount: toDivide }] : []);
         const saved = activeTxn ? { ...activeTxn, mine: true } : null;
@@ -288,14 +292,15 @@ export default function SaleReceiptParentForm({ mode = "create", receiptId, onSa
 
       <PMSection title="Receipt Details:">
         {mode !== "create" && (
-          <>
-            <PMFormRow label="Receipt No" labelWidth="sm:w-[150px] sm:min-w-[150px]">
-              <PMInput value={receiptNo || "[Auto]"} disabled readOnly />
-            </PMFormRow>
-            <PMFormRow label="Entry Date" labelWidth="sm:w-[150px] sm:min-w-[150px]">
-              <PMDateInput value={entryDate} onChange={(e) => setEntryDate(e.target.value)} disabled={disabled} title="Leave blank for today" />
-            </PMFormRow>
-          </>
+          <PMFormRow label="Receipt No" labelWidth="sm:w-[150px] sm:min-w-[150px]">
+            <PMInput value={receiptNo || "[Auto]"} disabled readOnly />
+          </PMFormRow>
+        )}
+        {(mode !== "create" || activeTxn) && (
+          <PMFormRow label="Entry Date" labelWidth="sm:w-[150px] sm:min-w-[150px]">
+            <PMDateInput value={shownDate} onChange={(e) => setEntryDate(e.target.value)} disabled={disabled || !!activeTxn}
+              title={activeTxn ? "Date of the linked bank statement line" : "Leave blank for today"} />
+          </PMFormRow>
         )}
 
         <PMFormRow label="Payment Mode" required={!disabled} labelWidth="sm:w-[150px] sm:min-w-[150px]">
