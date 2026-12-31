@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef } from "react";
-import { contentWidth, widestColumn } from "@/lib/columnAutoFit";
+import { contentWidth, cutOff, WIDEST_COLUMN } from "@/lib/columnAutoFit";
 import { fxQuality } from "@/lib/fxQuality";
 
 const MIN_COL_PX = 40;
@@ -146,9 +146,10 @@ export function attachColumnResize(table, sticky = null) {
       // would otherwise win when a column shrinks, and fixed layout would hand
       // the difference to every other column.
       table.style.minWidth    = "0px";
-      // Note boxes have a widest size so that they do not widen a column by themselves;
-      // with the width chosen by the user they fill the column.
+      // Note boxes and shortened texts have a widest size so that they do not widen a column by
+      // themselves; with the width chosen by the user they fill the column (app/erp-theme.css).
       table.style.setProperty("--erp-cell-text-max", "none");
+      table.setAttribute("data-col-sized", "");
       sizedLeaves = leaves.map(({ th }) => th);
     }
 
@@ -167,6 +168,7 @@ export function attachColumnResize(table, sticky = null) {
       table.style.tableLayout = tablePrev.tableLayout;
       table.style.minWidth    = tablePrev.minWidth;
       table.style.removeProperty("--erp-cell-text-max");
+      table.removeAttribute("data-col-sized");
     }
 
     /** True when the header columns are no longer the ones the widths belong to. */
@@ -190,7 +192,7 @@ export function attachColumnResize(table, sticky = null) {
 
     function fitColumn(th, colIdx, col) {
       const min  = Math.max(MIN_COL_PX, Number(th.dataset.colMin) || 0);
-      const to   = Math.max(min, Math.min(contentWidth(table, colIdx), widestColumn(table)));
+      let   to   = Math.max(min, Math.min(contentWidth(table, colIdx), WIDEST_COLUMN));
       const from = th.getBoundingClientRect().width;
       const rest = table.getBoundingClientRect().width - from;
       const set  = (w) => {
@@ -198,8 +200,21 @@ export function attachColumnResize(table, sticky = null) {
         table.style.width = (rest + w) + "px";
       };
       justFitted = true;
+
+      // Look at the real cells too: a text that only gets a part of its cell needs more. Nothing of this is drawn.
+      set(to);
+      for (let tries = 0, cut = cutOff(table, colIdx); cut > 0 && tries < 8 && to < WIDEST_COLUMN; tries++) {
+        const wider = Math.min(to + cut + 1, WIDEST_COLUMN);
+        set(wider);
+        const left = cutOff(table, colIdx);
+        if (left >= cut) { set(to); break; } // more room does not help this one
+        to  = wider;
+        cut = left;
+      }
+
       if (Math.abs(to - from) < 1 || table.rows.length > FIT_GLIDE_ROWS || fxQuality() === "lite") { set(to); return; }
 
+      set(from);
       const began = performance.now();
       const step  = (now) => {
         const t = Math.min(1, Math.max(0, now - began) / FIT_MS);

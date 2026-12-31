@@ -102,10 +102,18 @@ export function contentWidth(table, colIdx) {
   return Math.ceil(width) + 1; // part of a pixel too little would already show "…"
 }
 
-/** The most one column may take: a long note must not push its own end, and the next column, out of sight. */
-export function widestColumn(table) {
-  let el = table.parentElement;
-  while (el && !/auto|scroll/.test(getComputedStyle(el).overflowX)) el = el.parentElement;
-  const visible = Math.min(el?.clientWidth || window.innerWidth, window.innerWidth);
-  return Math.max(240, Math.floor(visible * 0.9));
+/** The most one column may take, as in Excel (255 characters): beyond this it is a text to open, not to read in a row. */
+export const WIDEST_COLUMN = 1800;
+
+/** By how many px the text in the column is still cut off at its present width (0: everything shows). */
+export function cutOff(table, colIdx) {
+  let most = 0;
+  for (const cell of columnCells(table, colIdx)) {
+    for (const el of [cell, ...cell.querySelectorAll("*")]) {
+      const over = el.scrollWidth - el.clientWidth;
+      if (over <= most || el.clientWidth < 8) continue; // under 8px: text for screen readers only
+      if (getComputedStyle(el).overflowX !== "visible") most = over;
+    }
+  }
+  return most;
 }

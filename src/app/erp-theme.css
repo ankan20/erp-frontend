@@ -285,6 +285,11 @@ td .expandable-field + textarea {
   max-width: var(--erp-cell-text-max);
 }
 td > div.relative.min-w-0 { max-width: var(--erp-cell-text-max); }
+/* once the user has set a column's width (hooks/useColumnResize), the texts in it use all of it */
+table[data-col-sized] td > [class*="max-w-"],
+table[data-col-sized] td :is(.truncate, .text-ellipsis, [class*="line-clamp-"])[class*="max-w-"] {
+  max-width: 100%;
+}
 
 /* A pop-up never grows past the window: wide tables scroll inside it.
    Its own classes size it (w-full + max-w-[calc(100%-2rem)] + sm:max-w-…);

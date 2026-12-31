@@ -21,7 +21,7 @@ const columns = [
   { header: "Address",                 accessor: "address" },
   { header: "Mobile Number",           accessor: "mobileNumber" },
   { header: "Nature of Product",       accessor: "natureOfService" },
-  { header: "Product Details / List",  accessor: "serviceDescriptionShort" },
+  { header: "Product Details / List",  accessor: "serviceDescriptionShort", width: "300px" },
 ];
 
 // ── Pill chip ──────────────────────────────────────────────────────────────
@@ -326,11 +326,7 @@ export default function SettingsSupplierListPage({ pageType, pageLabel }) {
         ...s,
         sl: i + 1,
         address: s.registeredAddress || s.corporateAddress || "—",
-        serviceDescriptionShort: s.serviceDescription
-          ? s.serviceDescription.length > 40
-            ? s.serviceDescription.slice(0, 40) + "…"
-            : s.serviceDescription
-          : "—",
+        serviceDescriptionShort: s.serviceDescription || "—", // the column shortens it
         natureOfService: Array.isArray(s.natureOfService)
           ? s.natureOfService.join(", ") || "—"
           : s.natureOfService || "—",

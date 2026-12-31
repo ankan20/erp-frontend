@@ -40,7 +40,7 @@ export default function Page() {
           dprNo: r.dprNo || "—",
           photos: r.photosWaitingForAi ? `${r.photoCount} (${r.photosWaitingForAi} reading…)` : String(r.photoCount),
           manpower: r.manpowerTotal != null ? String(r.manpowerTotal) : "",
-          summary: r.summary ? (r.summary.length > 120 ? `${r.summary.slice(0, 120)}…` : r.summary) : "",
+          summary: r.summary || "", // the column shortens it
           workflowStatus: r.workflowStatus || "",
         }));
         setData(rows);
@@ -67,7 +67,7 @@ export default function Page() {
     { header: "DPR No", accessor: "dprNo" },
     { header: "Photos", accessor: "photos" },
     { header: "Manpower", accessor: "manpower" },
-    { header: "Summary", accessor: "summary" },
+    { header: "Summary", accessor: "summary", width: "520px" },
     { header: "Status", accessor: "workflowStatus" },
   ];
 
