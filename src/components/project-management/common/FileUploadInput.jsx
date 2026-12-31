@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Paperclip, Download, X } from "lucide-react";
 import { toast } from "sonner";
 import { FromDriveButton, SaveToDriveButton } from "@/components/edox-drive/DriveButtons";
@@ -48,6 +48,8 @@ export default function FileUploadInput({
   const [selectedFile, setSelectedFile] = useState(null);
   const [prevResetKey, setPrevResetKey] = useState(resetKey);
   const fileRef = useRef(null);
+  const chosen = useRef(null);      // the file last chosen, to drop a copy that arrives too late
+  useEffect(() => { chosen.current = null; }, [resetKey]);
 
   // Derived-state reset: calling setState during render is React's recommended pattern
   // for adjusting state when a prop changes (avoids cascading effect renders).
@@ -60,6 +62,7 @@ export default function FileUploadInput({
   const handleTrigger = () => {
     // Clear existing selection before opening dialog.
     // If user cancels the dialog, selectedFile stays null (no onChange fires).
+    chosen.current = null;
     setSelectedFile(null);
     onFileChange?.(null);
     if (fileRef.current) fileRef.current.value = "";
@@ -79,13 +82,29 @@ export default function FileUploadInput({
       return false;
     }
 
+    chosen.current = file;
     setSelectedFile(file);
     onFileChange?.(file);
     onClearExisting?.();
+    keepCopy(file);
     return true;
   };
 
+  // Hold the content as it is now. The browser refuses to send a file that changes on disk after it
+  // was chosen (an Excel still open and saved again), and the whole form then fails to save.
+  const keepCopy = async (file) => {
+    try {
+      const copy = new File([await file.arrayBuffer()], file.name, { type: file.type, lastModified: file.lastModified });
+      if (chosen.current === file) onFileChange?.(copy);
+    } catch {
+      if (chosen.current !== file) return;
+      handleRemoveSelected();
+      toast.error(`"${file.name}" could not be read. Close it in Excel if it is open, then attach it again.`);
+    }
+  };
+
   const handleRemoveSelected = () => {
+    chosen.current = null;
     setSelectedFile(null);
     if (fileRef.current) fileRef.current.value = "";
     onFileChange?.(null);
