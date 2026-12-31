@@ -119,6 +119,10 @@ td.erp-cp-r { border-right: 1.5px dashed rgb(var(--erp-sel)) !important; }
 th [data-col-resize] { transition: background-color var(--erp-fast) var(--erp-ease); }
 th [data-col-resize]:hover { background-color: rgb(255 255 255 / 0.45); }
 
+/* hidden copy of one column that tells its content's width (lib/columnAutoFit) */
+.erp-col-measure * { white-space: nowrap !important; }
+.erp-col-measure [class*="whitespace-pre"] { white-space: pre !important; }
+
 /* ── Searchable drop-down list: short fade, answers the user's key / click ─ */
 .erp-listbox {
   animation: erp-pop 100ms var(--erp-ease);

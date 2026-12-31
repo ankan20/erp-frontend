@@ -1,5 +1,5 @@
 // Every table in the app gets drag-to-resize columns (drag the right edge of a
-// header). Tables that already call useColumnResize keep their own setup —
+// header) and click-to-fit ones (click that edge). Tables that already call useColumnResize keep their own setup —
 // attachColumnResize() marks a table, so it is never attached twice.
 // Opt out with data-col-resize="off" on the table or a parent.
 
