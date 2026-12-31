@@ -37,6 +37,25 @@ function SigRow({ label, name, dateStr }) {
   );
 }
 
+const REASONS = ["overBillingCalculationMistake", "certifiedHoldAmendmentPending", "nonBoqItemsRate", "holdWork", "holdForFullWorkNotCompleted"];
+
+/**
+ * The document is in amounts: claim, certified and difference are, so the reasons (kept as quantities)
+ * are too, and they add up to the difference. Each claim is headed with its certified bills.
+ */
+function toPrint(d) {
+  const heads = new Map((d.claims || []).map((c) => {
+    const bills = c.certifiedBills.filter((b) => b.workflowStatus === "Approved").map((b) => b.erpNo).join(", ");
+    return [c.billingId, `Claim ${[c.billingNo, c.erpNo].filter(Boolean).join(" - ")}${bills && `, certified in ${bills}`}`];
+  }));
+  const lines = (d.lines || []).map((l) => ({
+    ...l,
+    ...Object.fromEntries(REASONS.map((k) => [k, Math.round(Number(l[k] || 0) * Number(l.unitRate || 0) * 100) / 100])),
+    orderTitle: [l.orderTitle, heads.get(l.claimId)].filter(Boolean).join("  |  "),
+  }));
+  return { ...d, lines, reasonTotals: REASONS.map((k) => lines.reduce((s, l) => s + l[k], 0)) };
+}
+
 function printAsPDF() { window.print(); }
 
 async function downloadDocx(data, qrCanvasRef) {
@@ -141,7 +160,7 @@ async function downloadDocx(data, qrCanvasRef) {
 
   // Group lines by ogSaleOrderId
   const lineGroups = (data.lines || []).reduce((acc, l, idx) => {
-    const k = l.ogSaleOrderId;
+    const k = l.claimId;
     if (!acc[k]) acc[k] = { soNo: l.erpDocNumber, title: l.orderTitle, rows: [] };
     acc[k].rows.push({ ...l, _idx: idx });
     return acc;
@@ -163,7 +182,7 @@ async function downloadDocx(data, qrCanvasRef) {
       tCell(l._idx + 1,                                         cols[0],  false, undefined, AlignmentType.CENTER),
       tCell(l.boqSlNo ?? "",                                    cols[1],  false, undefined, AlignmentType.CENTER),
       tCell(l.itemName || "",                                   cols[2]),
-      tCell(l.boqQty != null ? Number(l.boqQty).toLocaleString() : "", cols[3], false, undefined, AlignmentType.RIGHT),
+      tCell(l.ogBOQQty != null ? Number(l.ogBOQQty).toLocaleString() : "", cols[3], false, undefined, AlignmentType.RIGHT),
       tCell(l.unit || "",                                       cols[4],  false, undefined, AlignmentType.CENTER),
       tCell(fmt.number(l.unitRate),                             cols[5],  false, undefined, AlignmentType.RIGHT),
       tCell(fmt.number(l.claimAmount),                          cols[6],  false, undefined, AlignmentType.RIGHT),
@@ -191,9 +210,8 @@ async function downloadDocx(data, qrCanvasRef) {
         tCell(fmt.number(data.totalClaim),      cols[6], true, grayShading, AlignmentType.RIGHT),
         tCell(fmt.number(data.totalCertified),  cols[7], true, grayShading, AlignmentType.RIGHT),
         tCell(fmt.number(data.totalDifference), cols[8], true, grayShading, AlignmentType.RIGHT),
-        tCell("", cols[9],  false, grayShading), tCell("", cols[10], false, grayShading),
-        tCell("", cols[11], false, grayShading), tCell("", cols[12], false, grayShading),
-        tCell("", cols[13], false, grayShading), tCell("", cols[14], false, grayShading),
+        ...data.reasonTotals.map((t, i) => tCell(fmt.number(t), cols[9 + i], true, grayShading, AlignmentType.RIGHT)),
+        tCell("", cols[14], false, grayShading),
       ]}),
     ],
   });
@@ -233,9 +251,9 @@ async function downloadDocx(data, qrCanvasRef) {
 // ─── Excel ───────────────────────────────────────────────────────────────────
 function downloadExcel(data) {
   const lines = (data.lines || []).map((l, i) => ({ ...l, no: i + 1 }));
-  // the lines of each sale order under its own heading, as on the print page
-  const orders = [...new Map(lines.map((l) => [l.ogSaleOrderId, l])).values()];
-  const rows = orders.flatMap((o) => [{ kind: "group", label: `Sale order ${o.erpDocNumber || ""}  |  ${o.orderTitle || ""}` }, ...lines.filter((l) => l.ogSaleOrderId === o.ogSaleOrderId)]);
+  // the lines of each claim under its own heading, as on the print page
+  const orders = [...new Map(lines.map((l) => [l.claimId, l])).values()];
+  const rows = orders.flatMap((o) => [{ kind: "group", label: `Sale order ${o.erpDocNumber || ""}  |  ${o.orderTitle || ""}` }, ...lines.filter((l) => l.claimId === o.claimId)]);
   return downloadDocument({
     file: `Uncertified_Statement_${data.uaNo}`, sheet: "Uncertified Statement", landscape: true,
     title: "UNCERTIFIED STATEMENT", number: data.uaNo, status: data.workflowStatus,
@@ -245,7 +263,7 @@ function downloadExcel(data) {
         { head: "Sl", key: "no", type: "int", width: 6 },
         { head: "BOQ Sl", key: "boqSlNo", type: "code", width: 10 },
         { head: "Description", key: "itemName", width: 40 },
-        { head: "BOQ Qty", key: "boqQty", type: "qty", width: 13 },
+        { head: "BOQ Qty", key: "ogBOQQty", type: "qty", width: 13 },
         { head: "Unit", key: "unit", type: "code", width: 8 },
         { head: "Unit Rate", key: "unitRate", type: "money", width: 14 },
         amount("Claim", "claimAmount", { total: Number(data.totalClaim ?? 0) }),
@@ -277,7 +295,7 @@ export default function UncertifiedStatementPrintPage() {
   useEffect(() => {
     if (!uuid) return;
     publicRequest({ url: `${API_ENDPOINTS.PROJECT.UNCERTAIN_ALLOCATION.GET_BY_UUID}${uuid}` })
-      .then((res) => setData(res.data))
+      .then((res) => setData(res.data ? toPrint(res.data) : null))
       .catch((err) => setError({ status: err.status, message: err.message }))
       .finally(() => setLoading(false));
   }, [uuid]);
@@ -359,9 +377,9 @@ export default function UncertifiedStatementPrintPage() {
                 {/* Group header row */}
                 <tr className={COLOR.tableHeadBg}>
                   <th colSpan={6} className={`border ${COLOR.tableBorder} px-1 py-1.5 ${SIZE.tableHead} ${WEIGHT.bold} text-center`}>BOQ Details</th>
-                  <th colSpan={3} className={`border ${COLOR.tableBorder} px-1 py-1.5 ${SIZE.tableHead} ${WEIGHT.bold} text-center`}>Certification Statement</th>
+                  <th colSpan={3} className={`border ${COLOR.tableBorder} px-1 py-1.5 ${SIZE.tableHead} ${WEIGHT.bold} text-center`}>Certification Statement (Amount)</th>
                   <th colSpan={1} className={`border ${COLOR.tableBorder} px-1 py-1 ${SIZE.tableHead} ${WEIGHT.bold} text-center`} style={{ background: "rgba(239,68,68,0.15)" }}>Over Billing</th>
-                  <th colSpan={5} className={`border ${COLOR.tableBorder} px-1 py-1 ${SIZE.tableHead} ${WEIGHT.bold} text-center`} style={{ background: "rgba(59,130,246,0.15)" }}>Uncertified Statement</th>
+                  <th colSpan={5} className={`border ${COLOR.tableBorder} px-1 py-1 ${SIZE.tableHead} ${WEIGHT.bold} text-center`} style={{ background: "rgba(59,130,246,0.15)" }}>Uncertified Statement (Amount)</th>
                 </tr>
                 {/* Sub-header row */}
                 <tr className={COLOR.tableHeadBg}>
@@ -396,15 +414,15 @@ export default function UncertifiedStatementPrintPage() {
               </thead>
               <tbody>
                 {(() => {
-                  // group by sale order
+                  // group by claim
                   const grps = lines.reduce((acc, l, idx) => {
-                    const k = l.ogSaleOrderId;
+                    const k = l.claimId;
                     if (!acc[k]) acc[k] = { soNo: l.erpDocNumber, title: l.orderTitle, rows: [] };
                     acc[k].rows.push({ ...l, _idx: idx });
                     return acc;
                   }, {});
                   return Object.values(grps).map((g) => [
-                    <tr key={`grp-${g.soNo}`} style={{ background: "#1e3a5f" }}>
+                    <tr key={`grp-${g.rows[0].claimId}`} style={{ background: "#1e3a5f" }}>
                       <td colSpan={15} className={`border ${COLOR.tableBorder} px-2 py-[5px] ${SIZE.tableCell} font-semibold text-white`}>
                         SO: {g.soNo}&nbsp;&nbsp;|&nbsp;&nbsp;{g.title}
                       </td>
@@ -415,7 +433,7 @@ export default function UncertifiedStatementPrintPage() {
                         <td className={`border ${COLOR.tableBorder} px-1 py-1 ${SIZE.tableCell} text-center`}>{l.boqSlNo}</td>
                         <td className={`border ${COLOR.tableBorder} px-1 py-1 ${SIZE.tableCell}`}>{l.itemName || "-"}</td>
                         <td className={`border ${COLOR.tableBorder} px-1 py-1 ${SIZE.tableCell} text-right`}>
-                          {l.boqQty != null ? Number(l.boqQty).toLocaleString() : "-"}
+                          {l.ogBOQQty != null ? Number(l.ogBOQQty).toLocaleString() : "-"}
                         </td>
                         <td className={`border ${COLOR.tableBorder} px-1 py-1 ${SIZE.tableCell} text-center`}>{l.unit || "-"}</td>
                         <td className={`border ${COLOR.tableBorder} px-1 py-1 ${SIZE.tableCell} text-right`}><FmtNum value={l.unitRate} /></td>
@@ -452,7 +470,10 @@ export default function UncertifiedStatementPrintPage() {
                     <td className={`border ${COLOR.tableBorder} px-1 py-1.5 ${SIZE.tableCell} ${WEIGHT.bold} text-right`}><FmtNum value={data.totalClaim} /></td>
                     <td className={`border ${COLOR.tableBorder} px-1 py-1.5 ${SIZE.tableCell} ${WEIGHT.bold} text-right`}><FmtNum value={data.totalCertified} /></td>
                     <td className={`border ${COLOR.tableBorder} px-1 py-1.5 ${SIZE.tableCell} ${WEIGHT.bold} text-right`}><FmtNum value={data.totalDifference} /></td>
-                    <td colSpan={6} className={`border ${COLOR.tableBorder} px-1 py-1.5`}></td>
+                    {data.reasonTotals.map((t, i) => (
+                      <td key={REASONS[i]} className={`border ${COLOR.tableBorder} px-1 py-1.5 ${SIZE.tableCell} ${WEIGHT.bold} text-right`}><FmtNum value={t} /></td>
+                    ))}
+                    <td className={`border ${COLOR.tableBorder} px-1 py-1.5`}></td>
                   </tr>
                 )}
               </tbody>

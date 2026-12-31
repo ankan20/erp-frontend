@@ -113,7 +113,7 @@ export const BULK_KINDS = {
     ep: API_ENDPOINTS.PROJECT.UNCERTAIN_ALLOCATION,
     listPath: "/project-management/customer-billing/uncertified-statement",
     fileBase: "Uncertified_Statement",
-    parentWord: "Certified Bill",
+    parentWord: "Claim Bill",
     groupKey: "uaRef",
     headerColumns: [
       { key: "uaRef",   header: "UA Ref",  width: 9,  required: true, aliases: ["uaref", "ref", "refno", "statementref", "group", "entryno"] },
@@ -121,20 +121,21 @@ export const BULK_KINDS = {
       { key: "remarks", header: "Remarks", width: 22, aliases: ["remarks", "statementremarks", "overallremarks"] },
     ],
     itemColumns: [
-      { key: "certifiedBill", header: "Certified Bill", width: 14, required: true, aliases: ["certifiedbill", "certifiedbillno", "certbill", "certbillno", "crtno", "certifiederpno", "billno"] },
+      // "certifiedbill…": files made before the statement was picked by claim
+      { key: "claimBill", header: "Claim Bill", width: 14, required: true, aliases: ["claimbill", "claimbillno", "claimno", "claimerpno", "rano", "certifiedbill", "certifiedbillno", "certbill", "certbillno", "crtno", "certifiederpno", "billno"] },
       ...LINE_COLUMNS, ...JUSTIFICATION_COLUMNS, LINE_REMARKS,
     ],
     example: {
       header: [["1", "06-12-2026", "Dec statement"], ["1"], ["2", "06-12-2026", ""]],
-      items: [["CRT001", "Non-BOQ", 1, "EX01", "", "", "", "", 2, "", "Work held"], ["CRT001", "BOQ", 1, "", "", -1, "", "", "", "", ""], ["CRT004", "", "", "PCC1", "", "", 0.5, "", "", "", ""]],
+      items: [["CLM001", "Non-BOQ", 1, "EX01", "", "", "", "", 2, "", "Work held"], ["CLM001", "BOQ", 1, "", "", -1, "", "", "", "", ""], ["CLM004", "", "", "PCC1", "", "", 0.5, "", "", "", ""]],
     },
     help: [
       ["UA Ref", "Yes", "Any ref. All rows with the same UA Ref make one statement (not saved; the system gives the UA No)."],
       ["UA Date", "Yes", "DD-MM-YYYY."],
       ["Remarks", "No", "Statement remarks."],
-      ["Certified Bill", "Yes", "ERP No of an Approved certified bill (e.g. CRT001), or its Bill No (the latest approved one is used)."],
+      ["Claim Bill", "Yes", "ERP No of a claim bill that has an approved certified bill (e.g. CLM001), or its Bill No if only one claim has it."],
       ["Item Type", "No", "BOQ | Non-BOQ."],
-      ["SL No / Item Code / Item Name", "One of them", "Which line of the certified bill this row is for."],
+      ["SL No / Item Code / Item Name", "One of them", "Which line of the claim bill this row is for."],
       ["Justification columns", "No", "QUANTITIES (amount = qty x unit rate). Can be negative. Blank = 0. They should add up to the line's difference (warning if not)."],
       ["Line Remarks", "No", "Remarks for that line."],
     ],

@@ -167,11 +167,6 @@ export async function downloadBulkTemplate(cfg, { reference = {}, projectCode = 
     reference.claimBills.forEach((b) => ref.push([b.erpNo, b.billNo || "", b.saleOrderNo || "", b.date || "", b.jobLocation || ""]));
     ref.push([""]);
   }
-  if (reference.certifiedBills) {
-    ref.push(["APPROVED CERTIFIED BILLS"], ["ERP No", "Bill No", "Sale Order", "Date"]);
-    reference.certifiedBills.forEach((b) => ref.push([b.erpNo, b.billNo || "", b.saleOrderNo || "", b.date || ""]));
-    ref.push([""]);
-  }
   if (reference.jobLocations) {
     ref.push(["JOB LOCATIONS (Use)"]);
     reference.jobLocations.forEach((l) => ref.push([l]));

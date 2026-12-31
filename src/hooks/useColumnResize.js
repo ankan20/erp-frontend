@@ -1,12 +1,20 @@
 "use client";
 
 import { useCallback, useRef } from "react";
+import { contentWidth, widestColumn } from "@/lib/columnAutoFit";
+import { fxQuality } from "@/lib/fxQuality";
 
 const MIN_COL_PX = 40;
+const CLICK_PX = 3;         // moved less than this between press and release: a click, not a drag
+const FIT_MS = 160;         // the column glides to its new width …
+const FIT_GLIDE_ROWS = 150; // … unless the table is long: every step lays out all its rows again
 
 /**
  * Excel-style column resize — drag one handle, only that column changes width.
  * Table total width grows/shrinks with the drag; adjacent columns are untouched.
+ *
+ * Click (or double-click) the same line without dragging: the column takes the width of its
+ * widest content, header included, like Excel's AutoFit (lib/columnAutoFit.js).
  *
  * Handles:
  *  - Single-row headers        (standard case)
@@ -120,26 +128,33 @@ export function attachColumnResize(table, sticky = null) {
 
     /** Snapshot every column's rendered width, then lock table-layout. */
     function initColWidths() {
+      // Read every width before changing the first one: each change moves the other columns.
+      const leaves     = getLeafHeaders();
+      const widths     = leaves.map(({ th }) => th.getBoundingClientRect().width);
+      const tableWidth = table.getBoundingClientRect().width;
       ensureColgroup();
-      const leaves = getLeafHeaders();
       const cols   = getColList();
-      leaves.forEach(({ th }, i) => {
+      leaves.forEach((_, i) => {
         if (!cols[i].style.width) {
           if (!addedCols.includes(cols[i])) colPrevWidth.set(cols[i], cols[i].style.width);
-          cols[i].style.width = th.getBoundingClientRect().width + "px";
+          cols[i].style.width = widths[i] + "px";
         }
       });
-      table.style.width       = table.getBoundingClientRect().width + "px";
+      table.style.width       = tableWidth + "px";
       table.style.tableLayout = "fixed";
       // From now on the column widths decide the table width. A CSS min-width
       // would otherwise win when a column shrinks, and fixed layout would hand
       // the difference to every other column.
       table.style.minWidth    = "0px";
+      // Note boxes have a widest size so that they do not widen a column by themselves;
+      // with the width chosen by the user they fill the column.
+      table.style.setProperty("--erp-cell-text-max", "none");
       sizedLeaves = leaves.map(({ th }) => th);
     }
 
     /** Undo everything initColWidths / ensureColgroup did: back to natural layout. */
     function resetSizing() {
+      stopGlide(false);
       addedCols.forEach((col) => col.parentNode && col.parentNode.removeChild(col));
       colPrevWidth.forEach((w, col) => { col.style.width = w; });
       if (createdColgroup && colgroup && table.contains(colgroup)) table.removeChild(colgroup);
@@ -151,6 +166,7 @@ export function attachColumnResize(table, sticky = null) {
       table.style.width       = tablePrev.width;
       table.style.tableLayout = tablePrev.tableLayout;
       table.style.minWidth    = tablePrev.minWidth;
+      table.style.removeProperty("--erp-cell-text-max");
     }
 
     /** True when the header columns are no longer the ones the widths belong to. */
@@ -160,6 +176,51 @@ export function attachColumnResize(table, sticky = null) {
       return now.length !== sizedLeaves.length || now.some((th, i) => th !== sizedLeaves[i]);
     }
 
+    // ── Fit to content ────────────────────────────────────────────────────────
+    let glide      = null;   // { frame, end } while a column moves to its fitted width
+    let justFitted = false;
+
+    /** End a running glide: at its final width, or (finish = false) where it is. */
+    function stopGlide(finish = true) {
+      if (!glide) return;
+      cancelAnimationFrame(glide.frame);
+      if (finish) glide.end();
+      glide = null;
+    }
+
+    function fitColumn(th, colIdx, col) {
+      const min  = Math.max(MIN_COL_PX, Number(th.dataset.colMin) || 0);
+      const to   = Math.max(min, Math.min(contentWidth(table, colIdx), widestColumn(table)));
+      const from = th.getBoundingClientRect().width;
+      const rest = table.getBoundingClientRect().width - from;
+      const set  = (w) => {
+        col.style.width   = w + "px";
+        table.style.width = (rest + w) + "px";
+      };
+      justFitted = true;
+      if (Math.abs(to - from) < 1 || table.rows.length > FIT_GLIDE_ROWS || fxQuality() === "lite") { set(to); return; }
+
+      const began = performance.now();
+      const step  = (now) => {
+        const t = Math.min(1, Math.max(0, now - began) / FIT_MS);
+        if (t === 1) { stopGlide(); return; }
+        set(from + (to - from) * (1 - (1 - t) ** 3));
+        glide.frame = requestAnimationFrame(step);
+      };
+      glide = { end: () => set(to), frame: requestAnimationFrame(step) };
+    }
+
+    // The second click of a double-click: the line has moved away by then, so it would sort the
+    // column or open its filter.
+    function dropSecondClick(e) {
+      if (e.type === "mousedown" && e.detail < 2) justFitted = false;
+      if (!justFitted || e.detail < 2 || dragging || e.target.closest("[data-col-resize]")) return;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    const CLICKS = ["mousedown", "mouseup", "click", "dblclick"];
+    CLICKS.forEach((type) => thead.addEventListener(type, dropSecondClick, true));
+
     // ── Drag state ────────────────────────────────────────────────────────────
     let dragging        = false;
     let startX          = 0;
@@ -168,11 +229,14 @@ export function attachColumnResize(table, sticky = null) {
     let activeCol       = null;
     let activeMin       = MIN_COL_PX;
     let indicator       = null;
+    let onClick         = null;   // what to do if the mouse is released without a drag
 
     function onMouseMove(e) {
       if (!dragging || !activeCol) return;
-      if (e.buttons === 0) { onMouseUp(); return; }
+      if (e.buttons === 0) { endDrag(); return; }
       const delta       = e.clientX - startX;
+      if (onClick && Math.abs(delta) < CLICK_PX) return;
+      onClick = null;
       const newWidth    = Math.max(activeMin, startColWidth + delta);
       const actualDelta = newWidth - startColWidth;
       activeCol.style.width = newWidth + "px";
@@ -181,8 +245,15 @@ export function attachColumnResize(table, sticky = null) {
     }
 
     function onMouseUp() {
+      const click = onClick;
+      endDrag();
+      click?.();
+    }
+
+    function endDrag() {
       dragging  = false;
       activeCol = null;
+      onClick   = null;
       document.body.style.userSelect = "";
       if (indicator?.parentNode) indicator.parentNode.removeChild(indicator);
       indicator = null;
@@ -208,9 +279,13 @@ export function attachColumnResize(table, sticky = null) {
       function onEnter() { handle.style.background = "rgba(59,130,246,0.35)"; }
       function onLeave() { if (!dragging) handle.style.background = "transparent"; }
 
+      function onHandleClick(e) { e.stopPropagation(); } // not a click on the heading (sorting)
+
       function onMouseDown(e) {
+        if (e.button !== 0) return;
         e.preventDefault();
         e.stopPropagation();
+        stopGlide();
 
         if (table.style.tableLayout !== "fixed") initColWidths();
         ensureColgroup();
@@ -225,6 +300,8 @@ export function attachColumnResize(table, sticky = null) {
         startTableWidth = table.getBoundingClientRect().width;
         activeCol       = col;
         activeMin       = Math.max(MIN_COL_PX, Number(th.dataset.colMin) || 0);
+
+        onClick         = () => fitColumn(th, colIdx, col);
 
         if (!col.style.width) col.style.width = startColWidth + "px";
 
@@ -243,12 +320,14 @@ export function attachColumnResize(table, sticky = null) {
       handle.addEventListener("mouseenter", onEnter);
       handle.addEventListener("mouseleave", onLeave);
       handle.addEventListener("mousedown",  onMouseDown);
+      handle.addEventListener("click",      onHandleClick);
       th.appendChild(handle);
 
       return () => {
         handle.removeEventListener("mouseenter", onEnter);
         handle.removeEventListener("mouseleave", onLeave);
         handle.removeEventListener("mousedown",  onMouseDown);
+        handle.removeEventListener("click",      onHandleClick);
         if (th.contains(handle)) th.removeChild(handle);
         if (!isSticky) th.style.position = prevPos;
       };
@@ -286,6 +365,7 @@ export function attachColumnResize(table, sticky = null) {
     const cleanup = () => {
       mo.disconnect();
       handleCleanups.forEach(fn => fn());
+      CLICKS.forEach((type) => thead.removeEventListener(type, dropSecondClick, true));
       document.removeEventListener("mousemove", onMouseMove);
       document.removeEventListener("mouseup",   onMouseUp);
       document.body.style.userSelect = "";

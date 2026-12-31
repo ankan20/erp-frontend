@@ -405,7 +405,7 @@ export const API_ENDPOINTS = {
       GET_BY_UUID:        "/resource/batching/uuid",                // /<uuid>
     },
     MANPOWER: {
-      VENDOR_DROPDOWN: "/master/ledger/dropdown", // GET — returns id, ledgerCode, ledgerName
+      VENDOR_DROPDOWN: "/master/ledger/dropdown", // GET ?type&projectCode (only parties linked to it) — id, ledgerCode, ledgerName, gstin
       LABOUR_ID: {
         LIST:       "/resource/manpower/list",    // GET
         CREATE:     "/resource/manpower/create",  // POST multipart/form-data
@@ -615,21 +615,22 @@ export const API_ENDPOINTS = {
     },
     UNCERTAIN_ALLOCATION: {
       SALE_ORDER_LOOKUP:  "/project-mgmt/uncertain-allocation/sale-order-lookup",   // GET ?projectCode&search
-      SALE_ORDER_ITEMS:   "/project-mgmt/uncertain-allocation/sale-order-items/",   // /:ogSaleOrderId GET ?projectCode
-      CERTIFIED_BILLS:    "/project-mgmt/uncertain-allocation/certified-bills/",    // /:ogSaleOrderId GET
-      CERTIFIED_BILL_ITEMS: "/project-mgmt/uncertain-allocation/certified-bill-items/", // /:billingId GET
+      CLAIM_BILLS:        "/project-mgmt/uncertain-allocation/claim-bills/",        // /:ogSaleOrderId GET, each with its certified bills
+      CLAIM_BILL_ITEMS:   "/project-mgmt/uncertain-allocation/claim-bill-items/",   // /:claimBillId GET
       CREATE:             "/project-mgmt/uncertain-allocation/create",              // POST JSON
       LIST:               "/project-mgmt/uncertain-allocation/list",                // GET ?projectCode
       GET_BY_ID:          "/project-mgmt/uncertain-allocation/",                    // /:id GET
       GET_BY_UUID:        "/project-mgmt/uncertain-allocation/uuid/",               // /:uuid GET no-auth
       UPDATE:             "/project-mgmt/uncertain-allocation/edit/",               // /:id PUT
+      HOLDS:              "/holds",                                                 // after GET_BY_ID + id: held work of the statement
+      CLAIM_HOLDS:        "/claim-holds",                                           // after GET_BY_ID + id: POST → draft claim bill
       SUBMIT:             "/project-mgmt/uncertain-allocation/submit/",             // /:id POST
       APPROVE:            "/project-mgmt/uncertain-allocation/approve/",            // /:id POST
       REBACK:             "/project-mgmt/uncertain-allocation/reback/",             // /:id POST
       REJECT:             "/project-mgmt/uncertain-allocation/reject/",             // /:id POST
       HISTORY:            "/project-mgmt/uncertain-allocation/history/",            // /:id GET
       MY_APPROVAL_STATUS: "/project-mgmt/uncertain-allocation/my-approval-status/", // /:id GET
-      BULK_REFERENCE:     "/project-mgmt/uncertain-allocation/bulk/reference",      // GET ?projectCode — approved certified bills
+      BULK_REFERENCE:     "/project-mgmt/uncertain-allocation/bulk/reference",      // GET ?projectCode — approved claim bills
       BULK_VALIDATE:      "/project-mgmt/uncertain-allocation/bulk/validate",       // POST {projectCode, rows}
       BULK_IMPORT:        "/project-mgmt/uncertain-allocation/bulk/import",         // POST {projectCode, rows} → Drafts
     },

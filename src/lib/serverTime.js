@@ -34,6 +34,9 @@ export function serverDay(value) {
   return isDay(value) ? value.trim() : new Date(t).toLocaleDateString("en-CA", { timeZone: APP_TIME_ZONE });
 }
 
+/** Today in India as "2026-12-31". toISOString() gives the UTC day: yesterday until 5:30 am. */
+export const todayIndia = () => new Date().toLocaleDateString("en-CA", { timeZone: APP_TIME_ZONE });
+
 /** For Excel: a Date whose own hours read as India time, or null. */
 export function serverWallClock(value) {
   const t = value ? parseCreatedAt(value) : null;

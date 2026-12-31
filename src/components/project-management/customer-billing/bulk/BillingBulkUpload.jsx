@@ -191,9 +191,6 @@ export default function BillingBulkUpload({ kind }) {
         {(reference.saleOrders || []).map((o) => <option key={o.erpNo} value={o.erpNo}>{o.title}</option>)}
         {(reference.claimBills || []).map((b) => <option key={b.erpNo} value={b.erpNo}>{[b.billNo, b.saleOrderNo].filter(Boolean).join(" · ")}</option>)}
       </datalist>
-      <datalist id="bb-cert">
-        {(reference.certifiedBills || []).map((b) => <option key={b.erpNo} value={b.erpNo}>{[b.billNo, b.saleOrderNo].filter(Boolean).join(" · ")}</option>)}
-      </datalist>
       <datalist id="bb-locations">
         {(reference.jobLocations || []).map((l) => <option key={l} value={l} />)}
       </datalist>
@@ -203,7 +200,7 @@ export default function BillingBulkUpload({ kind }) {
   // ── UPLOAD STEP ─────────────────────────────────────────────────────────────
   if (step === "upload") {
     const loading = busy === "parsing" || busy === "validating";
-    const parentCount = (reference.saleOrders || reference.claimBills || reference.certifiedBills || []).length;
+    const parentCount = (reference.saleOrders || reference.claimBills || []).length;
     return (
       <div className="p-4 max-w-4xl mx-auto space-y-4">
         <div>
@@ -394,7 +391,7 @@ export default function BillingBulkUpload({ kind }) {
                   <th className="px-3 py-1.5 text-left font-medium">Your Ref</th>
                   <th className="px-3 py-1.5 text-left font-medium">{isUA ? "UA No" : "ERP No"}</th>
                   <th className="px-3 py-1.5 text-left font-medium">Date</th>
-                  <th className="px-3 py-1.5 text-left font-medium">{isUA ? "Certified Bills" : "Sale Order"}</th>
+                  <th className="px-3 py-1.5 text-left font-medium">{isUA ? "Claim Bills" : "Sale Order"}</th>
                   <th className="px-3 py-1.5 text-right font-medium">{isUA ? "Lines" : "Rows"}</th>
                   <th className="px-3 py-1.5 text-right font-medium">{isUA ? "Difference" : "Total"}</th>
                   <th className="px-3 py-1.5 text-left font-medium">Status</th>
@@ -411,7 +408,7 @@ export default function BillingBulkUpload({ kind }) {
                       </a>
                     </td>
                     <td className="px-3 py-1.5 whitespace-nowrap">{isoToDmy(c.billDate || c.uaDate)}</td>
-                    <td className="px-3 py-1.5">{isUA ? (c.certifiedBills || []).join(", ") : c.saleOrderNo}</td>
+                    <td className="px-3 py-1.5">{isUA ? (c.claimBills || []).join(", ") : c.saleOrderNo}</td>
                     <td className="px-3 py-1.5 text-right tabular-nums">{isUA ? c.lineCount : c.itemCount}</td>
                     <td className="px-3 py-1.5 text-right tabular-nums">{formatAmount(isUA ? c.totalDifference : c.amount)}</td>
                     <td className="px-3 py-1.5"><span className="text-[11.5px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-700">Draft</span></td>
@@ -442,7 +439,7 @@ function Stat({ label, value, sub, tone }) {
 const cell = "h-[28px] w-full text-[12.5px] px-1.5 border rounded outline-none focus:ring-1 focus:ring-blue-300 bg-white";
 const BAD = "border-red-400 bg-red-50";
 const OK = "border-gray-200";
-const LIST_FOR = { saleOrderNo: "bb-parents", claimBill: "bb-parents", certifiedBill: "bb-cert", jobLocation: "bb-locations" };
+const LIST_FOR = { saleOrderNo: "bb-parents", claimBill: "bb-parents", jobLocation: "bb-locations" };
 
 function RowsTable({ cfg, rows, extraCols = [], onCell, onDel, showAmount }) {
   const cols = [...extraCols, ...cfg.itemColumns];
@@ -500,7 +497,7 @@ function DocCard({ cfg, isUA, d, expanded, busy, disabled, onToggle, onField, on
   const errCount = ownErr + itemErr;
   const hdrBad = new Set(d._dirty ? [] : d.errorFields || []);
   const dateKey = cfg.headerColumns.find((c) => c.date)?.key;
-  const parent = isUA ? (d.certifiedBills || []).join(", ") : (d.saleOrderNo || d.parentRef || "");
+  const parent = isUA ? (d.claimBills || []).join(", ") : (d.saleOrderNo || d.parentRef || "");
 
   const badge = d._dirty
     ? <span className="text-[11px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 inline-flex items-center gap-1"><Pencil className="w-3 h-3" />Edited, re-check</span>

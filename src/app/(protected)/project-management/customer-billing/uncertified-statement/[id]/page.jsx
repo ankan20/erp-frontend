@@ -13,7 +13,7 @@ import { getPageAccess }    from "@/helper/getPageAccess";
 import { API_ENDPOINTS }    from "@/config/api.config";
 import { useMyApprovalStatus } from "@/hooks/useMyApprovalStatus";
 import UncertainAllocationForm from "@/components/project-management/customer-billing/uncertain-allocation/UncertainAllocationForm";
-import HoldCertificationPanel from "@/components/project-management/customer-billing/uncertain-allocation/HoldCertificationPanel";
+import HeldWorkPanel from "@/components/project-management/customer-billing/uncertain-allocation/HeldWorkPanel";
 import { printPage } from "@/lib/printPreview";
 
 export default function Page() {
@@ -23,6 +23,7 @@ export default function Page() {
   const [openApproval, setOpenApproval] = useState(false);
   const [openTimeline, setOpenTimeline] = useState(false);
   const [uuid,         setUuid]         = useState(null);
+  const [version,      setVersion]      = useState(0);      // grows when the statement is approved here
 
   const access = getPageAccess({ pageCode: "uncertified_statement", pageType: "EDIT" });
   const { isPendingForMe, myLevel, refresh, dismiss } = useMyApprovalStatus(
@@ -51,10 +52,10 @@ export default function Page() {
       }
       onDismissApproval={isPendingForMe ? dismiss : undefined}
     >
-      <UncertainAllocationForm mode={access.mode} uaId={id} onAfterSubmit={refresh} onUuid={setUuid} />
+      <UncertainAllocationForm mode={access.mode} uaId={id} onAfterSubmit={() => { setVersion((v) => v + 1); refresh(); }} onUuid={setUuid} />
 
-      {/* Approved statement: certify held work → draft Certified Bill */}
-      <HoldCertificationPanel uaId={id} />
+      {/* Approved statement: claim held work again → draft Claim Bill */}
+      <HeldWorkPanel uaId={id} status={version} />
 
       <ApprovalActionModal
         open={openApproval}
@@ -68,6 +69,7 @@ export default function Page() {
         ]}
         onSuccess={() => {
           setOpenApproval(false);
+          setVersion((v) => v + 1);
           refresh();
           router.refresh();
         }}

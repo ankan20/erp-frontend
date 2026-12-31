@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 import SaveButton      from "@/components/common/SaveButton";
 import SaveDraftButton from "@/components/common/SaveDraftButton";
@@ -22,7 +23,9 @@ import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/comp
 import { apiRequest }      from "@/lib/apiClient";
 import { API_ENDPOINTS }   from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
+import { todayIndia }      from "@/lib/serverTime";
 import { formatAmount }    from "@/helper/numberFormatter";
+import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
 import AmountInput         from "@/components/common/AmountInput";
 import QtyInput            from "@/components/common/QtyInput";
 import ExpandableTextField  from "@/components/common/ExpandableTextField";
@@ -30,8 +33,8 @@ import { useColumnResize } from "@/hooks/useColumnResize";
 import FormItemsUpload from "@/components/project-management/customer-billing/bulk/FormItemsUpload";
 import { BULK_KINDS, JUSTIFICATION_COLUMNS } from "@/components/project-management/customer-billing/bulk/billingBulkConfig";
 
-// in-form upload: the line pointer + justification qtys + line remarks (one certified bill is loaded at a time)
-const ITEM_UPLOAD_COLS = BULK_KINDS.uncertified.itemColumns.filter((c) => c.key !== "certifiedBill");
+// in-form upload: the line pointer + justification qtys + line remarks (one claim bill is loaded at a time)
+const ITEM_UPLOAD_COLS = BULK_KINDS.uncertified.itemColumns.filter((c) => c.key !== "claimBill");
 const UPLOAD_FIELD = { ...Object.fromEntries(JUSTIFICATION_COLUMNS.map((c) => [c.key, c.field])), lineRemarks: "remarks" };
 
 const UA = API_ENDPOINTS.PROJECT.UNCERTAIN_ALLOCATION;
@@ -45,8 +48,6 @@ const OB_CELL   = "bg-[#fef2f2]";
 const US_HDR    = "bg-[#1e3a8a] text-white";
 const UC_HDR    = "bg-[#1d4ed8] text-white";
 const UC_CELL   = "bg-[#eff6ff]";
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 // ── COMPONENT ─────────────────────────────────────────────────────────────────
 export default function UncertainAllocationForm({ mode = "create", uaId, onAfterSubmit, onUuid }) {
@@ -63,7 +64,7 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
   const [uaUuid,        setUaUuid]        = useState(null);
 
   // header fields
-  const [uaDate,  setUaDate]  = useState(today());
+  const [uaDate,  setUaDate]  = useState(todayIndia());
   const [remarks, setRemarks] = useState("");
   const [status,  setStatus]  = useState("Draft");
   const [locked,  setLocked]  = useState(false);
@@ -76,7 +77,8 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
   const [saleOrders,       setSaleOrders]       = useState([]);
   const [lookupLoading,    setLookupLoading]    = useState(false);
   const [selectedSoId,     setSelectedSoId]     = useState("");
-  // bill lookup (certified bills for selected SO)
+  // claim bills of the picked sale order, and the claim(s) this statement explains
+  const [claims,           setClaims]           = useState([]);
   const [claimBills,       setClaimBills]       = useState([]);
   const [billsLoading,     setBillsLoading]     = useState(false);
   const [selectedBillId,   setSelectedBillId]   = useState("");
@@ -114,14 +116,19 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
       const d = res.data;
       if (!d) return;
       setUaNo(d.uaNo || "");
-      setUaDate(d.uaDate || today());
+      setUaDate(d.uaDate || todayIndia());
       setRemarks(d.remarks || "");
       setStatus(d.workflowStatus || "Draft");
       setLocked(!!d.locked);
       if (d.uaUuid) { setUaUuid(d.uaUuid); onUuid?.(d.uaUuid); }
       setIsSubmitted(d.workflowStatus !== "Draft" && d.workflowStatus !== "Reback");
 
+      setClaims(d.claims || []);
+      setSelectedSoId(String(d.lines?.[0]?.ogSaleOrderId || ""));
+      setSelectedBillId(d.claims?.length === 1 ? String(d.claims[0].billingId) : "");
+
       const loadedLines = (d.lines || []).map((l) => ({
+        claimId:                         l.claimId,
         billingId:                       l.billingId,
         billingNo:                       l.billingNo       || "",
         ogSaleOrderId:                   l.ogSaleOrderId,
@@ -166,50 +173,49 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
     }
   }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ── Step 1: SO selected → load its certified bills, clear table ─────────
-  const handleSoSelect = async (soId) => {
-    if (!soId) return;
-    setSelectedSoId(String(soId));
-    setSelectedBillId("");
-    setClaimBills([]);
-    setLines([]);
+  // ── Step 1: Sale Order → its approved claim bills (each with its certified bills) ──
+  const loadClaims = useCallback(async (soId) => {
     setBillsLoading(true);
     try {
-      const result = await apiRequest({ url: `${UA.CERTIFIED_BILLS}${soId}`, method: "GET" });
+      const result = await apiRequest({ url: `${UA.CLAIM_BILLS}${soId}`, method: "GET" });
       const list = Array.isArray(result.data) ? result.data : [];
-      if (!list.length) {
-        toast.warning("No approved certified bills found for this sale order");
-      }
-      setClaimBills(list.map((b) => ({
-        ...b,
-        displayLabel: [b.billingNo, b.erpNo].filter(Boolean).join(" - "),
-      })));
+      setClaimBills(list);
+      return list;
     } catch (err) {
-      toast.error(err?.message || "Failed to load certified bills");
+      toast.error(err?.message || "Failed to load claim bills");
+      return [];
     } finally {
       setBillsLoading(false);
     }
+  }, []);
+
+  const handleSoSelect = (soId) => {
+    setSelectedSoId(String(soId));
+    setSelectedBillId("");
+    setClaimBills([]);
+    setClaims([]);
+    setLines([]);
+    loadClaims(soId);
   };
 
-  // ── Step 2: Bill selected → replace table with this bill's items ─────────
+  // ── Step 2: Claim Bill → its lines: claimed, certified on it so far, difference ──
   const handleBillSelect = async (billId) => {
-    if (!billId) return;
-    const billIdNum = Number(billId);
+    const claim = claimBills.find((b) => String(b.billingId) === String(billId));
+    if (!claim) return;
     setItemsLoading(true);
-    setSelectedBillId(String(billIdNum));
+    setSelectedBillId(String(billId));
+    setClaims([claim]);
     setLines([]);
     try {
-      const result = await apiRequest({
-        url: `${UA.CERTIFIED_BILL_ITEMS}${billIdNum}`,
-        method: "GET",
-      });
+      const result = await apiRequest({ url: `${UA.CLAIM_BILL_ITEMS}${billId}`, method: "GET" });
       const d = result.data;
-      if (!d || !d.items?.length) {
-        toast.warning("No items found in this certified bill");
+      if (!d?.items?.length) {
+        toast.warning("No items found in this claim bill");
         return;
       }
-      const newRows = d.items.map((item) => ({
-        billingId:                      billIdNum,
+      setLines(d.items.map((item) => ({
+        claimId:                        d.billingId,
+        billingId:                      d.billingId,
         billingNo:                      d.billingNo        || "",
         ogSaleOrderId:                  d.ogSaleOrderId,
         erpDocNumber:                   d.erpDocNumber     || "",
@@ -235,14 +241,25 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
         holdWork:                       "",
         holdForFullWorkNotCompleted:    "",
         remarks:                        "",
-      }));
-      setLines(newRows);
+      })));
     } catch (err) {
-      toast.error(err?.message || "Failed to load certified bill items");
+      toast.error(err?.message || "Failed to load claim bill items");
     } finally {
       setItemsLoading(false);
     }
   };
+
+  // ── labels of the left panel ──
+  const claimLabel = (c) => [c.billingNo, c.erpNo].filter(Boolean).join(" - ");
+  const claimOptions = claimBills.map((c) => ({
+    ...c,
+    displayLabel: claimLabel(c)
+      + (c.inStatement && c.inStatement !== uaNo ? ` · already on statement ${c.inStatement}`
+        : Math.abs(c.difference) < 0.005 ? " · fully certified"
+        : ` · ${formatAmount(c.difference)} not certified`),
+  }));
+  const firstLine = lines[0];
+  const orderLabel = [firstLine?.orderNo, firstLine?.erpDocNumber].filter(Boolean).join(" | ");
 
   const updateLine = (idx, field, value) =>
     setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, [field]: value } : l)));
@@ -272,15 +289,21 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
     const sumAmt = justification(l).total * rate;
     return { sum: sumAmt, ok: Math.abs(justification(l).total - diffQty(l)) < 1e-4 };
   };
+  // part of the difference that has no reason yet (may still be certified on this claim later)
+  const openQty = (l) => Number((diffQty(l) - justification(l).total).toFixed(4));
+  const openLines = lines.filter((l) => openQty(l) !== 0);
+  const qtyText = (v) => Number(v || 0).toLocaleString("en-IN", { maximumFractionDigits: 4 });
 
   // ── totals ─────────────────────────────────────────────────────────────────
   const totalClaim      = lines.reduce((s, l) => s + Number(l.claimAmount     || 0), 0);
   const totalCertified  = lines.reduce((s, l) => s + Number(l.certifiedAmount || 0), 0);
   const totalDifference = lines.reduce((s, l) => s + Number(l.difference      || 0), 0);
+  const totalExplained  = lines.reduce((s, l) => s + lineBalance(l).sum, 0);
+  const totalOpen       = lines.reduce((s, l) => s + openQty(l) * Number(l.unitRate || 0), 0);
 
   // ── group lines by billing for display ────────────────────────────────────
   const groupedLines = lines.reduce((acc, line, idx) => {
-    const key = line.billingId ?? `so-${line.ogSaleOrderId}`;
+    const key = line.claimId ?? line.billingId ?? `so-${line.ogSaleOrderId}`;
     if (!acc[key]) {
       acc[key] = {
         billingId: line.billingId,
@@ -329,15 +352,11 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
 
   const handleSave = async () => {
     if (!uaDate)          { toast.error("Date is required"); return; }
-    if (lines.length < 1) { toast.error("Add at least one sale order"); return; }
+    if (lines.length < 1) { toast.error("Select a sale order and its claim bill"); return; }
     const overLines = lines.map((l, i) => (overLimit(l) ? i + 1 : null)).filter(Boolean);
     if (overLines.length > 0) {
       toast.error(`Line(s) ${overLines.join(", ")}: justified qty is more than the difference qty (claim − certified).`);
       return;
-    }
-    const unbalanced = lines.filter((l) => !lineBalance(l).ok);
-    if (unbalanced.length > 0) {
-      toast.warning(`${unbalanced.length} line(s) have justification totals that don't match the difference.`);
     }
     setIsLoading(true);
     try {
@@ -428,9 +447,19 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
                 <PMInput value={status} disabled readOnly expandable={false} />
               </PMFormRow>
             )}
-            {isEditing && (
+            {!isEditing && (
               <>
                 <PMFormRow label="Sale Order" labelWidth="sm:w-[130px] sm:min-w-[130px]">
+                  <PMInput value={orderLabel || "-"} disabled readOnly />
+                </PMFormRow>
+                <PMFormRow label="Claim Bill (RA)" labelWidth="sm:w-[130px] sm:min-w-[130px]">
+                  <PMInput value={claims.map(claimLabel).join(", ") || "-"} disabled readOnly />
+                </PMFormRow>
+              </>
+            )}
+            {isEditing && (
+              <>
+                <PMFormRow label="Sale Order" required labelWidth="sm:w-[130px] sm:min-w-[130px]">
                   <SearchableSelect
                     options={saleOrders}
                     value={selectedSoId}
@@ -444,25 +473,25 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
                   />
                 </PMFormRow>
 
-                <PMFormRow label="Certified Bill" labelWidth="sm:w-[130px] sm:min-w-[130px]">
+                <PMFormRow label="Claim Bill (RA)" required labelWidth="sm:w-[130px] sm:min-w-[130px]">
                   <SearchableSelect
-                    options={claimBills}
+                    options={claimOptions}
                     value={selectedBillId}
                     onChange={(val) => { if (val) handleBillSelect(val); }}
                     placeholder={
                       selectedSoId
-                        ? (itemsLoading ? "Loading items…" : "Select certified bill…")
+                        ? (itemsLoading ? "Loading items…" : "Select claim bill…")
                         : "Select a sale order first"
                     }
                     labelKey="displayLabel"
                     valueKey="billingId"
-                    searchKeys={["displayLabel", "billingNo", "note"]}
+                    searchKeys={["displayLabel", "billingNo", "erpNo"]}
                     disabled={!selectedSoId || itemsLoading}
                     loading={billsLoading}
                   />
                   {selectedSoId && !billsLoading && claimBills.length === 0 && (
                     <span className="text-[12px] text-orange-500 italic mt-1">
-                      No approved certified bills for this sale order
+                      No claim of this order is certified yet. A claim shows here once its certified bill is approved.
                     </span>
                   )}
                 </PMFormRow>
@@ -470,12 +499,33 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
             )}
           </PMSection>
 
+          {claims.length > 0 && (
+            <PMSection title="Certified on this Claim:">
+              {claims.map((c) => (
+                <div key={c.billingId} className="text-[12px]">
+                  {claims.length > 1 && <p className="font-semibold">{claimLabel(c)}</p>}
+                  {c.certifiedBills.map((b) => (
+                    <div key={b.id} className="flex items-baseline gap-2 border-b border-[#c2cdd4] py-1 last:border-b-0">
+                      <Link href={`/project-management/customer-billing/sale-bill-certified/${b.id}`} target="_blank"
+                        className="font-medium text-blue-700 hover:underline">{b.erpNo}</Link>
+                      <span className="text-gray-600">{getfmtDisplaydate(b.billingDate)}</span>
+                      {b.workflowStatus !== "Approved" && (
+                        <span className="text-amber-700">{(b.workflowStatus || "").replace("_", " ")}, not counted</span>
+                      )}
+                      <span className="ml-auto tabular-nums">{formatAmount(b.amount)}</span>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </PMSection>
+          )}
+
           <PMSection title="Totals:">
             <PMFormRow label="Total Claim" labelWidth="sm:w-[130px] sm:min-w-[130px]">
-              <PMInput value={formatAmount(totalClaim)} disabled readOnly expandable={false} />
+              <PMInput value={formatAmount(totalClaim)} disabled readOnly expandable={false} className="[&_input]:text-right" />
             </PMFormRow>
             <PMFormRow label="Total Certified" labelWidth="sm:w-[130px] sm:min-w-[130px]">
-              <PMInput value={formatAmount(totalCertified)} disabled readOnly expandable={false} />
+              <PMInput value={formatAmount(totalCertified)} disabled readOnly expandable={false} className="[&_input]:text-right" />
             </PMFormRow>
             <PMFormRow label="Total Difference" labelWidth="sm:w-[130px] sm:min-w-[130px]">
               <div className={`w-full h-[30px] flex items-center justify-end px-2 rounded-sm border text-[13px] font-bold tabular-nums ${
@@ -484,6 +534,17 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
                   : "bg-[#f0fdf4] border-[#86efac] text-[#166534]"
               }`}>
                 {formatAmount(totalDifference)}
+              </div>
+            </PMFormRow>
+            <PMFormRow label="Explained" labelWidth="sm:w-[130px] sm:min-w-[130px]">
+              <PMInput value={formatAmount(totalExplained)} disabled readOnly expandable={false} className="[&_input]:text-right" />
+            </PMFormRow>
+            <PMFormRow label="Not Explained" labelWidth="sm:w-[130px] sm:min-w-[130px]">
+              <div className={`w-full h-[30px] flex items-center justify-between px-2 rounded-sm border text-[13px] font-bold tabular-nums ${
+                openLines.length ? "bg-amber-50 border-amber-300 text-amber-800" : "bg-[#f0fdf4] border-[#86efac] text-[#166534]"
+              }`}>
+                <span className="text-[12px] font-normal">{openLines.length > 0 && `${openLines.length} line${openLines.length > 1 ? "s" : ""}`}</span>
+                {formatAmount(totalOpen)}
               </div>
             </PMFormRow>
           </PMSection>
@@ -513,7 +574,7 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
               {isEditing && (
                 <span className="ml-auto">
                   <FormItemsUpload columns={ITEM_UPLOAD_COLS} valueKeys={Object.keys(UPLOAD_FIELD)}
-                    ignoreKeys={[BULK_KINDS.uncertified.itemColumns.find((c) => c.key === "certifiedBill")]}
+                    ignoreKeys={[BULK_KINDS.uncertified.itemColumns.find((c) => c.key === "claimBill")]}
                     lines={lines.map((l, i) => ({
                       type: l.itemType === "boq_item" ? "boq" : "non-boq", gridSl: l.boqSlNo ?? i + 1, typeSl: l.boqSlNo,
                       itemCode: l.itemCode || "", itemName: l.itemName || "",
@@ -527,7 +588,7 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
                       return next;
                     }))}
                     fileBase="Uncertified_Statement"
-                    hint="Select the Sale Order and Certified Bill first — their lines are filled from the file" />
+                    hint="Select the Sale Order and Claim Bill first. Their lines are filled from the file" />
                 </span>
               )}
               <span className={`${isEditing ? "" : "ml-auto "}text-[12px] font-semibold text-[#144664] tabular-nums`}>
@@ -592,7 +653,7 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
                     <tr>
                       <td colSpan={TOTAL_COLS} className="border border-gray-200 py-8 text-center text-[#bbb] italic text-[12px]">
                         {isEditing
-                          ? "Select a Sale Order then a Claim Bill on the left to add items"
+                          ? "Select a Sale Order, then a Claim Bill on the left to add items"
                           : "No items added"}
                       </td>
                     </tr>
@@ -612,8 +673,6 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
                             <span className="opacity-50 mr-2">|</span>
                             <span className="opacity-70 mr-1">SO:</span>
                             <span className="mr-2">{group.soNo}</span>
-                            <span className="opacity-50 mr-2">|</span>
-                            <span>{group.note}</span>
                             <span className="ml-4 opacity-70 text-[10px]">
                               Claim: {formatAmount(groupTotal.claim)} &nbsp;|&nbsp;
                               Certified: {formatAmount(groupTotal.certified)} &nbsp;|&nbsp;
@@ -624,11 +683,11 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
                         /* Item rows */
                         ...group.rows.map((l, rowNum) => {
                           const idx   = l._idx;
-                          const { ok } = lineBalance(l);
+                          const open = openQty(l);
                           const zebra  = rowNum % 2 === 0 ? "bg-white" : "bg-[#f7f9fc]";
                           return (
                             <tr key={`${l.ogSaleOrderId}-${l.ogSaleOrderItemId ?? idx}`}
-                                className={!ok && isEditing ? "bg-yellow-50/60" : zebra}>
+                                className={open && isEditing ? "bg-yellow-50/60" : zebra}>
 
                               <td className="border border-gray-200 px-1 py-[3px] text-center text-[11px] text-gray-600">{l.boqSlNo}</td>
                               <td className="border border-gray-200 px-1.5 py-[3px] text-[11px] text-gray-600">{l.itemCode}</td>
@@ -667,7 +726,8 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
                               <td className={`border border-gray-200 px-1.5 py-[3px] text-right tabular-nums text-[11px] ${CERT_CELL}`}>
                                 {Number(l.certifiedQty).toLocaleString(undefined, { maximumFractionDigits: 4 })}
                               </td>
-                              <td className={`border border-gray-200 px-1.5 py-[3px] text-right tabular-nums text-[11px] font-medium ${CERT_CELL}`}>
+                              <td title={open ? `${qtyText(open)} ${l.unit} not explained yet` : undefined}
+                                className={`border border-gray-200 px-1.5 py-[3px] text-right tabular-nums text-[11px] font-medium ${CERT_CELL} ${open ? "text-amber-700" : ""}`}>
                                 {(Number(l.boqQty || 0) - Number(l.certifiedQty || 0)).toLocaleString(undefined, { maximumFractionDigits: 4 })}
                               </td>
 
@@ -759,9 +819,12 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
           </div>
 
           {/* Balance warnings */}
-          {isEditing && lines.some((l) => !lineBalance(l).ok) && (
+          {openLines.length > 0 && (isEditing || canEdit) && (
             <div className="text-xs text-yellow-700 bg-yellow-50 border border-yellow-200 rounded px-3 py-2 dark:bg-yellow-900/20 dark:text-yellow-300 dark:border-yellow-700">
-              &#9888; Some lines have justification fields that don&apos;t sum to the difference. Please verify before submitting.
+              Not explained yet:{" "}
+              {openLines.slice(0, 5).map((l) => `BOQ Sl ${l.boqSlNo} ${l.itemCode} ${qtyText(openQty(l))} ${l.unit}`).join("; ")}
+              {openLines.length > 5 && ` and ${openLines.length - 5} more lines`}.
+              {" "}Give a reason, or leave it only if the client is still to certify it on this claim.
             </div>
           )}
 
@@ -788,7 +851,9 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
                 disabled={!canSubmit || isEditing || isSubmitting}
                 requireConfirmation
                 confirmationTitle="Submit for Approval?"
-                confirmationMessage="Once submitted, this record is locked and sent for approval."
+                confirmationMessage={(openLines.length
+                  ? `${openLines.length} line(s) worth ${formatAmount(totalOpen)} have no reason yet; that part stays open for the client to certify on this claim. ` : "")
+                  + "Once submitted, this record is locked and sent for approval."}
               >
                 Submit
               </SaveButton>
@@ -798,14 +863,12 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
                   onClick={isEditing
                     ? () => {
                         setIsEditing(false);
-                        setSelectedSoId("");
-                        setSelectedBillId("");
-                        setClaimBills([]);
                         loadDetails();
                       }
                     : () => {
                         setIsEditing(true);
                         loadSaleOrders();
+                        if (selectedSoId) loadClaims(selectedSoId);
                       }
                   }
                   disabled={isSubmitting}
