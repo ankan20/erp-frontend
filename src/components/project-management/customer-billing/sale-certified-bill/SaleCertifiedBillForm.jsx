@@ -37,10 +37,12 @@ import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
 import { AmdBadge } from "@/components/project-management/contacts/sale-order/SaleOrderAmendments";
 import FormItemsUpload from "@/components/project-management/customer-billing/bulk/FormItemsUpload";
 import { BULK_KINDS } from "@/components/project-management/customer-billing/bulk/billingBulkConfig";
+import { lineAmount, lineGst, qtyLeft, sumOf, mergePrevious, usableDate, withSaved } from "@/components/project-management/customer-billing/billAmounts";
 
 const ITEM_UPLOAD_COLS = BULK_KINDS.certified.itemColumns;
 
 const BILL_MODE = "sale_certified_bill";
+const PREVIOUS_KEYS = ["preCertifiedQty", "preCertifiedAmount", "claimCertifiedQty"];
 
 // ── COLUMN DEFINITIONS ────────────────────────────────────────────────────────
 // Entry table: group-level cols (qtyGrp→5 sub-cols, amtGrp→4, gstGrp→3)
@@ -156,6 +158,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
   const [lookupLoading,   setLookupLoading]   = useState(false);
   const [billUuid,        setBillUuid]        = useState("");
   const [erpNo,           setErpNo]           = useState("");
+  const [saved,           setSaved]           = useState(null);   // { orderLabel, claimLabel, basic, gst } as stored
 
   const [file,         setFile]         = useState(null);
   const [existingUrl,  setExistingUrl]  = useState("");
@@ -179,13 +182,9 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
   const watchedItems        = watch("items") || [];
   const watchedPreCertified = watch("preCertifiedAmount") || 0;
 
-  const thisBillAmount = watchedItems.reduce(
-    (sum, item) => sum + Number(item?.certifiedQty || 0) * Number(item?.rate || 0), 0,
-  );
-  const gstAmount = watchedItems.reduce((sum, item) => {
-    const amt = Number(item?.certifiedQty || 0) * Number(item?.rate || 0);
-    return sum + amt * Number(item?.gstPercent || 0) / 100;
-  }, 0);
+  // a saved bill shows its stored amounts, an open one what is being typed
+  const thisBillAmount = !isEditing && saved ? saved.basic : sumOf(watchedItems, (it) => lineAmount(it?.certifiedQty, it?.rate));
+  const gstAmount      = !isEditing && saved ? saved.gst   : sumOf(watchedItems, (it) => lineGst(it?.certifiedQty, it?.rate, it?.gstPercent));
   const totalBillAmount       = thisBillAmount + gstAmount;
   const cumulativeCertAmount  = thisBillAmount + Number(watchedPreCertified || 0);
 
@@ -211,7 +210,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
   // bills (approved + draft / pending) is hidden; it comes back by itself if a
   // covering bill is deleted, rejected or cancelled. When editing, this bill's
   // own claim stays and its own qty is not counted against the claim.
-  const fetchClaimBills = useCallback(async (ogSaleOrderNo, keepClaimId) => {
+  const fetchClaimBills = useCallback(async (ogSaleOrderNo, keepClaimId, showLeft = true) => {
     if (!ogSaleOrderNo || !projectCode) { setClaimBillOpts([]); return; }
     setClaimBillLoading(true);
     try {
@@ -227,7 +226,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
       setClaimBillOpts(
         (Array.isArray(res.data) ? res.data : []).map((b) => {
           const c = b.certification;
-          const left = c
+          const left = c && showLeft
             ? ` · ${formatAmount(c.leftAmount)} left`
               + (c.inProgressAmount > 0.004 ? ` (${formatAmount(c.inProgressAmount)} in draft / pending)` : "")
             : "";
@@ -269,6 +268,9 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
   // ── CLAIM BILL SELECTION — calls order-lookup to pre-fill items ──────────────
   const handleClaimBillSelect = useCallback(async (id) => {
     setValue("claimBillId", id ? Number(id) : null, { shouldDirty: true });
+    setValue("items", [], { shouldDirty: true });              // never keep another claim's lines
+    setValue("preCertifiedAmount", "", { shouldDirty: true });
+    setPrevCertBillOpts([]);
     if (!id || !projectCode) return;
     setLookupLoading(true);
     try {
@@ -282,6 +284,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
       }
       const mapLookupItem = (it, type) => ({
         type,
+        slNo:              it.slNo,                  // the claim's own line number: bills are matched by it
         amendmentNo:       it.amendmentNo || null,   // line added by a Sale Order amendment
         ogSaleOrderItemId:  it.id || it.ogSaleOrderItemId || null,
         itemDisplayCode:    it.itemDisplayCode || it.itemCode    || "",
@@ -295,7 +298,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
         claimCertifiedQty:  it.claimCertifiedQty ?? 0,
         // default = what is still uncertified on the claim, never the full claim again
         certifiedQty:       it.claimQty != null
-          ? Math.max(Number(it.claimQty || 0) - Number(it.claimCertifiedQty || 0), 0)
+          ? qtyLeft(it.claimQty, it.claimCertifiedQty)
           : "",
         preCertifiedAmount: it.preCertifiedAmount ?? 0,
         rate:               it.rate            || "",
@@ -305,7 +308,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
         ...(d.boqItems || []).map((it) => mapLookupItem(it, "boq")),
         ...(d.items    || []).map((it) => mapLookupItem(it, "non-boq")),
       ];
-      if (items.length) setValue("items", items, { shouldDirty: true });
+      setValue("items", items, { shouldDirty: true });
 
       // fetch prev approved cert bills for reference dropdown
       try {
@@ -329,6 +332,29 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
     }
   }, [projectCode, setValue]);
 
+  // ── PREVIOUS FIGURES ──────────────────────────────────────────────────────────
+  // "Previous" is what was certified before this bill, so it depends on the bill date. Read again
+  // when the date changes, when a draft is opened for editing, and for a copied bill.
+  const billingDate = watch("billingDate");
+  useEffect(() => {
+    const claimId = getValues("claimBillId");
+    if (!isEditing || lookupLoading || !claimId || !projectCode) return;
+    let stale = false;
+    const day = usableDate(billingDate);
+    apiRequest({
+      url:    `${API_ENDPOINTS.PROJECT.SALE_CERTIFIED_BILL.ORDER_LOOKUP}?claimBillId=${encodeURIComponent(claimId)}&projectCode=${projectCode}&mode=${BILL_MODE}`
+        + (day ? `&billingDate=${day}` : "") + (mode === "edit" && billId ? `&excludeBillId=${billId}` : ""),
+      method: "GET",
+    })
+      .then((res) => {
+        if (stale || getValues("claimBillId") !== claimId) return;
+        setValue("preCertifiedAmount", res.data?.preCertifiedAmount ?? 0);
+        setValue("items", mergePrevious(getValues("items"), res.data, PREVIOUS_KEYS));
+      })
+      .catch(() => {});       // the figures already shown stay; the server works them out again on save
+    return () => { stale = true; };
+  }, [billingDate, isEditing, lookupLoading, projectCode, mode, billId, getValues, setValue]);
+
   // ── FETCH DETAIL (edit / view mode) ──────────────────────────────────────────
   useEffect(() => {
     const loadId = isCopy ? copyFromId : billId;
@@ -344,6 +370,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
         setFromStatements(d?.fromUncertifiedStatements || []);
         const mapDetailItem = (it, type) => ({
           type,
+          slNo:              it.slNo,
           amendmentNo:       it.amendmentNo || null,   // line added by a Sale Order amendment
           ogSaleOrderItemId:  it.ogSaleOrderItemId || null,
           itemDisplayCode:    it.itemDisplayCode   || it.itemCode || "",
@@ -376,7 +403,14 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
         if (!formatted.items.length) formatted.items = [{ ...DEFAULT_ITEM }];
         reset(formatted);
         setInitialData(formatted);
-        if (d.ogSaleOrderNo) fetchClaimBills(d.ogSaleOrderNo, d.claimBillId);
+        setSaved({
+          orderLabel: d.orderNo || d.ogSaleOrderNo,
+          claimLabel: [d.claimBillingNo || d.billingNo, d.claimErpNo].filter(Boolean).join(" - "),
+          basic: Number(d.thisBillClaim || 0), gst: Number(d.gstAmount || 0),
+        });
+        // what is left on the claims only matters while the bill can still be edited
+        const open = isCopy || (mode === "edit" && ["draft", "reback"].includes((d.workflowStatus || "").toLowerCase()));
+        if (d.ogSaleOrderNo) fetchClaimBills(d.ogSaleOrderNo, d.claimBillId, open);
         if (d.claimBillId) {
           apiRequest({
             url:    `${API_ENDPOINTS.PROJECT.SALE_CERTIFIED_BILL.CERT_BILLS_FOR_CLAIM}?claimBillId=${d.claimBillId}`,
@@ -445,7 +479,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
     const serializeItems = (list) =>
       JSON.stringify(
         list.map((it, i) => ({
-          slNo:              i + 1,
+          slNo:              it.slNo || i + 1,
           ogSaleOrderItemId: it.ogSaleOrderItemId || null,
           orderQty:          Number(it.orderQty    || 0),
           claimQty:          Number(it.certifiedQty || 0),
@@ -468,9 +502,9 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
     .map((it, i) => {
       const claim = Number(it?.claimQty || 0);
       const done  = Number(it?.claimCertifiedQty || 0);
-      const left  = Math.max(claim - done, 0);
+      const left  = qtyLeft(claim, done);
       const qty   = Number(it?.certifiedQty || 0);
-      return claim > 0 && qty > left + 1e-9
+      return qty > left + 1e-9
         ? `Row ${i + 1}${it?.itemDisplayCode || it?.itemCode ? ` (${it.itemDisplayCode || it.itemCode})` : ""}: `
           + `only ${formatQtyDisplay(left)} left on the claim (claimed ${formatQtyDisplay(claim)}, `
           + `already certified ${formatQtyDisplay(done)}) — you entered ${formatQtyDisplay(qty)}`
@@ -503,6 +537,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
       setFile(null);
       setFileResetKey((k) => k + 1);
       setInitialData(getValues());
+      setSaved((s) => ({ ...s, basic: thisBillAmount, gst: gstAmount }));
       setIsEditing(false);
       setAllowSubmit(true);
       toast.success(
@@ -546,12 +581,9 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
   const vtotThisQty  = watchedItems.reduce((s, it) => s + Number(it?.certifiedQty || 0), 0);
   const vtotCumQty   = vtotPrevQty + vtotThisQty;
   const vtotPrevAmt  = watchedItems.reduce((s, it) => s + Number(it?.preCertifiedAmount || 0), 0);
-  const vtotThisAmt  = watchedItems.reduce((s, it) => s + Number(it?.certifiedQty || 0) * Number(it?.rate || 0), 0);
+  const vtotThisAmt  = thisBillAmount;
   const vtotCumAmt   = vtotPrevAmt + vtotThisAmt;
-  const vtotGstAmt   = watchedItems.reduce((s, it) => {
-    const a = Number(it?.certifiedQty || 0) * Number(it?.rate || 0);
-    return s + a * Number(it?.gstPercent || 0) / 100;
-  }, 0);
+  const vtotGstAmt   = gstAmount;
 
   const handleDownloadPdf = async () => {
     if (watchedItems.length === 0) { toast.error("No items to export"); return; }
@@ -599,9 +631,9 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
       const rate       = Number(it?.rate            || 0);
       const gstPct     = Number(it?.gstPercent      || 0);
       const preCertAmt = Number(it?.preCertifiedAmount || 0);
-      const thisAmt    = certQty * rate;
+      const thisAmt    = lineAmount(certQty, rate);
       const cumAmt     = preCertAmt + thisAmt;
-      const gstAmt     = thisAmt * gstPct / 100;
+      const gstAmt     = lineGst(certQty, rate, gstPct);
       return [
         i + 1,
         it?.itemDisplayCode || it?.itemCode || "—",
@@ -708,7 +740,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
             <PMFormRow label="Order No" required labelWidth="sm:w-[140px] sm:min-w-[140px]">
               <div className="flex-1">
                 <SearchableSelect
-                  options={saleOrderOpts}
+                  options={withSaved(saleOrderOpts, "erpDocNumber", watch("ogSaleOrderNo"), { displayLabel: saved?.orderLabel || watch("ogSaleOrderNo") })}
                   value={watch("ogSaleOrderNo") || ""}
                   disabled={disabled}
                   onChange={(value) => handleOrderSelect(value)}
@@ -737,7 +769,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
             <PMFormRow label="Claim Bill" required={!disabled} labelWidth="sm:w-[140px] sm:min-w-[140px]">
               <div className="flex-1">
                 <SearchableSelect
-                  options={claimBillOpts}
+                  options={withSaved(claimBillOpts, "id", watch("claimBillId"), { displayLabel: saved?.claimLabel || `Claim #${watch("claimBillId")}` })}
                   value={watch("claimBillId") || ""}
                   disabled={disabled || lookupLoading || claimBillLoading || !watch("ogSaleOrderNo")}
                   loading={claimBillLoading || lookupLoading}
@@ -753,8 +785,10 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
               </div>
             </PMFormRow>
 
-            {prevCertBillOpts.length > 0 && (() => {
-              const latest = prevCertBillOpts[prevCertBillOpts.length - 1];
+            {(() => {
+              // another certified bill of the same claim, never this one
+              const latest = prevCertBillOpts.filter((b) => mode === "create" || String(b.id) !== String(billId)).at(-1);
+              if (!latest) return null;
               return (
                 <PMFormRow label="Latest Cert Bill" labelWidth="sm:w-[140px] sm:min-w-[140px]">
                   <a
@@ -781,7 +815,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
             <PMFormRow label="Job Location" required={!disabled} labelWidth="sm:w-[140px] sm:min-w-[140px]">
               <div className="flex-1">
                 <SearchableSelect
-                  options={useLocations}
+                  options={withSaved(useLocations, "locationName", watch("jobLocation"))}
                   value={watch("jobLocation") || ""}
                   disabled={disabled}
                   onChange={(value) => setValue("jobLocation", value, { shouldDirty: true })}
@@ -1196,9 +1230,16 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
                     const rate        = Number(item?.rate               || 0);
                     const gstPct      = Number(item?.gstPercent         || 0);
                     const preCertAmt  = Number(item?.preCertifiedAmount || 0);
-                    const thisAmt     = certQty * rate;
+                    const thisAmt     = lineAmount(certQty, rate);
                     const cumAmt      = preCertAmt + thisAmt;
-                    const gstAmt      = thisAmt * gstPct / 100;
+                    // a claim can be certified over several bills, never beyond what was claimed
+                    const claimQty    = Number(item?.claimQty           || 0);
+                    const doneQty     = Number(item?.claimCertifiedQty  || 0);
+                    const leftQty     = qtyLeft(claimQty, doneQty);
+                    const overClaim   = certQty > leftQty + 1e-9;
+                    const claimHint   = `Claimed ${formatQtyDisplay(claimQty)}`
+                      + (doneQty > 0 ? `, ${formatQtyDisplay(doneQty)} on other certified bills, ${formatQtyDisplay(leftQty)} left` : "");
+                    const gstAmt      = lineGst(certQty, rate, gstPct);
                     const rowBg       = index % 2 === 0 ? "bg-white" : "bg-[#f5f8fc]";
 
                     const viewCell = (colId) => {
@@ -1227,7 +1268,8 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
                                 render={({ field: f }) => (
                                   <QtyInput {...f} onChange={(e) => f.onChange(e.target.value)} disabled={disabled}
                                     placeholder="0"
-                                    className={`border-0 rounded-none w-full h-[30px] text-right pr-2 ${disabled ? "bg-[#e8f0f8] text-[#555]" : "bg-[#fff8f0]"}`} />
+                                    title={overClaim ? `More than the claim. ${claimHint}` : undefined}
+                                    className={`border-0 rounded-none w-full h-[30px] text-right pr-2 ${overClaim ? "bg-red-50 text-red-700" : disabled ? "bg-[#e8f0f8] text-[#555]" : "bg-[#fff8f0]"}`} />
                                 )} />
                             </td>
                             <td className="border border-[#ccc] px-2 text-right align-middle font-semibold bg-[#dce8f5]">
@@ -1267,9 +1309,9 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
                         case "sl":       return <td key={colId} className="border border-[#9ec5e0]" />;
                         case "itemCode": return <td key={colId} className="border border-[#9ec5e0]" />;
                         case "itemName": return <td key={colId} className="border border-[#9ec5e0] px-2 text-right text-[#1c3a5e]">TOTAL</td>;
-                        case "orderQty": return <td key={colId} className="border border-[#9ec5e0] px-2 text-right whitespace-nowrap">{formatAmount(watchedItems.reduce((s,it)=>s+Number(it?.orderQty||0)*Number(it?.rate||0),0))}</td>;
+                        case "orderQty": return <td key={colId} className="border border-[#9ec5e0]" />;
                         case "unit":     return <td key={colId} className="border border-[#9ec5e0]" />;
-                        case "rate":     return <td key={colId} className="border border-[#9ec5e0]" />;
+                        case "rate":     return <td key={colId} title="Order value (order qty × rate)" className="border border-[#9ec5e0] px-2 text-right whitespace-nowrap">{formatAmount(watchedItems.reduce((s,it)=>s+Number(it?.orderQty||0)*Number(it?.rate||0),0))}</td>;
                         case "certQtyGrp": return (
                           <React.Fragment key={colId}>
                             <td className="border border-[#9ec5e0]" />

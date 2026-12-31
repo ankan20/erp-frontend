@@ -105,7 +105,7 @@ async function downloadDocx(data, qrCanvasRef) {
   const leftInfo  = [
     ["Bill No",         data.billingNo],
     ["Bill Date",       fmt.date(data.billingDate)],
-    ["ERP Doc No",   data.erpDocNumber],
+    ["ERP Doc No",   data.erpNo],
     ["Claim Bill No",   data.claimBillingNo],
     ["Project Code",    data.projectCode],
   ];
@@ -196,7 +196,7 @@ async function downloadDocx(data, qrCanvasRef) {
       }),
     ]});
 
-  const billedAmount = Number(data.billedAmount || data.thisBillClaim || 0);
+  const billedAmount = Number(data.thisBillClaim || 0);
   const gstAmount    = Number(data.gstAmount    || 0);
   const totalAmount  = billedAmount + gstAmount;
 
@@ -267,14 +267,14 @@ async function downloadDocx(data, qrCanvasRef) {
 // ─── Excel ───────────────────────────────────────────────────────────────────
 function downloadExcel(data) {
   const rows = [...(data.items || []).filter(Boolean).map((it) => ({ ...it, rowType: "Non-BOQ" })), ...(data.boqItems || []).filter(Boolean).map((it) => ({ ...it, rowType: "BOQ" }))];
-  const billed = Number(data.billedAmount || data.thisBillClaim || 0);
+  const billed = Number(data.thisBillClaim || 0);
   const gst = Number(data.gstAmount || 0);
   return downloadDocument({
     file: `Sale_Certified_Bill_${data.billingNo}`, sheet: "Sale Certified Bill",
     title: "SALE CERTIFIED BILL", number: data.billingNo, status: data.workflowStatus,
     info: [
       ["Bill No", data.billingNo, "Bill Date", date(data.billingDate)],
-      ["ERP Doc No", data.erpDocNumber, "Project Code", data.projectCode],
+      ["ERP Doc No", data.erpNo, "Project Code", data.projectCode],
       ["Order Title", data.orderTitle, "Job Location", data.jobLocation],
       ["Claim Bill No", data.claimBillingNo, "Title", data.title],
     ],
@@ -298,7 +298,7 @@ function downloadExcel(data) {
     ],
     words: billed + gst > 0 ? amountToWordsIN(billed + gst) : "",
     people: approvals(data),
-    data: { name: "Items", lead: [["Bill No", data.billingNo], ["Bill Date", date(data.billingDate)], ["ERP Doc No", data.erpDocNumber], ["Project", data.projectCode]] },
+    data: { name: "Items", lead: [["Bill No", data.billingNo], ["Bill Date", date(data.billingDate)], ["ERP Doc No", data.erpNo], ["Project", data.projectCode]] },
   });
 }
 
@@ -338,7 +338,7 @@ export default function SaleCertifiedBillPrintPage() {
     ...printItems.map((it)    => ({ ...it, rowType: "Non-BOQ" })),
     ...printBoqItems.map((it) => ({ ...it, rowType: "BOQ" })),
   ];
-  const billedAmount = Number(data.billedAmount || data.thisBillClaim || 0);
+  const billedAmount = Number(data.thisBillClaim || 0);
   const gstAmount    = Number(data.gstAmount    || 0);
   const totalAmount  = billedAmount + gstAmount;
   const borderSide   = "1px solid #b0b0b0";
@@ -390,7 +390,7 @@ export default function SaleCertifiedBillPrintPage() {
             <div>
               <InfoRow label="Bill No"        value={data.billingNo} />
               <InfoRow label="Bill Date"      value={fmt.date(data.billingDate)} />
-              <InfoRow label="ERP Doc No"  value={data.erpDocNumber} />
+              <InfoRow label="ERP Doc No"  value={data.erpNo} />
               <InfoRow label="Claim Bill No"  value={data.claimBillingNo} />
               <InfoRow label="Project Code"   value={data.projectCode} />
             </div>
