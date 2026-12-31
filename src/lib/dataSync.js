@@ -3,6 +3,8 @@
 // window of this app; they reload their data (see DataSyncBoundary).
 // Same origin only (BroadcastChannel). Never throws.
 
+import { unsaved } from "@/lib/unsavedTyping";
+
 const CHANNEL = "erp-data-sync";
 const FALLBACK_KEY = "erp-data-sync-event";
 
@@ -39,6 +41,7 @@ export function isDataChange(method, url) {
 export function notifyDataChanged(method, url) {
   try {
     if (!isDataChange(method, url)) return;
+    unsaved.current = false;
     const msg = { from: WINDOW_ID, method: String(method).toUpperCase(), url: String(url).split("?")[0], at: Date.now() };
     const ch = getChannel();
     if (ch) ch.postMessage(msg);

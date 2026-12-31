@@ -36,7 +36,7 @@ export function getAllowedPages() {
   const walk = (items, trail, needsPermission) => {
     for (const item of items || []) {
       if (!item) continue;
-      if (item.path && !item.children?.length) {
+      if (item.path && !item.comingSoon && !item.children?.length) {
         const keyOk = role === ROLE.ADMIN2 ? item.permissionKey === "org_structure" : !needsPermission || !item.permissionKey || hasPermission(permissions, item.permissionKey);
         if (keyOk) {
           const newPath = `${item.path}/new`;

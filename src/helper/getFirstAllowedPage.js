@@ -10,7 +10,7 @@ export const getFirstAllowedPage = (sidebarConfig, permissions) => {
 
   const findFirstPath = (items) => {
     for (const item of items) {
-      if (item.permissionKey && item.path) {
+      if (item.permissionKey && item.path && !item.comingSoon) {
         const canAccess =
           permissions[`${item.permissionKey}.VIEW`] ||
           permissions[`${item.permissionKey}.EDIT`] ||

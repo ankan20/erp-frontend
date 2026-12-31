@@ -6,11 +6,14 @@ import { sidebarConfig } from "@/config/sidebar.config";
 import { ChevronRight, ChevronDown, Menu } from "lucide-react";
 import { getCookie } from "@/lib/cookies";
 import { ROLE } from "@/config/role.config";
-import { isHrLogin } from "@/lib/hrLogin";
+import { isModuleVisible } from "@/lib/menuAccess";
 import { useIssueTrackerStatus } from "@/lib/issueTrackerStatus";
 import { useRegisterStatus } from "@/lib/documentRegister";
 import { canOpenRoute } from "@/lib/routeAccess";
 import { activeMenuPath, hasActiveItem, isActiveItem } from "@/lib/menuMatch";
+
+// a menu entry whose page is still to come
+const Soon = () => <span className="ml-2 shrink-0 text-[10px] font-normal opacity-70">Soon</span>;
 
 /** onNavigate: called when a page is chosen (the phone drawer closes). */
 export default function AppSidebar({ collapsed, setCollapsed, onNavigate }) {
@@ -81,7 +84,7 @@ export default function AppSidebar({ collapsed, setCollapsed, onNavigate }) {
   // Role-based sidebar filtering
   const role = getCookie("role"); // raw cookie value e.g. "super_admin"
   const issueTracker = useIssueTrackerStatus();
-  const onMaster = pathname.startsWith("/master");
+  const onMaster = /^(\/modules)?\/master(\/|$)/.test(pathname);
   const showIssues = !!issueTracker?.showMenu;
   const showRegister = !!useRegisterStatus()?.showMenu;
   // the permission list as stored: a cheap way to see that it changed (project switch) without decoding it
@@ -96,24 +99,8 @@ export default function AppSidebar({ collapsed, setCollapsed, onNavigate }) {
         .filter((it) => it && !it.permissionOnly)
         .map((it) => (it.children ? { ...it, children: stripPermissionOnly(it.children) } : it));
 
-    const visibleConfig = stripPermissionOnly(sidebarConfig).filter((item) => {
-      if (isHrLogin()) return item.key === "hr"; // logged in as HR: HRMS only
-      // Issues & Requests: own access list + kill switch, decided by the backend
-      if (item.issueTracker) return showIssues;
-      if (item.documentRegister) return showRegister; // own access lists, decided by the backend
-      if (role === ROLE.SUPER_ADMIN) {
-        if (item.title === "Settings") return true;
-        if (item.title === "MIS") return true; // super admin sees / edits everyone's tasks
-        if (item.title === "Master") return onMaster;
-        return false;
-      }
-      if (role === ROLE.ADMIN) return item.title === "Master";
-      if (role === ROLE.ADMIN2) return item.key === "hr"; // only Organization Structure, see canOpenRoute
-      // General user: Resources etc., plus Master only when on a /master/* page
-      if (item.title === "Settings") return false;
-      if (item.title === "Master") return onMaster;
-      return true;
-    });
+    const visibleConfig = stripPermissionOnly(sidebarConfig)
+      .filter((item) => isModuleVisible(item, { role, onMaster, showIssues, showRegister }));
 
     // HRMS: show only what this user may open (self-service pages for everyone, the rest by permission),
     // so a general user sees just HR Dashboard / Attendance / Leave. Empty groups are dropped.
@@ -151,7 +138,7 @@ export default function AppSidebar({ collapsed, setCollapsed, onNavigate }) {
             onClick={() => {
               if (hasChildren) {
                 toggleMenu(key, level);
-              } else if (item.path) {
+              } else if (item.path && !item.comingSoon) {
                 router.push(item.path);
                 onNavigate?.();
               }
@@ -167,6 +154,7 @@ export default function AppSidebar({ collapsed, setCollapsed, onNavigate }) {
                   {level === 0 && item.icon && <item.icon size={16} />}
                   <span className="text-sm font-medium">{item.title}</span>
                 </div>
+                {item.comingSoon && <Soon />}
                 {hasChildren && (
                   <span>
                     {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
@@ -364,7 +352,7 @@ export default function AppSidebar({ collapsed, setCollapsed, onNavigate }) {
               key={ci}
               onMouseEnter={hasNested ? (e) => handleChildGroupEnter(e, child) : undefined}
               onMouseLeave={hasNested ? handleChildGroupLeave : undefined}
-              onClick={!hasNested && child.path ? () => handleNavigate(child.path) : undefined}
+              onClick={!hasNested && child.path && !child.comingSoon ? () => handleNavigate(child.path) : undefined}
               className={`
                 flex items-center justify-between
                 px-3 py-2
@@ -376,6 +364,7 @@ export default function AppSidebar({ collapsed, setCollapsed, onNavigate }) {
               `}
             >
               <span className="truncate">{child.title}</span>
+              {child.comingSoon && <Soon />}
               {/* Show arrow if group has nested children */}
               {hasNested && <ChevronRight size={14} className="text-sky-500 shrink-0" />}
             </div>
@@ -423,7 +412,7 @@ export default function AppSidebar({ collapsed, setCollapsed, onNavigate }) {
               key={li}
               onMouseEnter={hasNested ? (e) => handleSubChildGroupEnter(e, leaf) : undefined}
               onMouseLeave={hasNested ? handleSubChildGroupLeave : undefined}
-              onClick={!hasNested && leaf.path ? () => handleNavigate(leaf.path) : undefined}
+              onClick={!hasNested && leaf.path && !leaf.comingSoon ? () => handleNavigate(leaf.path) : undefined}
               className={`
                 flex items-center justify-between
                 px-3 py-2
@@ -435,6 +424,7 @@ export default function AppSidebar({ collapsed, setCollapsed, onNavigate }) {
               `}
             >
               <span className="truncate">{leaf.title}</span>
+              {leaf.comingSoon && <Soon />}
               {hasNested && <ChevronRight size={13} className="text-sky-500 shrink-0" />}
             </div>
           );
@@ -477,7 +467,7 @@ export default function AppSidebar({ collapsed, setCollapsed, onNavigate }) {
           return (
             <div
               key={i}
-              onClick={item.path ? () => handleNavigate(item.path) : undefined}
+              onClick={item.path && !item.comingSoon ? () => handleNavigate(item.path) : undefined}
               className={`
                 px-3 py-2
                 text-sm
@@ -487,7 +477,7 @@ export default function AppSidebar({ collapsed, setCollapsed, onNavigate }) {
                 ${itemActive ? "bg-[var(--menu-on-soft,color-mix(in_oklab,var(--color-yellow-400)_80%,transparent))] font-medium text-[var(--menu-on-ink,var(--color-yellow-900))]" : "text-[var(--menu-pop-ink,var(--color-sky-900))] hover:bg-[var(--menu-pop-hover,color-mix(in_oklab,var(--color-sky-300)_50%,transparent))]"}
               `}
             >
-              {item.title}
+              {item.title}{item.comingSoon && <Soon />}
             </div>
           );
         })}

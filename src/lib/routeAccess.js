@@ -48,7 +48,8 @@ export function findRouteInfo(path) {
   return best;
 }
 
-export function canOpenRoute(path) {
+/** permissions: pass them when asking for many paths, so they are read once. */
+export function canOpenRoute(path, permissions) {
   const info = findRouteInfo(path);
   if (!info) return { allowed: true, title: null };          // not a menu page — let the page decide
   const title = info.title;
@@ -61,7 +62,7 @@ export function canOpenRoute(path) {
   if (!info.permissionKey)         return { allowed: true, title };
   if (info.selfService)            return { allowed: true, title };   // own records for everyone; page limits the rest
 
-  const perms = getLocalStorage("permissions") || {};
+  const perms = permissions || getLocalStorage("permissions") || {};
   const k = info.permissionKey;
   return { allowed: !!(perms[`${k}.VIEW`] || perms[`${k}.EDIT`] || perms[`${k}.APPROVER`]), title };
 }

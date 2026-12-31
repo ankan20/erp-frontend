@@ -44,7 +44,7 @@ export const PAGE_CODES = [
   { code: "GI", path: "/resource-management/material/gin", create: true },
   { code: "ST", path: "/resource-management/material/stock-report" },
   { code: "DL", path: "/resource-management/services/manpower/dlr", create: true },
-  { code: "DR", path: "/resource-management/services/manpower/dlr/report" },
+  { code: "LR", path: "/resource-management/services/manpower/dlr/report" },
   { code: "LI", path: "/resource-management/services/manpower/labour-id", create: true },
   { code: "PI", path: "/resource-management/services/plant-machinery/pm-inventory" },
   { code: "LS", path: "/resource-management/services/plant-machinery/log-sheet" },
@@ -83,6 +83,15 @@ export const PAGE_CODES = [
   { code: "RU", path: "/asset-management/rental-utilization", create: true },
   { code: "DD", path: "/asset-management/depreciation-disposal", create: true },
   { code: "DI", path: "/asset-management/daily-issue-return", create: true },
+  { code: "OR", path: "/asset-management/opening-registration", create: true },
+  { code: "TU", path: "/asset-management/tag-units" },
+  { code: "LN", path: "/asset-management/loans" },
+  { code: "AI", path: "/asset-management/asset-receipts" },
+  { code: "LT", path: "/asset-management/loan-returns", create: true },
+  { code: "LD", path: "/asset-management/loan-incidents", create: true },
+  { code: "AD", path: "/asset-management/dashboard" },
+  { code: "AS", path: "/asset-management/reports" },
+  { code: "CA", path: "/asset-management/org-dashboard" },
 
   // Logistics
   { code: "DC", path: "/logistics/delivery-challan",   create: true },
@@ -106,21 +115,59 @@ export const PAGE_CODES = [
   { code: "LV", path: "/finance-management/account/ledger" },
   { code: "PL", path: "/finance-management/report/pnl" },
   { code: "BS", path: "/finance-management/report/balance-sheet" },
+  { code: "GS", path: "/finance-management/report/gst/gstr-1" },
+
+  // Central Accounting
+  { code: "FA", path: "/finance-management/report/accounting" },
+  { code: "GN", path: "/finance-management/report/accounting/general-ledger" },
+  { code: "TB", path: "/finance-management/report/accounting/trial-balance" },
+  { code: "PF", path: "/finance-management/report/accounting/profit-loss" },
+  { code: "BL", path: "/finance-management/report/accounting/balance-sheet" },
+  { code: "VL", path: "/finance-management/report/accounting/vendor-ledger" },
+  { code: "CU", path: "/finance-management/report/accounting/customer-ledger" },
+  { code: "BK", path: "/finance-management/report/accounting/bank-ledger" },
+  { code: "CO", path: "/finance-management/report/accounting/cc-ledger" },
+  { code: "DY", path: "/finance-management/report/accounting/day-book" },
+  { code: "VR", path: "/finance-management/report/accounting/voucher-register" },
+  { code: "OP", path: "/finance-management/report/accounting/outstanding-payables" },
+  { code: "RV", path: "/finance-management/report/accounting/outstanding-receivables" },
+  { code: "SG", path: "/finance-management/report/accounting/gst-summary" },
+  { code: "PJ", path: "/finance-management/report/accounting/project-summary" },
+  { code: "GP", path: "/finance-management/report/accounting/group-ledger" },
+  { code: "FY", path: "/finance-management/report/accounting/financial-year" },
+  { code: "HP", path: "/finance-management/report/accounting/historical-posting" },
+  { code: "AH", path: "/finance-management/report/accounting/health-check" },
+  { code: "BO", path: "/finance-management/report/accounting/opening-balance" },
 
   // HRMS
   { code: "RJ", path: "/hr-management/employee/recruitment" },
-  { code: "OL", path: "/hr-management/employee/offer-letter" },
-  { code: "AL", path: "/hr-management/employee/appointment-letter" },
+  { code: "OL", path: "/hr-management/employee/offer-letter", create: true },
+  { code: "AL", path: "/hr-management/employee/appointment-letter", create: true },
   { code: "OB", path: "/hr-management/employee/onboarding" },
   { code: "HR", path: "/hr-management/employee", create: true },
   { code: "PA", path: "/hr-management/admin/payroll" },
   { code: "AP", path: "/hr-management/reports/performance-appraisal" },
+  { code: "HD", path: "/hr-management/dashboard" },
+  { code: "FF", path: "/hr-management/employee/fnf", create: true },
+  { code: "AT", path: "/hr-management/admin/attendance" },
+  { code: "LE", path: "/hr-management/admin/leave" },
+  { code: "SU", path: "/hr-management/admin/statutory-compliance" },
+  { code: "OS", path: "/hr-management/org-structure" },
+  { code: "KR", path: "/hr-management/reports/fy-kra" },
+  { code: "CI", path: "/hr-management/circular" },
+  { code: "NT", path: "/hr-management/notice" },
 
   // MIS
   { code: "TK", path: "/task-management/todo" },
+  { code: "TD", path: "/task-management/dashboard" },
   { code: "FB", path: "/task-management/task-tracker" },
   { code: "SC", path: "/task-management/schedule-compliance" },
   { code: "BD", path: "/task-management/boards" },
+  { code: "TO", path: "/task-management/connect-todo" },
+
+  // Others
+  { code: "IS", path: "/issue-tracker" },
+  { code: "DO", path: "/document-register" },
 ];
 
 const byCode = Object.fromEntries(PAGE_CODES.map((p) => [p.code, p]));
@@ -129,8 +176,10 @@ const byCode = Object.fromEntries(PAGE_CODES.map((p) => [p.code, p]));
 export const getPageByCode = (code) => byCode[String(code || "").trim().toUpperCase()];
 
 /** "/resource-management/procurement/indent" → "IN" (or undefined). */
-const byPath = Object.fromEntries(PAGE_CODES.map((p) => [p.path, p.code]));
-export const getCodeForPath = (path) => byPath[path];
+const byPath = Object.fromEntries(PAGE_CODES.map((p) => [p.path, p]));
+export const getCodeForPath = (path) => byPath[path]?.code;
+/** The whole entry: { code, path, create }. */
+export const getPageByPath = (path) => byPath[path];
 
 /**
  * T-code → { path, isNew }.

@@ -10,6 +10,10 @@
  */
 
 import { useEffect, useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import HeaderWrapper from "@/components/layout/HeaderWrapper";
+import PageHeader from "@/components/layout/PageHeader";
+import { usePageActions } from "@/components/common/PageActionButtons";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { Bell, RefreshCw, CheckCircle2, Clock, XCircle } from "lucide-react";
@@ -118,6 +122,8 @@ function NotificationCard({ item }) {
 }
 
 export default function DeleteRequestsPage() {
+  const router = useRouter();
+  const actions = usePageActions({ router });
   const [activeTab, setActiveTab]     = useState("all");  // "all" | "mine"
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [data, setData]               = useState([]);
@@ -173,7 +179,8 @@ export default function DeleteRequestsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f4f6fb] p-4 md:p-8">
+    <HeaderWrapper header={<PageHeader actions={actions} />}>
+    <div className="min-h-full bg-[#f4f6fb] p-4 md:p-8">
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
@@ -268,5 +275,6 @@ export default function DeleteRequestsPage() {
         className="mt-6 border rounded-md"
       />
     </div>
+    </HeaderWrapper>
   );
 }

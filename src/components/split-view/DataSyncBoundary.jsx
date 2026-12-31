@@ -14,6 +14,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { RefreshCw, X } from "lucide-react";
 import { onDataChanged, RELOAD_PAGE_EVENT } from "@/lib/dataSync";
+import { unsaved } from "@/lib/unsavedTyping";
 
 const DEBOUNCE_MS = 600; // one save often sends several requests
 const ROOT = "[data-sync-root]";
@@ -78,6 +79,7 @@ export default function DataSyncBoundary({ children }) {
   // a new page starts clean
   useEffect(() => {
     typed.current = false;
+    unsaved.current = false;
   }, [pathname, version]);
 
   // remember unsaved typing (page fields and its form pop-ups)
@@ -86,7 +88,10 @@ export default function DataSyncBoundary({ children }) {
       const t = e.target;
       if (!(t instanceof Element) || !t.matches(FORM_FIELD)) return;
       if (t.closest("[data-sync-ignore]")) return;
-      if (t.closest(ROOT) || t.closest('[role="dialog"], [role="alertdialog"]')) typed.current = true;
+      if (t.closest(ROOT) || t.closest('[role="dialog"], [role="alertdialog"]')) {
+        typed.current = true;
+        unsaved.current = true;
+      }
     };
     document.addEventListener("input", mark, true);
     document.addEventListener("change", mark, true);

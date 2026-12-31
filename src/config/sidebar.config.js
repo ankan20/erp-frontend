@@ -10,6 +10,7 @@ import {
   Bug,
   FolderLock,
 } from "lucide-react";
+import { addHubPaths } from "@/lib/moduleHub";
 //dummy changes
 export const sidebarConfig = [
   {
@@ -696,6 +697,7 @@ export const sidebarConfig = [
           {
             title: "Cash Flow",
             path: "/finance-management/report/cash-flow",
+            comingSoon: true, // no page yet: shown as "Soon", opens nothing. Remove this line once the page exists
             activePaths: ["/finance-management/report/cash-flow"],
             permissionKey: "cash_flow",
           },
@@ -713,6 +715,7 @@ export const sidebarConfig = [
           {
             title: "Vendor Liability",
             path: "/finance-management/report/vendor-liability",
+            comingSoon: true, // no page yet: shown as "Soon", opens nothing. Remove this line once the page exists
             activePaths: ["/finance-management/report/vendor-liability"],
             permissionKey: "vendor_liability",
           },
@@ -935,12 +938,14 @@ export const sidebarConfig = [
       {
         title: "IT & Office Asset",
         path: "/hr-management/it-office-asset",
+        comingSoon: true, // no page yet: shown as "Soon", opens nothing. Remove this line once the page exists
         activePaths: ["/hr-management/it-office-asset"],
         permissionKey: "it_office_asset",
       },
       {
         title: "Travel & Expense",
         path: "/hr-management/travel-expense",
+        comingSoon: true, // no page yet: shown as "Soon", opens nothing. Remove this line once the page exists
         activePaths: ["/hr-management/travel-expense"],
         permissionKey: "travel_expense",
       },
@@ -1085,6 +1090,8 @@ export const sidebarConfig = [
     ],
   },
 ];
+
+addHubPaths(sidebarConfig); // hubPath: the page of each module and group (lib/moduleHub.js)
 
 // for more levels use like this
 

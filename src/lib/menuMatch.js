@@ -3,7 +3,7 @@
  * "/hr-management/employee" (Employee Master) is also the start of
  * "/hr-management/employee/recruitment", so only the closest match may light up.
  */
-const pathsOf = (item) => [item?.path, ...(item?.activePaths || [])].filter(Boolean);
+const pathsOf = (item) => [item?.path, item?.hubPath, ...(item?.activePaths || [])].filter(Boolean);
 
 export function activeMenuPath(items, pathname) {
   let best = "";

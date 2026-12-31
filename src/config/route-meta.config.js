@@ -1,4 +1,129 @@
+// The names on the path line of the page header, shown exactly as written here. Where each of them leads is worked out
+// from the page's address, never from the name (lib/breadcrumbs.js), so a name may differ from the menu's.
+// A page without an entry here gets the names of the menu.
+//   menuPath  the menu page it belongs to, when its address does not say so
 export const routeMetaConfig = [
+  {
+    basePath: "/reback-requests",
+    breadcrumbs: ["Reback Requests"],
+  },
+  {
+    basePath: "/delete-requests",
+    breadcrumbs: ["Delete Requests"],
+  },
+  // asset loans and opening, planning, enquiry, task dashboard
+  {
+    basePath: "/asset-management/opening-registration",
+    breadcrumbs: ["Asset Management", "Opening Registration"],
+  },
+  {
+    basePath: "/asset-management/opening-registration/new",
+    breadcrumbs: ["Asset Management", "Opening Registration", "New"],
+  },
+  {
+    basePath: "/asset-management/opening-registration/[id]",
+    breadcrumbs: ["Asset Management", "Opening Registration", "Details"],
+  },
+  {
+    basePath: "/asset-management/tag-units",
+    breadcrumbs: ["Asset Management", "Tag Units"],
+  },
+  {
+    basePath: "/asset-management/asset-register/batch/[batchId]",
+    breadcrumbs: ["Asset Management", "Asset Register", "Batch"],
+  },
+  {
+    basePath: "/asset-management/asset-register/unit/[unitId]",
+    breadcrumbs: ["Asset Management", "Asset Register", "Tagged Unit"],
+  },
+  {
+    basePath: "/asset-management/loans",
+    breadcrumbs: ["Asset Management", "Asset Loans"],
+  },
+  {
+    basePath: "/asset-management/loans/[loanId]",
+    breadcrumbs: ["Asset Management", "Asset Loans", "Loan Details"],
+  },
+  {
+    basePath: "/asset-management/asset-receipts",
+    breadcrumbs: ["Asset Management", "Asset Receipts"],
+  },
+  {
+    basePath: "/asset-management/loan-returns",
+    breadcrumbs: ["Asset Management", "Loan Returns"],
+  },
+  {
+    basePath: "/asset-management/loan-returns/new",
+    breadcrumbs: ["Asset Management", "Loan Returns", "New"],
+  },
+  {
+    basePath: "/asset-management/loan-returns/[id]",
+    breadcrumbs: ["Asset Management", "Loan Returns", "Details"],
+  },
+  {
+    basePath: "/asset-management/loan-incidents",
+    breadcrumbs: ["Asset Management", "Loan Incidents"],
+  },
+  {
+    basePath: "/asset-management/loan-incidents/new",
+    breadcrumbs: ["Asset Management", "Loan Incidents", "New"],
+  },
+  {
+    basePath: "/asset-management/loan-incidents/[id]",
+    breadcrumbs: ["Asset Management", "Loan Incidents", "Details"],
+  },
+  {
+    basePath: "/project-management/planning/l1-schedule",
+    breadcrumbs: ["Project Management", "Planning", "L1 Schedule", "List"],
+  },
+  {
+    basePath: "/project-management/planning/l1-schedule/new",
+    breadcrumbs: ["Project Management", "Planning", "L1 Schedule", "New"],
+  },
+  {
+    basePath: "/project-management/planning/l1-schedule/[id]",
+    breadcrumbs: ["Project Management", "Planning", "L1 Schedule", "Details"],
+  },
+  {
+    basePath: "/project-management/planning/monthly",
+    breadcrumbs: ["Project Management", "Planning", "Monthly Planning", "List"],
+  },
+  {
+    basePath: "/project-management/planning/monthly/new",
+    breadcrumbs: ["Project Management", "Planning", "Monthly Planning", "New"],
+  },
+  {
+    basePath: "/project-management/planning/monthly/[id]",
+    breadcrumbs: ["Project Management", "Planning", "Monthly Planning", "Details"],
+  },
+  {
+    basePath: "/project-management/planning/micro",
+    breadcrumbs: ["Project Management", "Planning", "Micro Planning"],
+  },
+  {
+    basePath: "/project-management/planning/promise-schedule",
+    breadcrumbs: ["Project Management", "Planning", "Promise Schedule"],
+  },
+  {
+    basePath: "/project-management/planning/dpr",
+    breadcrumbs: ["Project Management", "Progress", "Daily Progress Report", "List"],
+  },
+  {
+    basePath: "/project-management/planning/dpr/[date]",
+    breadcrumbs: ["Project Management", "Progress", "Daily Progress Report", "Details"],
+  },
+  {
+    basePath: "/project-management/progress/job-achievement",
+    breadcrumbs: ["Project Management", "Progress", "Job Achievement"],
+  },
+  {
+    basePath: "/resource-management/procurement/enquiry",
+    breadcrumbs: ["Resources Management", "Procurement", "Enquiry"],
+  },
+  {
+    basePath: "/task-management/dashboard",
+    breadcrumbs: ["MIS", "Task Dashboard"],
+  },
   //deep search (360 view of a vendor / ledger / item)
   {
     basePath: "/deep-search/vendor/[id]",
@@ -529,10 +654,12 @@ export const routeMetaConfig = [
   },
   {
     basePath: "/resource-management/contact-dairy/gang-mobilization",
+    menuPath: "/resource-management/contact-dairy/gang-tracker",
     breadcrumbs: ["Resource Management", "Contact Dairy", "Gang Mobilization"],
   },
   {
     basePath: "/resource-management/contact-dairy/gang-list",
+    menuPath: "/resource-management/contact-dairy/gang-tracker",
     breadcrumbs: ["Resource Management", "Contact Dairy", "Gang List"],
   },
   // Sale Certified Bill
@@ -694,10 +821,12 @@ export const routeMetaConfig = [
   // Finance Management — Sale Receipt Billing (Child, SRB)
   {
     basePath: "/finance-management/account/receipt-billing/new",
+    menuPath: "/finance-management/account/receipt",
     breadcrumbs: ["Finance Management", "Accounts", "Sale Receipt", "Add Billing"],
   },
   {
     basePath: "/finance-management/account/receipt-billing/[id]",
+    menuPath: "/finance-management/account/receipt",
     breadcrumbs: ["Finance Management", "Accounts", "Sale Receipt", "Billing Details"],
   },
   // Finance Management — Purchases
