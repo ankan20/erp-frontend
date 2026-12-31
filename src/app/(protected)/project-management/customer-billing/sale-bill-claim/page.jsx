@@ -67,7 +67,8 @@ export default function Page() {
           note:           r.note                || "",
           thisBillClaim:  fmtNum(r.thisBillClaim),
           gstAmount:      fmtNum(r.gstAmount),
-          totalClaim:     fmtNum(r.totalClaim),
+          totalBill:      fmtNum(Number(r.thisBillClaim || 0) + Number(r.gstAmount || 0)),
+          cumulative:     r.cumulativeAmount == null ? "—" : fmtNum(r.cumulativeAmount),
           workflowStatus: r.workflowStatus       || "",
         }));
 
@@ -116,7 +117,8 @@ export default function Page() {
     { header: "Note",          accessor: "note"                          },
     { header: "This Bill",     accessor: "thisBillClaim", width: "130px", align: "right" },
     { header: "GST Amount",    accessor: "gstAmount",     width: "120px", align: "right" },
-    { header: "Total Claim",   accessor: "totalClaim",    width: "120px", align: "right" },
+    { header: "Total Bill",    accessor: "totalBill",     width: "120px", align: "right" },
+    { header: "Cumulative (Basic)", accessor: "cumulative", width: "140px", align: "right" },
     { header: "Status",        accessor: "workflowStatus",width: "110px" },
   ];
 

@@ -105,7 +105,7 @@ async function downloadDocx(data, qrCanvasRef) {
   const leftInfo  = [
     ["Bill No",         data.billingNo],
     ["Bill Date",       fmt.date(data.billingDate)],
-    ["ERP Doc No",   data.erpDocNumber],
+    ["ERP Doc No",   data.erpNo],
     ["Project Code",    data.projectCode],
   ];
   const rightInfo = [
@@ -273,7 +273,7 @@ function downloadExcel(data) {
     title: "SALE CLAIM BILL", number: data.billingNo, status: data.workflowStatus,
     info: [
       ["Bill No", data.billingNo, "Bill Date", date(data.billingDate)],
-      ["ERP Doc No", data.erpDocNumber, "Project Code", data.projectCode],
+      ["ERP Doc No", data.erpNo, "Project Code", data.projectCode],
       ["Order Title", data.orderTitle, "Job Location", data.jobLocation],
       ["Note", data.note, "", ""],
     ],
@@ -297,7 +297,7 @@ function downloadExcel(data) {
     ],
     words: billed + gst > 0 ? amountToWordsIN(billed + gst) : "",
     people: approvals(data),
-    data: { name: "Items", lead: [["Bill No", data.billingNo], ["Bill Date", date(data.billingDate)], ["ERP Doc No", data.erpDocNumber], ["Project", data.projectCode]] },
+    data: { name: "Items", lead: [["Bill No", data.billingNo], ["Bill Date", date(data.billingDate)], ["ERP Doc No", data.erpNo], ["Project", data.projectCode]] },
   });
 }
 
@@ -389,7 +389,7 @@ export default function SaleClaimBillPrintPage() {
             <div>
               <InfoRow label="Bill No"        value={data.billingNo} />
               <InfoRow label="Bill Date"      value={fmt.date(data.billingDate)} />
-              <InfoRow label="ERP Doc No"  value={data.erpDocNumber} />
+              <InfoRow label="ERP Doc No"  value={data.erpNo} />
               <InfoRow label="Project Code"   value={data.projectCode} />
             </div>
             <div className="pl-6">
