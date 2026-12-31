@@ -306,7 +306,7 @@ export const SHORTCUTS = [
     keys: ["Alt+L"],
     target: ["home"],
     label: "Go to the list",
-    description: "Goes back to the list page of the current module.",
+    description: "Goes to the list of the record you are in. On a list, goes to your home page.",
     example: "Inside an Indent press Alt+L → Indent list.",
   },
   {
@@ -318,7 +318,7 @@ export const SHORTCUTS = [
     target: ["back"],
     passThrough: true,
     label: "Go back",
-    description: "Goes to the page you came from.",
+    description: "Goes to the page you came from. If you opened the page from a link, goes one step up in its module.",
     example: "Opened a GRN from an Order? Alt+← takes you back to that Order.",
   },
 

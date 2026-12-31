@@ -19,6 +19,7 @@ import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 import { CATEGORY_OPTIONS } from "@/config/categoryOptions.config";
 import { zodDate } from "@/lib/dateUtils";
 
@@ -442,7 +443,7 @@ export default function BRRBillingForm({ mode = "create", billingType, brrId, bi
             <DeleteRequestButton
               moduleCode="BRB"
               recordId={Number(billingId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}
         </div>

@@ -7,6 +7,7 @@ import { z }              from "zod";
 import { zodResolver }    from "@hookform/resolvers/zod";
 import { toast }          from "sonner";
 import { useRouter }      from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 import { List, PanelLeftClose, PanelLeftOpen, Plus, Trash2 } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 
@@ -705,7 +706,7 @@ export default function CreditNoteForm({ mode = "create", noteId, onAfterSubmit,
                 <DeleteRequestButton
                   moduleCode="CREDIT_NOTE"
                   recordId={Number(noteId)}
-                  onDeleted={() => router.back()}
+                  onDeleted={() => goBack(router)}
                 />
               )}
             </div>

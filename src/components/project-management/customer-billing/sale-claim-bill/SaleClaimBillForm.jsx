@@ -11,6 +11,7 @@ import { PanelLeftClose, PanelLeftOpen, Download, ClipboardList, TableProperties
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 
 import SaveButton            from "@/components/common/SaveButton";
 import SaveDraftButton       from "@/components/common/SaveDraftButton";
@@ -1198,7 +1199,7 @@ export default function SaleClaimBillForm({ mode = "create", billId, onAfterSubm
                 <DeleteRequestButton
                   moduleCode="BILLING"
                   recordId={Number(billId)}
-                  onDeleted={() => router.back()}
+                  onDeleted={() => goBack(router)}
                 />
               )}
             </div>

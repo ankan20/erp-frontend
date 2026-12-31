@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -443,7 +444,7 @@ export default function TRForm({
             <DeleteRequestButton
               moduleCode="TR"
               recordId={Number(trId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}
         </div>

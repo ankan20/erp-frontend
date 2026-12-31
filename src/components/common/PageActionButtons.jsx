@@ -1,6 +1,4 @@
-import { goToHomePage } from "@/helper/goToHomePage";
-import { goToBackPage } from "@/helper/goToBackPage";
-import { useNavigationHistory } from "@/context/NavigationHistoryContext";
+import { BackButton, ListButton } from "@/components/common/NavButtons";
 import Image from "next/image";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { usePathname } from "next/navigation";
@@ -70,7 +68,7 @@ function ApproveActionButton({ onApprove, isPendingApproval, getButtonClass, ico
 }
 
 // NOTE: onBack is intentionally removed from the signature.
-// Back navigation is now handled internally via goToBackPage — ERP-style.
+// Back works by itself on every page (components/common/NavButtons, lib/pageTrail).
 // All pages that previously passed onBack: () => router.back() can safely
 // remove that prop — it will be silently ignored if passed.
 export const usePageActions = ({
@@ -82,7 +80,6 @@ export const usePageActions = ({
   isPendingApproval = false,
 }) => {
   const preview = onDownload?.preview || onPrint?.preview;
-  const { stack } = useNavigationHistory();
   const pathname = usePathname();
   // Detail pages of modules that support it get a "Copy" button:
   // opens a new entry pre-filled from this one.
@@ -135,31 +132,8 @@ export const usePageActions = ({
 
     divider("divider-1"),
 
-    tip(
-      <button
-        type="button"
-        key="home"
-        data-shortcut="home"
-        className={`${getButtonClass(true)} ${iconWrapperClass}`}
-        onClick={() => goToHomePage(router)}
-      >
-        <Image src="/assets/icons/home1.png" alt="home" width={28} height={28} />
-      </button>,
-      "Go to List (Alt+L)"
-    ),
-
-    tip(
-      <button
-        type="button"
-        key="back"
-        data-shortcut="back"
-        className={`${getButtonClass(true)} ${iconWrapperClass}`}
-        onClick={() => goToBackPage(router, stack)}
-      >
-        <Image src="/assets/icons/left-arrow1.png" alt="back" width={28} height={28} />
-      </button>,
-      "Go Back (Alt+←)"
-    ),
+    <ListButton key="home" className={`${getButtonClass(true)} ${iconWrapperClass}`} />,
+    <BackButton key="back" className={`${getButtonClass(true)} ${iconWrapperClass}`} />,
 
     divider("divider-2"),
 

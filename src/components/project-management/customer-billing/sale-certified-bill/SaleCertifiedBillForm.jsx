@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { PanelLeftClose, PanelLeftOpen, Download, AlertTriangle } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 
 import SaveButton            from "@/components/common/SaveButton";
 import SaveDraftButton       from "@/components/common/SaveDraftButton";
@@ -1399,7 +1400,7 @@ export default function SaleCertifiedBillForm({ mode = "create", billId, onAfter
                 <DeleteRequestButton
                   moduleCode="BILLING"
                   recordId={Number(billId)}
-                  onDeleted={() => router.back()}
+                  onDeleted={() => goBack(router)}
                 />
               )}
             </div>

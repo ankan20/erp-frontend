@@ -4,14 +4,13 @@
 // Modules = all modules, a module or group = the page that lists what is in it, a list = that list.
 // Where the parts lead is worked out in lib/breadcrumbs.js.
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import ConfirmDialog from "@/components/common/ConfirmDialog";
-import { getBreadcrumbTrail, isListPath } from "@/lib/breadcrumbs";
+import { usePathname } from "next/navigation";
+import { needsQuestion, useLeaveGuard } from "@/hooks/useLeaveGuard";
+import { getBreadcrumbTrail } from "@/lib/breadcrumbs";
 import { HUB_ROOT } from "@/lib/moduleHub";
 import { canOpenRoute } from "@/lib/routeAccess";
-import { unsaved } from "@/lib/unsavedTyping";
 
 const LINK =
   "rounded-[2px] py-1 underline-offset-[3px] transition-colors hover:text-[#1d4ed8] hover:underline " +
@@ -19,8 +18,7 @@ const LINK =
 
 export default function PathLine() {
   const pathname = usePathname();
-  const router = useRouter();
-  const [leave, setLeave] = useState(null); // the question before typed data is lost
+  const { leave, dialog } = useLeaveGuard();
 
   // a part this login may not open stays plain text
   const trail = useMemo(
@@ -30,15 +28,9 @@ export default function PathLine() {
 
   const onClick = (e, href) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; // opens in a new tab, nothing is lost
-    if (!unsaved.current || isListPath(pathname)) return;
+    if (!needsQuestion()) return;
     e.preventDefault();
-    setLeave({
-      title: "Leave this page?",
-      description: "What you typed here is not saved yet and will be lost.",
-      confirmLabel: "Leave",
-      variant: "destructive",
-      onConfirm: () => router.push(href),
-    });
+    leave((router) => router.push(href));
   };
   const part = (label, href) => (
     <Link href={href} prefetch={false} title={`Open ${label}`} className={LINK} onClick={(e) => onClick(e, href)}>{label}</Link>
@@ -56,7 +48,7 @@ export default function PathLine() {
               : <span>{crumb.label}</span>}
         </Fragment>
       ))}
-      {leave && <ConfirmDialog state={leave} onClose={() => setLeave(null)} />}
+      {dialog}
     </nav>
   );
 }

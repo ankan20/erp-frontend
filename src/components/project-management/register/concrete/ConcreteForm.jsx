@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 
 import SaveButton      from "@/components/common/SaveButton";
 import SaveDraftButton from "@/components/common/SaveDraftButton";
@@ -473,7 +474,7 @@ export default function ConcreteForm({ mode = "create", registryId, onAfterSubmi
             <DeleteRequestButton
               moduleCode="CONCRETE_REGISTRY"
               recordId={Number(registryId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}        </div>
       )}

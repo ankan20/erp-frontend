@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 
 import SaveButton      from "@/components/common/SaveButton";
 import SaveDraftButton from "@/components/common/SaveDraftButton";
@@ -492,7 +493,7 @@ export default function BBSRegisterForm({ mode = "create", bbsId, onAfterSubmit 
             <DeleteRequestButton
               moduleCode="BBS_REGISTER"
               recordId={Number(bbsId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}        </div>
       )}

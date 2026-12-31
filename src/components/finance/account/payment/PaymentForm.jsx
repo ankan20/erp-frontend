@@ -8,6 +8,7 @@ import { z }              from "zod";
 import { zodResolver }    from "@hookform/resolvers/zod";
 import { toast }          from "sonner";
 import { useRouter }      from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 import {
   Loader2, PanelLeftClose, PanelLeftOpen,
   FileText, X, Search, ListChecks,
@@ -1915,7 +1916,7 @@ export default function PaymentForm({
                 <DeleteRequestButton
                   moduleCode="BILL_PAYMENT"
                   recordId={Number(paymentId)}
-                  onDeleted={() => router.back()}
+                  onDeleted={() => goBack(router)}
                 />
               )}
             </div>

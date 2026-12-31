@@ -7,6 +7,7 @@ import { z }                             from "zod";
 import { zodResolver }                   from "@hookform/resolvers/zod";
 import { toast }                         from "sonner";
 import { useRouter }                     from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 import { PanelLeftClose, PanelLeftOpen, Landmark } from "lucide-react";
 
 import SaveButton       from "@/components/common/SaveButton";
@@ -577,7 +578,7 @@ export default function ContraEntryForm({ mode = "create", contraId, onAfterSubm
             <DeleteRequestButton
               moduleCode="CONTRA_ENTRY"
               recordId={Number(contraId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}            </div>
           )}

@@ -28,6 +28,7 @@ import { getLocalStorage } from "@/lib/localStorage";
 import { getInputClass, labelClass } from "@/lib/formStyles";
 import { zodDate } from "@/lib/dateUtils";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
 
 // All order sub-categories from terms config
@@ -638,7 +639,7 @@ export default function BRRForm({ mode = "create", brrId, onDataLoaded, onAfterS
             <DeleteRequestButton
               moduleCode="BRR"
               recordId={Number(brrId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}        </div>
       )}

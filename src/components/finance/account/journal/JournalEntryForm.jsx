@@ -8,6 +8,7 @@ import { z }                            from "zod";
 import { zodResolver }                  from "@hookform/resolvers/zod";
 import { toast }                        from "sonner";
 import { useRouter }                    from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 import { Plus, Trash2, X, ListFilter, Link2, Unlink, Repeat } from "lucide-react";
 import RecurringRunsModal from "@/components/finance/account/journal/RecurringRunsModal";
 
@@ -824,7 +825,7 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
             <DeleteRequestButton
               moduleCode="JOURNAL_ENTRY"
               recordId={Number(journalId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}
           {isEditing && (

@@ -20,6 +20,7 @@ import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
 
 const PW = API_ENDPOINTS.RESOURCE.PROCUREMENT.ORDER.PROJECT_WORK;
@@ -454,7 +455,7 @@ export default function ServiceOrderForm({ mode = "create", serviceOrderId, onUu
             <DeleteRequestButton
               moduleCode="PW_ORDER"
               recordId={Number(serviceOrderId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}        </div>
       )}

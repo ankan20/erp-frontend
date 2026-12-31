@@ -20,6 +20,7 @@ import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
 
 const defaultValues = {
@@ -596,7 +597,7 @@ export default function OrderForm({ mode = "create", orderId, onUuid, onAfterSub
             <DeleteRequestButton
               moduleCode="ORDER"
               recordId={Number(orderId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}        </div>
       )}

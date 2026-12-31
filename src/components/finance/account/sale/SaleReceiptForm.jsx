@@ -8,6 +8,7 @@ import { z }              from "zod";
 import { zodResolver }    from "@hookform/resolvers/zod";
 import { toast }          from "sonner";
 import { useRouter }      from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 import { Loader2, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import SaveButton      from "@/components/common/SaveButton";
@@ -748,7 +749,7 @@ export default function SaleReceiptForm({ mode = "create", receiptId, onAfterSub
             <DeleteRequestButton
               moduleCode="SALE_RECEIPT"
               recordId={Number(receiptId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}            </div>
           )}

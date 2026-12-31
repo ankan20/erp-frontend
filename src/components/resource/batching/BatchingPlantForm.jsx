@@ -3,6 +3,7 @@
 import DateField from "@/components/common/DateField";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -457,7 +458,7 @@ export default function BatchingPlantForm({ mode = "create", docketId, onAfterSu
             <DeleteRequestButton
               moduleCode="BATCHING_PLANT"
               recordId={Number(docketId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}
         </div>

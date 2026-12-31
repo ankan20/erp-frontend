@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 
 import SaveButton      from "@/components/common/SaveButton";
 import SaveDraftButton from "@/components/common/SaveDraftButton";
@@ -508,7 +509,7 @@ export default function DrawingRegisterForm({ mode = "create", drId, onAfterSubm
             <DeleteRequestButton
               moduleCode="DRAWING_REGISTER"
               recordId={Number(drId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}        </div>
       )}

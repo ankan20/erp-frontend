@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { CornerDownRight, PanelLeftClose, PanelLeftOpen, Pencil, Trash2 } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 
 import SaveButton         from "@/components/common/SaveButton";
 import SaveDraftButton    from "@/components/common/SaveDraftButton";
@@ -1005,7 +1006,7 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
             <DeleteRequestButton
               moduleCode="OG_SALE_ORDER"
               recordId={Number(saleOrderId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}            </div>
           )}

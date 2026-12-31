@@ -7,6 +7,7 @@ import { z }             from "zod";
 import { zodResolver }   from "@hookform/resolvers/zod";
 import { toast }         from "sonner";
 import { useRouter }     from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 import {
   PanelLeftClose, PanelLeftOpen, Plus, Trash2, List,
 } from "lucide-react";
@@ -745,7 +746,7 @@ export default function DebitNoteForm({ mode = "create", noteId, onAfterSubmit, 
                 <DeleteRequestButton
                   moduleCode="DEBIT_NOTE"
                   recordId={Number(noteId)}
-                  onDeleted={() => router.back()}
+                  onDeleted={() => goBack(router)}
                 />
               )}
             </div>

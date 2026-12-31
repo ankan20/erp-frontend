@@ -4,7 +4,7 @@
 import ProtectedLayoutAuth from "@/components/common/ProtectedLayoutAuth";
 import AppNavbar from "@/components/layout/AppNavbar";
 import SideMenu from "@/components/layout/SideMenu";
-import { NavigationHistoryProvider } from "@/context/NavigationHistoryContext";
+import TrackPages from "@/components/layout/TrackPages";
 import CommFab from "@/components/communication/CommFab";
 import ChatFloat from "@/components/communication/ChatFloat";
 import QuickTaskFab from "@/components/mis/QuickTaskFab";
@@ -33,8 +33,8 @@ export default function ProtectedLayout({ children }) {
 
   return (
     <RecordMetaProvider>
-    <NavigationHistoryProvider>
     <ProtectedLayoutAuth>
+      <TrackPages />
       {/* keyboard shortcuts, Ctrl+K search box, shortcut help (see /shortcuts) */}
       <ShortcutProvider>
       <>
@@ -86,7 +86,6 @@ export default function ProtectedLayout({ children }) {
       <RecordMeta />
       </ShortcutProvider>
     </ProtectedLayoutAuth>
-    </NavigationHistoryProvider>
     </RecordMetaProvider>
   );
 }

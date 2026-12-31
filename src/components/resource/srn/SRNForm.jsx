@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 
 import SaveButton from "@/components/common/SaveButton";
 import SaveDraftButton from "@/components/common/SaveDraftButton";
@@ -545,7 +546,7 @@ export default function SRNForm({ mode = "create", srnId, onUuid, onAfterSubmit 
             <DeleteRequestButton
               moduleCode="SRN"
               recordId={Number(srnId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}
         </div>

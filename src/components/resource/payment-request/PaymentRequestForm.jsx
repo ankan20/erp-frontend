@@ -10,6 +10,7 @@ import { Controller } from "react-hook-form";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 import FileUpload, { ACCEPT_DOC, TYPES_DOC } from "@/components/common/FileUpload";
 import ExpandableTextField from "@/components/common/ExpandableTextField";
 import { Input } from "@/components/ui/input";
@@ -892,7 +893,7 @@ export default function PaymentRequestForm({
             <DeleteRequestButton
               moduleCode="PAYMENT_REQUEST"
               recordId={Number(prId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}
         </div>

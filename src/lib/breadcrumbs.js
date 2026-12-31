@@ -98,6 +98,14 @@ export function getBreadcrumbTrail(pathname) {
   return trails.get(path);
 }
 
+/** The list a record, an entry screen or a list inside a list belongs to; null for a page of the menu. */
+export function closestList(pathname) {
+  const path = clean(pathname);
+  if (menuPages.some((p) => p.item.path === path)) return null;
+  const above = listsOn(path).filter((l) => l !== path).pop();
+  return above || menuPageOf(findRoute(path)?.menuPath || path)?.item.path || null;
+}
+
 /** Only the names. */
 export const getBreadcrumbs = (pathname) =>
   findRoute(clean(pathname))?.breadcrumbs || getBreadcrumbTrail(pathname).map((c) => c.label);

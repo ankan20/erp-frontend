@@ -10,6 +10,7 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 
 import { Input } from "@/components/ui/input";
 import SearchableSelect from "@/components/common/SearchableSelect";
@@ -635,7 +636,7 @@ export default function DLRForm({
             <DeleteRequestButton
               moduleCode="DLR"
               recordId={Number(dlrId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}        </div>
       )}

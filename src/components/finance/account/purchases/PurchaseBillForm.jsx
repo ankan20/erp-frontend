@@ -8,6 +8,7 @@ import { z }              from "zod";
 import { zodResolver }    from "@hookform/resolvers/zod";
 import { toast }          from "sonner";
 import { useRouter }      from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 import { FileSearch, Loader2, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import SaveButton          from "@/components/common/SaveButton";
@@ -646,7 +647,7 @@ export default function PurchaseBillForm({ mode = "create", billId, onAfterSubmi
                 </EditButton>
               )}
               {mode === "edit" && !isEditing && (
-                <DeleteRequestButton moduleCode="PURCHASE_BILL" recordId={Number(billId)} onDeleted={() => router.back()} />
+                <DeleteRequestButton moduleCode="PURCHASE_BILL" recordId={Number(billId)} onDeleted={() => goBack(router)} />
               )}
             </div>
           )}

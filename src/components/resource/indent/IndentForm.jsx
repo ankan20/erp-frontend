@@ -29,6 +29,7 @@ import { getLocalStorage } from "@/lib/localStorage";
 import IndentItemsTable from "@/components/resource/indent/IndentItemsTable";
 import ExpandableTextField from "@/components/common/ExpandableTextField";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 import { zodDate } from "@/lib/dateUtils";
 import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
 
@@ -631,7 +632,7 @@ export default function IndentForm({
         <DeleteRequestButton
           moduleCode="INDENT"
           recordId={Number(indentId)}
-          onDeleted={() => router.back()}
+          onDeleted={() => goBack(router)}
         />
       )}
     </>

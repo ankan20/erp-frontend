@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 
 import SaveButton from "@/components/common/SaveButton";
 import SaveDraftButton from "@/components/common/SaveDraftButton";
@@ -805,7 +806,7 @@ export default function GINForm({ mode = "create", ginId, onUuid, onAfterSubmit 
             <DeleteRequestButton
               moduleCode="GIN"
               recordId={Number(ginId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}
         </div>

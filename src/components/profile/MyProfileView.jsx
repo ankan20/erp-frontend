@@ -22,6 +22,7 @@ import { isVisiting, logoutHeaders } from "@/lib/masterId";
 import { clearLocalStorage, getLocalStorage } from "@/lib/localStorage";
 import { sidebarConfig } from "@/config/sidebar.config";
 import { getFirstAllowedPage } from "@/helper/getFirstAllowedPage";
+import { goBack } from "@/lib/pageTrail";
 import { isPathAllowed } from "@/lib/projectSelect";
 import ProjectSelectPopup from "@/components/common/ProjectSelectPopup";
 import TaskClockGuard from "@/components/mis/TaskClockGuard";
@@ -367,8 +368,7 @@ function HomeShell({ name, children }) {
   const router = useRouter();
   const [project] = useState(() => { try { return getLocalStorage("projectInfo") || null; } catch { return null; } });
   const backToProject = () => {
-    if (window.history.length > 1) { router.back(); return; }
-    router.push(getFirstAllowedPage(sidebarConfig, getLocalStorage("permissions") || {}) || "/task-management/todo");
+    goBack(router, getFirstAllowedPage(sidebarConfig, getLocalStorage("permissions") || {}) || "/task-management/todo");
   };
   const [projects, setProjects] = useState([]);
   const [projLoading, setProjLoading] = useState(true);

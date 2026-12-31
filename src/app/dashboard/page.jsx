@@ -6,6 +6,7 @@ import { getLocalStorage } from "@/lib/localStorage";
 import { isMasterHome } from "@/lib/masterId";
 import { isHrLogin } from "@/lib/hrLogin";
 import MyProfileView from "@/components/profile/MyProfileView";
+import TrackPages from "@/components/layout/TrackPages";
 import { EdoxSplash } from "@/components/common/EdoxLoader";
 import { useIntro } from "@/hooks/useIntro";
 import { flySanta } from "@/lib/season";
@@ -34,6 +35,7 @@ export default function DashboardPage() {
   if (!authed) return <div className="min-h-screen bg-[#eef1f5]" />;
   return (
     <>
+      <TrackPages />
       <Suspense fallback={<div className="min-h-screen bg-[#eef1f5]" />}>
         <MyProfileView home />
       </Suspense>

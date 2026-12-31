@@ -11,6 +11,7 @@ import { toast }                       from "sonner";
 import { Loader2, Trash2, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { useRouter }                   from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 
 import SaveButton           from "@/components/common/SaveButton";
 import EditButton           from "@/components/common/EditButton";
@@ -777,7 +778,7 @@ export default function DocketVoucherForm({
             <DeleteRequestButton
               moduleCode="PETTY_CASH_VOUCHER"
               recordId={Number(voucherId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}          </div>
         )}

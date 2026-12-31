@@ -2,13 +2,11 @@
 
 import { ShieldAlert, ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { goToBackPage } from "@/helper/goToBackPage";
-import { goToHomePage } from "@/helper/goToHomePage";
-import { useNavigationHistory } from "@/context/NavigationHistoryContext";
+import { goBack } from "@/lib/pageTrail";
+import { homePath } from "@/lib/hrLogin";
 
 export default function PageNotAvailable() {
   const router = useRouter();
-  const { stack } = useNavigationHistory();
 
   return (
     <div className="min-h-[78vh] max-h-[80vh] w-full flex items-center justify-center px-4 py-10">
@@ -153,7 +151,7 @@ export default function PageNotAvailable() {
             "
           >
             <button
-              onClick={() => goToBackPage(router, stack)}
+              onClick={() => goBack(router)}
               className="
                 w-full
                 sm:w-auto
@@ -180,7 +178,7 @@ export default function PageNotAvailable() {
             </button>
 
             <button
-              onClick={() => goToHomePage(router)}
+              onClick={() => router.push(homePath())}
               className="
                 w-full
                 sm:w-auto

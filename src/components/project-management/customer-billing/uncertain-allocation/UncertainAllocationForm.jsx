@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { EdoxMark } from "@/components/common/EdoxLoader";
 import { useRouter } from "next/navigation";
+import { goBack } from "@/lib/pageTrail";
 import Link from "next/link";
 
 import SaveButton      from "@/components/common/SaveButton";
@@ -882,7 +883,7 @@ export default function UncertainAllocationForm({ mode = "create", uaId, onAfter
             <DeleteRequestButton
               moduleCode="UNCERTAIN_ALLOCATION"
               recordId={Number(uaId)}
-              onDeleted={() => router.back()}
+              onDeleted={() => goBack(router)}
             />
           )}            </div>
           )}
