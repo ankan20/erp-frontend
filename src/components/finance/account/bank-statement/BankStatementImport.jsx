@@ -11,6 +11,7 @@ import { EdoxMark } from "@/components/common/EdoxLoader";
 import { apiRequest }    from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { formatAmount }  from "@/helper/numberFormatter";
+import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
 import { createdOnText } from "@/lib/createdOn";
 import { useRouter }     from "next/navigation";
 import DataTable         from "@/components/common/DataTable";
@@ -29,7 +30,6 @@ const DOC_PATH = {
 const DOC_LABEL = { docket: "Docket", receipt: "Receipt", payment: "Payment", contra: "Contra",
   DOCKET: "Docket", RECEIPT: "Receipt", PAYMENT: "Payment", CONTRA: "Contra" };
 
-const dmy = (s) => (s ? String(s).slice(0, 10).split("-").reverse().join("-") : "");
 const amt = (v) => (v ? formatAmount(v) : "");
 
 const STATUS_STYLE = {
@@ -283,7 +283,7 @@ function UploadTab({ account, canImport }) {
       {done && (
         <div className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-[12.5px] text-green-800 flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4" />
-          Imported <b>{done.imported}</b>, skipped <b>{done.skipped}</b> duplicate(s), failed <b>{done.failed}</b>. Period {dmy(done.fromDate)} to {dmy(done.toDate)}.
+          Imported <b>{done.imported}</b>, skipped <b>{done.skipped}</b> duplicate(s), failed <b>{done.failed}</b>. Period {getfmtDisplaydate(done.fromDate)} to {getfmtDisplaydate(done.toDate)}.
         </div>
       )}
 
@@ -292,7 +292,7 @@ function UploadTab({ account, canImport }) {
         <Stat label="Duplicates (skipped)" value={s.duplicate} tone="gray" />
         <Stat label="Errors (not imported)" value={s.error} tone={s.error ? "red" : "gray"} />
         <Stat label="Total DR / CR" value={`${formatAmount(s.totalDebit)} / ${formatAmount(s.totalCredit)}`} small tone="gray" />
-        <Stat label="Period" value={s.fromDate ? `${dmy(s.fromDate)} → ${dmy(s.toDate)}` : "—"} small tone="gray"
+        <Stat label="Period" value={s.fromDate ? `${getfmtDisplaydate(s.fromDate)} → ${getfmtDisplaydate(s.toDate)}` : "—"} small tone="gray"
           sub={s.noSite ? `${s.noSite} line(s) without SITE` : ""} />
       </div>
 
@@ -455,7 +455,7 @@ function TransactionsTab({ account, accounts, canImport }) {
   };
   const amtCell = (v, cls) => (v ? <span className={`tabular-nums ${cls}`}>{formatAmount(v)}</span> : "");
   const columns = [
-    { header: "Date", accessor: "date", width: "112px", sortable: true, filterable: true, render: (t) => <span className="whitespace-nowrap tabular-nums">{dmy(t.date)}</span> },
+    { header: "Date", accessor: "date", width: "112px", sortable: true, filterable: true, render: (t) => <span className="whitespace-nowrap tabular-nums">{getfmtDisplaydate(t.date)}</span> },
     ...(account ? [] : [{
       header: "Bank", accessor: "bankCode", width: "130px",
       render: (t) => {
@@ -614,7 +614,7 @@ function TransactionsTab({ account, accounts, canImport }) {
               <button type="button" onClick={() => setEdit(null)} className="ml-auto text-gray-400 hover:text-gray-700"><X className="w-4 h-4" /></button>
             </div>
             <div className="text-[12px] text-gray-600 space-y-0.5">
-              <div><b>{dmy(edit.txn.date)}</b> · {edit.txn.type} {formatAmount(edit.txn.amount)} · {edit.txn.byDr || "—"} → {edit.txn.toCr || "—"}</div>
+              <div><b>{getfmtDisplaydate(edit.txn.date)}</b> · {edit.txn.type} {formatAmount(edit.txn.amount)} · {edit.txn.byDr || "—"} → {edit.txn.toCr || "—"}</div>
               <div className="break-all text-gray-500">{edit.txn.desc}</div>
             </div>
             <label className="block text-[12px] text-gray-700">
@@ -641,7 +641,7 @@ function TransactionsTab({ account, accounts, canImport }) {
           <div className="bg-white rounded-lg shadow-xl w-full max-w-lg p-4 space-y-2" onClick={(e) => e.stopPropagation()}>
             <div className="text-[14px] font-semibold text-gray-800">Audit trail</div>
             <div className="text-[12px] text-gray-600 break-all">
-              {dmy(hist.transaction.date)} · {hist.transaction.type} {formatAmount(hist.transaction.amount)} · {hist.transaction.desc}
+              {getfmtDisplaydate(hist.transaction.date)} · {hist.transaction.type} {formatAmount(hist.transaction.amount)} · {hist.transaction.desc}
             </div>
             <div className="text-[12px] text-gray-500">Imported by {hist.importedBy || "—"} on {serverDateTime(hist.importedAt)}</div>
             <ul className="text-[12px] space-y-1 max-h-[300px] overflow-auto">
@@ -706,7 +706,7 @@ function HistoryTab({ account, canImport }) {
               <td className="px-2 py-1">{b.createdBy}</td>
               <td className="px-2 py-1">{b.bankCode}</td>
               <td className="px-2 py-1 max-w-[180px] truncate" title={b.fileName || ""}>{b.fileName}</td>
-              <td className="px-2 py-1 whitespace-nowrap">{dmy(b.fromDate)} → {dmy(b.toDate)}</td>
+              <td className="px-2 py-1 whitespace-nowrap">{getfmtDisplaydate(b.fromDate)} → {getfmtDisplaydate(b.toDate)}</td>
               <td className="px-2 py-1 tabular-nums text-green-700">{b.imported}</td>
               <td className="px-2 py-1 tabular-nums text-gray-500">{b.skipped}</td>
               <td className="px-2 py-1 tabular-nums text-red-600">{b.failed}</td>
