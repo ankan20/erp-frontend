@@ -287,7 +287,7 @@ td .expandable-field + textarea {
 td > div.relative.min-w-0 { max-width: var(--erp-cell-text-max); }
 /* once the user has set a column's width (hooks/useColumnResize), the texts in it use all of it */
 table[data-col-sized] td > [class*="max-w-"],
-table[data-col-sized] td :is(.truncate, .text-ellipsis, [class*="line-clamp-"])[class*="max-w-"] {
+table[data-col-sized] td :is(.truncate, .text-ellipsis, .whitespace-nowrap, [class*="line-clamp-"])[class*="max-w-"] {
   max-width: 100%;
 }
 
