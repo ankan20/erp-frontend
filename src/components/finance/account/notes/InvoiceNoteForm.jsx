@@ -4,11 +4,11 @@
  * Debit note and credit note: one form.
  *   Debit note   creditor → order (material / service) → purchase invoice
  *   Credit note  debtor → sale order → sale invoice
- * The invoice gives the accounts (CC), the GST type and how much can still be used. The same rules are
- * checked again by the server (finance/invoices/notes.py).
+ * The invoice gives the accounts (CC), the GST and how much can still be used; the reason decides which of
+ * its accounts and rates a line may take. The server checks the same rules (finance/invoices/notes.py, reasons.py).
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useFieldArray } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -33,7 +33,6 @@ import EditButton from "@/components/common/EditButton";
 import DeleteRequestButton from "@/components/common/DeleteRequestButton";
 import SearchableSelect from "@/components/common/SearchableSelect";
 import AmountInput from "@/components/common/AmountInput";
-import GstInput from "@/components/common/GstInput";
 import PMSection from "@/components/project-management/common/PMSection";
 import PMFormRow from "@/components/project-management/common/PMFormRow";
 import PMInput from "@/components/project-management/common/PMInput";
@@ -54,12 +53,14 @@ const NOTES = {
     module: "DEBIT_NOTE", no: "debitNoteNo", uuid: "debitNoteUuid", invoiceKey: "purchaseBillId", gstName: "Input",
     partyType: "creditor", partySection: "Vendor Details:", gstinLabel: "Vendor GSTIN",
     other: { title: "Credit Note", no: "creditNoteNo", date: "creditNoteDate" },
+    notHere: "For TDS, PF / ESI, retention, hold or a payment made for the vendor use Journal; for an advance use Advance Adjustment.",
   },
   credit: {
     kind: "sale", title: "Credit Note", short: "CN", api: API_ENDPOINTS.FINANCE.CREDIT_NOTE, path: "/finance-management/account/credit-note",
     module: "CREDIT_NOTE", no: "creditNoteNo", uuid: "creditNoteUuid", invoiceKey: "saleBillId", gstName: "Output",
     partyType: "debtor", partySection: "Party (Debtor) Details:", gstinLabel: "Debtor GSTIN",
     other: { title: "Debit Note", no: "debitNoteNo", date: "debitNoteDate" },
+    notHere: "For TDS, retention, hold, penalty / LD or a payment the client made for us use Journal.",
   },
 };
 
@@ -147,21 +148,42 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
   const { rows: reasons } = useList(`${API_ENDPOINTS.FINANCE.INVOICES.REASONS}?type=${N.kind}`, "Failed to load reasons");
   const { rows: ccRows } = useList(API_ENDPOINTS.MASTER.GET_ALL_CC_CODE, "Failed to load CC codes");
 
-  // ── accounts: the CCs of the invoice first, then the rest of CC master ──
-  const ccOptions = useMemo(() => {
-    const own = invoice?.ccs || [];
-    const mine = new Set(own.map((c) => c.ccCode));
-    const all = [
-      ...own.map((c) => ({ value: c.ccCode, label: `${c.ccCode} - ${c.ccName || ""} (on this invoice)` })),
-      ...ccRows.filter((c) => !c.gstAccountType && !mine.has(c.ccCode)).map((c) => ({ value: c.ccCode, label: `${c.ccCode} - ${c.ccName}` })),
-    ];
-    const have = new Set(all.map((c) => c.value));
-    return [...all, ...savedItems.filter((i) => i.ccCode && !have.has(i.ccCode)).map((i) => ({ value: i.ccCode, label: `${i.ccCode} - ${i.ccName || ""}` }))];
-  }, [invoice, ccRows, savedItems]);
-  const ccName = (code) => ccRows.find((c) => c.ccCode === code)?.ccName || invoice?.ccs?.find((c) => c.ccCode === code)?.ccName
+  // ── what a line may take: its reason decides the account and the GST ──
+  const own = invoice?.ccs || [];
+  const mainCc = own.reduce((a, b) => (!a || b.basicAmount > a.basicAmount ? b : a), null)?.ccCode || "";
+  const reasonOf = (code) => reasons.find((x) => x.code === code);
+  const ccName = (code) => own.find((c) => c.ccCode === code)?.ccName || ccRows.find((c) => c.ccCode === code)?.ccName
     || savedItems.find((i) => i.ccCode === code)?.ccName || "";
-  const reasonOptions = [...reasons, ...savedItems.filter((i) => i.reasonCode && !reasons.some((r) => r.code === i.reasonCode))
-    .map((i) => ({ code: i.reasonCode, name: i.reason }))];
+  const plCcs = ccRows.filter((c) => (c.plLinked || c.headUnder === "Profit & Loss") && !c.isSystem && !c.gstAccountType && !own.some((o) => o.ccCode === c.ccCode));
+  // a correction goes back to the invoice's own CC; a recovery may also go to the P&L CC where the cost was booked
+  const ccsFor = (reasonCode) => [
+    ...own.map((c) => c.ccCode),
+    ...(invoice && (!own.length || reasonOf(reasonCode)?.account === "any") ? plCcs.map((c) => c.ccCode) : []),
+  ];
+  const ccOptionsOf = (i) => {
+    const codes = ccsFor(i.reasonCode);
+    return (i.ccCode && !codes.includes(i.ccCode) ? [i.ccCode, ...codes] : codes)
+      .map((code) => ({ value: code, label: `${code} - ${ccName(code)}${own.some((c) => c.ccCode === code) ? " (on this invoice)" : ""}` }));
+  };
+  // the rates of the invoice, or 0 (the tax stays as it is); a penalty has no GST
+  const ratesFor = (reasonCode, ccCode) => {
+    if (!invoice?.gstTypes?.length || reasonOf(reasonCode)?.gst === "never") return [0];
+    const mine = own.find((c) => c.ccCode === ccCode)?.gstRates || (own.length ? own.flatMap((c) => c.gstRates) : [invoice.gstPercent]);
+    return [...new Set([...mine, 0])].sort((a, b) => b - a);
+  };
+  /** Set the account and GST of a line that do not fit its reason. */
+  const settle = (n, { fresh = false } = {}) => {
+    const i = getValues(`items.${n}`);
+    const codes = ccsFor(i.reasonCode);
+    const cc = codes.includes(i.ccCode) ? i.ccCode : mainCc;
+    const rates = ratesFor(i.reasonCode, cc);
+    if (cc !== i.ccCode) setValue(`items.${n}.ccCode`, cc, { shouldDirty: true });
+    if (fresh || !rates.includes(Number(i.gstPercent || 0)))
+      setValue(`items.${n}.gstPercent`, reasonOf(i.reasonCode)?.gst === "zero" ? 0 : rates[0], { shouldDirty: true });
+  };
+  const reasonOptions = [...reasons.filter((x) => !x.instead || items.some((i) => i.reasonCode === x.code)),
+    ...savedItems.filter((i) => i.reasonCode && !reasons.some((x) => x.code === i.reasonCode)).map((i) => ({ code: i.reasonCode, name: i.reason }))];
+  const wrong = items.map((i) => reasonOf(i?.reasonCode)).find((x) => x?.instead);
 
   // ── amounts ──
   const basicTotal = sumOf(items, (i) => i?.basicAmount);
@@ -178,8 +200,8 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
     ...items.filter((i) => i?.ccCode && Number(i.basicAmount) > 0).map((i) => ({ ccCode: i.ccCode, ccName: ccName(i.ccCode), amount: Number(i.basicAmount) })),
     ...gstLines.filter((g) => g.isSelected).map((g) => ({ ccCode: g.gstType, ccName: g.ccName, amount: g.gstAmount })),
   ];
-  const over = !invoice || disabled ? "" : basicTotal > invoice.remainingBasic + 0.004 ? `Basic is more than the ${formatAmount(invoice.remainingBasic)} left on this invoice`
-    : gstTotal > invoice.remainingGst + 0.05 ? `GST is more than the ${formatAmount(invoice.remainingGst)} left on this invoice`
+  const over = disabled ? "" : wrong ? `${wrong.name} is not a ${N.title.toLowerCase()}. ${wrong.instead}` : !invoice ? "" : basicTotal > invoice.remainingBasic + 0.004 ? `Basic is more than the ${formatAmount(invoice.remainingBasic)} left on this invoice`
+    : gstTotal > invoice.remainingGst + Math.max(0.05, basicTotal * 0.00005) ? `GST is more than the ${formatAmount(invoice.remainingGst)} left on this invoice`
     : totalAmt > invoice.remainingAmount + 1 ? `Total is more than the ${formatAmount(invoice.remainingAmount)} remaining on this invoice` : "";
 
   // ── a saved note (view, edit, copy) ──
@@ -220,20 +242,17 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
       .then((r) => {
         if (!live) return;
         setInvoice(r.data);
-        // new lines start with the invoice's main account and GST rate
-        const own = r.data.ccs || [];
-        const main = own.reduce((a, b) => (!a || b.basicAmount > a.basicAmount ? b : a), null);
-        getValues("items").forEach((i, n) => {
-          if (!i.ccCode && main) {
-            setValue(`items.${n}.ccCode`, main.ccCode);
-            if (!Number(i.basicAmount)) setValue(`items.${n}.gstPercent`, main.gstPercent);
-          }
-          if (!r.data.gstTypes.length && Number(i.gstPercent)) setValue(`items.${n}.gstPercent`, 0);
-        });
       })
       .catch((err) => { if (live) toast.error(err?.message || "Failed to load the invoice"); });
     return () => { live = false; };
   }, [invoiceId, projectCode, isEditing]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // lines take their account and GST from the invoice as soon as it is there (a saved note is only read)
+  const ready = isEditing && !!invoice && reasons.length > 0;
+  useEffect(() => {
+    if (!ready) return;
+    getValues("items").forEach((i, n) => settle(n, { fresh: !i.ccCode }));
+  }, [ready, invoice]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const put = (values) => Object.entries(values).forEach(([k, x]) => setValue(k, x, { shouldDirty: true }));
 
@@ -387,17 +406,17 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
           <div className="border border-gray-300 rounded-sm overflow-hidden">
             <div className={`${ACC.basicHeader} px-3 py-[5px]`}><span className={ACC.sectionTitle}>BASIC</span></div>
             <div className="overflow-x-auto">
-              <table ref={tableRef} className="w-full min-w-[760px] border-collapse text-[12px]">
+              {/* fixed layout: a long text ends with … and never pushes the amounts out */}
+              <table ref={tableRef} className="w-full min-w-[550px] table-fixed border-collapse text-[12px]">
                 <thead className="sticky top-0 z-10">
                   <tr className={ACC.tableHead}>
-                    <th className={`${TH} text-center w-[40px]`}>SL</th>
-                    <th className={`${TH} text-left w-[150px]`}>CC Code</th>
+                    <th className={`${TH} text-center w-[28px]`}>SL</th>
                     <th className={`${TH} text-left`}>Reason / Description</th>
-                    <th className={`${TH} text-right w-[110px]`}>Basic (₹)</th>
-                    <th className={`${TH} text-center w-[72px]`}>GST %</th>
-                    <th className={`${TH} text-right w-[100px]`}>GST Amt (₹)</th>
-                    <th className={`${TH} text-right w-[110px]`}>Total (₹)</th>
-                    {!disabled && <th className={`${TH} w-[32px]`} />}
+                    <th className={`${TH} text-left w-[82px]`}>CC Code</th>
+                    <th className={`${TH} text-right w-[104px]`}>Basic (₹)</th>
+                    <th className={`${TH} text-right w-[94px]`}>GST (₹)</th>
+                    <th className={`${TH} text-right w-[106px]`}>Total (₹)</th>
+                    {!disabled && <th className={`${TH} w-[24px]`} />}
                   </tr>
                 </thead>
                 <tbody>
@@ -407,31 +426,35 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
                     return (
                       <tr key={f.id} className={n % 2 ? "bg-[#f7f9fc]" : "bg-white"}>
                         <td className={`${TD} px-2 py-[3px] text-center`}>{n + 1}</td>
-                        <td className={`${TD} p-0 align-middle`} title={i.ccCode ? `${i.ccCode} - ${ccName(i.ccCode)}` : undefined}>
-                          <SearchableSelect options={ccOptions} value={i.ccCode || ""} disabled={disabled}
-                            onChange={(c) => setValue(`items.${n}.ccCode`, c || "", { shouldDirty: true })}
-                            placeholder={invoice ? "Select CC" : "From invoice"} labelKey="label" valueKey="value" searchKeys={["label"]}
-                            hasError={!!errors.items?.[n]?.ccCode} className="text-[12px] border-0 rounded-none" />
-                        </td>
-                        <td className={`${TD} p-0 min-w-[200px] align-top`}>
+                        <td className={`${TD} p-0 align-top overflow-hidden`} title={reasonOf(i.reasonCode)?.name}>
                           <SearchableSelect options={reasonOptions} value={i.reasonCode || ""} disabled={disabled}
-                            onChange={(c) => setValue(`items.${n}.reasonCode`, c || "", { shouldDirty: true })}
+                            onChange={(c) => { setValue(`items.${n}.reasonCode`, c || "", { shouldDirty: true }); if (invoice) settle(n, { fresh: true }); }}
                             placeholder="— Select Reason —" labelKey="name" valueKey="code" searchKeys={["name", "code"]}
                             hasError={!!errors.items?.[n]?.reasonCode} className="text-[12px] border-0 rounded-none" />
                           <Controller name={`items.${n}.description`} control={control} render={({ field }) => (
                             <ExpandableTextCell value={field.value || ""} onChange={disabled ? undefined : field.onChange} disabled={disabled}
                               placeholder="Description" label="Description" textSize="text-[11px]" className="text-gray-500" />)} />
                         </td>
+                        <td className={`${TD} p-0 align-middle`} title={i.ccCode ? `${i.ccCode} - ${ccName(i.ccCode)}` : undefined}>
+                          <SearchableSelect options={ccOptionsOf(i)} value={i.ccCode || ""} disabled={disabled || !invoice || ccOptionsOf(i).length < 2}
+                            onChange={(c) => { setValue(`items.${n}.ccCode`, c || "", { shouldDirty: true }); settle(n); }}
+                            placeholder={invoice ? "Select CC" : "From invoice"} labelKey="label" valueKey="value" searchKeys={["label"]}
+                            hasError={!!errors.items?.[n]?.ccCode} className="text-[12px] border-0 rounded-none" />
+                        </td>
                         <td className={`${TD} p-0.5`}>
                           <AmountInput {...register(`items.${n}.basicAmount`)} value={i.basicAmount ?? ""} disabled={disabled} placeholder="0.00" className={`${cellCls(disabled)} text-right`} />
                         </td>
-                        <td className={`${TD} p-0.5`}>
-                          <GstInput {...register(`items.${n}.gstPercent`)} value={i.gstPercent ?? ""} placeholder="0"
-                            disabled={disabled || (!!invoice && !invoice.gstTypes.length)}
-                            title={invoice && !invoice.gstTypes.length ? "This invoice has no GST" : "0 = commercial adjustment, the tax stays as it is"}
-                            className={`${cellCls(disabled)} text-center`} />
+                        <td className={`${TD} p-0.5 bg-[#fff8ed]`}>
+                          {/* the rate (only the invoice's own, or 0) above its amount */}
+                          <select value={String(Number(i.gstPercent || 0))} disabled={disabled || ratesFor(i.reasonCode, i.ccCode).length < 2}
+                            aria-label="GST %" title={ratesFor(i.reasonCode, i.ccCode).length < 2 && !disabled && invoice ? "No GST on this line" : "The invoice's rate. 0 = the tax stays as it is"}
+                            onChange={(e) => setValue(`items.${n}.gstPercent`, Number(e.target.value), { shouldDirty: true })}
+                            className={`h-[20px] w-full rounded-sm border-0 bg-transparent px-1 text-right text-[11px] text-gray-600 outline-none focus:bg-white ${disabled ? "appearance-none" : ""}`}>
+                            {[...new Set([...(disabled ? [] : ratesFor(i.reasonCode, i.ccCode)), Number(i.gstPercent || 0)])]
+                              .map((p) => <option key={p} value={String(p)}>{p}%</option>)}
+                          </select>
+                          <div className="whitespace-nowrap px-1.5 text-right font-medium text-gray-700">{formatAmount(gst)}</div>
                         </td>
-                        <td className={`${TD} px-2 py-[3px] text-right bg-[#fff8ed] text-gray-700 font-medium`}>{formatAmount(gst)}</td>
                         <td className={`${TD} px-2 py-[3px] text-right bg-[#edf8ed] text-gray-700 font-medium whitespace-nowrap`}>{formatAmount(round2(Number(i.basicAmount || 0) + gst))}</td>
                         {!disabled && (
                           <td className={`${TD} px-1 text-center`}>
@@ -446,7 +469,6 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
                   <tr className={`${ACC.tableHead} font-semibold`}>
                     <td colSpan={3} className="border border-gray-300 px-2 py-1.5 text-right">TOTAL</td>
                     <td className="border border-gray-300 px-2 py-1.5 text-right">{formatAmount(basicTotal)}</td>
-                    <td className="border border-gray-300" />
                     <td className="border border-gray-300 px-2 py-1.5 text-right">{formatAmount(gstTotal)}</td>
                     <td className="border border-gray-300 px-2 py-1.5 text-right">{formatAmount(totalAmt)}</td>
                     {!disabled && <td className="border border-gray-300" />}
@@ -456,11 +478,14 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
             </div>
             {!disabled && (
               <div className="flex items-center justify-between gap-3 px-3 py-2 border-t border-gray-200">
-                <span className={`text-[12px] ${over ? "text-red-600 font-medium" : "text-gray-500"}`} role={over ? "alert" : undefined}>
-                  {over || (invoice ? `Up to ${formatAmount(invoice.remainingAmount)} can be used (basic ${formatAmount(invoice.remainingBasic)}, GST ${formatAmount(invoice.remainingGst)})` : "")}
-                </span>
+                <div className="text-[12px] text-gray-500">
+                  <div className={over ? "text-red-600 font-medium" : ""} role={over ? "alert" : undefined}>
+                    {over || (invoice ? `Up to ${formatAmount(invoice.remainingAmount)} can be used (basic ${formatAmount(invoice.remainingBasic)}, GST ${formatAmount(invoice.remainingGst)})` : "")}
+                  </div>
+                  {!wrong && <div className="text-[11px]">{N.notHere}</div>}
+                </div>
                 <button data-shortcut="add-row" title="Shortcut: Alt+I" type="button"
-                  onClick={() => append({ ...BLANK_ITEM, ccCode: items.at(-1)?.ccCode || "", gstPercent: Number(items.at(-1)?.gstPercent || 0) })}
+                  onClick={() => append({ ...BLANK_ITEM, ccCode: mainCc, gstPercent: ratesFor("", mainCc)[0] })}
                   className="inline-flex shrink-0 items-center gap-1 text-[12px] px-3 py-1 rounded-sm bg-[#3b6ea5] text-white hover:bg-[#2e5a8e] transition">
                   <Plus size={13} /> Add Row
                 </button>

@@ -567,7 +567,7 @@ export default function SubGroupSection({ refreshTrigger }) {
                 <option value="">{inheritedAdjust ? `As the group: ${journalAdjustLabel(inheritedAdjust)}` : "As the group"}</option>
                 {JOURNAL_ADJUST.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
-              <p className="text-[11px] text-gray-500 mt-1">CCs here are offered first when a journal adjusts this kind of invoice.</p>
+              <p className="text-[11px] text-gray-500 mt-1">CCs here can be used in a journal on this kind of invoice.</p>
             </Field>
 
             {editingItem && (

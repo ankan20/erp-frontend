@@ -281,7 +281,7 @@ amount cannot be used twice. The invoice row is locked while it is checked.
 | Debit note | one approved purchase invoice (mandatory) | Dr vendor / Cr CC / Cr input GST |
 | Credit note | one approved sale invoice (mandatory) | Dr CC / Dr output GST / Cr client |
 | Journal, sale invoice | optional link | Dr TDSC, RTND, ARTH, AHFR, ADFR / Cr client |
-| Journal, purchase invoice | optional link | Dr vendor / Cr TDSP, PHFR |
+| Journal, purchase invoice | optional link | Dr vendor / Cr TDSP, STDP, PHFR, PMBP |
 | Hold given back | same invoice | the opposite entry, up to what is held on that CC; counts once approved |
 
 - Note GST type and limit follow the invoice. A note cannot be dated before it.
@@ -289,8 +289,14 @@ amount cannot be used twice. The invoice row is locked while it is checked.
 - Bulk Docket journals never take an invoice and work as before.
 - Journal bulk upload has an optional Invoice No column with the same rules. Vouchers of one file share what
   remains on an invoice; all good vouchers are saved together.
-- "Journal Adjust" on a Group, Sub Group or CC code decides which CCs are offered
-  first. The CC's own choice wins, then the nearest Sub Group, then the Group.
+- "Journal Adjust" on a Group, Sub Group or CC code decides which CCs a journal on
+  an invoice can use; any other CC is refused. The CC's own choice wins, then the nearest Sub Group, then the Group.
   It is stored on the record, so renaming a group does not break it.
 - Backend: `app/modules/finance/invoices/`, `app/modules/master/journal_adjust.py`,
   migration `a7c3e9f1b5d2`.
+- The reason of a note decides its account and GST (`invoices/reasons.py`): a correction goes only to the invoice's own CC;
+  a recovery may also go to another P&L CC; a penalty / LD has no GST; GST % is the invoice's rate or 0.
+- Not note reasons, commented out there: statutory deduction (TDSP, STDP), retention (PHFR / RTND), penalty / LD and
+  subcontractor recovery by the client (ADFR), payment made for somebody (ARTH, PMBP or the party), advance, mobilization and excess payment (Advance Adjustment / Sale Receipt Billing), GST-only
+  correction (full credit note + right invoice).
+- Saved master lists carry the migration set in their cache key, so a migration that changes a CC shows at once.

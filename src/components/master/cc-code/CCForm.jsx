@@ -452,7 +452,7 @@ export default function CCForm({
           <div className="flex gap-2">
             <div className={label}>Journal Adjust</div>
             <select value={adjustWith} onChange={(e) => setAdjustWith(e.target.value)} disabled={fieldDisabled}
-              title="Offered first when a journal adjusts this kind of invoice"
+              title="Can be used in a journal on this kind of invoice"
               className={`flex-1 ${getInputClass(null, fieldDisabled)} disabled:cursor-not-allowed rounded-md`}>
               <option value="">As its group{!adjustWith && data?.journalAdjust ? `: ${journalAdjustLabel(data.journalAdjust)}` : ""}</option>
               {JOURNAL_ADJUST.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}

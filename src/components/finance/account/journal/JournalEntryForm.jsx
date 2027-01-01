@@ -164,9 +164,10 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
   const leftAfter = invoice ? Math.round((invoice.remainingAmount - takesOff) * 100) / 100 : 0;
   const held = invoice ? Object.entries(invoice.heldByCc || {}).map(([id, amount]) => ({ cc: ccCodeList.find((c) => c.ccId === Number(id)), id: Number(id), amount })) : [];
 
-  // CC codes marked for this kind of invoice in CC Master / Group Master come first
+  // on an invoice only the CC codes marked for it in CC / Group Master (the server checks the same)
   const fits = (c) => !!refKind && (c.journalAdjust === "both" || c.journalAdjust === (refKind === "sale" ? "sales" : "purchase"));
-  const ccOptions = refKind ? [...ccCodeList.filter(fits), ...ccCodeList.filter((c) => !fits(c))] : ccCodeList;
+  const inUse = new Set([...watchedDrLines, ...watchedCrLines].filter((l) => l.type === "CC").map((l) => l.accountId).concat(held.map((h) => h.id)));
+  const ccOptions = refKind ? ccCodeList.filter((c) => fits(c) || inUse.has(c.ccId)) : ccCodeList;
   const partyOptions = invoice && partyId && !vendorList.some((x) => x.ledgerId === partyId)
     ? [{ ledgerId: partyId, ledgerName: invoice.partyName, displayLabel: `${invoice.partyName}${refKind === "sale" ? " (client)" : ""}` }, ...vendorList]
     : vendorList;

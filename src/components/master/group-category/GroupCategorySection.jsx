@@ -384,7 +384,7 @@ export default function GroupCategorySection({
                     {JOURNAL_ADJUST.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
                   <p className="text-[11px] text-gray-500 mt-1">
-                    Every CC of this group is offered first when a journal adjusts this kind of invoice. A sub group or CC can choose differently.
+                    Every CC of this group can be used in a journal on this kind of invoice. A sub group or CC can choose differently.
                   </p>
                 </div>
               </div>
