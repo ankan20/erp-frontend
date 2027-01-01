@@ -10,6 +10,7 @@ export const COLUMNS = [
   { key: "accountCode", header: "Account Code", width: 16 },
   { key: "debit",       header: "Debit",        width: 14 },
   { key: "credit",      header: "Credit",       width: 14 },
+  { key: "invoiceNo",   header: "Invoice No",   width: 16 },
   { key: "remarks",     header: "Remarks",      width: 40 },
 ];
 
@@ -22,6 +23,7 @@ const HEADER_ALIASES = {
   accountCode: ["accountcode", "acccode", "code", "cccode", "ledgercode", "account", "accountname", "ledger"],
   debit:       ["debit", "debitamount", "dramount", "dr", "debitrs"],
   credit:      ["credit", "creditamount", "cramount", "cr", "creditrs"],
+  invoiceNo:   ["invoiceno", "invoice", "invoicenumber", "billno", "systembillno", "refinvoice", "refinvoiceno", "againstinvoice"],
   remarks:     ["remarks", "remark", "narration", "description", "particulars", "note", "notes"],
 };
 
@@ -47,17 +49,22 @@ const serialToDate = (XLSX, v) => {
 
 // ── TEMPLATE ──────────────────────────────────────────────────────────────────
 
-const exampleRows = (cc, led) => {
+const exampleRows = (cc, led, invoices) => {
   const ccA  = cc[0]?.ccCode  || "CC0001";
   const ccB  = cc[1]?.ccCode  || ccA;
   const ledA = led[0]?.ledgerCode || "LED0001";
   const ledB = led[1]?.ledgerCode || ledA;
+  // TDS the client deducted on a sale invoice
+  const sale = invoices.find((i) => i.invoiceType === "sale_bill");
+  const tds  = cc.find((c) => c.ccCode === "TDSC")?.ccCode || cc.find((c) => c.journalAdjust === "sales")?.ccCode || "TDSC";
   return [
-    [`${EXAMPLE_PREFIX}-1`, "15-11-2026", "Dr", "CC",       ccA,  5000,  "",    "Site expenses for November"],
-    [`${EXAMPLE_PREFIX}-1`, "15-11-2026", "Dr", "CC",       ccB,  3000,  "",    ""],
-    [`${EXAMPLE_PREFIX}-1`, "15-11-2026", "Cr", "Vendor",   ledA, "",    8000,  ""],
-    [`${EXAMPLE_PREFIX}-2`, "16-11-2026", "Dr", "Vendor",   ledB, 12000, "",    "Vendor adjustment"],
-    [`${EXAMPLE_PREFIX}-2`, "16-11-2026", "Cr", "CC",       ccA,  "",    12000, ""],
+    [`${EXAMPLE_PREFIX}-1`, "15-11-2026", "Dr", "CC",       ccA,  5000,  "",    "", "Site expenses for November"],
+    [`${EXAMPLE_PREFIX}-1`, "15-11-2026", "Dr", "CC",       ccB,  3000,  "",    "", ""],
+    [`${EXAMPLE_PREFIX}-1`, "15-11-2026", "Cr", "Vendor",   ledA, "",    8000,  "", ""],
+    [`${EXAMPLE_PREFIX}-2`, "16-11-2026", "Dr", "Vendor",   ledB, 12000, "",    "", "Vendor adjustment"],
+    [`${EXAMPLE_PREFIX}-2`, "16-11-2026", "Cr", "CC",       ccA,  "",    12000, "", ""],
+    [`${EXAMPLE_PREFIX}-3`, "17-11-2026", "Dr", "CC",       tds,  2000,  "",    sale?.invoiceNo || "INV-001", "TDS deducted by the client"],
+    [`${EXAMPLE_PREFIX}-3`, "17-11-2026", "Cr", "Vendor",   sale?.partyCode || "CLIENT01", "", 2000, sale?.invoiceNo || "INV-001", ""],
   ];
 };
 
@@ -73,10 +80,13 @@ const INSTRUCTIONS = [
   ["Voucher Ref",  "Yes", "Groups lines into one voucher. Not saved — the system gives the real JV number."],
   ["Date",         "Yes", "DD-MM-YYYY (e.g. 15-11-2026). Same date for all lines of a voucher. Excel date cells also work."],
   ["Dr/Cr",        "Yes", "Dr or Cr. (Can be left blank if only one of Debit / Credit is filled.)"],
-  ["Account Type", "Yes", "CC  |  Vendor.   Vendor = any ledger (creditor / debtor / sub-contractor)."],
+  ["Account Type", "Yes", "CC  |  Vendor.   Vendor = any ledger (creditor / sub-contractor). A client (debtor) needs his Invoice No."],
   ["Account Code", "Yes","CC code (see 'CC Codes' sheet) or Ledger code (see 'Ledgers' sheet)."],
   ["Debit",        "Dr rows", "Amount for Dr lines. Numbers only, no minus sign. Commas are fine."],
   ["Credit",       "Cr rows", "Amount for Cr lines. Numbers only, no minus sign."],
+  ["Invoice No",   "TDS, hold…", "Our invoice number (see 'Invoices' sheet), when the voucher is made on an invoice: TDS, retention, hold. Else blank."],
+  ["",             "",    "Sale invoice: Dr TDSC / RTND / AHFR…, Cr client.   Purchase invoice: Dr vendor, Cr TDSP / PHFR."],
+  ["",             "",    "Not more than what remains on the invoice. One invoice per voucher."],
   ["Remarks",      "No",  "Voucher remark. Only the first non-empty remark of a voucher is used."],
   [""],
   ["AFTER UPLOAD"],
@@ -85,10 +95,12 @@ const INSTRUCTIONS = [
   ["• Drafts go through the normal Submit → Approval flow. Max 5000 rows per file. CSV files use the same columns."],
 ];
 
-export async function downloadJournalTemplate({ format = "xlsx", ccList = [], ledgerList = [], projectCode = "" }) {
+export async function downloadJournalTemplate({ format = "xlsx", ccList = [], ledgerList = [], invoiceList = [], projectCode = "" }) {
   const XLSX = await import("xlsx");
   const headers = COLUMNS.map((c) => c.header);
-  const examples = exampleRows(ccList, ledgerList);
+  const codeOf = new Map(ledgerList.map((l) => [l.ledgerId, l.ledgerCode]));
+  const invoices = invoiceList.map((i) => ({ ...i, partyCode: codeOf.get(i.partyId) || "" }));
+  const examples = exampleRows(ccList, ledgerList, invoices);
   const fname = `Journal_Upload_Template${projectCode ? "_" + projectCode : ""}`;
 
   if (format === "csv") {
@@ -108,9 +120,12 @@ export async function downloadJournalTemplate({ format = "xlsx", ccList = [], le
   const ws = XLSX.utils.aoa_to_sheet([headers, ...examples]);
   ws["!cols"] = COLUMNS.map((c) => ({ wch: c.width }));
   // keep example dates as text so Excel doesn't reformat DD-MM-YYYY
+  const textCols = ["date", "invoiceNo"].map((k) => COLUMNS.findIndex((c) => c.key === k));
   for (let r = 1; r <= examples.length; r++) {
-    const addr = XLSX.utils.encode_cell({ r, c: 1 });
-    if (ws[addr]) { ws[addr].t = "s"; ws[addr].z = "@"; }
+    textCols.forEach((c) => {
+      const addr = XLSX.utils.encode_cell({ r, c });
+      if (ws[addr]) { ws[addr].t = "s"; ws[addr].z = "@"; }
+    });
   }
   XLSX.utils.book_append_sheet(wb, ws, "Journal Entries");
 
@@ -131,6 +146,15 @@ export async function downloadJournalTemplate({ format = "xlsx", ccList = [], le
   ]);
   wsL["!cols"] = [{ wch: 14 }, { wch: 45 }, { wch: 10 }];
   XLSX.utils.book_append_sheet(wb, wsL, "Ledgers");
+
+  const wsV = XLSX.utils.aoa_to_sheet([
+    ["Invoice No", "Type", "Invoice Date", "Ledger Code", "Party", "Order No", "Remaining"],
+    ...invoices.map((i) => [String(i.invoiceNo ?? ""), i.invoiceType === "sale_bill" ? "Sale" : "Purchase",
+      (i.invoiceDate || "").split("-").reverse().join("-"), i.partyCode, i.partyName || "",
+      (i.orders || []).map((o) => o.orderNo).join(", "), i.remainingAmount]),
+  ]);
+  wsV["!cols"] = [{ wch: 18 }, { wch: 10 }, { wch: 13 }, { wch: 14 }, { wch: 40 }, { wch: 28 }, { wch: 16 }];
+  XLSX.utils.book_append_sheet(wb, wsV, "Invoices");
 
   await writeStyledFile(XLSX, wb, `${fname}.xlsx`);
 }
@@ -157,7 +181,7 @@ export async function downloadErrorReport(vouchers) {
 
 /**
  * Returns { rows, skippedExamples, sheetName } or throws Error with a friendly message.
- * Each row: { rowNo (Excel row number), voucherRef, date, drCr, accountType, accountCode, debit, credit, remarks }
+ * Each row: { rowNo (Excel row number), voucherRef, date, drCr, accountType, accountCode, debit, credit, invoiceNo, remarks }
  */
 export async function parseJournalFile(file) {
   const XLSX = await import("xlsx");
@@ -179,7 +203,7 @@ export async function parseJournalFile(file) {
 
   const sheetName =
     wb.SheetNames.find((n) => norm(n) === "journalentries") ||
-    wb.SheetNames.find((n) => !["instructions", "cccodes", "ledgers"].includes(norm(n))) ||
+    wb.SheetNames.find((n) => !["instructions", "cccodes", "ledgers", "invoices"].includes(norm(n))) ||
     wb.SheetNames[0];
   const ws = wb.Sheets[sheetName];
   if (!ws) throw new Error("The file has no sheets");

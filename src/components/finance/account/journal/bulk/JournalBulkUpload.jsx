@@ -12,6 +12,7 @@ import { apiRequest }      from "@/lib/apiClient";
 import { API_ENDPOINTS }   from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
 import { formatAmount }    from "@/helper/numberFormatter";
+import { invoicesUrl }     from "@/components/finance/account/invoice/InvoicePickers";
 import { COLUMNS, downloadJournalTemplate, downloadErrorReport, parseJournalFile } from "./journalBulkFile";
 
 const EP = API_ENDPOINTS.FINANCE.JOURNAL_ENTRY;
@@ -58,6 +59,7 @@ export default function JournalBulkUpload() {
   const [dragOver,   setDragOver]   = useState(false);
   const [ccList,     setCcList]     = useState([]);
   const [ledgerList, setLedgerList] = useState([]);
+  const [invoiceList, setInvoiceList] = useState([]);       // approved invoices with what remains
   const fileRef = useRef(null);
 
   // ── masters (for template reference sheets + account suggestions) ─────────
@@ -67,6 +69,8 @@ export default function JournalBulkUpload() {
       .then((r) => setCcList(Array.isArray(r?.data) ? r.data : [])).catch(() => {});
     apiRequest({ url: API_ENDPOINTS.MASTER.GET_ALL_LEDGER, method: "GET" })
       .then((r) => setLedgerList(Array.isArray(r?.data) ? r.data : [])).catch(() => {});
+    Promise.all(["sale", "purchase"].map((kind) => apiRequest({ url: invoicesUrl(kind, projectCode, "", "", { giveBack: 1 }), method: "GET" }).then((r) => r?.data || [])))
+      .then((lists) => setInvoiceList(lists.flat().filter((i) => i.remainingAmount > 0 || i.heldAmount > 0))).catch(() => {});
   }, [projectCode]);
 
   // warn before leaving with un-imported rows
@@ -212,12 +216,12 @@ export default function JournalBulkUpload() {
     }));
 
   const setAll = (key, field, value) =>
-    patchVoucher(key, (v) => ({ ...v, [field === "voucherRef" ? "voucherRef" : "_hdrDate"]: value, rows: v.rows.map((r) => ({ ...r, [field]: value })) }));
+    patchVoucher(key, (v) => ({ ...v, [field === "date" ? "_hdrDate" : field]: value, rows: v.rows.map((r) => ({ ...r, [field]: value })) }));
 
   const addRow = (key) =>
     patchVoucher(key, (v) => {
       const last = v.rows[v.rows.length - 1] || {};
-      return { ...v, rows: [...v.rows, { rowNo: "new", voucherRef: last.voucherRef ?? v.voucherRef, date: last.date ?? "", drCr: "Cr", accountType: "Vendor", accountCode: "", debit: "", credit: "", remarks: "", errors: [] }] };
+      return { ...v, rows: [...v.rows, { rowNo: "new", voucherRef: last.voucherRef ?? v.voucherRef, date: last.date ?? "", drCr: "Cr", accountType: "Vendor", accountCode: "", debit: "", credit: "", invoiceNo: last.invoiceNo ?? "", remarks: "", errors: [] }] };
     });
 
   const delRow = (key, i) => patchVoucher(key, (v) => ({ ...v, rows: v.rows.filter((_, j) => j !== i) }));
@@ -230,7 +234,7 @@ export default function JournalBulkUpload() {
   };
 
   const getTemplate = async (format) => {
-    try { setBusy("template"); await downloadJournalTemplate({ format, ccList, ledgerList, projectCode }); }
+    try { setBusy("template"); await downloadJournalTemplate({ format, ccList, ledgerList, invoiceList, projectCode }); }
     catch { toast.error("Could not create template"); }
     finally { setBusy(""); }
   };
@@ -243,6 +247,7 @@ export default function JournalBulkUpload() {
     <>
       <datalist id="jb-cc">{ccList.map((c) => <option key={c.ccId} value={c.ccCode}>{c.ccName}</option>)}</datalist>
       <datalist id="jb-led">{ledgerList.map((l) => <option key={l.ledgerId} value={l.ledgerCode}>{l.ledgerName}</option>)}</datalist>
+      <datalist id="jb-inv">{invoiceList.map((i) => <option key={`${i.invoiceType}${i.invoiceId}`} value={i.invoiceNo}>{`${i.partyName || ""} · remaining ${formatAmount(i.remainingAmount)}`}</option>)}</datalist>
     </>
   );
 
@@ -260,7 +265,7 @@ export default function JournalBulkUpload() {
         {/* steps */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {[
-            ["1", "Download template", "It includes this project's CC codes and ledgers for reference"],
+            ["1", "Download template", "It includes the CC codes, ledgers and this project's open invoices for reference"],
             ["2", "Fill one row per Dr / Cr line", "Same Voucher Ref = one voucher. Debit must equal Credit"],
             ["3", "Upload & review", "Ready vouchers save as Draft. Fix the rest right here"],
           ].map(([n, t, d]) => (
@@ -324,11 +329,11 @@ export default function JournalBulkUpload() {
               </thead>
               <tbody className="text-gray-700 tabular-nums">
                 {[
-                  ["1", "15-11-2026", "Dr", "CC",       "CC0012",  "5,000",  "",       "Site expenses"],
-                  ["1", "15-11-2026", "Dr", "CC",       "CC0015",  "3,000",  "",       ""],
-                  ["1", "15-11-2026", "Cr", "Vendor",   "LED0045", "",       "8,000",  ""],
-                  ["2", "16-11-2026", "Dr", "Vendor",   "LED0101", "12,000", "",       "Vendor adjustment"],
-                  ["2", "16-11-2026", "Cr", "CC",       "CC0020",  "",       "12,000", ""],
+                  ["1", "15-11-2026", "Dr", "CC",       "CC0012",  "5,000",  "",       "",        "Site expenses"],
+                  ["1", "15-11-2026", "Dr", "CC",       "CC0015",  "3,000",  "",       "",        ""],
+                  ["1", "15-11-2026", "Cr", "Vendor",   "LED0045", "",       "8,000",  "",        ""],
+                  ["2", "16-11-2026", "Dr", "CC",       "TDSC",    "2,000",  "",       "INV-001", "TDS deducted by the client"],
+                  ["2", "16-11-2026", "Cr", "Vendor",   "LED0101", "",       "2,000",  "INV-001", ""],
                 ].map((r, i) => (
                   <tr key={i} className={`border-t ${r[0] === "2" ? "bg-amber-50/40" : ""}`}>
                     {r.map((c, j) => <td key={j} className={`px-2 py-1 whitespace-nowrap ${j >= 5 && j <= 6 ? "text-right" : ""} ${c === "(blank)" ? "text-gray-400 italic" : ""}`}>{c}</td>)}
@@ -339,6 +344,7 @@ export default function JournalBulkUpload() {
           </div>
           <div className="px-3 py-2 border-t text-[11.5px] text-gray-500 space-y-0.5">
             <div>• <b>Account Type</b>: CC (code from CC master) or Vendor (any ledger).</div>
+            <div>• <b>Invoice No</b>: only for TDS, retention or hold on an invoice. It can&apos;t be more than what remains on it. A client line always needs it.</div>
             <div>• Dr and Cr lines can use any account type, and a voucher may have several Cr lines.</div>
           </div>
         </div>
@@ -554,6 +560,13 @@ function VoucherCard({ v, expanded, busy, disabled, onToggle, onCell, onAll, onA
         </button>
         <span className="text-[12px] text-gray-500">{hdrDate || "no date"}</span>
         <span className="text-[12px] text-gray-500">{v.rows.length} line{v.rows.length === 1 ? "" : "s"}</span>
+        {v.invoiceNo && (
+          <span className="text-[12px] text-gray-500">
+            {v.invoice && !v._dirty
+              ? <>{v.invoice.refBillType === "sale_bill" ? "Sale" : "Purchase"} invoice <b className="text-gray-700">{v.invoice.invoiceNo}</b>, {v.invoice.partyName}: remaining <span className="tabular-nums">{formatAmount(v.invoice.remaining)} → {formatAmount(v.invoice.after)}</span></>
+              : <>Invoice <b className="text-gray-700">{v.invoiceNo}</b></>}
+          </span>
+        )}
         <span className="text-[12px] tabular-nums text-gray-700">Dr {formatAmount(drSum)} · Cr {formatAmount(crSum)}</span>
         {diff !== 0 && <span className="text-[11.5px] tabular-nums text-red-600">diff {formatAmount(Math.abs(diff))}</span>}
         {badge}
@@ -600,6 +613,11 @@ function VoucherCard({ v, expanded, busy, disabled, onToggle, onCell, onAll, onA
               Date (DD-MM-YYYY), applies to all lines
               <input className={`${cell} mt-0.5 w-36 block ${v.rows.some((r) => errorFields(r.errors).has("date")) || v.errors?.some((e) => e.includes("Date")) ? bad : ok}`}
                 value={hdrDate} placeholder="15-11-2026" onChange={(e) => onAll("date", e.target.value)} />
+            </label>
+            <label className="text-[11.5px] text-gray-500">
+              Invoice No (TDS, retention, hold), optional
+              <input className={`${cell} mt-0.5 w-52 block ${v.errors?.some((e) => /invoice/i.test(e)) ? bad : ok}`}
+                value={v.invoiceNo ?? ""} list="jb-inv" onChange={(e) => onAll("invoiceNo", e.target.value)} />
             </label>
           </div>
 

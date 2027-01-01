@@ -104,7 +104,10 @@ async function downloadDocx(data, uuid, qrCanvasRef) {
   const infoCell = (paras, w) =>
     new TableCell({ children: paras, width: { size: w, type: WidthType.DXA }, borders: nilBorders, margins: { top: 40, bottom: 40, left: 60, right: 60 } });
 
-  const REF_BILL_LABEL_MAP = { sale_bill: "Sale Bill", purchase_bill: "Purchase Bill", receipt_billing: "Receipt Billing" };
+  // on a sale invoice the party line is the client
+const typeOf = (l, d) => (l.accountType === "Vendor" && l.isDebtor && d.refBillType === "sale_bill" ? "Client" : l.accountType);
+
+const REF_BILL_LABEL_MAP = { sale_bill: "Sale Invoice", purchase_bill: "Purchase Invoice", receipt_billing: "Receipt Billing" };
   const refBillDisplay = data.refBillDocNo
     ? `${REF_BILL_LABEL_MAP[data.refBillType] || data.refBillType} — ${data.refBillDocNo}`
     : null;
@@ -114,7 +117,7 @@ async function downloadDocx(data, uuid, qrCanvasRef) {
     ["Voucher No",   data.voucherNo   || "—"],
     ["Voucher Date", fmt.date(data.entryDate)],
     ["Mode",         entryModeLabel],
-    ...(refBillDisplay ? [["Bill Reference", refBillDisplay]] : []),
+    ...(refBillDisplay ? [["Invoice", refBillDisplay]] : []),
   ];
   const rightInfo = [
     ["No. of Lines", String((data.lines || []).length)],
@@ -168,7 +171,7 @@ async function downloadDocx(data, uuid, qrCanvasRef) {
       }),
       ...lines.map((l, idx) => new TableRow({ children: [
         tCell(String(l.slNo || idx + 1),             cW[0], false, undefined, "center"),
-        tCell(l.accountType || "—",                  cW[1], false, undefined, "center"),
+        tCell(typeOf(l, data) || "—",                  cW[1], false, undefined, "center"),
         tCell(l.drCr        || "—",                  cW[2], true,  undefined, "center"),
         tCell(l.accountName || l.accountCode || "—", cW[3]),
         numCell(l.debitAmount,  cW[4], l.drCr === "Dr"),
@@ -248,20 +251,20 @@ async function downloadDocx(data, uuid, qrCanvasRef) {
 function downloadExcel(data) {
   const lines = (data.lines || []).slice().sort((a, b) => a.slNo - b.slNo);
   const total = Number(data.totalAmount || lines.reduce((s, l) => s + Number(l.debitAmount || 0), 0));
-  const kinds = { sale_bill: "Sale Bill", purchase_bill: "Purchase Bill", receipt_billing: "Receipt Billing" };
+  const kinds = { sale_bill: "Sale Invoice", purchase_bill: "Purchase Invoice", receipt_billing: "Receipt Billing" };
   return downloadDocument({
     file: `Journal_Voucher_${data.voucherNo || "print"}`, sheet: "Journal Voucher",
     title: "JOURNAL VOUCHER", number: data.voucherNo, status: data.workflowStatus,
     info: [
       ["Voucher No", data.voucherNo, "Voucher Date", date(data.entryDate)],
       ["Project", data.projectCode, "Mode", MODE_LABELS[data.entryMode] || data.entryMode],
-      data.refBillDocNo && ["Bill Reference", `${kinds[data.refBillType] || data.refBillType} - ${data.refBillDocNo}`, "", ""],
+      data.refBillDocNo && ["Invoice", `${kinds[data.refBillType] || data.refBillType} - ${data.refBillDocNo}`, "", ""],
     ],
     blocks: [
       {
         columns: [
           slNo,
-          { head: "Type", key: "accountType", width: 16 },
+          { head: "Type", get: (l) => typeOf(l, data), width: 16 },
           { head: "Dr / Cr", key: "drCr", type: "code", width: 9 },
           { head: "Particulars", get: (l) => l.accountName || l.accountCode, width: 46 },
           { head: "Debit (INR)", get: (l) => (l.drCr === "Dr" ? l.debitAmount : ""), type: "money", width: 22, total: true },
@@ -313,7 +316,7 @@ export default function JournalEntryPrintPage() {
   const totalAmount = Number(data.totalAmount || totalDebit);
   const entryModeLabel = MODE_LABELS[data.entryMode] || data.entryMode || "—";
 
-  const REF_BILL_LABEL_MAP = { sale_bill: "Sale Bill", purchase_bill: "Purchase Bill", receipt_billing: "Receipt Billing" };
+  const REF_BILL_LABEL_MAP = { sale_bill: "Sale Invoice", purchase_bill: "Purchase Invoice", receipt_billing: "Receipt Billing" };
   const refBillDisplay = data.refBillDocNo
     ? `${REF_BILL_LABEL_MAP[data.refBillType] || data.refBillType} — ${data.refBillDocNo}`
     : null;
@@ -367,7 +370,7 @@ export default function JournalEntryPrintPage() {
               <InfoRow label="Voucher No"   value={data.voucherNo} />
               <InfoRow label="Voucher Date" value={fmt.date(data.entryDate)} />
               <InfoRow label="Mode"         value={entryModeLabel} />
-              {refBillDisplay && <InfoRow label="Bill Reference" value={refBillDisplay} />}
+              {refBillDisplay && <InfoRow label="Invoice" value={refBillDisplay} />}
             </div>
             <div className="space-y-0.5 pl-6">
               <InfoRow label="No. of Lines" value={String(lines.length)} />
@@ -405,7 +408,7 @@ export default function JournalEntryPrintPage() {
                           {l.slNo || idx + 1}
                         </td>
                         <td className={`${B} px-2 py-2 ${SIZE.tableCell} text-center text-gray-700`}>
-                          {l.accountType || "—"}
+                          {typeOf(l, data) || "—"}
                         </td>
                         <td className={`${B} px-2 py-2 ${SIZE.tableCell} text-center ${WEIGHT.bold} ${isDr ? "text-[#c0392b]" : "text-[#1a7a3c]"}`}>
                           {l.drCr}

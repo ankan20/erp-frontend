@@ -1,5 +1,6 @@
 "use client";
 
+import { JOURNAL_ADJUST, journalAdjustLabel } from "@/components/master/group-category/journalAdjust";
 import { useEffect, useState } from "react";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
 import { z } from "zod";
@@ -85,6 +86,8 @@ export default function CCForm({
   );
   // GST account type (only for GST category CCs)
   const [gstAccountType, setGstAccountType] = useState(data?.gstAccountType || "");
+  // offered when a journal adjusts an invoice; "" = as its group says
+  const [adjustWith, setAdjustWith] = useState(data?.adjustWith || "");
   // Profit & Loss link (every CC code is Balance Sheet; some also fall under P&L)
   const [plLinked, setPlLinked] = useState(!!data?.plLinked);
   const [plGroupId, setPlGroupId] = useState(data?.plGroupId ? String(data.plGroupId) : "");
@@ -222,6 +225,7 @@ export default function CCForm({
         subGroupId: values.subGroupId ? Number(values.subGroupId) : null,
         isNonLedger: showLedgerType ? !!isNonLedger : null,
         gstAccountType: gstAccountType || null,
+        adjustWith: adjustWith || null,
         plLinked,
         plGroupId: plLinked && plGroupId ? Number(plGroupId) : null,
         plSubGroupId: plLinked && plSubGroupPath.length ? plSubGroupPath[plSubGroupPath.length - 1] : null,
@@ -266,6 +270,7 @@ export default function CCForm({
         setSubGroupPath((d.ccSubGroupLevels || []).map((l) => l.subGroupId));
         setIsNonLedger(d.isNonLedger ?? false);
         setGstAccountType(d.gstAccountType || "");
+      setAdjustWith(d.adjustWith || "");
         setPlLinked(!!d.plLinked);
         setPlGroupId(d.plGroupId ? String(d.plGroupId) : "");
         setPlSubGroupPath((d.plSubGroupLevels || []).map((l) => l.subGroupId));
@@ -304,6 +309,7 @@ export default function CCForm({
       setSubGroupPath((d.ccSubGroupLevels || []).map((l) => l.subGroupId));
       setIsNonLedger(d.isNonLedger ?? false);
       setGstAccountType(d.gstAccountType || "");
+      setAdjustWith(d.adjustWith || "");
       setPlLinked(!!d.plLinked);
       setPlGroupId(d.plGroupId ? String(d.plGroupId) : "");
       setPlSubGroupPath((d.plSubGroupLevels || []).map((l) => l.subGroupId));
@@ -327,6 +333,7 @@ export default function CCForm({
     setSubGroupPath(data.subGroupPath || []);
     setIsNonLedger(data.isNonLedger ?? false);
     setGstAccountType(data.gstAccountType || "");
+    setAdjustWith(data.adjustWith || "");
     setPlLinked(!!data.plLinked);
     setPlGroupId(data.plGroupId ? String(data.plGroupId) : "");
     setPlSubGroupPath(data.plSubGroupPath || []);
@@ -439,6 +446,19 @@ export default function CCForm({
             ))}
           </select>
         </div>
+
+        {/* JOURNAL ADJUSTMENT: TDS, retention, hold … */}
+        {!isGstCategory && (
+          <div className="flex gap-2">
+            <div className={label}>Journal Adjust</div>
+            <select value={adjustWith} onChange={(e) => setAdjustWith(e.target.value)} disabled={fieldDisabled}
+              title="Offered first when a journal adjusts this kind of invoice"
+              className={`flex-1 ${getInputClass(null, fieldDisabled)} disabled:cursor-not-allowed rounded-md`}>
+              <option value="">As its group{!adjustWith && data?.journalAdjust ? `: ${journalAdjustLabel(data.journalAdjust)}` : ""}</option>
+              {JOURNAL_ADJUST.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </div>
+        )}
 
         {/* GST ACCOUNT TYPE (only for GST category) */}
         {isGstCategory && (
