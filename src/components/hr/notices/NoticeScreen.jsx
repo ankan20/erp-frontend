@@ -87,13 +87,13 @@ function Details({ n, canEdit, onClose, onChanged }) {
   );
 }
 
-/** Circular / Notice page. HR (View / Edit) manages them; everyone else reads their own. */
+/** Circular / Notice page. An HR login manages them; everyone else reads their own. */
 export default function NoticeScreen({ kind }) {
   const router = useRouter();
   const [perms] = useState(() => getLocalStorage("permissions") || {});
   const page = kind.toLowerCase();
-  const canEdit = !!perms[`${page}.EDIT`];
-  const [hr] = useState(isHrLogin); // others with Edit write drafts; HR checks and publishes
+  const [hr] = useState(isHrLogin);
+  const canEdit = hr && !!perms[`${page}.EDIT`];
   const canManage = canEdit || (hr && !!perms[`${page}.VIEW`]);
   const [tab, setTab] = useState(canManage ? "manage" : "mine");
   const [rows, setRows] = useState(null);
@@ -121,7 +121,7 @@ export default function NoticeScreen({ kind }) {
       <div className="p-3">
         {canManage && (
           <Tabs value={tab} onChange={setTab} tabs={[
-            { value: "manage", label: hr ? `All ${page}s` : "My drafts", count: rows?.length },
+            { value: "manage", label: `All ${page}s`, count: rows?.length },
             { value: "mine", label: "For me", count: my?.filter((n) => !n.read).length || undefined },
           ]} />
         )}
@@ -151,7 +151,7 @@ export default function NoticeScreen({ kind }) {
         )}
       </div>
       {form && <NoticeFormDialog kind={kind} notice={form.notice} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(); }} />}
-      {open && <Details n={open} canEdit={canEdit && hr} onClose={() => setOpen(null)} onChanged={load} />}
+      {open && <Details n={open} canEdit={canEdit} onClose={() => setOpen(null)} onChanged={load} />}
     </HeaderWrapper>
   );
 }

@@ -1,6 +1,7 @@
 // Page rights of a designation, listed and numbered the way the menu is
 // (1 Resources Management › 1.1 Procurement › 1.1.1 Indent). Same numbers as the Approval path.
 import { sidebarConfig } from "@/config/sidebar.config";
+import { HR_ONLY_KEYS } from "@/lib/hrLogin";
 
 // A group shown as one line in the menu (Order → Material / Service) has one right
 const ownKey = (item) => item.permissionKey || item.children?.find((c) => c.permissionKey)?.permissionKey;
@@ -19,7 +20,7 @@ export const RIGHTS_ROWS = (() => {
       const isGroup = item.children?.length && item.showChildrenInPermission !== false;
       if (!isGroup) {
         const key = ownKey(item);
-        if (!key) return;
+        if (!key || HR_ONLY_KEYS.has(key)) return; // HR pages open with an HR login, not with a right
         rows.push({ ...row, keys: [key], isPage: true });
         keys.push(key);
         return;

@@ -62,7 +62,7 @@ const LoginForm = () => {
       data: {
         loginUserName: formData.loginId,
         password: formData.password,
-        web: true, // the HR mail ID is accepted only from the web
+        web: true, // the HR mail ID is accepted only from the web and Edox Flow
       },
       requireAuth: false, 
     });

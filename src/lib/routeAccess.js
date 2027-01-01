@@ -10,7 +10,7 @@ import { sidebarConfig } from "@/config/sidebar.config";
 import { getLocalStorage } from "@/lib/localStorage";
 import { getCookie } from "@/lib/cookies";
 import { ROLE } from "@/config/role.config";
-import { isHrLogin } from "@/lib/hrLogin";
+import { HR_ONLY_KEYS, isHrLogin } from "@/lib/hrLogin";
 
 // Flatten once: every item with a path, plus the top-level section it sits in
 let routes = null;
@@ -61,6 +61,8 @@ export function canOpenRoute(path, permissions) {
   if (info.section === "Master")   return { allowed: true, title };   // master pages check access themselves
   if (!info.permissionKey)         return { allowed: true, title };
   if (info.selfService)            return { allowed: true, title };   // own records for everyone; page limits the rest
+
+  if (HR_ONLY_KEYS.has(info.permissionKey) && !isHrLogin()) return { allowed: false, title };
 
   const perms = permissions || getLocalStorage("permissions") || {};
   const k = info.permissionKey;
