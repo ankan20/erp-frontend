@@ -17,6 +17,8 @@ import { apiRequest }      from "@/lib/apiClient";
 import { API_ENDPOINTS }   from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
 import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
+import InvoiceReport from "@/components/finance/account/invoice/report/InvoiceReport";
+import useReportTab from "@/components/finance/account/invoice/report/useReportTab";
 
 const fmtNum = (val) => {
   const n = Number(val);
@@ -27,6 +29,7 @@ const fmtNum = (val) => {
 export default function Page() {
   const router = useRouter();
   const access = getPageAccess({ pageCode: "sale", pageType: "LIST" });
+  const { onReport, tabs } = useReportTab("sale");
 
   const [data,         setData]         = useState([]);
   const [filteredData, setFilteredData] = useState([]);
@@ -39,7 +42,7 @@ export default function Page() {
   }, []);
 
   useEffect(() => {
-    if (!projectCode || !access.allowed) return;
+    if (!projectCode || !access.allowed || onReport) return;
 
     const fetchList = async () => {
       try {
@@ -72,7 +75,7 @@ export default function Page() {
     };
 
     fetchList();
-  }, [projectCode, access.allowed]);
+  }, [projectCode, access.allowed, onReport]);
 
   const handleSearch = ({ search, from, to }) => {
     let filtered = [...data];
@@ -117,6 +120,8 @@ export default function Page() {
 
   if (!access.allowed) return <PageNotAvailable />;
 
+  if (onReport) return <InvoiceReport kind="sale" projectCode={projectCode} tabs={tabs} />;
+
   if (loading) {
     return (
       <div className="flex justify-center items-center h-[300px]">
@@ -128,6 +133,7 @@ export default function Page() {
   return (
     <HeaderWrapper header={<PageHeader actions={actions} />}>
       <div className="p-3">
+        {tabs}
         <SearchSection
           onSearch={handleSearch}
           showDateRange

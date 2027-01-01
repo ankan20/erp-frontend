@@ -13,6 +13,7 @@
 //   downloadReport({ file, title, lines: [text], columns, rows, freezeCols?, data? })   // one long table
 //     rows may have kind: "group" (with a label) or "total" (with `over` = how many rows it sums, for columns with sum: true)
 //     data: true adds a second sheet with only the plain rows, for filters and pivots
+//     sheets: [{ name, columns, rows }] adds more plain tables (the payments behind a list of invoices)
 //
 // type: "text" | "code" | "int" | "qty" (3 decimals) | "money" | "percent" (give 18 for 18%) | "date" | "datetime" | "drcr" | "plain" (as it is)
 // Numbers and dates stay real numbers and dates. Totals are live formulas (SUM), so an edited sheet still adds up.
@@ -278,7 +279,7 @@ export async function downloadDocument(doc) {
   await save(sheets, file, [title, number].filter(Boolean).join(" "));
 }
 
-export async function downloadReport({ file, title, company, lines: more = [], sheet: name = title, columns, rows, freezeCols = 0, landscape, filter = true, data }) {
+export async function downloadReport({ file, title, company, lines: more = [], sheet: name = title, columns, rows, freezeCols = 0, landscape, filter = true, data, sheets = [] }) {
   const sheet = new Sheet(name, columns.map((col) => col.width || 14));
   drawHead(sheet, { title, lines: more, company });
   const { head, first } = drawTable(sheet, { columns, rows });
@@ -291,5 +292,5 @@ export async function downloadReport({ file, title, company, lines: more = [], s
     ...(filter && plain && !rows.slice(0, plain).some((r) => r.kind) && { filter: `A${head + 1}:${cellName(first + plain - 1, columns.length - 1)}` }),
   });
   sheet.wide(sheet.row(16), 0, columns.length - 1, stamp(), { italic: true, size: 8, color: GREY, h: "right" });
-  await save([sheet, ...(data ? [dataSheet({ name: "Data" }, { columns, rows })] : [])], file, title);
+  await save([sheet, ...(data ? [dataSheet({ name: "Data" }, { columns, rows })] : []), ...sheets.filter((s) => s.rows.length).map((s) => dataSheet({ name: s.name }, s))], file, title);
 }

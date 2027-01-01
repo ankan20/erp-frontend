@@ -300,3 +300,19 @@ amount cannot be used twice. The invoice row is locked while it is checked.
   subcontractor recovery by the client (ADFR), payment made for somebody (ARTH, PMBP or the party), advance, mobilization and excess payment (Advance Adjustment / Sale Receipt Billing), GST-only
   correction (full credit note + right invoice).
 - Saved master lists carry the migration set in their cache key, so a migration that changes a CC shows at once.
+
+---
+
+## 9. Invoice report (2027-01-02)
+
+Report tab on Sale and Purchases (`/finance/invoices/track`, `/finance/invoices/reconcile`, `app/modules/finance/invoices/track.py`);
+the phone app reads the same answers.
+
+- `invoice total = paid + adjusted (advance, notes, journals) + waiting approval + remaining`, and the documents listed
+  under an invoice add up to those figures (tested).
+- Approved tax invoices only; money on a proforma is shown on its tax invoice.
+- Months and weeks (Monday to Sunday) go by the invoice date; for a purchase that is the vendor's bill date.
+- Reconcile: per party, remaining + waiting approval against the ledger balance, with the documents that differ.
+- The Purchases list now gets its Paid and Balance from the same rule (they were never filled before).
+- Migration `d5b2f7c9e1a4` adds indexes only.
+

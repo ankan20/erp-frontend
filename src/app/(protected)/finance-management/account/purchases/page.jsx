@@ -17,6 +17,8 @@ import { apiRequest }        from "@/lib/apiClient";
 import { API_ENDPOINTS }     from "@/config/api.config";
 import { getLocalStorage }   from "@/lib/localStorage";
 import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
+import InvoiceReport from "@/components/finance/account/invoice/report/InvoiceReport";
+import useReportTab from "@/components/finance/account/invoice/report/useReportTab";
 import { useColumnResize } from "@/hooks/useColumnResize";
 
 const fmtNum = (val) => {
@@ -29,6 +31,7 @@ export default function Page() {
   const { tableRef } = useColumnResize();
   const router = useRouter();
   const access = getPageAccess({ pageCode: "purchases", pageType: "LIST" });
+  const { onReport, tabs } = useReportTab("purchase");
 
   const [data,         setData]         = useState([]);
   const [filteredData, setFilteredData] = useState([]);
@@ -41,7 +44,7 @@ export default function Page() {
   }, []);
 
   useEffect(() => {
-    if (!projectCode || !access.allowed) return;
+    if (!projectCode || !access.allowed || onReport) return;
 
     const fetchList = async () => {
       try {
@@ -57,8 +60,8 @@ export default function Page() {
           partyName:     r.vendorName || "",
           type:          "Bill",
           amount:        fmtNum(r.totalInvoiceAmount),
-          paid:          r.paidAmount ? fmtNum(r.paidAmount) : "-",
-          balance:       r.balance    ? fmtNum(r.balance)    : "-",
+          paid:          r.paidAmount != null ? fmtNum(r.paidAmount) : "-",
+          balance:       r.balance    != null ? fmtNum(r.balance)    : "-",
           workflowStatus: r.workflowStatus || "",
           _raw:          r,
         }));
@@ -73,7 +76,7 @@ export default function Page() {
     };
 
     fetchList();
-  }, [projectCode, access.allowed]);
+  }, [projectCode, access.allowed, onReport]);
 
   const handleSearch = ({ search, from, to }) => {
     let filtered = [...data];
@@ -99,7 +102,7 @@ export default function Page() {
   const bookedRows  = filteredData.filter((r) => r.workflowStatus === "Approved" || r.workflowStatus === "Booked");
   const bookedAmt   = bookedRows.reduce((s, r)  => s + Number(r._raw?.totalInvoiceAmount || 0), 0);
   const paidAmt     = filteredData.reduce((s, r) => s + Number(r._raw?.paidAmount || 0), 0);
-  const liability   = bookedAmt - paidAmt;
+  const liability   = filteredData.reduce((s, r) => s + Number(r._raw?.balance || 0), 0);   // notes, TDS and advances are off it too
 
   const columns = [
     { header: "Sl. no",     accessor: "sl",            width: "60px"  },
@@ -118,6 +121,8 @@ export default function Page() {
 
   if (!access.allowed) return <PageNotAvailable />;
 
+  if (onReport) return <InvoiceReport kind="purchase" projectCode={projectCode} tabs={tabs} />;
+
   if (loading) {
     return (
       <div className="flex justify-center items-center h-[300px]">
@@ -129,6 +134,7 @@ export default function Page() {
   return (
     <HeaderWrapper header={<PageHeader actions={actions} />}>
       <div className="p-3 space-y-3">
+        {tabs}
         <SearchSection
           onSearch={handleSearch}
           showDateRange
