@@ -804,7 +804,7 @@ export default function AmendmentEditor({ saleOrderId, editor, onClose, onSaved 
 
             <div ref={gridRef} className="overflow-auto max-h-[52vh]">
               <table className="w-full table-fixed text-[12.5px] min-w-[1000px]">
-                <thead className="sticky top-0 z-10 bg-[#1e3a5f] text-white">
+                <thead className="sticky top-0 z-10 bg-[#3b6ea5] text-white">
                   <tr>
                     <th className="px-1.5 py-1.5 w-12" title="Serial number in the order">SL</th>
                     <th className="px-1.5 py-1.5 w-[84px] text-left">Type</th>
