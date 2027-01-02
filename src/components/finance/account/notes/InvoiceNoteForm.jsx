@@ -162,7 +162,7 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
   const plCcs = ccRows.filter((c) => (c.plLinked || c.headUnder === "Profit & Loss") && !c.isSystem && !c.gstAccountType && !own.some((o) => o.ccCode === c.ccCode));
   // a correction goes back to the invoice's own CC; a recovery may also go to the P&L CC where the cost was booked
   // what the customer supplied is our cost: a cost CC only, never the sale
-  const ccsFor = (reasonCode) => reasonOf(reasonCode)?.account === "cost" ? plCcs.filter((c) => c.isCost).map((c) => c.ccCode) : [
+  const ccsFor = (reasonCode) => reasonOf(reasonCode)?.account === "cost" ? reasonOf(reasonCode).ccCodes || [] : [
     ...own.map((c) => c.ccCode),
     ...(invoice && (!own.length || reasonOf(reasonCode)?.account === "any") ? plCcs.map((c) => c.ccCode) : []),
   ];
