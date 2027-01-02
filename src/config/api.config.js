@@ -482,6 +482,7 @@ export const API_ENDPOINTS = {
       AMENDMENT_CREATE:   "/project-mgmt/og-sale-order",                            // /:soId/amendment/create POST multipart
       AMENDMENT:          "/project-mgmt/og-sale-order/amendment",                  // /:id GET · DELETE
       AMENDMENT_EDIT:     "/project-mgmt/og-sale-order/amendment/edit",             // /:id PUT multipart
+      AMENDMENT_REVISE:   "/project-mgmt/og-sale-order/amendment/revise",           // /:id POST multipart: edit an Approved one, same AMD number
       AMENDMENT_SUBMIT:   "/project-mgmt/og-sale-order/amendment/submit",           // /:id POST
       AMENDMENT_APPROVE:  "/project-mgmt/og-sale-order/amendment/approve",          // /:id POST {comments}
       AMENDMENT_REBACK:   "/project-mgmt/og-sale-order/amendment/reback",           // /:id POST {comments}

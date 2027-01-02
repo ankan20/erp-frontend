@@ -5,6 +5,9 @@
 // be dragged to another place there, and that sequence is saved as it is. Nothing moves
 // by itself: a changed item keeps its serial number, a new one starts at the end. Rows can be typed, started from an order line, or filled
 // from Excel (bulk/amendmentExcel.js). Type and CC of an existing line stay.
+//
+// Also edits an Approved amendment (mode "revise", or the Draft of such an edit): the form then
+// opens with the items that amendment added or changed (`own`), compared with the order as it is now.
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -38,6 +41,10 @@ const keyOf = (l) => (l.changeSlNo ? lineId(l) : `n${l.key}`);
 const movedKeys = (list) => new Set(list.filter((l) => l.moved).map(lineId));
 const isRising = (a) => a.every((v, i) => !i || a[i - 1] < v);
 
+/** An item of the amendment being edited that is left as it is: shown, not sent. */
+const untouched = (l, o) => !!l.own && !l.remove && !l.moved && !!o && !isChanged(l, o);
+const seqOf = (label) => Number(String(label || "").replace(/\D/g, "")) || 0;
+
 /** What the row adds to the order: { basic, gst } (for a changed line, the difference). */
 const adds = (l, o) => {
   if (l.remove) return o ? { basic: -Number(o.amount || 0), gst: -Number(o.gstAmount || 0) } : { basic: 0, gst: 0 };
@@ -47,11 +54,14 @@ const adds = (l, o) => {
 };
 
 /** One list of messages per line — the same rules as the backend. */
-function checkLines(lines, orderMap, knownCc) {
+function checkLines(lines, orderMap, knownCc, laterOf) {
   const seen = {};
   return lines.map((l) => {
     if (isBlank(l)) return [];
     if (l.problem) return [l.problem];
+    const known = l.changeSlNo ? orderMap.get(lineId(l)) : null;
+    if (untouched(l, known)) return [];
+    if (known && laterOf(known)) return [`SL ${known.serial} belongs to ${laterOf(known)}. Edit ${laterOf(known)} to change it`];
     if (l.remove) {
       const o = orderMap.get(lineId(l));
       if (!o) return orderMap.size ? ["This item is not on the order"] : [];
@@ -70,7 +80,6 @@ function checkLines(lines, orderMap, knownCc) {
       return false;
     };
     const qtyOk = figure("Qty", l.orderQty, qty);
-    if (qtyOk && qty < 0.00005) errs.push("Qty must be more than 0");
     const rateOk = figure("Rate", l.rate, rate);
 
     if (l.changeSlNo) {
@@ -102,7 +111,7 @@ const smallBtn = "inline-flex items-center gap-1.5 h-7 px-2.5 rounded border bor
 
 const LABELS = { itemCode: "Item Code", itemName: "Item Name", itemDescription: "Description", unit: "Unit" };
 
-const LineRow = memo(function LineRow({ l, no, serial, error, order, dup, ccOptions, defaultCc, onSet, onRemove, onAsNew, onAsChange, onPutInPlace, placeText, onGrab }) {
+const LineRow = memo(function LineRow({ l, no, serial, error, order, dup, ccOptions, defaultCc, onSet, onRemove, onDelete, onAsNew, onAsChange, onPutInPlace, placeText, onGrab }) {
   const a = adds(l, order);
   const bg = error || l.remove ? "bg-red-50" : l.changeSlNo ? "bg-amber-50/60" : no % 2 ? "bg-white" : "bg-[#f5f8fc]";
   const field = (k, extra = {}) => (
@@ -123,7 +132,7 @@ const LineRow = memo(function LineRow({ l, no, serial, error, order, dup, ccOpti
           <>
             <td className="px-1.5 pt-1.5 text-gray-700">
               <div>{typeLabel(l.type)}</div>
-              <span className={`rounded border px-1 text-[10.5px] ${l.remove ? "border-red-200 bg-red-100 text-red-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}>{l.remove ? "delete" : l.moved && !isChanged(l, order || l) ? "moved" : "change"}</span>
+              <span className={`rounded border px-1 text-[10.5px] ${l.remove ? "border-red-200 bg-red-100 text-red-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}>{l.remove ? "delete" : untouched(l, order) ? "no change" : l.moved && !isChanged(l, order || l) ? "moved" : "change"}</span>
             </td>
             <td className="px-1.5 pt-1.5 text-gray-600">{l.ccCode}</td>
             {["itemCode", "itemName", "itemDescription", "unit"].map((k) => {
@@ -171,10 +180,18 @@ const LineRow = memo(function LineRow({ l, no, serial, error, order, dup, ccOpti
           {l.remove ? <div className="px-2 pt-1 text-right text-gray-600 tabular-nums">{l.gstPercent}</div> : field("gstPercent", { right: true, label: "GST %" })}
           {order && !same(num(l.gstPercent), Number(order.gstPercent || 0)) && <div className="px-1 text-right text-[11px] text-gray-500 tabular-nums">now {order.gstPercent}</div>}
         </td>
-        <td className="px-1.5 pt-2 text-right tabular-nums whitespace-nowrap">{a.basic + a.gst < 0 ? "−" : ""}{formatAmount(Math.abs(a.basic + a.gst))}</td>
-        <td className="px-1 py-0.5">
-          <button type="button" onClick={() => onRemove(l.key)} title={l.remove ? "Do not delete this item" : "Take this row out of the amendment"} aria-label="Remove this row"
-            className="h-7 w-7 inline-flex items-center justify-center rounded text-gray-400 hover:text-red-600 hover:bg-red-50">
+        <td className="px-1.5 pt-2 text-right tabular-nums whitespace-nowrap">{a.basic < 0 ? "−" : ""}{formatAmount(Math.abs(a.basic))}</td>
+        <td className="px-1.5 pt-2 text-right tabular-nums whitespace-nowrap">{a.gst < 0 ? "−" : ""}{formatAmount(Math.abs(a.gst))}</td>
+        <td className="px-0.5 py-0.5 whitespace-nowrap text-right">
+          {order && !l.remove && l.own !== "added" && (
+            <button type="button" onClick={() => onDelete(l.key)} disabled={order.billedQty > 0} aria-label="Delete this item"
+              title={order.billedQty > 0 ? "Already billed, cannot be deleted" : "Delete this item from the order"}
+              className="h-7 w-6 inline-flex items-center justify-center rounded text-red-600 hover:bg-red-50 disabled:opacity-30">
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+          <button type="button" onClick={() => onRemove(l.key)} title={l.remove ? "Do not delete this item" : l.own === "added" ? "Delete this item from the order" : l.own ? "Leave this item as it is now" : "Take this row out of the amendment"} aria-label="Remove this row"
+            className="h-7 w-6 inline-flex items-center justify-center rounded text-gray-400 hover:text-red-600 hover:bg-red-50">
             <X className="w-4 h-4" />
           </button>
         </td>
@@ -182,7 +199,7 @@ const LineRow = memo(function LineRow({ l, no, serial, error, order, dup, ccOpti
       {error && (
         <tr className={bg}>
           <td />
-          <td colSpan={11} className="px-1.5 pb-1.5 text-[11.5px] text-red-700">
+          <td colSpan={12} className="px-1.5 pb-1.5 text-[11.5px] text-red-700">
             <AlertCircle className="mr-1 inline h-3.5 w-3.5" />{error}
             {l.canChange && (
               <button type="button" onClick={() => onAsChange(l.key)} className="ml-2 font-medium text-blue-700 underline">Change SL {l.fileSl}</button>
@@ -196,7 +213,7 @@ const LineRow = memo(function LineRow({ l, no, serial, error, order, dup, ccOpti
       {(l.remove || placeText) && (
         <tr className={bg}>
           <td />
-          <td colSpan={11} className="px-1.5 pb-1.5 text-[11.5px] text-gray-700">
+          <td colSpan={12} className="px-1.5 pb-1.5 text-[11.5px] text-gray-700">
             {l.remove ? (
               <button type="button" onClick={() => onPutInPlace(lineId(l), l.type)} className="font-medium text-blue-700 underline">Put another item in this place</button>
             ) : (
@@ -208,7 +225,7 @@ const LineRow = memo(function LineRow({ l, no, serial, error, order, dup, ccOpti
       {!error && dup && (
         <tr className={bg}>
           <td />
-          <td colSpan={11} className="px-1.5 pb-1 text-[11px] text-amber-700">
+          <td colSpan={12} className="px-1.5 pb-1 text-[11px] text-amber-700">
             Already on the order as SL {dup.serial}{dup.amendmentNo ? ` (${dup.amendmentNo})` : ""}: qty {dup.orderQty} @ {formatAmount(dup.rate)}. This adds a separate line.
           </td>
         </tr>
@@ -222,6 +239,19 @@ function startWith(lines, { action, type, slNo }, order) {
   const o = order.lines.find((x) => x.type === type && x.slNo === slNo);
   if (!o || lines.some((l) => l.changeSlNo && lineId(l) === lineId(o))) return lines;      // or already in this amendment
   return [...lines.filter((l) => !isBlank(l)), withKey({ ...changeLine(o), ...(action === "delete" && { remove: true }) })];
+}
+
+/** Editing an approved amendment: the items it added or changed are in the form from the start. */
+function withOwn(lines, label, order) {
+  const has = new Map(lines.filter((l) => l.changeSlNo).map((l) => [lineId(l), l]));
+  const kind = (o) => (o.amendmentNo === label ? "added" : (o.changedBy || []).includes(label) ? "changed" : undefined);
+  const marked = lines.filter((l) => !isBlank(l)).map((l) => {
+    const o = l.changeSlNo && order.lines.find((x) => lineId(x) === lineId(l));
+    return o && kind(o) ? { ...l, own: kind(o) } : l;
+  });
+  const rest = order.lines.filter((o) => kind(o) && !has.has(lineId(o))).map((o) => withKey({ ...changeLine(o), own: kind(o) }));
+  const all = [...marked, ...rest];
+  return all.length ? all : [emptyLine()];
 }
 
 /** The form as it opens: its lines, and the saved sequence (new items named by their row there). */
@@ -240,11 +270,13 @@ function openWith(amd) {
 
 export default function AmendmentEditor({ saleOrderId, editor, onClose, onSaved }) {
   const amd = editor.amd;
+  const revising = editor.mode === "revise";
+  const editsApproved = revising || !!amd?.editOf;
   const [date,   setDate]   = useState(amd?.amendmentDate?.slice(0, 10) || todayIso());
   const [reason, setReason] = useState(amd?.reason || "");
   const [ref,    setRef]    = useState(amd?.customerRef || "");
   const [file,   setFile]   = useState(null);
-  const [opened] = useState(() => openWith(amd));
+  const [opened] = useState(() => openWith(revising ? null : amd));
   const [entered,  setLines]    = useState(opened.lines);
   const [arranged, setArranged] = useState(opened.arranged);   // keys as dragged; null = not touched
   const [dragging, setDragging] = useState(null);              // key being dragged
@@ -267,12 +299,13 @@ export default function AmendmentEditor({ saleOrderId, editor, onClose, onSaved 
         setCurrent(r.data);
         const { start } = editor;                  // a row button of the Items table opened this form
         if (start) setLines((p) => startWith(p, start, r.data));
+        if (editsApproved) setLines((p) => withOwn(p, amd.label, r.data));
       })
       .catch(() => setCurrent({ lines: [], error: true }));
     apiRequest({ url: EP.REVENUE_CC_LIST, method: "GET" })
       .then((r) => setRevenueCcs(Array.isArray(r.data) ? r.data : []))
       .catch(() => setRevenueCcs([]));
-  }, [saleOrderId, editor]);
+  }, [saleOrderId, editor, editsApproved, amd?.label]);
 
   const orderLines = useMemo(() => current?.lines || [], [current]);
   const goneLines = useMemo(() => current?.removedLines || [], [current]);     // deleted earlier, number still free
@@ -314,7 +347,12 @@ export default function AmendmentEditor({ saleOrderId, editor, onClose, onSaved 
   const dupOf = (l) => (l.changeSlNo ? null
     : byText.get(`c|${l.itemCode.trim().toLowerCase()}`) || byText.get(`n|${l.itemName.trim().toLowerCase()}`) || null);
 
-  const errors = useMemo(() => checkLines(lines, orderMap, knownCc), [lines, orderMap, knownCc]);
+  // the later amendment an item belongs to: it is changed there, not in an edit of an earlier one
+  const laterOf = useCallback((o) => {
+    if (!editsApproved || !o) return undefined;
+    return [...(o.changedBy || []), o.amendmentNo].filter((x) => seqOf(x) > amd.seq).sort((a, b) => seqOf(b) - seqOf(a))[0];
+  }, [editsApproved, amd]);
+  const errors = useMemo(() => checkLines(lines, orderMap, knownCc, laterOf), [lines, orderMap, knownCc, laterOf]);
   const badCount = errors.filter((e) => e.length).length;
   const shown = (l, i) => ((showErrs || l.fromFile) && errors[i].length ? errors[i].join(" · ") : "");
   const badShown = lines.filter((l, i) => shown(l, i)).length;
@@ -342,21 +380,37 @@ export default function AmendmentEditor({ saleOrderId, editor, onClose, onSaved 
 
   const setLine = useCallback((key, k, v) => setLines((p) => p.map((l) => (l.key === key ? { ...l, [k]: v } : l))), []);
   const latest = useRef(null);                                 // for removeLine and grab, so they stay the same while typing
-  const removeLine = useCallback((key) => {
+  const putBack = useCallback((line) => {                      // a dragged item: back to its own place
+    if (!line?.moved) return;
     const { entered, sequence, placeMap } = latest.current;
+    const id = lineId(line), moved = movedKeys(entered);
+    const rest = sequence.filter((k) => k !== id);
+    const next = rest.findIndex((k) => placeMap.has(k) && !moved.has(k) && placeMap.get(k).serial > placeMap.get(id).serial);
+    rest.splice(next < 0 ? rest.length : next, 0, id);
+    setArranged(rest);
+  }, []);
+  const deleteLine = useCallback((key) => {                    // the order's item of this row is to be deleted
+    const { entered, placeMap } = latest.current;
     const line = entered.find((l) => l.key === key);
-    if (line?.moved) {                                         // back to its own place
-      const id = lineId(line), moved = movedKeys(entered);
-      const rest = sequence.filter((k) => k !== id);
-      const next = rest.findIndex((k) => placeMap.has(k) && !moved.has(k) && placeMap.get(k).serial > placeMap.get(id).serial);
-      rest.splice(next < 0 ? rest.length : next, 0, id);
-      setArranged(rest);
+    const o = line && placeMap.get(lineId(line));
+    if (!o) return;
+    if (o.billedQty > 0) { toast.error(`SL ${o.serial} cannot be deleted, ${o.billedQty} is already billed`); return; }
+    putBack(line);
+    setLines((p) => p.map((l) => (l.key === key ? { ...changeLine(o), key, own: l.own, remove: true } : l)));
+  }, [putBack]);
+  const removeLine = useCallback((key) => {
+    const line = latest.current.entered.find((l) => l.key === key);
+    if (line?.own && line.remove) {                            // "do not delete": back in the form as it is
+      setLines((p) => p.map((l) => (l.key === key ? { ...l, remove: undefined } : l)));
+      return;
     }
+    if (line?.own === "added") { deleteLine(key); return; }
+    putBack(line);
     setLines((p) => {
       const rest = p.filter((l) => l.key !== key);
       return rest.length ? rest : [emptyLine()];
     });
-  }, []);
+  }, [deleteLine, putBack]);
   const asNew = useCallback((key) => setLines((p) => p.map((l) => (l.key === key ? { ...l, problem: undefined, canChange: undefined, fileSl: undefined } : l))), []);
   const asChange = useCallback((key) => setLines((p) => p.map((l) => {
     const o = l.key === key ? orderMap.get(l.canChange) : null;
@@ -375,7 +429,7 @@ export default function AmendmentEditor({ saleOrderId, editor, onClose, onSaved 
   }, [sequence]);
 
   // ── dragging ──
-  const canDrag = (k) => !placeMap.get(k)?.removedBy && !lineOf.get(k)?.remove;
+  const canDrag = (k) => !placeMap.get(k)?.removedBy && !lineOf.get(k)?.remove && !laterOf(placeMap.get(k));
   const move = (key, target, after) => {
     if (!key || key === target || !canDrag(key)) return;
     const next = sequence.filter((k) => k !== key);
@@ -393,7 +447,7 @@ export default function AmendmentEditor({ saleOrderId, editor, onClose, onSaved 
       const id = lineId(l);
       if (!isRising(next.filter((k) => placeMap.has(k) && (k === id || !moved.has(k))).map((k) => placeMap.get(k).serial))) return l;
       moved.delete(id);
-      return isChanged(l, orderMap.get(id)) ? { ...l, moved: undefined } : null;
+      return l.own || isChanged(l, orderMap.get(id)) ? { ...l, moved: undefined } : null;
     }).filter(Boolean);
     setArranged(next);
     setLines(list.length ? list : [emptyLine()]);
@@ -468,7 +522,8 @@ export default function AmendmentEditor({ saleOrderId, editor, onClose, onSaved 
     const keep = [];
     entered.forEach((l) => {
       const same = l.changeSlNo && inFile.get(lineId(l));
-      if (same) same.moved = l.moved;                          // the file's change wins, the place stays
+      if (same) { same.moved = l.moved; same.own = l.own; }    // the file's change wins, the place stays
+      else if (l.own && replace) keep.push(withKey({ ...changeLine(orderMap.get(lineId(l))), moved: l.moved, own: l.own }));
       else if (l.moved && replace) keep.push(withKey({ ...changeLine(orderMap.get(lineId(l))), moved: true }));
       else if (!replace && !isBlank(l)) keep.push(l);
     });
@@ -502,7 +557,7 @@ export default function AmendmentEditor({ saleOrderId, editor, onClose, onSaved 
     try {
       const read = await readAmendmentExcel(f, orderLines, sequence.filter((k) => orderMap.has(k)));
       if (!read.lines.length) toast.info("Nothing to amend: every row in the file is the same as the order.");
-      else if (lines.some((l) => !isBlank(l))) setWaiting(read);
+      else if (lines.some((l) => !isBlank(l) && !untouched(l, orderMap.get(lineId(l))))) setWaiting(read);
       else applyFile(read, true);
     } catch (e) {
       toast.error(e?.message || "Could not read the file");
@@ -520,8 +575,8 @@ export default function AmendmentEditor({ saleOrderId, editor, onClose, onSaved 
   const save = async (andSubmit) => {
     if (!date) { toast.error("Amendment Date is required"); return; }
     if (!reason.trim()) { toast.error("Reason is required"); return; }
-    const filled = lines.filter((l) => !isBlank(l));
-    if (!filled.length) { toast.error("Add or change at least one item"); return; }
+    const filled = lines.filter((l) => !isBlank(l) && !untouched(l, orderMap.get(lineId(l))));
+    if (!filled.length && !editsApproved) { toast.error("Add or change at least one item"); return; }
     if (badCount) {
       setShowErrs(true);
       toast.error(`${badCount} row${badCount === 1 ? " needs" : "s need"} correction`);
@@ -545,11 +600,12 @@ export default function AmendmentEditor({ saleOrderId, editor, onClose, onSaved 
     setSaving(true);
     try {
       const r = await apiRequest({
-        url: editor.mode === "create" ? `${EP.AMENDMENT_CREATE}/${saleOrderId}/amendment/create` : `${EP.AMENDMENT_EDIT}/${amd.id}`,
-        method: editor.mode === "create" ? "POST" : "PUT",
+        url: editor.mode === "create" ? `${EP.AMENDMENT_CREATE}/${saleOrderId}/amendment/create`
+          : revising ? `${EP.AMENDMENT_REVISE}/${amd.id}` : `${EP.AMENDMENT_EDIT}/${amd.id}`,
+        method: editor.mode === "edit" ? "PUT" : "POST",
         data: fd,
       });
-      const id = r?.data?.id || amd?.id;
+      const id = r?.data?.id || (revising ? null : amd?.id);
       if (andSubmit && id) {
         try {
           const s = await apiRequest({ url: `${EP.AMENDMENT_SUBMIT}/${id}`, method: "POST" });
@@ -575,6 +631,9 @@ export default function AmendmentEditor({ saleOrderId, editor, onClose, onSaved 
       <DialogContent className="sm:max-w-[min(1700px,97vw)] max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{editor.mode === "create" ? "Amend Sale Order — add, change or delete items" : `Edit ${amd.label}`}</DialogTitle>
+          {editsApproved && (
+            <p className="text-[12.5px] text-gray-600">It stays {amd.label}. The order keeps its present items until this edit is approved by the same approvers.</p>
+          )}
         </DialogHeader>
 
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -639,7 +698,7 @@ export default function AmendmentEditor({ saleOrderId, editor, onClose, onSaved 
                           <div className={crossed ? "line-through" : "text-gray-800"}>{v.itemCode ? <span className="text-gray-500">{v.itemCode} · </span> : null}{v.itemName || (r ? "" : <i className="text-gray-500">New item</i>)}</div>
                           <div className="text-gray-500">
                             {typeLabel(v.type)}{v.unit ? ` · ${v.unit}` : ""}
-                            {gone ? ` · deleted by ${gone}` : l?.remove ? " · to be deleted" : !r ? " · new" : l?.moved ? ` · moved, was SL ${r.serial}` : l ? " · changed" : ""}
+                            {gone ? ` · deleted by ${gone}` : l?.remove ? " · to be deleted" : !r ? " · new" : l?.moved ? ` · moved, was SL ${r.serial}` : l && !untouched(l, r) ? " · changed" : ""}
                           </div>
                         </td>
                         <td className="px-1.5 py-1 text-right tabular-nums">
@@ -650,13 +709,13 @@ export default function AmendmentEditor({ saleOrderId, editor, onClose, onSaved 
                         <td className="px-1 py-0.5 whitespace-nowrap text-right">
                           {r && !gone && (
                             <>
-                              <button type="button" onClick={() => append(changeLine(r))} disabled={changing.has(k)}
-                                title={changing.has(k) ? "Already in this amendment" : "Change this item (it keeps its serial number)"} aria-label="Change this item"
+                              <button type="button" onClick={() => append(changeLine(r))} disabled={changing.has(k) || !!laterOf(r)}
+                                title={laterOf(r) ? `Edit ${laterOf(r)} to change this item` : changing.has(k) ? "Already in this amendment" : "Change this item (it keeps its serial number)"} aria-label="Change this item"
                                 className="h-6 w-6 inline-flex items-center justify-center rounded text-amber-700 hover:bg-amber-50 disabled:opacity-30">
                                 <Pencil className="w-3.5 h-3.5" />
                               </button>
-                              <button type="button" onClick={() => append({ ...changeLine(r), remove: true })} disabled={changing.has(k) || r.billedQty > 0}
-                                title={r.billedQty > 0 ? "Already billed, cannot be deleted" : "Delete this item from the order"} aria-label="Delete this item"
+                              <button type="button" onClick={() => (l ? deleteLine(l.key) : append({ ...changeLine(r), remove: true }))} disabled={!!l?.remove || r.billedQty > 0 || !!laterOf(r)}
+                                title={laterOf(r) ? `Edit ${laterOf(r)} to delete this item` : r.billedQty > 0 ? "Already billed, cannot be deleted" : "Delete this item from the order"} aria-label="Delete this item"
                                 className="h-6 w-6 inline-flex items-center justify-center rounded text-red-600 hover:bg-red-50 disabled:opacity-30">
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -700,7 +759,7 @@ export default function AmendmentEditor({ saleOrderId, editor, onClose, onSaved 
           {/* RIGHT: the amendment's lines */}
           <div className="min-w-0">
             <div className="mb-1 flex flex-wrap items-center gap-2">
-              <span className="text-[12.5px] font-semibold text-[#1e3a5f]">New and changed items</span>
+              <span className="text-[12.5px] font-semibold text-[#1e3a5f]">{editsApproved ? `Items of ${amd.label}` : "New and changed items"}</span>
               <div className="ml-auto flex items-center gap-1.5">
                 <input ref={excelRef} type="file" accept=".xlsx,.xls,.xlsm,.csv" className="hidden" data-testid="amendment-excel"
                   onChange={(e) => pickExcel(e.target.files?.[0])} />
@@ -744,27 +803,28 @@ export default function AmendmentEditor({ saleOrderId, editor, onClose, onSaved 
             )}
 
             <div ref={gridRef} className="overflow-auto max-h-[52vh]">
-              <table className="w-full text-[12.5px] min-w-[1040px]">
+              <table className="w-full table-fixed text-[12.5px] min-w-[1000px]">
                 <thead className="sticky top-0 z-10 bg-[#1e3a5f] text-white">
                   <tr>
                     <th className="px-1.5 py-1.5 w-12" title="Serial number in the order">SL</th>
-                    <th className="px-1.5 py-1.5 w-28 text-left">Type</th>
-                    <th className="px-1.5 py-1.5 w-24 text-left">CC Code</th>
-                    <th className="px-1.5 py-1.5 w-24 text-left">Item Code</th>
-                    <th className="px-1.5 py-1.5 text-left min-w-[180px]">Item Name *</th>
-                    <th className="px-1.5 py-1.5 text-left w-44">Description</th>
-                    <th className="px-1.5 py-1.5 w-16 text-left">Unit</th>
-                    <th className="px-1.5 py-1.5 w-28 text-right">Qty *</th>
-                    <th className="px-1.5 py-1.5 w-28 text-right">Rate *</th>
-                    <th className="px-1.5 py-1.5 w-16 text-right">GST %</th>
-                    <th className="px-1.5 py-1.5 w-28 text-right">Adds</th>
-                    <th className="w-8" />
+                    <th className="px-1.5 py-1.5 w-[84px] text-left">Type</th>
+                    <th className="px-1.5 py-1.5 w-16 text-left">CC Code</th>
+                    <th className="px-1.5 py-1.5 w-20 text-left">Item Code</th>
+                    <th className="px-1.5 py-1.5 text-left">Item Name *</th>
+                    <th className="px-1.5 py-1.5 text-left w-24">Description</th>
+                    <th className="px-1.5 py-1.5 w-12 text-left">Unit</th>
+                    <th className="px-1.5 py-1.5 w-24 text-right">Qty *</th>
+                    <th className="px-1.5 py-1.5 w-24 text-right">Rate *</th>
+                    <th className="px-1.5 py-1.5 w-14 text-right">GST %</th>
+                    <th className="px-1.5 py-1.5 w-24 text-right" title="What this row adds to the order, before GST">Basic</th>
+                    <th className="px-1.5 py-1.5 w-20 text-right" title="GST this row adds to the order">GST</th>
+                    <th className="w-14" />
                   </tr>
                 </thead>
                 <tbody>
                   {lines.map((l, i) => (
                     <LineRow key={l.key} l={l} no={i + 1} serial={numbers.get(keyOf(l))?.no} placeText={placeText(l)} error={shown(l, i)} order={l.changeSlNo ? orderMap.get(lineId(l)) : undefined}
-                      dup={dupOf(l)} ccOptions={revenueCcs} defaultCc={defaultCc} onSet={setLine} onRemove={removeLine} onAsNew={asNew} onAsChange={asChange}
+                      dup={dupOf(l)} ccOptions={revenueCcs} defaultCc={defaultCc} onSet={setLine} onRemove={removeLine} onDelete={deleteLine} onAsNew={asNew} onAsChange={asChange}
                       onPutInPlace={putInPlace} onGrab={grab} />
                   ))}
                 </tbody>

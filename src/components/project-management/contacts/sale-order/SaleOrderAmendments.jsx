@@ -7,7 +7,8 @@
 // creator raise / edit / submit / delete an amendment, and lets the current
 // approver approve / reback / reject it. On final approval the backend adds the
 // new lines to the order (tagged AMD-n) and changes the changed ones — the order
-// form above is then reloaded. The form itself (also from Excel) is AmendmentEditor.
+// form above is then reloaded. An Approved amendment can be edited too: the edit keeps
+// its AMD number, goes through the same approval and is listed under it. The form itself (also from Excel) is AmendmentEditor.
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -95,7 +96,7 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged, rowAc
   const [data,     setData]     = useState(null);
   const [loading,  setLoading]  = useState(true);
   const [open,     setOpen]     = useState({});
-  const [editor,   setEditor]   = useState(null);   // null | { mode: "create" | "edit", amd? }
+  const [editor,   setEditor]   = useState(null);   // null | { mode: "create" | "edit" | "revise", amd? }
   const [busyId,   setBusyId]   = useState(null);
   const [pending,  setPending]  = useState({});     // amendment id → { isPendingForMe, myLevel }
   const [approve,  setApprove]  = useState(null);   // amendment being approved
@@ -136,14 +137,15 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged, rowAc
       const d = r.data;
       setData(d);
       // who can approve the pending ones
-      const pend = (d.amendments || []).filter((a) => String(a.workflowStatus).startsWith("Pending"));
+      const all = (d.amendments || []).flatMap((a) => [a, ...(a.edits || [])]);
+      const pend = all.filter((a) => String(a.workflowStatus).startsWith("Pending"));
       const entries = await Promise.all(pend.map((a) =>
         apiRequest({ url: `${EP.AMENDMENT_MY_STATUS}/${a.id}`, method: "GET" })
           .then((x) => [a.id, x.data]).catch(() => [a.id, null])));
       setPending(Object.fromEntries(entries));
       setOpen((p) => {
         const n = { ...p };
-        (d.amendments || []).forEach((a) => { if (n[a.id] === undefined) n[a.id] = isOpen(a.workflowStatus); });
+        all.forEach((a) => { if (n[a.id] === undefined) n[a.id] = isOpen(a.workflowStatus); });
         return n;
       });
     } catch {
@@ -158,7 +160,7 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged, rowAc
     if (!rowActionRef) return undefined;
     rowActionRef.current = (row, action) => {
       const start = { action, type: row.type, slNo: row.slNo };
-      const draft = (data?.amendments || []).find((a) => a.workflowStatus === "Draft" || a.workflowStatus === "Reback");
+      const draft = (data?.amendments || []).flatMap((a) => [a, ...(a.edits || [])]).find((a) => a.workflowStatus === "Draft" || a.workflowStatus === "Reback");
       if (data?.canAmend) setEditor({ mode: "create", start });
       else if (draft && data.isCreator) setEditor({ mode: "edit", amd: draft, start });
       else toast.error(data?.cannotAmendReason || "This order cannot be amended now");
@@ -196,7 +198,7 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged, rowAc
   };
 
   const remove = async (a) => {
-    if (!window.confirm(`Delete ${a.label}? This cannot be undone.`)) return;
+    if (!window.confirm(a.editOf ? `Delete this edit? ${a.label} stays as it was approved.` : `Delete ${a.label}? This cannot be undone.`)) return;
     setBusyId(a.id);
     try {
       const r = await apiRequest({ url: `${EP.AMENDMENT}/${a.id}`, method: "DELETE" });
@@ -225,8 +227,9 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged, rowAc
   const amds = data.amendments || [];
   if (!amds.length && !data.canAmend && data.workflowStatus !== "Approved") return null;
   const approvedCount = amds.filter((a) => a.workflowStatus === "Approved").length;
-  const openAmd = amds.find((a) => isOpen(a.workflowStatus));
-  const forMe = amds.some((a) => pending[a.id]?.isPendingForMe);
+  const allAmds = amds.flatMap((a) => [a, ...(a.edits || [])]);       // each with its edits under it
+  const openAmd = allAmds.find((a) => isOpen(a.workflowStatus));
+  const forMe = allAmds.some((a) => pending[a.id]?.isPendingForMe);
 
   return (
     <>
@@ -242,7 +245,7 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged, rowAc
           )}
           {openAmd && (
             <span className={`w-2 h-2 rounded-full ${forMe ? "bg-red-500 animate-pulse" : "bg-amber-500"}`}
-              title={forMe ? "Waiting for your approval" : `${openAmd.label} is ${openAmd.workflowStatus}`} />
+              title={forMe ? "Waiting for your approval" : `${openAmd.label}${openAmd.editOf ? " edit" : ""} is ${openAmd.workflowStatus}`} />
           )}
         </button>
 
@@ -262,7 +265,7 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged, rowAc
                     className="w-full flex items-center gap-2 px-3 py-1.5 text-left hover:bg-[#edf4fb]">
                     <AmdBadge label={a.label} />
                     <span className="truncate flex-1 text-gray-700" title={a.reason}>{a.reason}</span>
-                    <span className="tabular-nums text-gray-800">{signed(a.totalAmount)}</span>
+                    <span className="text-right tabular-nums text-gray-800"><span className="block">Basic {signed(a.basicAmount)}</span><span className="block text-gray-600">GST {signed(a.gstAmount)}</span></span>
                     <span className={`text-[10.5px] px-1 rounded border ${STATUS_CLS(a.workflowStatus)}`}>{a.workflowStatus}</span>
                   </button>
                 ))}
@@ -286,7 +289,7 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged, rowAc
       {drawer && (
         <div role="dialog" aria-label={`Amendments of ${data.ogSaleOrderNo}`}
           style={pos ? { left: pos.x, top: pos.y, right: "auto", maxHeight: `calc(100vh - ${pos.y + 16}px)` } : undefined}
-          className="fixed z-40 right-4 top-[120px] w-[min(760px,calc(100vw-2rem))] max-h-[calc(100vh-150px)] flex flex-col
+          className="fixed z-40 right-4 top-[120px] w-[min(900px,calc(100vw-2rem))] max-h-[calc(100vh-150px)] flex flex-col
                      rounded-xl border border-[#9fb6d4] bg-white shadow-2xl animate-in fade-in-0 slide-in-from-right-4 duration-150">
       <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-b bg-[#edf4fb] rounded-t-xl cursor-move select-none"
         onMouseDown={startDrag} onDoubleClick={resetPos} title="Drag to move · double-click to put it back">
@@ -322,24 +325,25 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged, rowAc
         </div>
       ) : (
         <div className="divide-y">
-          {amds.map((a) => {
+          {allAmds.map((a) => {
             const pend = pending[a.id];
             const canEdit = data.isCreator && (a.workflowStatus === "Draft" || a.workflowStatus === "Reback");
             return (
-              <div key={a.id} className="px-3 py-2 hover:bg-[#fafcfe]"
+              <div key={a.id} className={`py-2 pr-3 hover:bg-[#fafcfe] ${a.editOf ? "ml-6 border-l-2 border-l-purple-300 pl-2" : "pl-3"}`}
                 onMouseEnter={() => hlAmd(a.label, true)} onMouseLeave={() => hlAmd(a.label, false)}>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <button type="button" onClick={() => setOpen((p) => ({ ...p, [a.id]: !p[a.id] }))}
                     className="flex items-center gap-1.5" aria-expanded={!!open[a.id]}>
                     <ChevronRight className={`w-4 h-4 text-gray-400 transition-transform ${open[a.id] ? "rotate-90" : ""}`} />
                     <AmdBadge label={a.label} className="text-[11px]" />
+                    {a.editOf && <span className="text-[12px] text-purple-800">edit {a.editNo}</span>}
                   </button>
                   <span className="text-[12.5px] text-gray-700">{dmy(a.amendmentDate)}</span>
                   <span className="text-[12.5px] text-gray-800 truncate max-w-[320px]" title={a.reason}>{a.reason}</span>
                   {a.customerRef && <span className="text-[12px] text-gray-500">Ref: {a.customerRef}</span>}
                   <span className="text-[12px] text-gray-500">{a.itemCount} item{a.itemCount === 1 ? "" : "s"}{a.changeCount || a.removeCount ? ` (${[a.changeCount && `${a.changeCount} changed`, a.removeCount && `${a.removeCount} deleted`].filter(Boolean).join(", ")})` : ""}</span>
-                  <span className="text-[12.5px] font-medium tabular-nums">{signed(a.totalAmount)}</span>
-                  <span className={`text-[11px] px-1.5 py-0.5 rounded border ${STATUS_CLS(a.workflowStatus)}`}>{a.workflowStatus}</span>
+                  <span className="text-[12.5px] font-medium tabular-nums">Basic {signed(a.basicAmount)} · GST {signed(a.gstAmount)}</span>
+                  <span className={`text-[11px] px-1.5 py-0.5 rounded border ${STATUS_CLS(a.workflowStatus === "Merged" ? "Approved" : a.workflowStatus)}`}>{a.workflowStatus === "Merged" ? `Approved, now in ${a.label}` : a.workflowStatus}</span>
                   {a.attachment && (
                     <a href={a.attachment} target="_blank" rel="noreferrer" className="text-[12px] text-blue-600 inline-flex items-center gap-0.5 hover:underline">
                       <Paperclip className="w-3.5 h-3.5" /> letter
@@ -368,6 +372,13 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged, rowAc
                         </button>
                       </>
                     )}
+                    {a.workflowStatus === "Approved" && data.isCreator && (
+                      <button data-shortcut="edit" type="button" onClick={() => setEditor({ mode: "revise", amd: a })} disabled={!data.canAmend || busyId === a.id}
+                        title={data.canAmend ? `Edit ${a.label}. It keeps its number and goes for approval again` : data.cannotAmendReason}
+                        className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md border text-[12px] text-gray-700 hover:bg-gray-50 disabled:opacity-40">
+                        <Pencil className="w-3.5 h-3.5" /> Edit
+                      </button>
+                    )}
                     {a.workflowStatus === "Approved" && (
                       <button type="button" onClick={() => askReback(a)} disabled={busyId === a.id}
                         title="Ask the final approver to send this amendment back (its items come out of the order)"
@@ -387,7 +398,7 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged, rowAc
                     <div className="text-[11.5px] text-gray-500 flex flex-wrap gap-x-4">
                       <span>Raised by {a.createdBy || "—"} on {dmy(serverDay(a.createdAt))}</span>
                       {a.submittedAt && <span>Submitted {dmy(serverDay(a.submittedAt))}</span>}
-                      {a.workflowStatus === "Approved" && (
+                      {(a.workflowStatus === "Approved" || a.workflowStatus === "Merged") && (
                         <span className="text-green-700">
                           Approved by {a.approvedBy || "—"} on {dmy(serverDay(a.finalApprovedAt))} · order ₹ {formatAmount(a.orderTotalBefore)} → ₹ {formatAmount(a.orderTotalAfter)}
                         </span>
@@ -406,7 +417,8 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged, rowAc
                             <th className="px-2 py-1 text-right font-medium w-20">Qty</th>
                             <th className="px-2 py-1 text-right font-medium w-24">Rate</th>
                             <th className="px-2 py-1 text-right font-medium w-14">GST %</th>
-                            <th className="px-2 py-1 text-right font-medium w-28">Amount</th>
+                            <th className="px-2 py-1 text-right font-medium w-28" title="What this row adds to the order, before GST">Basic</th>
+                            <th className="px-2 py-1 text-right font-medium w-24" title="GST this row adds to the order">GST</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -429,16 +441,18 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged, rowAc
                                 <Changed was={i.oldRate} now={i.rate} show={formatAmount} />
                               </td>
                               <td className="px-2 py-1 text-right tabular-nums"><Changed was={i.oldDetails?.gstPercent} now={i.gstPercent} show={text} /></td>
-                              <td className="px-2 py-1 text-right tabular-nums">{formatAmount(i.addsAmount)}</td>
+                              <td className="px-2 py-1 text-right tabular-nums">{formatAmount(i.addsBasic)}</td>
+                              <td className="px-2 py-1 text-right tabular-nums">{formatAmount(i.addsGst)}</td>
                             </tr>
                           ))}
                         </tbody>
                         <tfoot>
                           <tr className="border-t border-[#e2e8f0] bg-[#fafcfe]">
                             <td colSpan={8} className="px-2 py-1 text-right text-gray-600">
-                              Basic ₹ {formatAmount(a.basicAmount)} · GST ₹ {formatAmount(a.gstAmount)} · Total
+                              Total with GST <b className="text-gray-900 tabular-nums">₹ {formatAmount(a.totalAmount)}</b>
                             </td>
-                            <td className="px-2 py-1 text-right font-semibold tabular-nums">{formatAmount(a.totalAmount)}</td>
+                            <td className="px-2 py-1 text-right font-semibold tabular-nums">{formatAmount(a.basicAmount)}</td>
+                            <td className="px-2 py-1 text-right font-semibold tabular-nums">{formatAmount(a.gstAmount)}</td>
                           </tr>
                         </tfoot>
                       </table>

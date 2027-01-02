@@ -59,7 +59,7 @@ const HELP = (orderNo) => [
   ["Item Name",          "Yes", "Name of the item."],
   ["Item Description",   "No",  "Longer description."],
   ["Unit",               "No",  "Nos, Cum, Sqm, LS … (max 30 characters). Fixed once the item is billed."],
-  ["Qty",                "Yes", "More than 0. For an item already billed: not less than its Already Billed Qty."],
+  ["Qty",                "Yes", "0 or more. For an item already billed: not less than its Already Billed Qty."],
   ["Rate",               "Yes", "0 or more. A new rate on a billed item is used in the next bills; old bills stay as they are."],
   ["GST %",              "No",  "0 to 100. Blank on a new item = 0."],
   ["Delete",             "No",  "YES = delete this item from the order. Blank = keep it."],
