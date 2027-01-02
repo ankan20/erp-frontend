@@ -59,6 +59,22 @@ export default function HrDashboard() {
   );
 }
 
+/* WhatsApp birthday wish: sent by itself at 9 AM; the button is for a day it was missed. wished 1 = already sent. */
+function BirthdayWish({ row }) {
+  const [sent, setSent] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const { wished, wish_status: status } = sent || row;
+  if (wished) return <Pill value="Done" label={{ delivered: "Wish delivered", read: "Wish read" }[status] || "Wish already sent"} />;
+  const send = async (e) => {
+    e.stopPropagation(); // the row opens the employee
+    setBusy(true);
+    const r = await hrCall({ url: D.BIRTHDAY_WISH(row.id), method: "POST" }, { success: true });
+    if (r?.data) setSent(r.data);
+    setBusy(false);
+  };
+  return <Btn size="sm" loading={busy} onClick={send}>Send wish</Btn>;
+}
+
 /* ═══════════════════════════ HR view ═══════════════════════════ */
 function HrView({ d, project, dept, setParam }) {
   const router = useRouter();
@@ -170,6 +186,8 @@ function HrView({ d, project, dept, setParam }) {
               { key: "date", header: "Date", width: 110, render: (r) => fmtDate(r.date) },
               { key: "what", header: "What", width: 200, render: (r) => <span className={r.overdue ? "text-[#9c2b27] font-semibold" : ""}>{r.what}</span> },
               { key: "full_name", header: "Who" },
+              { key: "wish", header: "WhatsApp wish", width: 130, align: "center",
+                render: (r) => (r.what === "Birthday" && r.date === d.today ? <BirthdayWish row={r} /> : "") },
             ]} />
         </Section>
       </div>
