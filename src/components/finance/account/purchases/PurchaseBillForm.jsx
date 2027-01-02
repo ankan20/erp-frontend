@@ -44,7 +44,6 @@ import { formatAmount }             from "@/helper/numberFormatter";
 
 import { apiRequest }    from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
-import AiPanel           from "@/components/ai/AiPanel";
 import { getLocalStorage } from "@/lib/localStorage";
 import { zodDate }       from "@/lib/dateUtils";
 import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
@@ -670,16 +669,6 @@ export default function PurchaseBillForm({ mode = "create", billId, onAfterSubmi
         projectCode={projectCode}
         currentBrrId={watch("brrId") || null}
         onConfirm={handleBrrPickerConfirm}
-      />
-
-      {/* AI Assistant Panel */}
-      <AiPanel
-        projectCode={projectCode}
-        endpoint={API_ENDPOINTS.AI.SUGGEST_PURCHASE_BILL}
-        method="POST"
-        onApply={() => toast.info("AI suggestion ready — check the AI panel for vendor & item details.", { duration: 4000 })}
-        applyLabel="Use this suggestion"
-        title="Purchase Bill AI"
       />
     </div>
   );
