@@ -32,6 +32,7 @@ import SaveDraftButton from "@/components/common/SaveDraftButton";
 import EditButton from "@/components/common/EditButton";
 import DeleteRequestButton from "@/components/common/DeleteRequestButton";
 import SearchableSelect from "@/components/common/SearchableSelect";
+import FileUpload from "@/components/common/FileUpload";
 import AmountInput from "@/components/common/AmountInput";
 import PMSection from "@/components/project-management/common/PMSection";
 import PMFormRow from "@/components/project-management/common/PMFormRow";
@@ -59,7 +60,7 @@ const NOTES = {
   credit: {
     kind: "sale", title: "Credit Note", short: "CN", api: API_ENDPOINTS.FINANCE.CREDIT_NOTE, path: "/finance-management/account/credit-note",
     module: "CREDIT_NOTE", no: "creditNoteNo", uuid: "creditNoteUuid", invoiceKey: "saleBillId", gstName: "Output",
-    partyType: "debtor", partySection: "Party (Debtor) Details:", gstinLabel: "Debtor GSTIN",
+    partyType: "debtor", partySection: "Party (Debtors) Details:", gstinLabel: "Debtors GSTIN",
     other: { title: "Debit Note", no: "debitNoteNo", date: "debitNoteDate" },
     notHere: "For TDS, retention, hold, penalty / LD or a payment the client made for us use Journal.",
   },
@@ -132,6 +133,11 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [docNo, setDocNo] = useState("");
   const [failedSaves, setFailedSaves] = useState(0);
+  const [file, setFile] = useState(null);                 // the document chosen now (not required)
+  const [fileUrl, setFileUrl] = useState("");             // the saved one, while it is still on the form
+  const [savedUrl, setSavedUrl] = useState("");           // the saved one as the server has it
+  const [fileKey, setFileKey] = useState(0);
+  const resetFile = (saved) => { setFile(null); setFileUrl(saved || ""); setSavedUrl(saved || ""); setFileKey((k) => k + 1); };
   const [isLoading, setIsLoading] = useState(!!loadId);
   const [picker, setPicker] = useState("");               // "order" | "invoice"
   const [invoice, setInvoice] = useState(null);           // what remains on the invoice, its CCs and GST
@@ -235,6 +241,7 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
         setIsSubmitted(locked);
         setAllowSubmit(!locked);
         setDocNo(d[N.no] || "");
+        resetFile(d.attachment);
         if (d[N.uuid]) onUuid?.(d[N.uuid]);
       })
       .catch((err) => toast.error(err?.message || `Failed to load the ${N.title.toLowerCase()}`))
@@ -297,15 +304,21 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
   const onSave = async (x) => {
     if (over) { toast.error(over); return; }
     try {
-      const res = await apiRequest({
-        url: mode === "create" ? N.api.CREATE : `${N.api.EDIT}${noteId}`, method: mode === "create" ? "POST" : "PUT",
-        data: {
+      const data = {
           projectCode, noteNumber: x.noteNumber, entryDate: x.entryDate, vendorId: x.vendorId, [N.invoiceKey]: x.invoiceId,
           [N.other.no]: x.refNo || "", [N.other.date]: x.refDate || "", remarks: x.remarks || "",
           items: x.items.map((i) => ({ reasonCode: i.reasonCode, ccCode: i.ccCode, description: i.description || "",
             basicAmount: Number(i.basicAmount), gstPercent: Number(i.gstPercent || 0) })),
-        },
+          clearAttachment: !!savedUrl && !fileUrl && !file,
+      };
+      const form = file ? new FormData() : null;
+      form?.append("projectCode", projectCode);
+      form?.append("data", JSON.stringify(data));
+      form?.append("attachment", file);
+      const res = await apiRequest({
+        url: mode === "create" ? N.api.CREATE : `${N.api.EDIT}${noteId}`, method: mode === "create" ? "POST" : "PUT", data: form || data,
       });
+      resetFile(res?.data?.attachment);
       toast.success(mode === "create" ? `${N.title} saved as draft` : `${N.title} updated`);
       if (res?.data?.[N.no]) setDocNo(res.data[N.no]);
       setAllowSubmit(true);
@@ -381,7 +394,7 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
             <PMFormRow label={`Party (${words.party})`} required={!disabled} labelWidth={LW}>
               {disabled ? <PMInput value={v.vendorName || "—"} disabled readOnly /> : (
                 <SearchableSelect options={parties} value={v.vendorId} onChange={pickParty} loading={partiesLoading}
-                  placeholder={noParty ? `No ${N.partyType} linked to this project` : `Select ${words.party}`}
+                  placeholder={noParty ? `No ${words.party.toLowerCase()} linked to this project` : `Select ${words.party}`}
                   labelKey="name" valueKey="id" searchKeys={["name"]} className="text-[12px]" />
               )}
             </PMFormRow>
@@ -427,6 +440,12 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
               <Controller name="refDate" control={control} render={({ field }) => (
                 <PMDateInput {...field} disabled={disabled} className="max-w-[200px]" />)} />
             </PMFormRow>
+          </PMSection>
+
+          <PMSection title="Document (optional):">
+            {/* a new file taken away again brings the saved one back; the saved one has its own delete */}
+            <FileUpload label={`Attached ${N.title} Document`} disabled={disabled} existingUrl={fileUrl} resetKey={fileKey} showImagePreview
+              onChange={(f) => { setFile(f); if (!f) setFileUrl(savedUrl); }} onClearExisting={() => setFileUrl("")} />
           </PMSection>
         </div>
 
@@ -555,7 +574,7 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
                 Submit
               </SaveButton>
               {mode !== "create" && !isSubmitted && (
-                <EditButton onClick={() => { if (isEditing) reset(); setIsEditing(!isEditing); }} disabled={isSubmitting}>{isEditing ? "Cancel" : "Edit"}</EditButton>
+                <EditButton onClick={() => { if (isEditing) { reset(); resetFile(savedUrl); } setIsEditing(!isEditing); }} disabled={isSubmitting}>{isEditing ? "Cancel" : "Edit"}</EditButton>
               )}
               {mode === "edit" && !isEditing && (
                 <DeleteRequestButton moduleCode={N.module} recordId={Number(noteId)} onDeleted={() => goBack(router)} />

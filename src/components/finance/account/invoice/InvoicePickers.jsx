@@ -14,7 +14,7 @@ const query = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v))
 /** "purchase" | "sale" → the words used on the screens */
 export const KIND = {
   purchase: { invoice: "Purchase Invoice", party: "Creditor", order: "Order", refType: "purchase_bill" },
-  sale: { invoice: "Sale Invoice", party: "Debtor", order: "Sale Order", refType: "sale_bill" },
+  sale: { invoice: "Sale Invoice", party: "Debtors", order: "Sale Order", refType: "sale_bill" },
 };
 export const kindOf = (refType) => (refType === "sale_bill" ? "sale" : "purchase");
 
