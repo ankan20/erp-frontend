@@ -5,6 +5,7 @@
 import { useMemo, useState } from "react";
 import { FileSpreadsheet, Pencil } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import SearchableSelect from "@/components/common/SearchableSelect";
 import { formatAmount } from "@/helper/numberFormatter";
 import { dmy, today } from "./noteBulkFile";
 
@@ -16,6 +17,9 @@ export default function InvoiceChooser({ options, title, party, openSite, onFill
   const [site, setSite] = useState(options.sites.length > 1 && options.sites.some((x) => x.code === openSite) ? openSite : "");
   const [date, setDate] = useState(today());
   const [reason, setReason] = useState("");
+
+  const siteOptions = useMemo(() => options.sites.map((x) => ({ value: x.code, label: [x.code, x.name].filter(Boolean).join(" - ") })), [options.sites]);
+  const reasonOptions = useMemo(() => options.reasons.map((r) => ({ value: r.code, label: r.name })), [options.reasons]);
 
   const shown = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -34,20 +38,14 @@ export default function InvoiceChooser({ options, title, party, openSite, onFill
       <DialogContent className="flex max-h-[88vh] w-[min(980px,96vw)] max-w-none flex-col gap-3 sm:max-w-none">
         <DialogHeader><DialogTitle className="text-[15px]">Choose the invoices: one {title.toLowerCase()} for each</DialogTitle></DialogHeader>
         <div className="flex flex-wrap items-end gap-3 text-[11.5px] text-gray-600">
-          <label className="flex flex-col gap-0.5">Site
-            <select value={site} onChange={(e) => setSite(e.target.value)} className={`${FIELD} w-[150px]`}>
-              <option value="">All my sites</option>
-              {options.sites.map((x) => <option key={x.code} value={x.code}>{x.code}{x.name ? `, ${x.name}` : ""}</option>)}
-            </select>
-          </label>
+          <div className="flex w-[190px] flex-col gap-0.5">Site
+            <SearchableSelect options={siteOptions} value={site} onChange={(v) => setSite(v || "")} clearLabel="All my sites" placeholder="All my sites" aria-label="Site" buttonClassName="h-8 rounded-md border-gray-300 text-[12.5px]" />
+          </div>
           <label className="flex min-w-[220px] flex-1 flex-col gap-0.5">Search<input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Invoice, ${party.toLowerCase()} or order`} className={FIELD} /></label>
           <label className="flex flex-col gap-0.5">Date for all<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={FIELD} /></label>
-          <label className="flex flex-col gap-0.5">Reason for all
-            <select value={reason} onChange={(e) => setReason(e.target.value)} className={`${FIELD} w-[230px]`}>
-              <option value="">Choose later</option>
-              {options.reasons.map((r) => <option key={r.code} value={r.code}>{r.name}</option>)}
-            </select>
-          </label>
+          <div className="flex w-[240px] flex-col gap-0.5">Reason for all
+            <SearchableSelect options={reasonOptions} value={reason} onChange={(v) => setReason(v || "")} clearLabel="Choose later" placeholder="Choose later" aria-label="Reason for all" buttonClassName="h-8 rounded-md border-gray-300 text-[12.5px]" />
+          </div>
         </div>
         <div className="min-h-[180px] flex-1 overflow-auto rounded border">
           <table className="w-full min-w-[720px] text-[12px]">

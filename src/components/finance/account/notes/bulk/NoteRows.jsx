@@ -4,17 +4,36 @@
 
 import { Fragment, memo, useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, CircleAlert, Plus, SplitSquareVertical, Trash2, X } from "lucide-react";
+import SearchableSelect from "@/components/common/SearchableSelect";
+import ExpandableTextCell from "@/components/project-management/common/ExpandableTextCell";
 import { formatAmount } from "@/helper/numberFormatter";
 import { lineGst, round2 } from "@/components/project-management/customer-billing/billAmounts";
-import { dmy, typeLabel } from "./noteBulkFile";
+import { dmy } from "./noteBulkFile";
 
-const CELL = "h-[28px] w-full min-w-0 rounded border px-1.5 text-[12px] outline-none focus:ring-1 focus:ring-blue-300";
-/** A text box with its border around it: the app's table style takes borders and colours off inputs in cells. */
-const Field = ({ bad, small, className = "", ...props }) => (
-  <span className={`block rounded border focus-within:border-blue-500 ${bad ? "border-red-500 bg-red-50" : "border-gray-300 bg-white"}`}>
-    <input className={`block w-full min-w-0 px-1.5 outline-none ${small ? "h-[20px] text-[11px] text-gray-500" : "h-[26px] text-[12px]"} ${className}`} aria-invalid={!!bad} {...props} />
-  </span>
+/** The border of a cell's field: the app's table style takes borders and colours off inputs inside cells. */
+const Box = ({ bad, children }) => (
+  <div className={`min-w-0 rounded border focus-within:border-blue-500 ${bad ? "border-red-500 bg-red-50" : "border-gray-300 bg-white"}`}>{children}</div>
 );
+const Field = ({ bad, className = "", ...props }) => (
+  <Box bad={bad}><input className={`block h-[26px] w-full min-w-0 px-1.5 text-[12px] outline-none ${className}`} aria-invalid={!!bad} {...props} /></Box>
+);
+/** The smart select of the app. A value that is not in the list (typed in Excel) stays visible until another one is chosen. */
+const Pick = ({ bad, options, value, label, ...props }) => {
+  const known = !value || options.some((o) => String(o.value) === String(value));
+  return (
+    <Box bad={bad}>
+      <SearchableSelect options={known ? options : [{ value, label: String(value) }, ...options]} value={value || ""} aria-label={label}
+        buttonClassName="h-[26px] text-[12px] pl-1.5 pr-5" {...props} />
+    </Box>
+  );
+};
+/** What is wrong, in sight also when the wide table is scrolled. */
+const Say = ({ children }) => <div className="sticky left-[42px] w-fit max-w-[min(1050px,calc(100vw-170px))] whitespace-normal break-words leading-snug">{children}</div>;
+const Text = ({ bad, label, ...props }) => (
+  <Box bad={bad}><ExpandableTextCell label={label} textSize="text-[11.5px]" className="min-h-[20px] text-gray-600" {...props} /></Box>
+);
+const GST_TYPES = [{ value: "IGST", label: "IGST" }, { value: "CGST_SGST", label: "CGST+SGST" }];
+const INVOICE_KEYS = ["label", "partyInvoiceNo", "orderNo"];
 const num = (v) => Number(String(v ?? "").replace(/,/g, "")) || 0;
 const iso = (v) => {
   if (/^\d{4}-\d{2}-\d{2}$/.test(v || "")) return v;
@@ -28,19 +47,15 @@ export const sumsOf = (note) => {
   return note.dirty || note.totalAmount == null ? { basic, gst, total: round2(basic + gst) } : { basic: note.basicAmount, gst: note.gstAmount, total: note.totalAmount };
 };
 
-function NoteRows({ note, lists, otherTitle, columns, onShared, onSite, onCell, onAddLine, onRemoveLine, onSplit, onRemove }) {
+function NoteRows({ note, lists, otherTitle, columns, onShared, onSite, onInvoice, onCell, onAddLine, onRemoveLine, onSplit, onRemove }) {
   const [more, setMore] = useState(false);
   const inv = lists.invoiceOf(note.site, note.invoiceNo) || (note.dirty ? null : note.invoice);
   const own = inv?.ccs || [];
   const wrong = (field) => note.errors.some((e) => e.field === field) && !note.dirty;
-  const box = (bad) => `${CELL} ${bad ? "border-red-500 bg-red-50" : "border-gray-300 bg-white"}`;
   const moreBad = ["refNo", "refDate", "remarks"].some(wrong);
   const sums = sumsOf(note);
   const count = note.errors.length + note.rows.reduce((s, r) => s + r.errors.length, 0);
-  const reasonsFor = (value) => {
-    const fits = lists.reasons.filter((r) => !r.only || !inv?.nature || r.only === inv.nature || r.code === value);
-    return value && !fits.some((r) => r.code === value) ? [{ code: value, name: value }, ...fits] : fits;
-  };
+  const gstAsInvoice = inv?.gstTypes?.length ? `As invoice (${inv.gstTypes.join("+")})` : "As invoice";
 
   return (
     <tbody className={`border-t ${note.dirty ? "bg-amber-50/40" : ""}`}>
@@ -48,8 +63,8 @@ function NoteRows({ note, lists, otherTitle, columns, onShared, onSite, onCell, 
         const bad = (field) => !note.dirty && r.errors.some((e) => e.field === field);
         const first = i === 0;
         const cell = (field, props = {}) => (
-          <Field value={r[field] ?? ""} onChange={(e) => onCell(note.key, i, field, e.target.value)} bad={bad(field)} small={props.small} className={props.className}
-            aria-label={props.label} placeholder={props.placeholder} inputMode={props.inputMode} list={props.list} title={props.title} />
+          <Field value={r[field] ?? ""} onChange={(e) => onCell(note.key, i, field, e.target.value)} bad={bad(field)} className={props.className}
+            aria-label={props.label} placeholder={props.placeholder} inputMode={props.inputMode} title={props.title} />
         );
         return (
           <Fragment key={r.id}>
@@ -57,11 +72,7 @@ function NoteRows({ note, lists, otherTitle, columns, onShared, onSite, onCell, 
               <td className="px-1 py-1 text-[11px] leading-[28px] text-gray-400" title="Row in your file">{r.rowNo || ""}</td>
               <td className="px-1 py-1">
                 {first && (
-                  <select value={note.site || ""} onChange={(e) => onSite(note.key, e.target.value)} className={box(wrong("site"))} aria-label="Site">
-                    <option value="">Site</option>
-                    {note.site && !lists.siteOf.has(note.site) && <option value={note.site}>{note.site}</option>}
-                    {lists.sites.map((x) => <option key={x.code} value={x.code} title={x.name}>{x.code}</option>)}
-                  </select>
+                  <Pick label="Site" options={lists.siteOptions} value={note.site} onChange={(v) => onSite(note.key, v || "")} bad={wrong("site")} placeholder="Site" />
                 )}
               </td>
               <td className="px-1 py-1">
@@ -82,8 +93,9 @@ function NoteRows({ note, lists, otherTitle, columns, onShared, onSite, onCell, 
               <td className="px-1 py-1">
                 {first && (
                   <>
-                    <Field value={note.invoiceNo ?? ""} onChange={(e) => onShared(note.key, "invoiceNo", e.target.value)} bad={wrong("invoiceNo")}
-                      list={`nb-inv-${note.site}`} aria-label="Invoice No" placeholder="Invoice No" />
+                    <Pick label="Invoice No" options={lists.invoicesOf(note.site)} value={inv ? inv.invoiceNo : note.invoiceNo} searchKeys={INVOICE_KEYS}
+                      onChange={(v) => onInvoice(note.key, v || "")} bad={wrong("invoiceNo")} placeholder={note.site ? "Select invoice" : "Select the site first"}
+                      emptyText={note.site ? "No open invoice in this site" : "Select the site first"} />
                     {inv && (
                       <div className="mt-0.5 text-[11px] leading-snug text-gray-500">
                         <div className="truncate font-medium text-gray-700" title={inv.partyName}>{inv.partyName}</div>
@@ -98,26 +110,22 @@ function NoteRows({ note, lists, otherTitle, columns, onShared, onSite, onCell, 
                 )}
               </td>
               <td className="px-1 py-1">
-                <select value={r.reason || ""} onChange={(e) => onCell(note.key, i, "reason", e.target.value)} className={box(bad("reason"))} aria-label="Reason">
-                  <option value="">Select reason</option>
-                  {reasonsFor(r.reason).map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}
-                </select>
-                <div className="mt-0.5">{cell("description", { label: "Description", placeholder: "Description", small: true })}</div>
+                <Pick label="Reason" options={lists.reasonsOf(inv?.nature)} value={r.reason} onChange={(v) => onCell(note.key, i, "reason", v || "")} bad={bad("reason")} placeholder="Select reason" />
+                <div className="mt-0.5">
+                  <Text label="Description" value={r.description || ""} onChange={(v) => onCell(note.key, i, "description", v)} bad={bad("description")} placeholder="Description" />
+                </div>
               </td>
               <td className="px-1 py-1">
-                {cell("ccCode", { label: "CC Code", list: "nb-ccs", placeholder: own.length === 1 ? own[0].ccCode : "CC",
-                  title: r.ccName || (own.length > 1 ? `CCs of this invoice: ${own.map((c) => c.ccCode).join(", ")}` : undefined) })}
+                <Pick label="CC Code" options={lists.ccsOf(inv, r.reason)} value={r.ccCode} onChange={(v) => onCell(note.key, i, "ccCode", v || "")} bad={bad("ccCode")}
+                  clearLabel={own.length === 1 ? `From the invoice (${own[0].ccCode})` : "Empty"} placeholder={own.length === 1 ? own[0].ccCode : "Select CC"} />
                 {r.ccName && !note.dirty && <div className="truncate text-[11px] text-gray-500" title={r.ccName}>{r.ccName}</div>}
               </td>
               <td className="px-1 py-1">{cell("basic", { label: "Basic", inputMode: "decimal", placeholder: "0.00", className: "text-right tabular-nums" })}</td>
               <td className="px-1 py-1">{cell("gstPercent", { label: "GST %", inputMode: "decimal", placeholder: "auto", title: "Empty: starts as on the form", className: "text-right tabular-nums" })}</td>
               <td className="px-1 py-1">
                 {first && (
-                  <select value={note.gstType || ""} onChange={(e) => onShared(note.key, "gstType", e.target.value)} className={box(wrong("gstType"))} aria-label="GST Type">
-                    <option value="">{inv?.gstTypes?.length ? `As invoice (${inv.gstTypes.join("+")})` : "As invoice"}</option>
-                    <option value="IGST">IGST</option><option value="CGST_SGST">CGST+SGST</option>
-                    {note.gstType && !["IGST", "CGST_SGST"].includes(note.gstType) && <option value={note.gstType}>{typeLabel(note.gstType)}</option>}
-                  </select>
+                  <Pick label="GST Type" options={GST_TYPES} value={note.gstType} onChange={(v) => onShared(note.key, "gstType", v || "")} bad={wrong("gstType")}
+                    clearLabel={gstAsInvoice} placeholder={gstAsInvoice} />
                 )}
               </td>
               <td className="px-2 py-1 text-right text-[12px] leading-[28px] tabular-nums">
@@ -140,16 +148,16 @@ function NoteRows({ note, lists, otherTitle, columns, onShared, onSite, onCell, 
               </td>
             </tr>
             {!note.dirty && r.errors.length > 0 && (
-              <tr><td /><td colSpan={columns - 1} className="px-1 pb-1.5 text-[11.5px] font-medium text-red-600" role="alert">{note.rows.length > 1 ? `Line ${i + 1}: ` : ""}{r.errors.map((e) => e.text).join(". ")}</td></tr>
+              <tr><td /><td colSpan={columns - 1} className="px-1 pb-1.5 text-[11.5px] font-medium text-red-600" role="alert"><Say>{note.rows.length > 1 ? `Line ${i + 1}: ` : ""}{r.errors.map((e) => e.text).join(". ")}</Say></td></tr>
             )}
           </Fragment>
         );
       })}
       {!note.dirty && note.errors.length > 0 && (
-        <tr><td /><td colSpan={columns - 1} className="px-1 pb-1.5 text-[11.5px] font-medium text-red-600" role="alert">{note.errors.map((e) => e.text).join(". ")}</td></tr>
+        <tr><td /><td colSpan={columns - 1} className="px-1 pb-1.5 text-[11.5px] font-medium text-red-600" role="alert"><Say>{note.errors.map((e) => e.text).join(". ")}</Say></td></tr>
       )}
       {!note.dirty && note.warnings.length > 0 && (
-        <tr><td /><td colSpan={columns - 1} className="px-1 pb-1.5 text-[11.5px] text-amber-700" role="status">{note.warnings.join(". ")}. It can be saved, please check.</td></tr>
+        <tr><td /><td colSpan={columns - 1} className="px-1 pb-1.5 text-[11.5px] text-amber-700" role="status"><Say>{note.warnings.join(". ")}. It can be saved, please check.</Say></td></tr>
       )}
       {(more || (moreBad && !note.dirty)) && (
         <tr>
@@ -158,7 +166,7 @@ function NoteRows({ note, lists, otherTitle, columns, onShared, onSite, onCell, 
             <div className="flex flex-wrap items-end gap-3 text-[11px] text-gray-500">
               <label className="w-[180px]">{otherTitle} No<Field value={note.refNo ?? ""} onChange={(e) => onShared(note.key, "refNo", e.target.value)} bad={wrong("refNo")} /></label>
               <label className="w-[150px]">{otherTitle} Date<Field type="date" value={iso(note.refDate)} onChange={(e) => onShared(note.key, "refDate", e.target.value)} bad={wrong("refDate")} /></label>
-              <label className="min-w-[240px] flex-1">Remarks<Field value={note.remarks ?? ""} onChange={(e) => onShared(note.key, "remarks", e.target.value)} bad={wrong("remarks")} /></label>
+              <div className="min-w-[240px] flex-1">Remarks<Text label="Remarks" value={note.remarks || ""} onChange={(v) => onShared(note.key, "remarks", v)} bad={wrong("remarks")} placeholder="Remark of the whole note" /></div>
             </div>
           </td>
         </tr>

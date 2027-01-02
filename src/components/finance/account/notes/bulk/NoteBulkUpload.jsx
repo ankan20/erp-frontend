@@ -26,6 +26,7 @@ const API = { debit: API_ENDPOINTS.FINANCE.DEBIT_NOTE, credit: API_ENDPOINTS.FIN
 const SHARED = ["site", "noteNo", "date", "invoiceNo", "gstType", "refNo", "refDate", "remarks"];      // the same on every line of a note
 const LINE = ["reason", "ccCode", "description", "basic", "gstPercent"];
 const PAGE = 50;
+const NONE = [];
 let count = 0;
 const newId = () => `n${Date.now().toString(36)}${(count += 1).toString(36)}`;
 const plainNo = (v) => String(v ?? "").trim().toUpperCase().replace(/^0+/, "");
@@ -41,8 +42,8 @@ const rowsOf = (notes) => notes.flatMap((n) => n.rows.map((r) => ({ id: r.id, gr
 const BTN = "inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-[12.5px] font-medium transition disabled:cursor-not-allowed disabled:opacity-40";
 const PRIMARY = `${BTN} border-blue-600 bg-blue-600 text-white hover:bg-blue-700`;
 const PLAIN = `${BTN} border-gray-300 bg-white text-gray-700 hover:bg-gray-50`;
-const HEAD = [["", "w-[34px]"], ["Site *", "w-[92px]"], ["Note No *", "w-[72px]"], ["Status", "w-[104px]"], ["Date *", "w-[124px]"], ["Invoice No *", "w-[200px]"], ["Reason * / Description", "w-[210px]"], ["CC Code", "w-[96px]"],
-  ["Basic *", "w-[108px] text-right"], ["GST %", "w-[64px] text-right"], ["GST Type", "w-[132px]"], ["Total", "w-[108px] text-right"], ["", "w-[84px]"]];
+const HEAD = [["", "w-[34px]"], ["Site *", "w-[112px]"], ["Note No *", "w-[72px]"], ["Status", "w-[104px]"], ["Date *", "w-[124px]"], ["Invoice No *", "w-[220px]"], ["Reason * / Description", "w-[230px]"], ["CC Code", "w-[128px]"],
+  ["Basic *", "w-[108px] text-right"], ["GST %", "w-[64px] text-right"], ["GST Type", "w-[146px]"], ["Total", "w-[108px] text-right"], ["", "w-[84px]"]];
 
 export default function NoteBulkUpload({ note: which }) {
   const W = WORDS[which], api = API[which];
@@ -81,9 +82,33 @@ export default function NoteBulkUpload({ note: which }) {
     const byNo = new Map();
     const keyOf = (site, no) => `${site}|${plainNo(no)}`;
     (options?.invoices || []).forEach((i) => { const k = keyOf(i.site, i.invoiceNo); byNo.set(k, byNo.has(k) ? null : i); });
-    const ccs = [...new Map([...(options?.ccs || []), ...(options?.invoices || []).flatMap((i) => i.ccs)].map((c) => [c.ccCode, c])).values()];
-    const sites = options?.sites || [];
-    return { sites, siteOf: new Map(sites.map((x) => [x.code, x])), reasons: options?.reasons || [], ccs, invoiceOf: (site, no) => (no ? byNo.get(keyOf(site, no)) || null : null) };
+    // the lists of the smart selects are made once and shared by all rows
+    const sites = options?.sites || [], reasons = options?.reasons || [];
+    const ccOption = (c) => ({ value: c.ccCode, label: [c.ccCode, c.ccName].filter(Boolean).join(" - ") });
+    const others = (options?.ccs || []).map(ccOption);
+    const perSite = new Map(sites.map((x) => [x.code, []]));
+    (options?.invoices || []).forEach((i) => perSite.get(i.site)?.push({
+      value: i.invoiceNo, label: `${i.invoiceNo} - ${i.partyName || ""}, left ${formatAmount(i.remaining)}`, partyInvoiceNo: i.partyInvoiceNo, orderNo: i.orderNo,
+    }));
+    const perNature = new Map(), perCc = new Map();
+    const once = (map, key, make) => { if (!map.has(key)) map.set(key, make()); return map.get(key); };
+    return {
+      sites, siteOf: new Map(sites.map((x) => [x.code, x])),
+      siteOptions: sites.map((x) => ({ value: x.code, label: [x.code, x.name].filter(Boolean).join(" - ") })),
+      invoiceOf: (site, no) => (no ? byNo.get(keyOf(site, no)) || null : null),
+      invoicesOf: (site) => perSite.get(site) || NONE,
+      reasonsOf: (nature) => once(perNature, nature || "", () => reasons.filter((r) => !r.only || !nature || r.only === nature).map((r) => ({ value: r.code, label: r.name }))),
+      // as on the form: a correction takes a CC of the invoice, a recovery also a Profit & Loss CC, the customer's supply a cost CC
+      ccsOf: (inv, reasonCode) => {
+        const account = reasons.find((r) => r.code === reasonCode)?.account || "any";
+        return once(perCc, `${inv?.invoiceId || ""}|${account}`, () => {
+          const own = (inv?.ccs || []).map((c) => ({ ...ccOption(c), label: `${ccOption(c).label} (on this invoice)` }));
+          if (account === "cost") return others;
+          if (account !== "any" && own.length) return own;
+          return [...own, ...others.filter((o) => !own.some((x) => x.value === o.value))];
+        });
+      },
+    };
   }, [options]);
 
   const firstSite = lists.siteOf.has(projectCode) ? projectCode : options?.sites[0]?.code || "";
@@ -173,8 +198,17 @@ export default function NoteBulkUpload({ note: which }) {
   const onSite = useCallback((key, site) => setNotes((list) => list.map((n) => {
     if (n.key !== key) return n;
     const noteNo = n.autoNo || !n.noteNo ? nextNo(list.filter((x) => x.key !== key), site) : n.noteNo;
-    return { ...n, site, noteNo, dirty: true, rows: n.rows.map((r) => ({ ...r, site, noteNo })) };
-  })), [nextNo]);
+    // the same invoice number can be another invoice there, so it is chosen again; only a wrong site code is just put right
+    const moved = site !== n.site && lists.siteOf.has(n.site);
+    const invoiceNo = moved ? "" : n.invoiceNo;
+    return { ...n, site, noteNo, invoiceNo, dirty: true, rows: n.rows.map((r) => ({ ...r, site, noteNo, ...(moved && { invoiceNo: "", ccCode: "" }) })) };
+  })), [nextNo, lists]);
+  // a CC that came from the old invoice does not fit another one
+  const onInvoice = useCallback((key, invoiceNo) => patch(key, (n) => {
+    const inv = lists.invoiceOf(n.site, invoiceNo);
+    const fits = (r) => !r.ccCode || lists.ccsOf(inv, r.reason).some((c) => c.value === r.ccCode);
+    return { ...n, invoiceNo, rows: n.rows.map((r) => ({ ...r, invoiceNo, ccCode: fits(r) ? r.ccCode : "" })) };
+  }), [patch, lists]);
   const onSplit = useCallback((key, i) => setNotes((list) => {
     const at = list.findIndex((n) => n.key === key), from = list[at], row = from.rows[i];
     const own = newNote({ ...Object.fromEntries(SHARED.map((k) => [k, row[k] || from[k] || ""])), noteNo: nextNo(list, from.site) }, Object.fromEntries(LINE.map((k) => [k, row[k]])));
@@ -314,18 +348,13 @@ export default function NoteBulkUpload({ note: which }) {
             </div>
           </div>
 
-          {options.sites.map((x) => (
-            <datalist key={x.code} id={`nb-inv-${x.code}`}>{options.invoices.filter((i) => i.site === x.code).map((i) => <option key={i.invoiceId} value={i.invoiceNo}>{`${i.partyName || ""}, left ${formatAmount(i.remaining)}`}</option>)}</datalist>
-          ))}
-          <datalist id="nb-ccs">{lists.ccs.map((c) => <option key={c.ccCode} value={c.ccCode}>{c.ccName}</option>)}</datalist>
-
-          <fieldset disabled={!!busy} className="overflow-x-auto rounded-md border bg-white">
-            <table className="w-full min-w-[1430px] table-fixed text-[12px]">
+          <fieldset disabled={!!busy} inert={!!busy} className={`overflow-x-auto rounded-md border bg-white ${busy ? "opacity-70" : ""}`}>
+            <table className="w-full min-w-[1540px] table-fixed text-[12px]">
               <thead className="bg-gray-50 text-gray-600">
                 <tr>{HEAD.map(([h, cls], i) => <th key={i} className={`px-1 py-1.5 text-left font-medium ${cls}`}>{h}</th>)}</tr>
               </thead>
               {visible.slice(0, shownCount).map((n) => (
-                <NoteRows key={n.key} note={n} lists={lists} otherTitle={W.other} columns={HEAD.length} onShared={onShared} onSite={onSite} onCell={onCell}
+                <NoteRows key={n.key} note={n} lists={lists} otherTitle={W.other} columns={HEAD.length} onShared={onShared} onSite={onSite} onInvoice={onInvoice} onCell={onCell}
                   onAddLine={onAddLine} onRemoveLine={onRemoveLine} onSplit={onSplit} onRemove={onRemove} />
               ))}
             </table>
