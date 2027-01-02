@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import { Sparkles, X, ChevronRight } from "lucide-react";
-import { API_ENDPOINTS } from "@/config/api.config";
 import useAiSuggest from "@/hooks/useAiSuggest";
 import AiSuggestionCard from "./AiSuggestionCard";
-import AiSearchBar from "./AiSearchBar";
+import FinanceAsk from "./FinanceAsk";
 
 /**
  * Floating AI side panel. Renders a fixed toggle button + slide-in drawer.
@@ -48,50 +47,6 @@ export default function AiPanel({
     payload: autoPayload,
     enabled: !!projectCode && !!endpoint,
   });
-
-  // ── Chat / search ────────────────────────────────────────────────────────
-  const [chatSuggestion, setChatSuggestion] = useState("");
-  const {
-    loading: chatLoading,
-    error: chatError,
-    refetch: chatFetch,
-  } = useAiSuggest({
-    url: API_ENDPOINTS.AI.CHAT,
-    method: "POST",
-    payload: {},
-    enabled: false, // manual only
-  });
-
-  const handleSearch = (query) => {
-    setChatSuggestion("");
-    chatFetch({ query, module: "finance" }).then(() => {});
-  };
-
-  // chatFetch updates the hook's own state — mirror it here via a wrapper
-  const [chatResult, setChatResult] = useState("");
-  const [chatResultLoading, setChatResultLoading] = useState(false);
-  const [chatResultError, setChatResultError] = useState(null);
-
-  const handleSearchQuery = async (query) => {
-    setChatResultLoading(true);
-    setChatResultError(null);
-    setChatResult("");
-    try {
-      const { apiRequest } = await import("@/lib/apiClient");
-      const res = await apiRequest({
-        url: API_ENDPOINTS.AI.CHAT,
-        method: "POST",
-        data: { query, module: "finance" },
-      });
-      setChatResult(
-        res?.answer || res?.suggestion || "No answer returned."
-      );
-    } catch (err) {
-      setChatResultError(err?.message || "Request failed");
-    } finally {
-      setChatResultLoading(false);
-    }
-  };
 
   return (
     <>
@@ -161,31 +116,12 @@ export default function AiPanel({
             {/* Divider */}
             <div className="border-t border-gray-100 dark:border-gray-800" />
 
-            {/* Chat result */}
-            {(chatResult || chatResultLoading || chatResultError) && (
-              <div>
-                <p className="text-[11px] text-gray-400 uppercase tracking-wide mb-1.5">
-                  Search result
-                </p>
-                <AiSuggestionCard
-                  suggestion={chatResult}
-                  loading={chatResultLoading}
-                  error={chatResultError}
-                  onApply={null}
-                  onRefresh={null}
-                />
-              </div>
-            )}
-
-            {/* Search bar */}
+            {/* Finance questions */}
             <div>
               <p className="text-[11px] text-gray-400 uppercase tracking-wide mb-1.5">
-                Ask anything
+                Ask about finance
               </p>
-              <AiSearchBar
-                onSearch={handleSearchQuery}
-                loading={chatResultLoading}
-              />
+              <FinanceAsk />
             </div>
           </div>
         </div>

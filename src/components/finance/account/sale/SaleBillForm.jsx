@@ -37,7 +37,6 @@ import { API_ENDPOINTS }   from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
 import { zodDate }         from "@/lib/dateUtils";
 import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
-import AiPanel             from "@/components/ai/AiPanel";
 import { formatAmount }    from "@/helper/numberFormatter";
 import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
 
@@ -1195,16 +1194,6 @@ export default function SaleBillForm({
         currentSources={sources}
         onConfirm={handleModalConfirm}
         saleBillId={billId || null}
-      />
-
-      {/* AI Assistant Panel */}
-      <AiPanel
-        projectCode={projectCode}
-        endpoint={API_ENDPOINTS.AI.SUGGEST_SALE_BILL}
-        method="POST"
-        onApply={() => {}}
-        applyLabel="Use this suggestion"
-        title="Sale Bill AI"
       />
     </div>
   );

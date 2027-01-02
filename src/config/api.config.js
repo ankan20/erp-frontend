@@ -1198,11 +1198,8 @@ export const API_ENDPOINTS = {
   },
 
   AI: {
-    SUGGEST_SALE_BILL:     "/ai/suggest/sale-bill",     // POST { project_code, query? }
-    SUGGEST_PURCHASE_BILL: "/ai/suggest/purchase-bill", // POST { project_code, vendor_id?, query? }
-    INSIGHTS_FINANCE:      "/ai/insights/finance",      // GET  ?project_code
+    FINANCE_ASK:           "/ai/finance/ask",           // POST { question } — plain words → rows from the finance tables
     INSIGHTS_PROJECT:      "/ai/insights/project",      // POST { project_code }
-    CHAT:                  "/ai/chat",                  // POST { query, module? }
   },
 
   MIS: {
