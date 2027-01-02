@@ -749,6 +749,15 @@ export const API_ENDPOINTS = {
       MY_APPROVAL_STATUS: "/finance/sale-receipt-billing/my-approval-status/", // /:id GET
       GET_BY_UUID:        "/finance/sale-receipt-billing/uuid/",               // /:uuid GET no-auth
     },
+    // Choosing an invoice on a debit note, credit note or journal. type = purchase | sale
+    INVOICES: {
+      ORDERS:  "/finance/invoices/orders",    // GET ?type&projectCode[&partyId] — orders with an approved invoice
+      LIST:    "/finance/invoices/list",      // GET ?type&projectCode[&partyId&orderKey] — invoices with what remains
+      DETAIL:  "/finance/invoices/detail",    // GET ?type&projectCode&id[&excludeNoteId&excludeJournalId]
+      REASONS: "/finance/invoices/reasons",   // GET ?type — reasons of a debit / credit note
+      TRACK:     "/finance/invoices/track",     // GET ?type&projectCode[&from&to&partyId&search&status&by&page&limit] — invoice report
+      RECONCILE: "/finance/invoices/reconcile", // GET ?type&projectCode — invoices of each party against its ledger
+    },
     DEBIT_NOTE: {
       CREATE:             "/finance/debit-note/create",                 // POST JSON
       LIST:               "/finance/debit-note/list",                   // GET ?projectCode&workflowStatus&search
@@ -761,7 +770,6 @@ export const API_ENDPOINTS = {
       HISTORY:            "/finance/debit-note/history/",               // /:id GET
       MY_APPROVAL_STATUS: "/finance/debit-note/my-approval-status/",    // /:id GET
       GET_BY_UUID:        "/finance/debit-note/uuid/",                  // /:uuid GET no-auth
-      BRR_PICKER:         "/finance/debit-note/brr-picker",               // GET ?projectCode&vendorId — approved BRRs
     },
     CREDIT_NOTE: {
       CREATE:             "/finance/credit-note/create",                 // POST JSON
@@ -775,7 +783,6 @@ export const API_ENDPOINTS = {
       HISTORY:            "/finance/credit-note/history/",               // /:id GET
       MY_APPROVAL_STATUS: "/finance/credit-note/my-approval-status/",    // /:id GET
       GET_BY_UUID:        "/finance/credit-note/uuid/",                  // /:uuid GET no-auth
-      SALE_BILL_PICKER:   "/finance/credit-note/sale-bill-picker",       // GET ?projectCode&debtorId
     },
     PAYMENT_VOUCHER: {
       CREATE:             "/finance/payment-voucher/create",                // POST JSON
@@ -886,7 +893,6 @@ export const API_ENDPOINTS = {
       DR_LINES_BY_CC:     "/finance/journal-entry/lines/by-cc/",         // /:cc_id GET ?projectCode&fromDate&toDate&workflowStatus
       DR_LINES_BY_VENDOR: "/finance/journal-entry/lines/by-vendor/",     // /:vendor_id GET ?projectCode&fromDate&toDate&workflowStatus
       APPROVED_DOCKETS:   "/finance/journal-entry/approved-dockets",     // GET ?projectCode
-      REF_BILLS:          "/finance/journal-entry/ref-bills",             // GET ?projectCode — unified approved bills for adjustment reference
       BULK_VALIDATE:      "/finance/journal-entry/bulk/validate",         // POST { projectCode, rows[] } — dry run
       BULK_IMPORT:        "/finance/journal-entry/bulk/import",           // POST { projectCode, rows[] } — creates valid vouchers as Draft
       RECURRING:          "/finance/journal-entry/recurring/",            // /:id GET — source + Draft copies made from it | PUT { isRecurring, recurringDay, recurringEndDate }

@@ -263,7 +263,56 @@ Rule then: SRN Dr service CC / Cr SRNC; Purchase Bill Dr SRNC / Cr Vendor.
   the ledger entry is missing) — *Accounting Health → unposted* lists them.
 - Site-transfer GIN/GRN move quantity only; project-wise cost does not move
   between projects.
-- Debit notes credit whichever CC the user selects.
+- A note credits/debits the real CC on its line (the invoice's CC by default); the DN/CN code is only the reason.
 - GRNs without a PO carry no rate (no value until billed).
 - The stock ledger keys PO stock by order-item id and non-PO stock by item id
   (historic design); the GIN rules now read both correctly.
+
+---
+
+## 8. Notes and journals on an invoice (2027-01-01)
+
+`open = invoice total - paid/received - advance adjusted - notes - journals`.
+Every document that is not Rejected or Cancelled counts, drafts too, so the same
+amount cannot be used twice. The invoice row is locked while it is checked.
+
+| Document | Made on | Posting |
+|---|---|---|
+| Debit note | one approved purchase invoice (mandatory) | Dr vendor / Cr CC / Cr input GST |
+| Credit note | one approved sale invoice (mandatory) | Dr CC / Dr output GST / Cr client |
+| Journal, sale invoice | optional link | Dr TDSC, RTND, ARTH, AHFR, ADFR / Cr client |
+| Journal, purchase invoice | optional link | Dr vendor / Cr TDSP, STDP, PHFR, PMBP |
+| Hold given back | same invoice | the opposite entry, up to what is held on that CC; counts once approved |
+
+- Note GST type and limit follow the invoice. A note cannot be dated before it.
+- A client line is allowed in a journal only together with his own sale invoice.
+- Bulk Docket journals never take an invoice and work as before.
+- Journal bulk upload has an optional Invoice No column with the same rules. Vouchers of one file share what
+  remains on an invoice; all good vouchers are saved together.
+- "Journal Adjust" on a Group, Sub Group or CC code decides which CCs a journal on
+  an invoice can use; any other CC is refused. The CC's own choice wins, then the nearest Sub Group, then the Group.
+  It is stored on the record, so renaming a group does not break it.
+- Backend: `app/modules/finance/invoices/`, `app/modules/master/journal_adjust.py`,
+  migration `a7c3e9f1b5d2`.
+- The reason of a note decides its account and GST (`invoices/reasons.py`): a correction goes only to the invoice's own CC;
+  a recovery may also go to another P&L CC; a penalty / LD has no GST; GST % is the invoice's rate or 0.
+- Not note reasons, commented out there: statutory deduction (TDSP, STDP), retention (PHFR / RTND), penalty / LD and
+  subcontractor recovery by the client (ADFR), payment made for somebody (ARTH, PMBP or the party), advance, mobilization and excess payment (Advance Adjustment / Sale Receipt Billing), GST-only
+  correction (full credit note + right invoice).
+- Saved master lists carry the migration set in their cache key, so a migration that changes a CC shows at once.
+
+---
+
+## 9. Invoice report (2027-01-02)
+
+Report tab on Sale and Purchases (`/finance/invoices/track`, `/finance/invoices/reconcile`, `app/modules/finance/invoices/track.py`);
+the phone app reads the same answers.
+
+- `invoice total = paid + adjusted (advance, notes, journals) + waiting approval + remaining`, and the documents listed
+  under an invoice add up to those figures (tested).
+- Approved tax invoices only; money on a proforma is shown on its tax invoice.
+- Months and weeks (Monday to Sunday) go by the invoice date; for a purchase that is the vendor's bill date.
+- Reconcile: per party, remaining + waiting approval against the ledger balance, with the documents that differ.
+- The Purchases list now gets its Paid and Balance from the same rule (they were never filled before).
+- Migration `d5b2f7c9e1a4` adds indexes only.
+

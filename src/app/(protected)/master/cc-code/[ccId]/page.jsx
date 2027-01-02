@@ -46,6 +46,8 @@ export default function Page() {
             isNonLedger: d.isNonLedger !== undefined ? d.isNonLedger : null,
             isSystem: !!d.isSystem,
             gstAccountType: d.gstAccountType || "",
+            adjustWith: d.adjustWith || "",
+            journalAdjust: d.journalAdjust || "",
             plLinked: !!d.plLinked,
             plGroupId: d.plGroupId ? String(d.plGroupId) : "",
             plSubGroupPath: (d.plSubGroupLevels || []).map((l) => l.subGroupId),

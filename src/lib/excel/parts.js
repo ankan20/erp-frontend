@@ -20,28 +20,31 @@ export const invoiceSums = (d) => [
   ["Total Invoice Amount (INR)", d.totalInvoiceAmount, "money", true],
 ];
 
+/** "PO-9 | SO1": the order's own number, then ours when it is another one. */
+export const orderNoOf = (d) => [d.orderNumber, d.orderErpNo !== d.orderNumber && d.orderErpNo].filter(Boolean).join(" | ");
+
 /** Credit and debit notes: same paper, different numbers on top. */
-export function noteDocument(d, { title, no, date: day, short, against }) {
+export function noteDocument(d, { title, no, date: day, short, party, against }) {
   const items = (d.items || []).filter(Boolean);
-  const gst = (d.gstLines || []).filter((l) => l.isSelected);
+  const gst = (d.gstLines || []).filter((l) => l.isSelected && Number(l.gstAmount || 0) > 0);
   const basic = items.reduce((s, it) => s + Number(it.basicAmount || 0), 0);
   const tax = gst.reduce((s, l) => s + Number(l.gstAmount || 0), 0);
   return {
     title, number: no, status: d.workflowStatus,
     info: [
       [`${short} No`, no, "Entry Date", date(day)],
-      ["Vendor Name", d.vendorName, "Vendor GSTIN", d.vendorGstn],
-      ["Bill Number", d.billNumber, "Bill Date", date(d.billDate)],
-      ["Order Number", d.orderNumber, "Order Date", date(d.orderDate)],
+      [`${party} Name`, d.vendorName, `${party} GSTIN`, d.vendorGstn],
+      ["Invoice No", d.invoiceNo, "Invoice Date", date(d.invoiceDate)],
+      d.partyInvoiceNo && ["Party Bill No", d.partyInvoiceNo, "Party Bill Date", date(d.partyInvoiceDate)],
+      ["Order Number", orderNoOf(d), "Order Date", date(d.orderDate)],
       ["Project Code", d.projectCode, "", ""],
       against,
     ],
     blocks: [
       {
         columns: [
-          slNo, ccCode, { head: "CC Name", key: "ccName", width: 36 }, { head: "Description", key: "description", width: 32 },
-          amount("Basic (INR)", "basicAmount", { total: true }), { head: "GST %", key: "gstPercent", type: "percent", width: 10 },
-          { head: "Total (INR)", get: (it) => Number(it.basicAmount || 0) * (1 + Number(it.gstPercent || 0) / 100), type: "money", width: 17, total: true, formula: (at) => `${at("basicAmount")}*(1+${at("gstPercent")})` },
+          slNo, ccCode, { head: "CC Name", key: "ccName", width: 36 }, { head: "Reason", key: "reason", width: 28 }, { head: "Description", key: "description", width: 32 },
+          { head: "GST %", key: "gstPercent", type: "percent", width: 10 }, amount("Basic (INR)", "basicAmount", { total: true }),
         ],
         rows: items, empty: "No lines",
       },
@@ -50,6 +53,6 @@ export function noteDocument(d, { title, no, date: day, short, against }) {
     ],
     total: basic + tax,
     people: approvals(d),
-    data: { name: "Lines", lead: [[`${short} No`, no], ["Entry Date", date(day)], ["Vendor", d.vendorName], ["Bill Number", d.billNumber], ["Project", d.projectCode]] },
+    data: { name: "Lines", lead: [[`${short} No`, no], ["Entry Date", date(day)], [party, d.vendorName], ["Invoice No", d.invoiceNo], ["Project", d.projectCode]] },
   };
 }

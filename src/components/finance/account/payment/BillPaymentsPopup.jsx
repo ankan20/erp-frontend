@@ -56,6 +56,7 @@ export default function BillPaymentsPopup({ open, onClose, purchaseBillId, brrId
     { label: "Bill Amount",      value: data.billAmount },
     { label: "Paid",             value: data.paidAmount },
     { label: "Advance Adjusted", value: data.advanceAdjusted },
+    { label: "Notes / Journals", value: data.noteJournalAmount },
     { label: "In Progress",      value: data.inProgress },
     { label: "Balance",          value: data.balanceAmount, strong: true },
   ] : [];

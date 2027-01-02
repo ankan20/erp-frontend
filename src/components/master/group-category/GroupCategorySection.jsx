@@ -23,6 +23,7 @@ import SaveButton from "@/components/common/SaveButton";
 import { useColumnResize } from "@/hooks/useColumnResize";
 import { createdOnText } from "@/lib/createdOn";
 import { budgetSectionLabel, BADGE, BADGE_TONE } from "./budgetSections";
+import { JOURNAL_ADJUST, journalAdjustLabel } from "./journalAdjust";
 
 
 export default function GroupCategorySection({
@@ -46,6 +47,7 @@ export default function GroupCategorySection({
     name: "",
     headUnder: "",
     plSection: "",
+    adjustWith: "",
   });
 
   const [saving, setSaving] = useState(false);
@@ -95,7 +97,7 @@ export default function GroupCategorySection({
   // 🔥 OPEN ADD
   const handleAdd = () => {
     setEditingItem(null);
-    setForm({ name: "", headUnder: "", plSection: "" });
+    setForm({ name: "", headUnder: "", plSection: "", adjustWith: "" });
     setOpen(true);
   };
 
@@ -106,6 +108,7 @@ export default function GroupCategorySection({
       name: item[nameKey],
       headUnder: item.headUnder,
       plSection: item.plSection || "",
+      adjustWith: item.adjustWith || "",
     });
     setOpen(true);
   };
@@ -134,6 +137,7 @@ export default function GroupCategorySection({
             body: JSON.stringify({
               [nameKey]: form.name,
               headUnder: form.headUnder,
+              ...(title === "Group" && { adjustWith: form.adjustWith || null }),
               ...(title === "Group" && form.headUnder === "Profit & Loss" && { plSection: form.plSection || null }),
             }),
           }
@@ -148,6 +152,7 @@ export default function GroupCategorySection({
             payload: {
               [nameKey]: form.name,
               headUnder: form.headUnder,
+              ...(title === "Group" && { adjustWith: form.adjustWith || null }),
               ...(title === "Group" && form.headUnder === "Profit & Loss" && { plSection: form.plSection || null }),
             },
           });
@@ -162,7 +167,8 @@ export default function GroupCategorySection({
           data: {
             [nameKey]: form.name,
             headUnder: form.headUnder,
-            ...(title === "Group" && form.headUnder === "Profit & Loss" && { plSection: form.plSection || null }),
+            ...(title === "Group" && { adjustWith: form.adjustWith || null }),
+              ...(title === "Group" && form.headUnder === "Profit & Loss" && { plSection: form.plSection || null }),
           },
         });
       }
@@ -248,7 +254,7 @@ export default function GroupCategorySection({
             <RowsAsNeeded rows={data} rowHeight={37} className="divide-y divide-gray-100 border-b border-gray-100">
               {(item) => (
                 <tr key={item[idKey]} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-3 py-2 font-medium text-gray-800 whitespace-nowrap">{item[nameKey]}</td>
+                  <td className="px-3 py-2 font-medium text-gray-800 whitespace-nowrap">{item[nameKey]}{item.adjustWith && <span className={`${BADGE} ${BADGE_TONE.muted} ml-2`} title="Journal adjust with">{journalAdjustLabel(item.adjustWith)}</span>}</td>
                   <td className="px-3 py-2 text-gray-500 whitespace-nowrap">{item.headUnder}</td>
                   {title === "Group" && (
                     <td className="px-3 py-2">
@@ -362,6 +368,25 @@ export default function GroupCategorySection({
                   <option value="Income">Income</option>
                   <option value="Expense">Expense</option>
                 </select>
+              </div>
+            )}
+
+            {/* Journal adjustment — Groups only */}
+            {title === "Group" && (
+              <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 sm:items-start">
+                <div className="erp-label px-3 py-1 text-[#1c3a5e] border-b border-[#c2cdd4] flex items-center gap-0.5 after:content-[':'] after:ml-auto after:pl-1 after:shrink-0 w-full sm:w-[150px] shrink-0 text-sm">
+                  Journal Adjust
+                </div>
+                <div className="flex-1 min-w-0">
+                  <select value={form.adjustWith} disabled={saving} className="w-full min-w-0"
+                    onChange={(e) => setForm((p) => ({ ...p, adjustWith: e.target.value }))}>
+                    <option value="">Not set</option>
+                    {JOURNAL_ADJUST.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                  <p className="text-[11px] text-gray-500 mt-1">
+                    Every CC of this group can be used in a journal on this kind of invoice. A sub group or CC can choose differently.
+                  </p>
+                </div>
               </div>
             )}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState }         from "react";
+import { useCallback, useEffect, useState } from "react";
 import HistorySuggestButton from "@/components/common/history-suggest/HistorySuggestButton";
 import { Controller, useFieldArray }   from "react-hook-form";
 import { useFormWithToast as useForm } from "@/hooks/useFormWithToast";
@@ -9,8 +9,9 @@ import { zodResolver }                  from "@hookform/resolvers/zod";
 import { toast }                        from "sonner";
 import { useRouter }                    from "next/navigation";
 import { goBack } from "@/lib/pageTrail";
-import { Plus, Trash2, X, ListFilter, Link2, Unlink, Repeat } from "lucide-react";
+import { List, ListFilter, Plus, Repeat, Trash2, X } from "lucide-react";
 import RecurringRunsModal from "@/components/finance/account/journal/RecurringRunsModal";
+import { InvoicePicker, KIND, invoiceUrl, kindOf } from "@/components/finance/account/invoice/InvoicePickers";
 
 import SaveButton          from "@/components/common/SaveButton";
 import SaveDraftButton     from "@/components/common/SaveDraftButton";
@@ -31,7 +32,7 @@ import { formatAmount }    from "@/helper/numberFormatter";
 import { useColumnResize } from "@/hooks/useColumnResize";
 import { zodDate }         from "@/lib/dateUtils";
 import { getfmtDisplaydate } from "@/helper/getfmtDisplayDate";
-import { useCopySource, forCopy, copyLoadedToast } from "@/lib/copyRecord";
+import { useCopySource, copyLoadedToast } from "@/lib/copyRecord";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -41,17 +42,9 @@ const MODES = [
   { value: "adjustment",  label: "Adjustment",   prefix: "JA" },
 ];
 
-const REF_BILL_TABS = [
-  { value: "sale_bill",       label: "Sale Bill" },
-  { value: "purchase_bill",   label: "Purchase Bill" },
-  { value: "receipt_billing", label: "Receipt Billing" },
-];
-
-const REF_BILL_LABELS = {
-  sale_bill:       "Sale Bill",
-  purchase_bill:   "Purchase Bill",
-  receipt_billing: "Receipt Billing",
-};
+// old entries could name a receipt; new ones are made on a sale or purchase invoice
+const REF_LABELS = { sale_bill: "Sale Invoice", purchase_bill: "Purchase Invoice", receipt_billing: "Receipt Billing" };
+const NO_REF = { type: "", id: null, no: "" };
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
@@ -115,14 +108,11 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
   const [docketSearch,       setDocketSearch]       = useState("");
   const [docketModalOpen,    setDocketModalOpen]    = useState(false);
 
-  // Adjustment bill reference state
-  const [refBillType,        setRefBillType]        = useState("");        // "sale_bill" | "purchase_bill" | "receipt_billing"
-  const [refBillId,          setRefBillId]          = useState(null);
-  const [refBillDocNo,       setRefBillDocNo]       = useState("");
-  const [refModalOpen,       setRefModalOpen]       = useState(false);
-  const [refBillList,        setRefBillList]        = useState([]);
-  const [refBillLoading,     setRefBillLoading]     = useState(false);
-  const [refBillSearch,      setRefBillSearch]      = useState("");
+  // The invoice this journal adjusts (TDS, retention, hold …): New Voucher and Adjustment only
+  const [ref,        setRef]        = useState(NO_REF);     // { type, id, no }
+  const [savedRef,   setSavedRef]   = useState(NO_REF);     // to come back to when an edit is cancelled
+  const [invoice,    setInvoice]    = useState(null);       // its party and what remains without this journal
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   // Recurring (monthly Draft copies) — the source voucher carries the rule
   const [isRecurring,        setIsRecurring]        = useState(false);
@@ -137,7 +127,7 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
   } = useForm({ resolver: zodResolver(schema), defaultValues: DEFAULT_VALUES });
 
   const { fields: drFields, append: appendDr, remove: removeDr, replace: replaceDr } = useFieldArray({ control, name: "drLines" });
-  const { fields: crFields, append: appendCr, remove: removeCr } = useFieldArray({ control, name: "crLines" });
+  const { fields: crFields, append: appendCr, remove: removeCr, replace: replaceCr } = useFieldArray({ control, name: "crLines" });
   const { tableRef } = useColumnResize();
 
   const watchedDrLines = watch("drLines") || [];
@@ -147,7 +137,7 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
   const drDisabled     = disabled || (isBulkDocket && isEditing && !isSubmitted);
 
   // Recurring only for New Voucher, and never on a voucher the system auto-created
-  const canRecur    = entryMode === "new_voucher" && !recurringSource;
+  const canRecur    = entryMode === "new_voucher" && !recurringSource && !ref.id;
   const watchedDate = watch("entryDate");
 
   const totalDebit  = watchedDrLines.reduce((s, l) => s + Number(l.debitAmount || 0), 0);
@@ -161,6 +151,59 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
   const isSingleEntry  = isJournalMode && entryType === "single";
 
   const handleEntryTypeChange = (type) => setEntryType(type);
+
+  // ── the invoice it is made on ─────────────────────────────────────────────
+  const refKind  = ref.type === "sale_bill" ? "sale" : ref.type === "purchase_bill" ? "purchase" : "";
+  const partyId  = invoice?.partyId || null;
+  const canLink  = !isBulkDocket && !recurringSource;
+  // what the party's lines take off the invoice (a hold given back is a minus)
+  const partyDr  = watchedDrLines.reduce((t, l) => t + (l.type === "Vendor" && l.accountId === partyId ? Number(l.debitAmount || 0) : 0), 0);
+  const partyCr  = watchedCrLines.reduce((t, l) => t + (l.type === "Vendor" && l.accountId === partyId
+    ? (autoCredit ? totalDebit : Number(l.creditAmount || 0)) : 0), 0);
+  const takesOff = invoice ? Math.round((refKind === "purchase" ? partyDr - partyCr : partyCr - partyDr) * 100) / 100 : 0;
+  const leftAfter = invoice ? Math.round((invoice.remainingAmount - takesOff) * 100) / 100 : 0;
+  const held = invoice ? Object.entries(invoice.heldByCc || {}).map(([id, amount]) => ({ cc: ccCodeList.find((c) => c.ccId === Number(id)), id: Number(id), amount })) : [];
+
+  // on an invoice only the CC codes marked for it in CC / Group Master (the server checks the same)
+  const fits = (c) => !!refKind && (c.journalAdjust === "both" || c.journalAdjust === (refKind === "sale" ? "sales" : "purchase"));
+  const inUse = new Set([...watchedDrLines, ...watchedCrLines].filter((l) => l.type === "CC").map((l) => l.accountId).concat(held.map((h) => h.id)));
+  const ccOptions = refKind ? ccCodeList.filter((c) => fits(c) || inUse.has(c.ccId)) : ccCodeList;
+  const partyOptions = invoice && partyId && !vendorList.some((x) => x.ledgerId === partyId)
+    ? [{ ledgerId: partyId, ledgerName: invoice.partyName, displayLabel: `${invoice.partyName}${refKind === "sale" ? " (client)" : ""}` }, ...vendorList]
+    : vendorList;
+  const vendorWord = refKind === "sale" ? "Party" : "Vendor";
+
+  const loadInvoice = useCallback((type, id, excludeJournalId) => apiRequest({
+    url: invoiceUrl(kindOf(type), projectCode, id, excludeJournalId ? { excludeJournalId } : {}), method: "GET",
+  }).then((res) => { setInvoice(res.data); return res.data; }), [projectCode]);
+
+  const linkInvoice = async (row, kind) => {
+    const type = KIND[kind].refType;
+    setRef({ type, id: row.invoiceId, no: row.invoiceNo });
+    setInvoice(null);
+    setEntryType("double");
+    setIsRecurring(false);
+    try {
+      const d = await loadInvoice(type, row.invoiceId, mode === "create" ? null : journalId);
+      // start the entry: the party on its side, the account still to be chosen.
+      // Nothing remains but something is held → the entry that gives it back.
+      const back = d.remainingAmount <= 0 ? Object.entries(d.heldByCc || {})[0] : null;
+      const party = { type: "Vendor", accountId: d.partyId }, account = { type: "CC", accountId: back ? Number(back[0]) : null };
+      const partyOnDr = (kind === "purchase") !== !!back;
+      replaceDr([{ ...BLANK_DR, ...(partyOnDr ? party : account), debitAmount: back ? back[1] : 0 }]);
+      replaceCr([{ ...BLANK_CR, ...(partyOnDr ? account : party) }]);
+    } catch (err) {
+      setRef(NO_REF);
+      toast.error(err?.message || "Failed to load the invoice");
+    }
+  };
+  const unlinkInvoice = () => {
+    setRef(NO_REF);
+    setInvoice(null);
+    // a client can only stand on his own invoice
+    replaceDr([{ ...BLANK_DR }]);
+    replaceCr([{ ...BLANK_CR }]);
+  };
 
   const addCrLine = () => {
     // the first line stops being automatic: start from what it showed
@@ -195,18 +238,6 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
       .catch(() => {});
   }, [projectCode, entryMode]);
 
-  // Load unified ref bills when modal opens
-  useEffect(() => {
-    if (!refModalOpen || !projectCode) return;
-    // eslint-disable-next-line react-compiler/react-compiler
-    setRefBillList([]);
-    setRefBillLoading(true);
-    apiRequest({ url: `${API_ENDPOINTS.FINANCE.JOURNAL_ENTRY.REF_BILLS}?projectCode=${projectCode}`, method: "GET" })
-      .then((res) => setRefBillList(Array.isArray(res.data) ? res.data : []))
-      .catch(() => setRefBillList([]))
-      .finally(() => setRefBillLoading(false));
-  }, [refModalOpen, projectCode]); // eslint-disable-line react-hooks/exhaustive-deps
-
   // Load existing entry
   useEffect(() => {
     const loadId = isCopy ? copyFromId : journalId;
@@ -229,7 +260,13 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
         });
         setEntryMode(loadedMode);
         setEntryType(isSingleMode ? "single" : "double");
-        if (d.refBillType) { setRefBillType(d.refBillType); setRefBillId(d.refBillId || null); setRefBillDocNo(d.refBillDocNo || ""); }
+        if (d.refBillId) {
+          const link = { type: d.refBillType, id: d.refBillId, no: d.refInvoice?.invoiceNo || d.refBillDocNo || "" };
+          setRef(link);
+          setSavedRef(link);
+          setInvoice(d.refInvoice || null);
+          if (isCopy && d.refInvoice) loadInvoice(d.refBillType, d.refBillId).catch(() => {});
+        }
         if (isCopy) {
           copyLoadedToast(d.voucherNo);
           return;
@@ -251,7 +288,8 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
 
   // When docket selection changes → rebuild DR lines from selected dockets
   useEffect(() => {
-    if (entryMode !== "bulk_docket" || !isEditing) return;
+    // only while a new one is made: the lines of a saved bulk docket journal stay as they are
+    if (entryMode !== "bulk_docket" || mode !== "create") return;
     if (selectedDocketIds.length === 0) {
       replaceDr([{ ...BLANK_DR }]);
       return;
@@ -286,6 +324,10 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
   );
 
   const onSave = async (v) => {
+    if (ref.id && invoice) {
+      if (!takesOff) { toast.error(`Add a line for ${invoice.partyName}: the journal must change what is due on invoice ${ref.no}`); return; }
+      if (leftAfter < -0.004) { toast.error(`Only ${formatAmount(invoice.remainingAmount)} remains on invoice ${ref.no}`); return; }
+    }
     if (canRecur && isRecurring && recurringEndDate && v.entryDate && recurringEndDate < v.entryDate) {
       toast.error("Recurring end date cannot be before the entry date"); return;
     }
@@ -324,8 +366,8 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
       entryMode,
       entryDate:   v.entryDate || "",
       remarks:     v.remarks || "",
-      refBillType: entryMode === "adjustment" ? (refBillType || null) : null,
-      refBillId:   entryMode === "adjustment" ? (refBillId   || null) : null,
+      refBillType: canLink ? (ref.type || null) : null,
+      refBillId:   canLink ? (ref.id   || null) : null,
       docketIds:   entryMode === "bulk_docket" ? selectedDocketIds : [],
       ...(canRecur ? {
         isRecurring,
@@ -340,7 +382,7 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
     try {
       const res = await apiRequest({ url, method, data: payload });
       toast.success(mode === "create" ? "Saved as draft" : "Updated");
-      setAllowSubmit(true); setIsEditing(false); onAfterSubmit?.();
+      setAllowSubmit(true); setIsEditing(false); setSavedRef(ref); reset(v); onAfterSubmit?.();
       if (res?.data?.journalUuid && onUuid) onUuid(res.data.journalUuid);
       if (mode === "create" && res.data?.id) setTimeout(() => router.push(`/finance-management/account/journal/${res.data.id}`), 400);
     } catch (err) { toast.error(err?.message || "Failed to save"); }
@@ -354,7 +396,16 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
     } catch (err) { toast.error(err?.message || "Failed to submit"); }
   };
 
-  const handleEdit = () => { if (isEditing) { reset(); setIsEditing(false); } else setIsEditing(true); };
+  const handleEdit = () => {
+    if (!isEditing) { setIsEditing(true); return; }
+    reset();
+    setIsEditing(false);
+    if (savedRef.id !== ref.id) {
+      setRef(savedRef);
+      setInvoice(null);
+      if (savedRef.id) loadInvoice(savedRef.type, savedRef.id, journalId).catch(() => {});
+    }
+  };
 
   // ── Cell base styles ──────────────────────────────────────────────────────
   const inputBase   = "w-full h-[30px] text-[12.5px] px-2 border-0 outline-none bg-transparent focus:bg-white focus:ring-1 focus:ring-blue-300 rounded transition";
@@ -370,7 +421,7 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
         </div>
       );
     }
-    const opts  = lineType === "Vendor" ? vendorList  : ccCodeList;
+    const opts  = lineType === "Vendor" ? partyOptions : ccOptions;
     const vKey  = lineType === "Vendor" ? "ledgerId"  : "ccId";
     const sKeys = lineType === "Vendor" ? ["displayLabel","ledgerCode","ledgerName"] : ["displayLabel","ccCode","ccName"];
     return (
@@ -378,7 +429,7 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
         <SearchableSelect
           options={opts} value={f.value ? String(f.value) : ""} disabled={isDisabled ?? disabled}
           onChange={(v) => f.onChange(v ? Number(v) : null)}
-          placeholder={lineType === "Vendor" ? "Select vendor…" : "Select CC code…"}
+          placeholder={lineType === "Vendor" ? `Select ${vendorWord.toLowerCase()}…` : "Select CC code…"}
           labelKey="displayLabel" valueKey={vKey} searchKeys={sKeys} compact
         />
       )} />
@@ -416,8 +467,10 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
                           onChange={() => {
                             setEntryMode(m.value);
                             setSelectedDocketIds([]);
-                            replaceDr([{ ...BLANK_DR }]);
-                            if (m.value === "adjustment") setEntryType("double");
+                            // an entry started on an invoice stays when only New Voucher ↔ Adjustment changes
+                            if (!ref.id || m.value === "bulk_docket") replaceDr([{ ...BLANK_DR }]);
+                            if (m.value === "adjustment" || ref.id) setEntryType("double");
+                            if (m.value === "bulk_docket" && ref.id) { setRef(NO_REF); setInvoice(null); replaceCr([{ ...BLANK_CR }]); }
                           }}
                           className="accent-[#25507a]"
                         />
@@ -475,6 +528,41 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
               )}
             </div>
           </div>
+
+          {/* Invoice it adjusts: optional */}
+          {(canLink || ref.id) && (!disabled || ref.id) && (
+            <PMFormRow label={REF_LABELS[ref.type] || "Invoice"} labelWidth="sm:w-[150px] sm:min-w-[150px]">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <div className="flex items-center gap-1 w-full max-w-[330px]">
+                  <PMInput value={ref.no} disabled readOnly placeholder="Select invoice from picker →" className="flex-1" />
+                  {!disabled && (
+                    <button type="button" onClick={() => setPickerOpen(true)} title="Pick an invoice (TDS, retention, hold …)" aria-label="Pick invoice"
+                      className="shrink-0 p-1.5 rounded border border-[#3b6ea5] text-[#3b6ea5] hover:bg-[#e8f0fa] transition"><List size={14} /></button>
+                  )}
+                  {!disabled && ref.id && (
+                    <button type="button" onClick={unlinkInvoice} title="Remove the invoice" aria-label="Remove the invoice"
+                      className="shrink-0 p-1.5 rounded border border-gray-300 text-gray-500 hover:text-red-600 hover:bg-red-50 transition"><X size={14} /></button>
+                  )}
+                </div>
+                {invoice && (
+                  <span className="text-[12px] text-gray-700">
+                    <b>{invoice.partyName}</b>
+                    {invoice.orders?.length > 0 && ` · Order ${invoice.orders.map((o) => o.orderNo).join(", ")}`}
+                    {` · ${getfmtDisplaydate(invoice.invoiceDate)}`}
+                    {" · Remaining "}<b className="tabular-nums">{formatAmount(invoice.remainingAmount)}</b>
+                    {takesOff !== 0 && (
+                      <span className={leftAfter < -0.004 ? "text-red-600 font-semibold" : ""}>{" → "}<span className="tabular-nums">{formatAmount(leftAfter)}</span> after this journal</span>
+                    )}
+                  </span>
+                )}
+              </div>
+              {held.length > 0 && (
+                <div className="text-[11.5px] text-gray-600 mt-1">
+                  Held on this invoice: {held.map((h) => `${h.cc ? `${h.cc.ccCode} ${h.cc.ccName}` : "CC"} ${formatAmount(h.amount)}`).join("; ")}
+                </div>
+              )}
+            </PMFormRow>
+          )}
 
           {/* Entry Date */}
           <PMFormRow label="Entry Date" labelWidth="sm:w-[150px] sm:min-w-[150px]">
@@ -627,7 +715,7 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
                       <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-50 text-red-500 border border-red-100">Dr</span>
                     </td>
                     <td className="py-1 pr-1">
-                      {isJournalMode ? (
+                      {isJournalMode && !ref.id ? (
                         <div className={`${typeSel} flex items-center px-2 text-gray-700`}>CC Code</div>
                       ) : (
                         <Controller name={`drLines.${idx}.type`} control={control} render={({ field: f }) => (
@@ -636,7 +724,7 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
                             className={typeSel}
                           >
                             <option value="CC">CC Code</option>
-                            <option value="Vendor">Vendor</option>
+                            <option value="Vendor">{vendorWord}</option>
                             {f.value === "Customer" && <option value="Customer" disabled>Client (old)</option>}
                           </select>
                         )} />
@@ -708,7 +796,7 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
                       onChange={(e) => { f.onChange(e.target.value); setValue(`crLines.${idx}.accountId`, null); setValue(`crLines.${idx}.customerRef`, ""); }}
                       className={typeSel}
                     >
-                      <option value="Vendor">Vendor</option>
+                      <option value="Vendor">{vendorWord}</option>
                       {!isBulkDocket && <option value="CC">CC Code</option>}
                       {f.value === "Customer" && <option value="Customer" disabled>Client (old)</option>}
                     </select>
@@ -738,29 +826,6 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
                       className="p-1 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 transition">
                       <Trash2 size={13} />
                     </button>
-                  )}
-                  {idx === 0 && entryMode === "adjustment" && (
-                    refBillId ? (
-                      <div className="flex items-center justify-center gap-0.5">
-                        <span className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-[#e8f0fa] border border-[#b8d0e8] text-[#25507a] font-medium whitespace-nowrap max-w-[110px] truncate"
-                          title={`${REF_BILL_LABELS[refBillType]} — ${refBillDocNo}`}>
-                          <Link2 size={9} /> {refBillDocNo}
-                        </span>
-                        {!disabled && (
-                          <button type="button" onClick={() => { setRefBillType(""); setRefBillId(null); setRefBillDocNo(""); }}
-                            className="p-0.5 text-gray-400 hover:text-red-500 transition" title="Remove reference">
-                            <X size={10} />
-                          </button>
-                        )}
-                      </div>
-                    ) : !disabled ? (
-                      <button type="button"
-                        onClick={() => { setRefModalOpen(true); setRefBillSearch(""); }}
-                        className="p-1 rounded text-gray-400 hover:text-[#25507a] hover:bg-[#e8f0fa] transition"
-                        title="Link bill reference">
-                        <Link2 size={13} />
-                      </button>
-                    ) : null
                   )}
                 </td>
               </tr>
@@ -841,105 +906,10 @@ export default function JournalEntryForm({ mode = "create", journalId, onAfterSu
         </div>
       )}
 
-      {/* ── ADJUSTMENT BILL REFERENCE MODAL ──────────────────────────────── */}
-      {refModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-          onClick={() => setRefModalOpen(false)}>
-          <div className="bg-white rounded-lg shadow-xl w-[620px] max-h-[80vh] flex flex-col"
-            onClick={(e) => e.stopPropagation()}>
-
-            {/* Header */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
-              <span className="text-[13px] font-semibold text-[#25507a] flex items-center gap-1.5">
-                <Link2 size={14} /> Link Bill Reference
-              </span>
-              <button type="button" onClick={() => setRefModalOpen(false)} className="text-gray-400 hover:text-gray-600">
-                <X size={16} />
-              </button>
-            </div>
-
-            {/* Search */}
-            <div className="px-4 py-2 border-b border-gray-100">
-              <input type="text" placeholder="Search by doc / bill number…"
-                value={refBillSearch} onChange={(e) => setRefBillSearch(e.target.value)}
-                className="w-full h-[30px] text-[12.5px] border border-gray-300 rounded px-2 outline-none focus:ring-1 focus:ring-blue-300"
-              />
-            </div>
-
-            {/* Currently linked badge */}
-            {refBillId && (
-              <div className="px-4 py-1.5 border-b border-gray-100 flex items-center gap-2">
-                <span className="text-[11px] text-gray-500">Linked:</span>
-                <span className="text-[11px] px-2 py-0.5 rounded bg-[#e8f0fa] border border-[#b8d0e8] text-[#25507a] font-medium">
-                  {REF_BILL_LABELS[refBillType]} — {refBillDocNo || `#${refBillId}`}
-                </span>
-              </div>
-            )}
-
-            {/* Unified bill list */}
-            <div className="overflow-y-auto flex-1">
-              {refBillLoading ? (
-                <p className="text-[12px] text-gray-400 px-4 py-4">Loading…</p>
-              ) : (() => {
-                const filtered = refBillList.filter((b) => {
-                  if (!refBillSearch) return true;
-                  const q = refBillSearch.toLowerCase();
-                  return (b.docNo || "").toLowerCase().includes(q) || (b.party || "").toLowerCase().includes(q);
-                });
-                return filtered.length === 0 ? (
-                  <p className="text-[12px] text-gray-400 px-4 py-4">No approved bills found.</p>
-                ) : (
-                  <table className="w-full text-[12px]">
-                    <thead className="bg-[#dce8f5] sticky top-0">
-                      <tr>
-                        <th className="w-8 px-2 py-1.5" />
-                        <th className="px-3 py-1.5 text-left text-[10px] font-semibold text-[#2d5a8a] uppercase">Bill Type</th>
-                        <th className="px-3 py-1.5 text-left text-[10px] font-semibold text-[#2d5a8a] uppercase">Doc No</th>
-                        <th className="px-3 py-1.5 text-left text-[10px] font-semibold text-[#2d5a8a] uppercase">Date</th>
-                        <th className="px-3 py-1.5 text-left text-[10px] font-semibold text-[#2d5a8a] uppercase">Party</th>
-                        <th className="px-3 py-1.5 text-right text-[10px] font-semibold text-[#2d5a8a] uppercase">Amount</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100">
-                      {filtered.map((b) => {
-                        const isSelected = refBillId === b.id && refBillType === b.billType;
-                        return (
-                          <tr key={`${b.billType}-${b.id}`}
-                            onClick={() => { setRefBillType(b.billType); setRefBillId(b.id); setRefBillDocNo(b.docNo); setRefModalOpen(false); }}
-                            className={`cursor-pointer transition-colors ${isSelected ? "bg-blue-50" : "hover:bg-gray-50"}`}
-                          >
-                            <td className="px-2 py-1.5 text-center">
-                              <input type="radio" readOnly checked={isSelected} className="accent-[#25507a]" />
-                            </td>
-                            <td className="px-3 py-1.5">
-                              <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
-                                b.billType === "sale_bill"       ? "bg-blue-50 text-blue-700 border border-blue-100" :
-                                b.billType === "purchase_bill"   ? "bg-orange-50 text-orange-700 border border-orange-100" :
-                                                                   "bg-purple-50 text-purple-700 border border-purple-100"
-                              }`}>{b.billLabel}</span>
-                            </td>
-                            <td className="px-3 py-1.5 font-medium text-[#25507a]">{b.docNo || "—"}</td>
-                            <td className="px-3 py-1.5 text-gray-500">{getfmtDisplaydate(b.date) || "—"}</td>
-                            <td className="px-3 py-1.5 text-gray-600">{b.party || "—"}</td>
-                            <td className="px-3 py-1.5 text-right tabular-nums">{formatAmount(b.amount)}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                );
-              })()}
-            </div>
-
-            {/* Footer */}
-            <div className="px-4 py-2.5 border-t border-gray-200 flex justify-end">
-              <button type="button" onClick={() => setRefModalOpen(false)}
-                className="px-3 py-1 text-[12px] bg-[#25507a] text-white rounded hover:bg-[#1e3f61] transition">
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
+      {pickerOpen && (
+        <InvoicePicker kinds={["sale", "purchase"]} startWith={refKind || "sale"} projectCode={projectCode} selectedId={ref.id} giveBack
+          exclude={mode === "create" ? undefined : { excludeJournalId: journalId }}
+          onSelect={linkInvoice} onClose={() => setPickerOpen(false)} />
       )}
 
       {/* ── BULK DOCKET MODAL ─────────────────────────────────────────────── */}

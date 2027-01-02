@@ -25,6 +25,7 @@ import { useColumnResize } from "@/hooks/useColumnResize";
 import { createdOnText } from "@/lib/createdOn";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { budgetSectionLabel, BADGE, BADGE_TONE } from "./budgetSections";
+import { JOURNAL_ADJUST, journalAdjustLabel } from "./journalAdjust";
 
 const LEVEL_LABELS = ["Sub Group", "Sub Group 1", "Sub Group 2"];
 
@@ -34,6 +35,7 @@ const EMPTY_FORM = {
   subGroupName: "",
   subGroupCode: "",
   status: "Active",
+  adjustWith: "",
 };
 
 // Typed code: trim, spaces -> "_", CAPITALS
@@ -183,6 +185,7 @@ export default function SubGroupSection({ refreshTrigger }) {
             subGroupName: item.subGroupName || "",
             subGroupCode: item.subGroupCode || "",
             status: item.status || "Active",
+            adjustWith: item.adjustWith || "",
           }
         : { ...EMPTY_FORM, groupId: filterGroupId, ...preset }
     );
@@ -282,6 +285,7 @@ export default function SubGroupSection({ refreshTrigger }) {
                 ) : null}
                 <span className={item.level === 0 ? "font-medium" : ""}>{item.subGroupName}</span>
                 {kids.length > 0 && <span className="text-xs text-gray-500">({kids.length})</span>}
+                {item.adjustWith && <span className={`${BADGE} ${BADGE_TONE.muted}`} title="Journal adjust with">{journalAdjustLabel(item.adjustWith)}</span>}
               </div>
             </td>
             <td className="px-3 py-2 text-gray-500 text-xs">{item.levelLabel}</td>
@@ -343,6 +347,11 @@ export default function SubGroupSection({ refreshTrigger }) {
   })();
 
   const codeBlocked = ["checking", "taken", "invalid"].includes(codeState.status);
+  // what applies when this sub group has no choice of its own
+  const inheritedAdjust = parentOptions.find((o) => String(o.subGroupId) === String(form.parentId))?.adjustWith
+    || parentOptions.find((o) => String(o.subGroupId) === String(form.parentId))?.adjustWithInherited
+    || groups.find((x) => String(x.groupId) === String(form.groupId))?.adjustWith || "";
+
   const isFormValid = form.subGroupName.trim() !== "" && form.groupId !== "" && !codeBlocked;
 
   const handleSave = async () => {
@@ -355,6 +364,7 @@ export default function SubGroupSection({ refreshTrigger }) {
       subGroupCode: normalizeCode(form.subGroupCode) || null, // empty -> auto code
       groupId: Number(form.groupId),
       parentId: form.parentId ? Number(form.parentId) : null,
+      adjustWith: form.adjustWith || null,
       ...(editingItem && { status: form.status }),
     };
     let toastId;
@@ -551,6 +561,14 @@ export default function SubGroupSection({ refreshTrigger }) {
                 </p>
               </Field>
             )}
+
+            <Field label="Journal Adjust" alignTop>
+              <select value={form.adjustWith} onChange={set("adjustWith")} disabled={saving} className="w-full">
+                <option value="">{inheritedAdjust ? `As the group: ${journalAdjustLabel(inheritedAdjust)}` : "As the group"}</option>
+                {JOURNAL_ADJUST.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+              <p className="text-[11px] text-gray-500 mt-1">CCs here can be used in a journal on this kind of invoice.</p>
+            </Field>
 
             {editingItem && (
               <Field label="Status">
