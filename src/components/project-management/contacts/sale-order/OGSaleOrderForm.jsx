@@ -63,9 +63,9 @@ const rowSchema = z.object({
 const schema = z.object({
   erpDocNumber:   z.string().optional(),
   ogSaleOrderDate: zodDate(z, "ogSaleOrderDate", true),
-  orderNo:         z.string().optional(),
+  orderNo:         z.string().max(50, "Customer Order Number can have at most 50 characters").optional(),
   orderValidity:   z.string().optional(),
-  orderTitle:      z.string().min(1, "Order Title is required"),
+  orderTitle:      z.string().min(1, "Order Title is required").max(500, "Order Title can have at most 500 characters"),
   rows:            z.array(rowSchema).min(1),
 });
 
@@ -980,7 +980,7 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
             <div className="flex flex-wrap justify-end gap-3 pt-4 mt-4 border-t border-[#d8e6f0]">
               {isEditing && (
                 <SaveDraftButton
-                  onClick={() => handleSubmit(onSave)()}
+                  onClick={() => handleSubmit(onSave, (bad) => toast.error(bad.orderTitle?.message || bad.orderNo?.message || "Please correct the fields marked in red"))()}
                   loading={isSubmitting}
                   disabled={isSubmitting}
                   requireConfirmation
