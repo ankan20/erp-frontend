@@ -34,6 +34,7 @@ import DeleteRequestButton from "@/components/common/DeleteRequestButton";
 import SearchableSelect from "@/components/common/SearchableSelect";
 import FileUpload from "@/components/common/FileUpload";
 import AmountInput from "@/components/common/AmountInput";
+import GstInput from "@/components/common/GstInput";
 import PMSection from "@/components/project-management/common/PMSection";
 import PMFormRow from "@/components/project-management/common/PMFormRow";
 import PMInput from "@/components/project-management/common/PMInput";
@@ -76,6 +77,9 @@ const cellCls = (disabled) =>
   `w-full h-[26px] text-[12px] px-1.5 outline-none rounded-sm border-0 ${
     disabled ? "bg-[#edf8ed] text-gray-500" : "bg-transparent focus:bg-white focus:border focus:border-[#93b5cc]"}`;
 /** CN/SIRO/01 → 01 */
+const modeOf = (types) => (types?.includes("IGST") ? "IGST" : types?.length ? "CGST_SGST" : "");
+const MODE_TYPES = { IGST: ["IGST"], CGST_SGST: ["CGST", "SGST"] };
+const modeName = (mode) => (MODE_TYPES[mode] || []).join(" + ");
 const numberOf = (no) => String(no || "").match(/[0-9]+$/)?.[0] || "";
 const dateOnly = (v) => String(v || "").trim().slice(0, 10);
 const BLANK_ITEM = { reasonCode: "", ccCode: "", description: "", basicAmount: 0, gstPercent: 0 };
@@ -95,11 +99,11 @@ const schema = z.object({
     ccCode: z.string().min(1, "Select the CC code"),
     description: z.string().nullable().optional(),
     basicAmount: z.coerce.number().positive("Enter the basic amount"),
-    gstPercent: z.coerce.number().min(0).max(100).default(0),
+    gstPercent: z.coerce.number().min(0).max(40, "The highest GST rate is 40%").default(0),
   })).min(1, "At least one item is required"),
 }).passthrough();
 
-const EMPTY = { noteNumber: "", entryDate: "", vendorId: null, vendorName: "", vendorGstn: "", ...NO_ORDER, ...NO_INVOICE, refNo: "", refDate: "", remarks: "", items: [{ ...BLANK_ITEM }] };
+const EMPTY = { noteNumber: "", entryDate: "", vendorId: null, vendorName: "", vendorGstn: "", ...NO_ORDER, ...NO_INVOICE, refNo: "", refDate: "", remarks: "", gstMode: "", items: [{ ...BLANK_ITEM }] };
 
 /** A read-only field filled by a picker button, like the other Account forms. */
 function PickField({ value, placeholder, title, disabled, blocked, onPick }) {
@@ -142,7 +146,6 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
   const [picker, setPicker] = useState("");               // "order" | "invoice"
   const [invoice, setInvoice] = useState(null);           // what remains on the invoice, its CCs and GST
   const [savedItems, setSavedItems] = useState([]);       // names of saved reasons / CCs, for reading
-  const [savedGst, setSavedGst] = useState([]);
 
   const { register, control, handleSubmit, reset, watch, setValue, getValues, formState: { errors, isSubmitting } } =
     useForm({ resolver: zodResolver(schema), defaultValues: EMPTY });
@@ -177,21 +180,23 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
     return (i.ccCode && !codes.includes(i.ccCode) ? [i.ccCode, ...codes] : codes)
       .map((code) => ({ value: code, label: `${code} - ${ccName(code)}${own.some((c) => c.ccCode === code) ? " (on this invoice)" : ""}` }));
   };
-  // the rates of the invoice, or 0 (the tax stays as it is); a penalty has no GST
-  const ratesFor = (reasonCode, ccCode) => {
-    if (!invoice?.gstTypes?.length || reasonOf(reasonCode)?.gst === "never") return [0];
-    const mine = own.find((c) => c.ccCode === ccCode)?.gstRates || (own.length ? own.flatMap((c) => c.gstRates) : [invoice.gstPercent]);
-    return [...new Set([...mine, 0])].sort((a, b) => b - a);
-  };
-  /** Set the account and GST of a line that do not fit its reason. */
-  const settle = (n, { fresh = false } = {}) => {
+  // GST is the user's: the reason and the invoice only say what it starts at
+  const invoiceRates = (ccCode) => own.find((c) => c.ccCode === ccCode)?.gstRates || (own.length ? own.flatMap((c) => c.gstRates) : [invoice?.gstPercent || 0]);
+  const startRate = (reasonCode, ccCode) =>
+    !invoice?.gstTypes?.length || ["zero", "never"].includes(reasonOf(reasonCode)?.gst) ? 0 : Math.max(...invoiceRates(ccCode), 0);
+  /** Give a line an account that fits its reason, and its starting GST (`gst`: only when it was not typed over). */
+  const settle = (n, { gst = false } = {}) => {
     const i = getValues(`items.${n}`);
     const codes = ccsFor(i.reasonCode);
     const cc = codes.includes(i.ccCode) ? i.ccCode : codes.includes(mainCc) ? mainCc : codes.length === 1 ? codes[0] : "";
-    const rates = ratesFor(i.reasonCode, cc);
     if (cc !== i.ccCode) setValue(`items.${n}.ccCode`, cc, { shouldDirty: true });
-    if (fresh || !rates.includes(Number(i.gstPercent || 0)))
-      setValue(`items.${n}.gstPercent`, reasonOf(i.reasonCode)?.gst === "zero" ? 0 : rates[0], { shouldDirty: true });
+    if (gst) setValue(`items.${n}.gstPercent`, startRate(i.reasonCode, cc), { shouldDirty: true });
+  };
+  const changeLine = (n, key, value) => {
+    const i = getValues(`items.${n}`);
+    const untouched = Number(i.gstPercent || 0) === startRate(i.reasonCode, i.ccCode);
+    setValue(`items.${n}.${key}`, value || "", { shouldDirty: true });
+    if (invoice) settle(n, { gst: untouched });
   };
   // a reason for material only is not offered on a service invoice, and the other way round (nature unknown: all)
   const fits = (x) => !x.only || !invoice?.nature || x.only === invoice.nature;
@@ -204,20 +209,37 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
   const basicTotal = sumOf(items, (i) => i?.basicAmount);
   const gstTotal = sumOf(items, (i) => lineGst(1, i?.basicAmount, i?.gstPercent));
   const totalAmt = round2(basicTotal + gstTotal);
-  const gstTypes = invoice?.gstTypes || savedGst;
   const gstLines = DEFAULT_GST_LINES.map((g, i) => {
-    const on = gstTotal > 0 && gstTypes.includes(g.gstType);
+    const on = !!MODE_TYPES[v.gstMode]?.includes(g.gstType);
     const half = round2(gstTotal / 2);
     return { ...g, ccName: `${N.gstName}-${g.gstType}`, isSelected: on,
       gstAmount: !on ? 0 : i === 0 ? gstTotal : i === 1 ? half : round2(gstTotal - half) };
   });
+  // the GST table ticks IGST, or CGST and SGST together
+  const pickGst = (name, on) => {
+    const row = /\.([01])\.isSelected$/.exec(name)?.[1];
+    if (!row) return;
+    const mode = row === "0" ? "IGST" : "CGST_SGST";
+    if (on) setValue("gstMode", mode, { shouldDirty: true });
+    else if (getValues("gstMode") === mode) setValue("gstMode", "", { shouldDirty: true });
+  };
   const journal = [
     ...items.filter((i) => i?.ccCode && Number(i.basicAmount) > 0).map((i) => ({ ccCode: i.ccCode, ccName: ccName(i.ccCode), amount: Number(i.basicAmount) })),
-    ...gstLines.filter((g) => g.isSelected).map((g) => ({ ccCode: g.gstType, ccName: g.ccName, amount: g.gstAmount })),
+    ...gstLines.filter((g) => g.isSelected && g.gstAmount > 0).map((g) => ({ ccCode: g.gstType, ccName: g.ccName, amount: g.gstAmount })),
   ];
   const over = disabled ? "" : wrong ? `${wrong.name} is not a ${N.title.toLowerCase()}. ${wrong.instead}` : !invoice ? "" : misfit ? `${misfit.name} is only for a ${misfit.only} invoice, this is a ${invoice.nature} invoice` : basicTotal > invoice.remainingBasic + 0.004 ? `Basic is more than the ${formatAmount(invoice.remainingBasic)} left on this invoice`
-    : gstTotal > invoice.remainingGst + Math.max(0.05, basicTotal * 0.00005) ? `GST is more than the ${formatAmount(invoice.remainingGst)} left on this invoice`
-    : totalAmt > invoice.remainingAmount + 1 ? `Total is more than the ${formatAmount(invoice.remainingAmount)} remaining on this invoice` : "";
+    : totalAmt > invoice.remainingAmount + 1 ? `Total is more than the ${formatAmount(invoice.remainingAmount)} remaining on this invoice`
+    : gstTotal > 0 && !v.gstMode ? "Select the GST type: IGST, or CGST + SGST" : "";
+  // not wrong, but worth a second look: it can be saved like this
+  const taxed = invoice ? items.filter((i) => Number(i?.gstPercent) > 0 && Number(i?.basicAmount) > 0) : [];
+  const gstWarnings = !taxed.length ? [] : !invoice.gstTypes.length ? ["This invoice has no GST, but the note has"] : [
+    ...new Set(taxed.filter((i) => !invoiceRates(i.ccCode).includes(Number(i.gstPercent)))
+      .map((i) => `GST ${Number(i.gstPercent)}% is not the invoice's rate (${[...new Set(invoiceRates(i.ccCode))].join("%, ")}%)`)),
+    ...(v.gstMode && v.gstMode !== modeOf(invoice.gstTypes) ? [`The invoice has ${invoice.gstTypes.join(" + ")}, this note has ${modeName(v.gstMode)}`] : []),
+    ...(gstTotal > invoice.remainingGst + Math.max(0.05, basicTotal * 0.00005) ? [`GST is more than the ${formatAmount(invoice.remainingGst)} left on the invoice`] : []),
+  ];
+  new Set(taxed.filter((i) => reasonOf(i.reasonCode)?.gst === "never").map((i) => reasonOf(i.reasonCode).name))
+    .forEach((name) => gstWarnings.push(`${name} normally has no GST`));
 
   // ── a saved note (view, edit, copy) ──
   useEffect(() => {
@@ -226,13 +248,13 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
       .then((res) => {
         const d = res.data || {};
         setSavedItems(d.items || []);
-        setSavedGst((d.gstLines || []).filter((g) => g.isSelected).map((g) => g.gstType));
         reset({
           ...EMPTY, noteNumber: isCopy ? "" : numberOf(d[N.no]), entryDate: dateOnly(d.entryDate), vendorId: d.vendorId || null, vendorName: d.vendorName || "", vendorGstn: d.vendorGstn || "",
           orderKey: d.orderKey || "", orderNumber: d.orderNumber || "", orderErpNo: d.orderErpNo || "",
           invoiceId: d.invoiceId || null, invoiceNo: d.invoiceNo || "", invoiceDate: dateOnly(d.invoiceDate),
           partyInvoiceNo: d.partyInvoiceNo || "", partyInvoiceDate: dateOnly(d.partyInvoiceDate), invoiceAmount: d.invoiceAmount || 0,
           refNo: d[N.other.no] || "", refDate: dateOnly(d[N.other.date]), remarks: d.remarks || "",
+          gstMode: modeOf((d.gstLines || []).filter((g) => g.isSelected).map((g) => g.gstType)),
           items: (d.items || []).map((i) => ({ reasonCode: i.reasonCode || "", ccCode: i.ccCode || "", description: i.description || "",
             basicAmount: Number(i.basicAmount || 0), gstPercent: Number(i.gstPercent || 0) })),
         });
@@ -267,7 +289,8 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
   const ready = isEditing && !!invoice && reasons.length > 0;
   useEffect(() => {
     if (!ready) return;
-    getValues("items").forEach((i, n) => settle(n, { fresh: !i.ccCode }));
+    if (!getValues("gstMode")) setValue("gstMode", modeOf(invoice.gstTypes));
+    getValues("items").forEach((i, n) => settle(n, { gst: !i.ccCode }));
   }, [ready, invoice]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const put = (values) => Object.entries(values).forEach(([k, x]) => setValue(k, x, { shouldDirty: true }));
@@ -286,7 +309,7 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
       vendorId: r.partyId, vendorName: r.partyName || "", vendorGstn: r.partyGstin || "",
       orderKey: o?.key || "", orderNumber: o?.orderNo || "", orderErpNo: o?.erpNo || "",
       invoiceId: r.invoiceId, invoiceNo: r.invoiceNo, invoiceDate: dateOnly(r.invoiceDate),
-      partyInvoiceNo: r.partyInvoiceNo || "", partyInvoiceDate: dateOnly(r.partyInvoiceDate), invoiceAmount: r.totalAmount,
+      partyInvoiceNo: r.partyInvoiceNo || "", partyInvoiceDate: dateOnly(r.partyInvoiceDate), invoiceAmount: r.totalAmount, gstMode: "",
     });
     // accounts of another invoice do not fit this one
     getValues("items").forEach((_, n) => setValue(`items.${n}.ccCode`, ""));
@@ -309,7 +332,7 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
           [N.other.no]: x.refNo || "", [N.other.date]: x.refDate || "", remarks: x.remarks || "",
           items: x.items.map((i) => ({ reasonCode: i.reasonCode, ccCode: i.ccCode, description: i.description || "",
             basicAmount: Number(i.basicAmount), gstPercent: Number(i.gstPercent || 0) })),
-          clearAttachment: !!savedUrl && !fileUrl && !file,
+          gstMode: gstTotal > 0 ? x.gstMode : "", clearAttachment: !!savedUrl && !fileUrl && !file,
       };
       const form = file ? new FormData() : null;
       form?.append("projectCode", projectCode);
@@ -356,12 +379,13 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
       {[[words.invoice, `${v.invoiceNo} (${formatDisplayDate(v.invoiceDate)})${v.partyInvoiceNo ? `, party bill ${v.partyInvoiceNo}` : ""}`],
         [words.party, v.vendorName], [debit ? "Order" : "Sale Order", orderText],
         ...items.map((i, n) => [`Line ${n + 1}`, `${reasonOf(i.reasonCode)?.name || savedItems[n]?.reason || ""}, ${i.ccCode} ${ccName(i.ccCode)}: ${formatAmount(i.basicAmount)}`]),
-        ["Total with GST", formatAmount(totalAmt)],
+        ["GST", gstTotal > 0 ? `${modeName(v.gstMode)}: ${formatAmount(gstTotal)}` : "No GST"], ["Total with GST", formatAmount(totalAmt)],
         ...(invoice ? [["Left on invoice after this", formatAmount(round2(invoice.remainingAmount - totalAmt))]] : [])]
         .map(([label, text]) => (
           <span key={label} className="flex gap-2"><span className="w-[170px] shrink-0 text-gray-500">{label}</span><span className="min-w-0 break-words font-medium">{text || "—"}</span></span>
         ))}
-      <span className="block pt-1">Is this the right invoice and reason?</span>
+      {gstWarnings.length > 0 && <span className="block pt-1 font-medium text-amber-700">{gstWarnings.join(". ")}.</span>}
+      <span className="block pt-1">Is this the right invoice, reason and GST?</span>
     </span>
   );
 
@@ -479,7 +503,7 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
                         <td className={`${TD} px-2 py-[3px] text-center`}>{n + 1}</td>
                         <td className={`${TD} p-0 align-top overflow-hidden`} title={reasonOf(i.reasonCode)?.name}>
                           <SearchableSelect options={reasonOptions} value={i.reasonCode || ""} disabled={disabled || !invoice}
-                            onChange={(c) => { setValue(`items.${n}.reasonCode`, c || "", { shouldDirty: true }); if (invoice) settle(n, { fresh: true }); }}
+                            onChange={(c) => changeLine(n, "reasonCode", c)}
                             placeholder={invoice || disabled ? "— Select Reason —" : "Select the invoice first"} labelKey="name" valueKey="code" searchKeys={["name", "code"]}
                             hasError={!!errors.items?.[n]?.reasonCode} className="text-[12px] border-0 rounded-none" />
                           <Controller name={`items.${n}.description`} control={control} render={({ field }) => (
@@ -488,7 +512,7 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
                         </td>
                         <td className={`${TD} p-0 align-middle`} title={i.ccCode ? `${i.ccCode} - ${ccName(i.ccCode)}` : undefined}>
                           <SearchableSelect options={ccOptionsOf(i)} value={i.ccCode || ""} disabled={disabled || !invoice || ccOptionsOf(i).length < 2}
-                            onChange={(c) => { setValue(`items.${n}.ccCode`, c || "", { shouldDirty: true }); settle(n); }}
+                            onChange={(c) => changeLine(n, "ccCode", c)}
                             placeholder={invoice ? "Select CC" : "From invoice"} labelKey="label" valueKey="value" searchKeys={["label"]}
                             hasError={!!errors.items?.[n]?.ccCode} className="text-[12px] border-0 rounded-none" />
                         </td>
@@ -496,14 +520,10 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
                           <AmountInput {...register(`items.${n}.basicAmount`)} value={i.basicAmount ?? ""} disabled={disabled} placeholder="0.00" className={`${cellCls(disabled)} text-right`} />
                         </td>
                         <td className={`${TD} p-0.5 bg-[#fff8ed]`}>
-                          {/* the rate (only the invoice's own, or 0) above its amount */}
-                          <select value={String(Number(i.gstPercent || 0))} disabled={disabled || ratesFor(i.reasonCode, i.ccCode).length < 2}
-                            aria-label="GST %" title={ratesFor(i.reasonCode, i.ccCode).length < 2 && !disabled && invoice ? "No GST on this line" : "The invoice's rate. 0 = the tax stays as it is"}
-                            onChange={(e) => setValue(`items.${n}.gstPercent`, Number(e.target.value), { shouldDirty: true })}
-                            className={`h-[20px] w-full rounded-sm border-0 bg-transparent px-1 text-right text-[11px] text-gray-600 outline-none focus:bg-white ${disabled ? "appearance-none" : ""}`}>
-                            {[...new Set([...(disabled ? [] : ratesFor(i.reasonCode, i.ccCode)), Number(i.gstPercent || 0)])]
-                              .map((p) => <option key={p} value={String(p)}>{p}%</option>)}
-                          </select>
+                          {/* typed by the user; starts at the invoice's rate, or 0 (see startRate) */}
+                          <GstInput value={i.gstPercent ?? ""} disabled={disabled} aria-label="GST %" title="GST % of this line"
+                            onChange={(e) => setValue(`items.${n}.gstPercent`, e.target.value, { shouldDirty: true })}
+                            className={`${cellCls(disabled)} h-[20px] text-right text-[11px]`} />
                           <div className="whitespace-nowrap px-1.5 text-right font-medium text-gray-700">{formatAmount(gst)}</div>
                         </td>
                         <td className={`${TD} px-2 py-[3px] text-right bg-[#edf8ed] text-gray-700 font-medium whitespace-nowrap`}>{formatAmount(round2(Number(i.basicAmount || 0) + gst))}</td>
@@ -531,12 +551,15 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
               <div className="flex items-center justify-between gap-3 px-3 py-2 border-t border-gray-200">
                 <div className="text-[12px] text-gray-500">
                   <div className={over ? "text-red-600 font-medium" : ""} role={over ? "alert" : undefined}>
-                    {over || (invoice ? `Up to ${formatAmount(invoice.remainingAmount)} can be used (basic ${formatAmount(invoice.remainingBasic)}, GST ${formatAmount(invoice.remainingGst)})` : "")}
+                    {over || (invoice ? `Up to ${formatAmount(invoice.remainingAmount)} can be used with GST (basic up to ${formatAmount(Math.min(invoice.remainingBasic, invoice.remainingAmount))})` : "")}
                   </div>
+                  {!over && gstWarnings.length > 0 && (
+                    <div className="font-medium text-amber-700" role="status">{gstWarnings.join(". ")}. Please check: it can be saved, but it may not match in the GST return.</div>
+                  )}
                   {!wrong && <div className="text-[11px]">{N.notHere}</div>}
                 </div>
                 <button data-shortcut="add-row" title="Shortcut: Alt+I" type="button"
-                  onClick={() => append({ ...BLANK_ITEM, ccCode: mainCc, gstPercent: ratesFor("", mainCc)[0] })}
+                  onClick={() => append({ ...BLANK_ITEM, ccCode: mainCc, gstPercent: startRate("", mainCc) })}
                   className="inline-flex shrink-0 items-center gap-1 text-[12px] px-3 py-1 rounded-sm bg-[#3b6ea5] text-white hover:bg-[#2e5a8e] transition">
                   <Plus size={13} /> Add Row
                 </button>
@@ -544,8 +567,8 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
             )}
           </div>
 
-          {/* GST type is the invoice's own: read only */}
-          <AccountGstTable watch={() => gstLines} setValue={() => {}} control={control} disabled basicTotal={basicTotal} actualGstTotal={gstTotal}
+          {/* starts as on the invoice; the user can change it */}
+          <AccountGstTable watch={() => gstLines} setValue={pickGst} control={control} disabled={disabled || !invoice} basicTotal={basicTotal} actualGstTotal={gstTotal}
             showDescription={false} showPercent={false} />
 
           <div className="space-y-1.5">
