@@ -23,7 +23,7 @@ export default function FinanceAskPanel() {
       {opened && (
         <aside hidden={!open} aria-label="Ask about finance"
           onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
-          className={`${open ? "flex" : "hidden"} fixed inset-y-0 right-0 z-[60] w-full flex-col border-l border-gray-300 bg-white shadow-2xl sm:w-[520px]`}>
+          className={`${open ? "flex" : "hidden"} fixed inset-y-0 right-0 z-[60] w-full flex-col border-l border-gray-300 bg-white shadow-2xl sm:w-[640px]`}>
           <div className="flex items-center justify-between border-b border-gray-200 bg-[#f0f6ff] px-4 py-3">
             <span className="flex items-center gap-2 text-[14px] font-semibold text-[#144664]"><Sparkles size={15} /> Ask about finance</span>
             <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="text-gray-500 hover:text-gray-800"><X size={17} /></button>
