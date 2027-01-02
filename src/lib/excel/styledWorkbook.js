@@ -1,6 +1,10 @@
 // For files people fill in and upload again: templates, corrections, reference lists.
 // Takes the workbook a page made with `xlsx` and writes it with the ERP look. Every value stays in its cell and
 // keeps its type, so the upload code reads the file exactly as before. No title rows are added for that reason.
+// A sheet to fill in may also carry (see noteBulkFile.js):
+//   ws["!input"]  = rows ready for input, with borders and the column formats
+//   ws["!fmt"]    = { column: "@" }   formats of whole columns ("@" keeps 001 and dates as typed)
+//   ws["!checks"] = drop-down lists and limits (see `checks` in xlsxFile.js)
 import { buildXlsx, cellName } from "./xlsxFile";
 import { saveBytes } from "./saveBytes";
 
@@ -23,19 +27,20 @@ function readSheet(XLSX, ws) {
 }
 
 // one table from the first row down
-function tableSheet(name, { rows, widths }) {
+function tableSheet(name, { rows, widths }, { input = 0, fmt = {}, checks } = {}) {
   const errors = rows[0].findIndex((cell) => cell && isErrors(cell.v));
   const out = rows.map((row, r) => {
     if (r === 0) return { height: height(Math.max(...row.map((cell, c) => (cell ? linesIn(cell.v, widths[c] - 1) : 1)))) + 5, cells: Object.fromEntries(row.map((cell, c) => [c, { v: cell?.v, s: c === errors ? { ...HEAD, fill: RED } : HEAD }])) };
     const example = /^example/i.test(String(row[0]?.v ?? ""));
     const cells = {};
     row.forEach((cell, c) => {
-      const s = { border: true, h: typeof cell?.v === "number" ? "right" : "left", ...(cell?.fmt && { fmt: cell.fmt }), ...(example && { italic: true, color: GREY }), ...(c === errors && { wrap: true, color: RED, fill: cell ? PINK : undefined }) };
+      const s = { border: true, h: typeof cell?.v === "number" ? "right" : "left", ...((cell?.fmt || fmt[c]) && { fmt: cell?.fmt || fmt[c] }), ...(example && { italic: true, color: GREY }), ...(c === errors && { wrap: true, color: RED, fill: cell ? PINK : undefined }) };
       cells[c] = { v: cell?.v, s };
     });
     return { height: errors >= 0 && row[errors] ? height(linesIn(row[errors].v, widths[errors])) : undefined, cells };
   });
-  return { name, widths, rows: out, merges: [], freeze: { row: 1, col: 0 }, filter: rows.length > 1 && widths.length > 1 ? `A1:${cellName(rows.length - 1, widths.length - 1)}` : undefined, repeat: [0, 0], landscape: widths.reduce((a, b) => a + b, 0) > 110 };
+  while (out.length <= input) out.push({ cells: Object.fromEntries(widths.map((_, c) => [c, { s: { border: true, h: "left", ...(fmt[c] && { fmt: fmt[c] }) } }])) });
+  return { name, widths, rows: out, checks, merges: [], freeze: { row: 1, col: 0 }, filter: out.length > 1 && widths.length > 1 ? `A1:${cellName(out.length - 1, widths.length - 1)}` : undefined, repeat: [0, 0], landscape: widths.reduce((a, b) => a + b, 0) > 110 };
 }
 
 // headings, sentences and small tables under each other: Instructions, Reference
@@ -70,7 +75,7 @@ export async function writeStyledFile(XLSX, workbook, file) {
     const content = readSheet(XLSX, workbook.Sheets[name]);
     const first = content.rows[0] || [];
     const guide = /instruction|help|readme/i.test(name) || (content.widths.length > 1 && first.filter(Boolean).length === 1);
-    return guide && content.widths.length > 1 ? guideSheet(name, content) : { ...tableSheet(name, content), tab: name === workbook.SheetNames[0] ? NAVY : "8EA9C8" };
+    return guide && content.widths.length > 1 ? guideSheet(name, content) : { ...tableSheet(name, content, { input: workbook.Sheets[name]["!input"], fmt: workbook.Sheets[name]["!fmt"], checks: workbook.Sheets[name]["!checks"] }), tab: name === workbook.SheetNames[0] ? NAVY : "8EA9C8" };
   });
   saveBytes(buildXlsx(sheets, { title: file.replace(/\.xlsx$/i, "").replace(/_/g, " "), CFB: XLSX.CFB ?? XLSX.default.CFB }), file);
 }

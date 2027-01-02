@@ -107,7 +107,10 @@ export default function Page() {
           showDateRange
           actions={
             access.canAdd
-              ? [{ label: "+ Add Debit Note", onClick: () => router.push("/finance-management/account/debit-note/new") }]
+              ? [
+                  { label: "+ Add Debit Note", onClick: () => router.push("/finance-management/account/debit-note/new") },
+                  { label: "Bulk Upload", onClick: () => router.push("/finance-management/account/debit-note/bulk-upload") },
+                ]
               : []
           }
         />
