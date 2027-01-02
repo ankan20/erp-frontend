@@ -107,7 +107,10 @@ export default function Page() {
           showDateRange
           actions={
             access.canAdd
-              ? [{ label: "+ Add Credit Note", onClick: () => router.push("/finance-management/account/credit-note/new") }]
+              ? [
+                  { label: "+ Add Credit Note", onClick: () => router.push("/finance-management/account/credit-note/new") },
+                  { label: "Bulk Upload", onClick: () => router.push("/finance-management/account/credit-note/bulk-upload") },
+                ]
               : []
           }
         />

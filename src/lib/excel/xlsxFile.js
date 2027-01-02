@@ -5,6 +5,7 @@
 // sheet = {
 //   name, widths: [chars], rows: [{ height?, cells: { 0: { v, f?, s? } } }], merges: ["A1:C1"],
 //   freeze?: { row, col }, filter?: "A5:F20", repeat?: [firstRow, lastRow] (0-based, printed on every page),
+//   checks?: [{ ref: "D2:D500", list?: "'Reasons'!$A$2:$A$20" | "IGST,CGST", min?, max?, hint?, strict? }]  what a cell takes: a list, or a number,
 //   landscape?, image?: { data: Uint8Array (png), width, height }, footer?: text, tab?: "1F3864"
 // }
 // v = number | string | Date | boolean | [{ text, bold?, size?, color? }] (one cell, more than one look); f = formula without "=", then v is its result, so viewers show it at once
@@ -77,8 +78,15 @@ function cellXml(ref, { v, f, s }, styles, strings) {
   return `<c r="${ref}"${style} t="s"><v>${strings.id(String(v).slice(0, 32000))}</v></c>`;
 }
 
+// drop-down lists and number limits. strict: Excel refuses anything else, else it only asks
+function checkXml({ ref, list, min, max, hint, strict }) {
+  const rule = list ? 'type="list"' : min !== undefined ? 'type="decimal" operator="between"' : "";
+  const values = list ? `<formula1>${esc(/[!$]/.test(list) ? list : `"${list}"`)}</formula1>` : min !== undefined ? `<formula1>${min}</formula1><formula2>${max}</formula2>` : "";
+  return `<dataValidation ${rule} errorStyle="${strict ? "stop" : "warning"}" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="Please check" error="${esc(String(hint || "This value is not expected here").slice(0, 220))}"${hint ? ` prompt="${esc(hint.slice(0, 250))}"` : ""} sqref="${ref}">${values}</dataValidation>`;
+}
+
 function sheetXml(sheet, styles, strings, first) {
-  const { widths, rows, merges = [], freeze, filter, landscape, image, footer, tab } = sheet;
+  const { widths, rows, merges = [], freeze, filter, landscape, image, footer, tab, checks = [] } = sheet;
   const cols = Math.max(widths.length, 1);
   const pane = freeze && (freeze.row || freeze.col)
     ? `<pane${freeze.col ? ` xSplit="${freeze.col}"` : ""}${freeze.row ? ` ySplit="${freeze.row}"` : ""} topLeftCell="${cellName(freeze.row || 0, freeze.col || 0)}" activePane="${freeze.row && freeze.col ? "bottomRight" : freeze.row ? "bottomLeft" : "topRight"}" state="frozen"/>` : "";
@@ -88,7 +96,8 @@ function sheetXml(sheet, styles, strings, first) {
   }).join("");
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr>${tab ? `<tabColor rgb="FF${tab}"/>` : ""}<pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${cellName(Math.max(rows.length - 1, 0), cols - 1)}"/><sheetViews><sheetView showGridLines="0"${first ? ' tabSelected="1"' : ""} workbookViewId="0">${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${body}</sheetData>${
     filter ? `<autoFilter ref="${filter}"/>` : ""}${
-    merges.length ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : ""
+    merges.length ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : ""}${
+    checks.length ? `<dataValidations count="${checks.length}">${checks.map(checkXml).join("")}</dataValidations>` : ""
   }<printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.45" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${landscape ? "landscape" : "portrait"}" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>${esc(`&L&8${(footer || "").replace(/&/g, "&&")}&C&8Page &P of &N&R&8Printed &D`)}</oddFooter></headerFooter>${image ? '<drawing r:id="rId1"/>' : ""}</worksheet>`;
 }
 

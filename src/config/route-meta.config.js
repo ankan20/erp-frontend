@@ -848,6 +848,10 @@ export const routeMetaConfig = [
     breadcrumbs: ["Finance Management", "Accounts", "Debit Note", "List"],
   },
   {
+    basePath: "/finance-management/account/debit-note/bulk-upload",
+    breadcrumbs: ["Finance Management", "Accounts", "Debit Note", "Bulk Upload"],
+  },
+  {
     basePath: "/finance-management/account/debit-note/new",
     breadcrumbs: ["Finance Management", "Accounts", "Debit Note", "New"],
   },
@@ -859,6 +863,10 @@ export const routeMetaConfig = [
   {
     basePath: "/finance-management/account/credit-note",
     breadcrumbs: ["Finance Management", "Accounts", "Credit Note", "List"],
+  },
+  {
+    basePath: "/finance-management/account/credit-note/bulk-upload",
+    breadcrumbs: ["Finance Management", "Accounts", "Credit Note", "Bulk Upload"],
   },
   {
     basePath: "/finance-management/account/credit-note/new",

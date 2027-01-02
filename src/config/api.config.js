@@ -766,6 +766,9 @@ export const API_ENDPOINTS = {
       GET_BY_ID:          "/finance/debit-note/",                       // /:id GET
       EDIT:               "/finance/debit-note/edit/",                  // /:id PUT JSON (Draft/Reback only)
       SUBMIT:             "/finance/debit-note/submit/",                // /:id POST
+      BULK_OPTIONS:       "/finance/debit-note/bulk/options",           // GET — the user's sites with their open invoices and next number, reasons, CC codes
+      BULK_VALIDATE:      "/finance/debit-note/bulk/validate",          // POST { projectCode, rows } — checks only
+      BULK_IMPORT:        "/finance/debit-note/bulk/import",            // POST { projectCode, rows } — good notes saved as Draft
       APPROVE:            "/finance/debit-note/approve/",               // /:id POST { comments }
       REBACK:             "/finance/debit-note/reback/",                // /:id POST { comments }
       REJECT:             "/finance/debit-note/reject/",                // /:id POST { comments }
@@ -779,6 +782,9 @@ export const API_ENDPOINTS = {
       GET_BY_ID:          "/finance/credit-note/",                       // /:id GET
       EDIT:               "/finance/credit-note/edit/",                  // /:id PUT JSON (Draft/Reback only)
       SUBMIT:             "/finance/credit-note/submit/",                // /:id POST
+      BULK_OPTIONS:       "/finance/credit-note/bulk/options",           // GET — the user's sites with their open invoices and next number, reasons, CC codes
+      BULK_VALIDATE:      "/finance/credit-note/bulk/validate",          // POST { projectCode, rows } — checks only
+      BULK_IMPORT:        "/finance/credit-note/bulk/import",            // POST { projectCode, rows } — good notes saved as Draft
       APPROVE:            "/finance/credit-note/approve/",               // /:id POST { comments }
       REBACK:             "/finance/credit-note/reback/",                // /:id POST { comments }
       REJECT:             "/finance/credit-note/reject/",                // /:id POST { comments }
