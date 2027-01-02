@@ -26,7 +26,7 @@ export default function useProjectParties(type, projectCode, current) {
       method: "GET",
     })
       .then((r) => {
-        if (live) setLoaded({ key, list: (r.data || []).map((v) => ({ id: v.id, name: v.ledgerName || "", gstin: v.gstin || "" })) });
+        if (live) setLoaded({ key, list: (r.data || []).map((v) => ({ id: v.id, code: v.ledgerCode || "", name: v.ledgerName || "", gstin: v.gstin || "" })) });
       })
       .catch((err) => {
         if (!live) return;

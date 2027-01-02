@@ -312,7 +312,7 @@ export default function SaleOrderBulkUpload() {
           <span className="text-[12.5px] text-gray-700 mr-auto">
             Start with the template:
             {debtors.length === 0 && (
-              <span className="ml-2 text-amber-700">No Sundry Debtor found in the master. Every order needs one.</span>
+              <span className="ml-2 text-amber-700">No Sundry Debtor is linked to this project. Link one in Master › Vendor Code › Sundry Debtor.</span>
             )}
           </span>
           <button type="button" onClick={getTemplate} disabled={busy === "template"}

@@ -31,6 +31,7 @@ import { AmdBadge }       from "./SaleOrderAmendments";
 import { linesInOrder }   from "./orderSequence";
 
 import SearchableSelect    from "@/components/common/SearchableSelect";
+import useProjectParties   from "@/components/finance/account/common/useProjectParties";
 import { apiRequest }      from "@/lib/apiClient";
 import { API_ENDPOINTS }   from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
@@ -115,7 +116,7 @@ function CrossedRow({ r, buttons }) {
     <tr className="bg-gray-100" data-so-line={`${r.type}-${r.slNo}`} data-amd={r.removedBy}>
       <td className={`${td} text-center`}>
         {r.serial}
-        <div className="mt-0.5"><span title={`Deleted by amendment ${r.removedBy}`} className="rounded border border-red-200 bg-red-100 px-1 py-[1px] text-[10px] font-semibold leading-none text-red-800">{r.removedBy}</span></div>
+        <div className="mt-0.5"><AmdBadge label={r.removedBy} action="Deleted" /></div>
       </td>
       <td className={`${td} text-center line-through`}>{r.type === "boq" ? "BOQ" : "Non-BOQ"}</td>
       <td className={td} />
@@ -151,8 +152,16 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
   const [unitOptions, setUnitOptions] = useState([]);
 
   const [debtorId,      setDebtorId]      = useState(null);
-  const [debtorOptions, setDebtorOptions] = useState([]);
+  const [savedDebtor,   setSavedDebtor]   = useState({ id: null, name: "", projectCode: "" });   // as on the loaded order
   const initialDebtorId = useRef(null);
+
+  // Only the debtors linked to this project in the ledger master (Linked Projects). The debtor
+  // already on an order stays readable even when he is not linked.
+  const { options: debtorOptions, loading: debtorsLoading, none: noDebtor } = useProjectParties(
+    "debtor",
+    savedDebtor.projectCode || projectCode,
+    { id: debtorId, name: debtorId === savedDebtor.id ? savedDebtor.name : "" },
+  );
 
   // Revenue CC: frontend-only field for user convenience (not saved to sale order)
   const [revenueCCs,    setRevenueCCs]    = useState([]);
@@ -211,16 +220,11 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
       .catch(() => setUnitOptions([]));
   }, []);
 
-  // ── FETCH DEBTOR LIST ─────────────────────────────────────────────────────────
+  // ── ONE DEBTOR IN THE PROJECT → already filled on a new order ─────────────────
+  const onlyDebtorId = mode === "create" && !isCopy && !debtorsLoading && debtorOptions.length === 1 ? debtorOptions[0].id : null;
   useEffect(() => {
-    if (!projectCode) return;
-    apiRequest({
-      url:    `${API_ENDPOINTS.MASTER.GET_ALL_LEDGER}?type=debtor`,
-      method: "GET",
-    })
-      .then((res) => setDebtorOptions(Array.isArray(res.data) ? res.data : []))
-      .catch(() => setDebtorOptions([]));
-  }, [projectCode]);
+    if (onlyDebtorId) setDebtorId((cur) => cur ?? onlyDebtorId);
+  }, [onlyDebtorId]);
 
   // ── FETCH REVENUE CC LIST ───────────────────────────────────────────────────
   useEffect(() => {
@@ -276,7 +280,9 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
           setBulkCcCode("");
         }
 
-        const dId = d.debtorId ?? null;
+        // a copy made in another project must pick that project's own debtor
+        const dId = isCopy && d.projectCode !== projectCode ? null : d.debtorId ?? null;
+        setSavedDebtor({ id: dId, name: d.debtorName || "", projectCode: isCopy ? "" : d.projectCode || "" });
         setDebtorId(dId);
         initialDebtorId.current = dId;
 
@@ -577,10 +583,11 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
                   options={debtorOptions}
                   value={debtorId}
                   onChange={(val) => setDebtorId(val)}
-                  placeholder="Select Debtor"
-                  valueKey="ledgerId"
-                  labelKey="ledgerName"
-                  searchKeys={["ledgerCode", "ledgerName"]}
+                  loading={debtorsLoading}
+                  placeholder={noDebtor ? "No debtor linked to this project" : "Select Debtor"}
+                  valueKey="id"
+                  labelKey="name"
+                  searchKeys={["code", "name"]}
                   disabled={disabled}
                 />
               </div>
@@ -746,7 +753,7 @@ export default function OGSaleOrderForm({ mode = "create", saleOrderId, onAfterS
                         <td className="border border-[#ccc] text-center bg-[#edf4fb] text-[13px] font-medium align-middle">
                           {(disabled && row.serial) || index + 1}
                           {row.amendmentNo && <div className="mt-0.5"><AmdBadge label={row.amendmentNo} /></div>}
-                          {(row.changedBy || []).map((l) => <div key={l} className="mt-0.5"><AmdBadge label={l} changed /></div>)}
+                          {(row.changedBy || []).map((l) => <div key={l} className="mt-0.5"><AmdBadge label={l} action="Changed" /></div>)}
                         </td>
 
                         {/* TYPE */}

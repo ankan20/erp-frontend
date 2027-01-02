@@ -692,7 +692,7 @@ export default function AmendmentEditor({ saleOrderId, editor, onClose, onSaved 
                           ) : <span className="inline-block w-3.5" />}
                           {numbers.get(k)?.no}
                           {r?.amendmentNo && <div><AmdBadge label={r.amendmentNo} /></div>}
-                          {(r?.changedBy || []).map((c) => <div key={c}><AmdBadge label={c} changed /></div>)}
+                          {(r?.changedBy || []).map((c) => <div key={c}><AmdBadge label={c} action="Changed" /></div>)}
                         </td>
                         <td className="px-1.5 py-1">
                           <div className={crossed ? "line-through" : "text-gray-800"}>{v.itemCode ? <span className="text-gray-500">{v.itemCode} · </span> : null}{v.itemName || (r ? "" : <i className="text-gray-500">New item</i>)}</div>
