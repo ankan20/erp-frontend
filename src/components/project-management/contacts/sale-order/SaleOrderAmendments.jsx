@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 
 import AmendmentEditor from "./AmendmentEditor";
-import { AmdBadge } from "./AmdBadge";
+import { AmdBadge, amdColour } from "./AmdBadge";
 import ApprovalActionModal  from "@/components/common/ApprovalActionModal";
 import HistoryTimelineSheet from "@/components/common/HistoryTimelineSheet";
 import { apiRequest }       from "@/lib/apiClient";
@@ -40,9 +40,9 @@ const STATUS_CLS = (s) =>
 
 // ── highlight lines in the order's Items table (rows carry data-so-line / data-amd) ──
 // Inline styles (not classes): the cells and inputs have their own backgrounds.
-const HL = { outline: "2px solid #9333ea", tint: "#f3e8ff" };       // all lines of an amendment
+const hlOf = (label) => ({ outline: `2px solid ${amdColour(label).line}`, tint: amdColour(label).tint });   // all lines of an amendment, in its colour
 const HL_ONE = { outline: "3px solid #f59e0b", tint: "#fef3c7" };   // one line
-function highlightLines(selector, on, look = HL) {
+function highlightLines(selector, on, look) {
   if (typeof document === "undefined") return;
   const rows = document.querySelectorAll(selector);
   rows.forEach((row) => {
@@ -64,7 +64,7 @@ const clearHighlights = () => highlightLines("[data-so-line]", false);
 const hlAmd = (label, on) => {
   if (!label) return;
   if (typeof document !== "undefined") document.body.dataset.hlAmd = on ? label : "";
-  highlightLines(`[data-amd~="${label}"]`, on);
+  highlightLines(`[data-amd~="${label}"]`, on, hlOf(label));
 };
 const hlLine = (type, slNo, on) => {
   if (!slNo) return;
@@ -74,7 +74,7 @@ const hlLine = (type, slNo, on) => {
     const row = document.querySelector(`[data-so-line="${type}-${slNo}"]`);
     const amd = row?.getAttribute("data-amd");
     const shown = document.body.dataset.hlAmd;
-    if (amd && shown && amd.split(" ").includes(shown)) highlightLines(`[data-so-line="${type}-${slNo}"]`, true);
+    if (amd && shown && amd.split(" ").includes(shown)) highlightLines(`[data-so-line="${type}-${slNo}"]`, true, hlOf(shown));
   }
 };
 
@@ -349,7 +349,7 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged, rowAc
         )}
         {a.workflowStatus === "Rejected" && <span className="text-red-700">Rejected by {a.rejectedBy || "—"} on {dmy(serverDay(a.rejectedAt))} — nothing was added</span>}
       </div>
-      <div className={`max-h-[280px] overflow-auto border border-[#9ec5e0] ${BAR}`} style={SCROLL}>
+      <div className={`max-h-[280px] overflow-auto min-[920px]:overflow-x-hidden border border-[#9ec5e0] ${BAR}`} style={SCROLL}>
         <table className="w-[calc(100%-1px)] min-w-[760px] border-collapse text-[12px]">
           <thead className="sticky top-0 bg-[#d6e8f9] text-[#1c3a5e]">
             <tr>
@@ -487,7 +487,7 @@ export default function SaleOrderAmendments({ saleOrderId, onOrderChanged, rowAc
               the next bills use them. Bills already raised stay as they are.
             </div>
           ) : (
-            <div className={`min-h-0 flex-1 overflow-auto overscroll-contain ${BAR}`} style={SCROLL}>
+            <div className={`min-h-0 flex-1 overflow-auto min-[920px]:overflow-x-hidden overscroll-contain ${BAR}`} style={SCROLL}>
               {/* data-grid off: a list to open and close, not cells to select */}
               <table className="w-[calc(100%-1px)] min-w-[860px] table-fixed border-separate border-spacing-0 text-[12.5px]" data-grid="off">
                 <thead className="sticky top-0 z-10 bg-[#3b6ea5] text-white">
