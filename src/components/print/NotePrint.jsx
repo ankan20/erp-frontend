@@ -245,7 +245,7 @@ async function downloadDocx(n, data, uuid, qrCanvasRef) {
   const url  = URL.createObjectURL(blob);
   const a    = document.createElement("a");
   a.href     = url;
-  a.download = `${n.file}_${data[n.no] || uuid}.docx`;
+  a.download = `${n.file}_${String(data[n.no] || uuid).replace(/[\\/:*?"<>|]+/g, "-")}.docx`;   // CN/SIRO/01 → CN-SIRO-01
   a.click();
   URL.revokeObjectURL(url);
 }
