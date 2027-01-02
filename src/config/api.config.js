@@ -756,6 +756,7 @@ export const API_ENDPOINTS = {
       LIST:    "/finance/invoices/list",      // GET ?type&projectCode[&partyId&orderKey] — invoices with what remains
       DETAIL:  "/finance/invoices/detail",    // GET ?type&projectCode&id[&excludeNoteId&excludeJournalId]
       REASONS: "/finance/invoices/reasons",   // GET ?type — reasons of a debit / credit note
+      NOTE_NUMBER: "/finance/invoices/note-number", // GET ?type&projectCode[&number&excludeId] — { prefix, next, error }
       TRACK:     "/finance/invoices/track",     // GET ?type&projectCode[&from&to&partyId&search&status&by&page&limit] — invoice report
       RECONCILE: "/finance/invoices/reconcile", // GET ?type&projectCode — invoices of each party against its ledger
     },

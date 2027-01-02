@@ -22,7 +22,7 @@ import { goBack } from "@/lib/pageTrail";
 import { apiRequest } from "@/lib/apiClient";
 import { API_ENDPOINTS } from "@/config/api.config";
 import { getLocalStorage } from "@/lib/localStorage";
-import { zodDate } from "@/lib/dateUtils";
+import { formatDisplayDate, zodDate } from "@/lib/dateUtils";
 import { amountToWordsIN } from "@/lib/amountToWords";
 import { useCopySource, copyLoadedToast } from "@/lib/copyRecord";
 import { formatAmount } from "@/helper/numberFormatter";
@@ -46,6 +46,7 @@ import AccountingJournalTable from "@/components/finance/account/common/Accounti
 import useProjectParties from "@/components/finance/account/common/useProjectParties";
 import { InvoicePicker, OrderPicker, KIND, invoicesUrl, invoiceUrl } from "@/components/finance/account/invoice/InvoicePickers";
 import useList from "@/components/finance/account/invoice/useList";
+import NoteNumberInput from "@/components/finance/account/notes/NoteNumberInput";
 
 const NOTES = {
   debit: {
@@ -73,12 +74,15 @@ const LW = "sm:w-[150px] sm:min-w-[150px]";
 const cellCls = (disabled) =>
   `w-full h-[26px] text-[12px] px-1.5 outline-none rounded-sm border-0 ${
     disabled ? "bg-[#edf8ed] text-gray-500" : "bg-transparent focus:bg-white focus:border focus:border-[#93b5cc]"}`;
+/** CN/SIRO/01 → 01 */
+const numberOf = (no) => String(no || "").match(/[0-9]+$/)?.[0] || "";
 const dateOnly = (v) => String(v || "").trim().slice(0, 10);
 const BLANK_ITEM = { reasonCode: "", ccCode: "", description: "", basicAmount: 0, gstPercent: 0 };
 const NO_INVOICE = { invoiceId: null, invoiceNo: "", invoiceDate: "", partyInvoiceNo: "", partyInvoiceDate: "", invoiceAmount: 0 };
 const NO_ORDER = { orderKey: "", orderNumber: "", orderErpNo: "" };
 
 const schema = z.object({
+  noteNumber: z.string().refine((v) => Number(v) > 0, "Enter the note number"),
   entryDate: zodDate(z, "entryDate", true),
   vendorId: z.coerce.number().nullable().optional(),
   invoiceId: z.any().refine((v) => !!v, "Select the invoice"),
@@ -94,7 +98,7 @@ const schema = z.object({
   })).min(1, "At least one item is required"),
 }).passthrough();
 
-const EMPTY = { entryDate: "", vendorId: null, vendorName: "", vendorGstn: "", ...NO_ORDER, ...NO_INVOICE, refNo: "", refDate: "", remarks: "", items: [{ ...BLANK_ITEM }] };
+const EMPTY = { noteNumber: "", entryDate: "", vendorId: null, vendorName: "", vendorGstn: "", ...NO_ORDER, ...NO_INVOICE, refNo: "", refDate: "", remarks: "", items: [{ ...BLANK_ITEM }] };
 
 /** A read-only field filled by a picker button, like the other Account forms. */
 function PickField({ value, placeholder, title, disabled, blocked, onPick }) {
@@ -127,6 +131,7 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
   const [allowSubmit, setAllowSubmit] = useState(mode === "edit");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [docNo, setDocNo] = useState("");
+  const [failedSaves, setFailedSaves] = useState(0);
   const [isLoading, setIsLoading] = useState(!!loadId);
   const [picker, setPicker] = useState("");               // "order" | "invoice"
   const [invoice, setInvoice] = useState(null);           // what remains on the invoice, its CCs and GST
@@ -156,7 +161,8 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
     || savedItems.find((i) => i.ccCode === code)?.ccName || "";
   const plCcs = ccRows.filter((c) => (c.plLinked || c.headUnder === "Profit & Loss") && !c.isSystem && !c.gstAccountType && !own.some((o) => o.ccCode === c.ccCode));
   // a correction goes back to the invoice's own CC; a recovery may also go to the P&L CC where the cost was booked
-  const ccsFor = (reasonCode) => [
+  // what the customer supplied is our cost: a cost CC only, never the sale
+  const ccsFor = (reasonCode) => reasonOf(reasonCode)?.account === "cost" ? reasonOf(reasonCode).ccCodes || [] : [
     ...own.map((c) => c.ccCode),
     ...(invoice && (!own.length || reasonOf(reasonCode)?.account === "any") ? plCcs.map((c) => c.ccCode) : []),
   ];
@@ -175,15 +181,18 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
   const settle = (n, { fresh = false } = {}) => {
     const i = getValues(`items.${n}`);
     const codes = ccsFor(i.reasonCode);
-    const cc = codes.includes(i.ccCode) ? i.ccCode : mainCc;
+    const cc = codes.includes(i.ccCode) ? i.ccCode : codes.includes(mainCc) ? mainCc : codes.length === 1 ? codes[0] : "";
     const rates = ratesFor(i.reasonCode, cc);
     if (cc !== i.ccCode) setValue(`items.${n}.ccCode`, cc, { shouldDirty: true });
     if (fresh || !rates.includes(Number(i.gstPercent || 0)))
       setValue(`items.${n}.gstPercent`, reasonOf(i.reasonCode)?.gst === "zero" ? 0 : rates[0], { shouldDirty: true });
   };
-  const reasonOptions = [...reasons.filter((x) => !x.instead || items.some((i) => i.reasonCode === x.code)),
+  // a reason for material only is not offered on a service invoice, and the other way round (nature unknown: all)
+  const fits = (x) => !x.only || !invoice?.nature || x.only === invoice.nature;
+  const reasonOptions = [...reasons.filter((x) => (!x.instead && fits(x)) || items.some((i) => i.reasonCode === x.code)),
     ...savedItems.filter((i) => i.reasonCode && !reasons.some((x) => x.code === i.reasonCode)).map((i) => ({ code: i.reasonCode, name: i.reason }))];
   const wrong = items.map((i) => reasonOf(i?.reasonCode)).find((x) => x?.instead);
+  const misfit = items.map((i) => reasonOf(i?.reasonCode)).find((x) => x && !fits(x));
 
   // ── amounts ──
   const basicTotal = sumOf(items, (i) => i?.basicAmount);
@@ -200,7 +209,7 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
     ...items.filter((i) => i?.ccCode && Number(i.basicAmount) > 0).map((i) => ({ ccCode: i.ccCode, ccName: ccName(i.ccCode), amount: Number(i.basicAmount) })),
     ...gstLines.filter((g) => g.isSelected).map((g) => ({ ccCode: g.gstType, ccName: g.ccName, amount: g.gstAmount })),
   ];
-  const over = disabled ? "" : wrong ? `${wrong.name} is not a ${N.title.toLowerCase()}. ${wrong.instead}` : !invoice ? "" : basicTotal > invoice.remainingBasic + 0.004 ? `Basic is more than the ${formatAmount(invoice.remainingBasic)} left on this invoice`
+  const over = disabled ? "" : wrong ? `${wrong.name} is not a ${N.title.toLowerCase()}. ${wrong.instead}` : !invoice ? "" : misfit ? `${misfit.name} is only for a ${misfit.only} invoice, this is a ${invoice.nature} invoice` : basicTotal > invoice.remainingBasic + 0.004 ? `Basic is more than the ${formatAmount(invoice.remainingBasic)} left on this invoice`
     : gstTotal > invoice.remainingGst + Math.max(0.05, basicTotal * 0.00005) ? `GST is more than the ${formatAmount(invoice.remainingGst)} left on this invoice`
     : totalAmt > invoice.remainingAmount + 1 ? `Total is more than the ${formatAmount(invoice.remainingAmount)} remaining on this invoice` : "";
 
@@ -213,7 +222,7 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
         setSavedItems(d.items || []);
         setSavedGst((d.gstLines || []).filter((g) => g.isSelected).map((g) => g.gstType));
         reset({
-          ...EMPTY, entryDate: dateOnly(d.entryDate), vendorId: d.vendorId || null, vendorName: d.vendorName || "", vendorGstn: d.vendorGstn || "",
+          ...EMPTY, noteNumber: isCopy ? "" : numberOf(d[N.no]), entryDate: dateOnly(d.entryDate), vendorId: d.vendorId || null, vendorName: d.vendorName || "", vendorGstn: d.vendorGstn || "",
           orderKey: d.orderKey || "", orderNumber: d.orderNumber || "", orderErpNo: d.orderErpNo || "",
           invoiceId: d.invoiceId || null, invoiceNo: d.invoiceNo || "", invoiceDate: dateOnly(d.invoiceDate),
           partyInvoiceNo: d.partyInvoiceNo || "", partyInvoiceDate: dateOnly(d.partyInvoiceDate), invoiceAmount: d.invoiceAmount || 0,
@@ -291,13 +300,14 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
       const res = await apiRequest({
         url: mode === "create" ? N.api.CREATE : `${N.api.EDIT}${noteId}`, method: mode === "create" ? "POST" : "PUT",
         data: {
-          projectCode, entryDate: x.entryDate, vendorId: x.vendorId, [N.invoiceKey]: x.invoiceId,
+          projectCode, noteNumber: x.noteNumber, entryDate: x.entryDate, vendorId: x.vendorId, [N.invoiceKey]: x.invoiceId,
           [N.other.no]: x.refNo || "", [N.other.date]: x.refDate || "", remarks: x.remarks || "",
           items: x.items.map((i) => ({ reasonCode: i.reasonCode, ccCode: i.ccCode, description: i.description || "",
             basicAmount: Number(i.basicAmount), gstPercent: Number(i.gstPercent || 0) })),
         },
       });
       toast.success(mode === "create" ? `${N.title} saved as draft` : `${N.title} updated`);
+      if (res?.data?.[N.no]) setDocNo(res.data[N.no]);
       setAllowSubmit(true);
       setIsEditing(false);
       onAfterSubmit?.();
@@ -306,6 +316,7 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
       if (mode === "create" && res.data?.id) setTimeout(() => router.push(`${N.path}/${res.data.id}`), 400);
     } catch (err) {
       toast.error(err?.message || "Failed to save");
+      setFailedSaves((n) => n + 1);
     }
   };
 
@@ -326,6 +337,21 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
   const orderText = [v.orderNumber, v.orderErpNo !== v.orderNumber && v.orderErpNo].filter(Boolean).join(" | ");
   const needParty = debit && !v.vendorId ? "Select the creditor first" : "";
 
+  // read once more before it is submitted: two invoices of one party look alike in every other check
+  const summary = (
+    <span className="block space-y-1 text-left text-[13px] text-gray-700">
+      {[[words.invoice, `${v.invoiceNo} (${formatDisplayDate(v.invoiceDate)})${v.partyInvoiceNo ? `, party bill ${v.partyInvoiceNo}` : ""}`],
+        [words.party, v.vendorName], [debit ? "Order" : "Sale Order", orderText],
+        ...items.map((i, n) => [`Line ${n + 1}`, `${reasonOf(i.reasonCode)?.name || savedItems[n]?.reason || ""}, ${i.ccCode} ${ccName(i.ccCode)}: ${formatAmount(i.basicAmount)}`]),
+        ["Total with GST", formatAmount(totalAmt)],
+        ...(invoice ? [["Left on invoice after this", formatAmount(round2(invoice.remainingAmount - totalAmt))]] : [])]
+        .map(([label, text]) => (
+          <span key={label} className="flex gap-2"><span className="w-[170px] shrink-0 text-gray-500">{label}</span><span className="min-w-0 break-words font-medium">{text || "—"}</span></span>
+        ))}
+      <span className="block pt-1">Is this the right invoice and reason?</span>
+    </span>
+  );
+
   return (
     <div className="p-3">
       <button type="button" onClick={() => setSidebarOpen((o) => !o)} data-shortcut="panel"
@@ -338,7 +364,13 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
         {/* ── LEFT PANEL ── */}
         <div className={`w-full erp-split-panel space-y-2 ${!sidebarOpen ? "erp-split-closed" : ""}`} style={{ "--erp-panel-w": "380px" }}>
           <PMSection title={`${N.title} Details:`}>
-            <PMFormRow label={`${N.short} No.`} labelWidth={LW}><PMInput value={docNo || "[Auto]"} disabled readOnly /></PMFormRow>
+            <PMFormRow label={`${N.short} No.`} required={!disabled} labelWidth={LW}>
+              {disabled ? <PMInput value={docNo || v.noteNumber || "—"} disabled readOnly /> : (
+                <Controller name="noteNumber" control={control} render={({ field }) => (
+                  <NoteNumberInput kind={N.kind} projectCode={projectCode} excludeId={exclude.excludeNoteId} value={field.value} onChange={field.onChange}
+                    hasError={!!errors.noteNumber} refresh={failedSaves} />)} />
+              )}
+            </PMFormRow>
             <PMFormRow label="Entry Date" required={!disabled} labelWidth={LW}>
               <Controller name="entryDate" control={control} render={({ field }) => (
                 <PMDateInput {...field} disabled={disabled} hasError={errors.entryDate} className="max-w-[200px]" />)} />
@@ -427,9 +459,9 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
                       <tr key={f.id} className={n % 2 ? "bg-[#f7f9fc]" : "bg-white"}>
                         <td className={`${TD} px-2 py-[3px] text-center`}>{n + 1}</td>
                         <td className={`${TD} p-0 align-top overflow-hidden`} title={reasonOf(i.reasonCode)?.name}>
-                          <SearchableSelect options={reasonOptions} value={i.reasonCode || ""} disabled={disabled}
+                          <SearchableSelect options={reasonOptions} value={i.reasonCode || ""} disabled={disabled || !invoice}
                             onChange={(c) => { setValue(`items.${n}.reasonCode`, c || "", { shouldDirty: true }); if (invoice) settle(n, { fresh: true }); }}
-                            placeholder="— Select Reason —" labelKey="name" valueKey="code" searchKeys={["name", "code"]}
+                            placeholder={invoice || disabled ? "— Select Reason —" : "Select the invoice first"} labelKey="name" valueKey="code" searchKeys={["name", "code"]}
                             hasError={!!errors.items?.[n]?.reasonCode} className="text-[12px] border-0 rounded-none" />
                           <Controller name={`items.${n}.description`} control={control} render={({ field }) => (
                             <ExpandableTextCell value={field.value || ""} onChange={disabled ? undefined : field.onChange} disabled={disabled}
@@ -519,7 +551,7 @@ export default function InvoiceNoteForm({ note: which, mode = "create", noteId, 
             <div className="flex items-center justify-end gap-2 pt-1 flex-wrap">
               {isEditing && <SaveDraftButton onClick={() => handleSubmit(onSave)()} loading={isSubmitting} disabled={isSubmitting} />}
               <SaveButton onClick={onSubmitForApproval} loading={isSubmitting} loadingText="Submitting..." requireConfirmation
-                disabled={!allowSubmit || isEditing || isSubmitted || isSubmitting || mode === "create"} confirmationTitle={`Submit ${N.title}?`}>
+                disabled={!allowSubmit || isEditing || isSubmitted || isSubmitting || mode === "create"} confirmationTitle={`Submit ${N.title} ${docNo}?`} confirmationMessage={summary}>
                 Submit
               </SaveButton>
               {mode !== "create" && !isSubmitted && (
