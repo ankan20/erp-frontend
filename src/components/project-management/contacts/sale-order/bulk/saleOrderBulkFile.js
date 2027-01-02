@@ -78,7 +78,7 @@ const INSTRUCTIONS = [
   ["ORDERS SHEET", "REQUIRED", "WHAT TO ENTER"],
   ["SO Ref",            "Yes", "Links the order to its items. Not saved — the system gives the real OSO number."],
   ["SO Date",           "Yes", "DD-MM-YYYY (e.g. 05-11-2026). Excel date cells also work."],
-  ["Order Title",       "Yes", "Short description of the order (max 200 characters)."],
+  ["Order Title",       "Yes", "Short description of the order (max 500 characters)."],
   ["Customer Order No", "No",  "The customer's PO / work order number. If it already exists in this project you get a warning (still allowed)."],
   ["Order Validity",    "No",  "DD-MM-YYYY. Cannot be before the SO Date."],
   ["Debtor Code",       "Yes", "Sundry Debtor ledger code (see 'Debtors' sheet)."],
